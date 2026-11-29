@@ -8,7 +8,9 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
-## [1.11.5] - em andamento
+## [1.11.5] - 2026-11-29
+
+Versão de **ajuste**: o Short tem no máximo 1 minuto e o Studio avisa de versão nova mesmo aberto o dia todo.
 
 ### Mudanças
 - **Short com no máximo 1 minuto.** Antes o Claude podia escolher cortes de até 3 minutos, e o gancho e o final com INSCREVA-SE nem entravam na conta (um corte de 2:59 virava um Short de mais de 3 minutos, e aí o YouTube nem trata como Short). Agora:
