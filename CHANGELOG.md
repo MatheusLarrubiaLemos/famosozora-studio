@@ -8,6 +8,13 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
+## [1.12.0] - em andamento
+
+Versão de **recurso novo** (em preparação): a aba **Reels e TikTok** vai postar o Short do dia no TikTok e no Instagram com um clique.
+
+### Até agora
+- **Fase 0 (diagnóstico), parte 1:** `docs/relatorios/DIAGNOSTICO-1.12.0.md`. O que o código da 1.11.5 já tem para a aba nova, os detalhes que mudam o plano, o tamanho da biblioteca do robô (`patchright`: ~25 MB a mais no instalador) e o roteiro da prova no seu PC (login, ensaio e um post de teste), que ainda falta. Nada mudou no Studio.
+
 ## [1.11.5] - 2026-11-29
 
 Versão de **ajuste**: o Short tem no máximo 1 minuto e o Studio avisa de versão nova mesmo aberto o dia todo.
