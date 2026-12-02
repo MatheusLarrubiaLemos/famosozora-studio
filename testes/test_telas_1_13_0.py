@@ -283,3 +283,34 @@ def test_revisao_de_agendar_miniatura_assistir_e_titulo_grande(studio):  # noqa:
     assert not jan.lbl_grande_demais.winfo_ismapped()
     jan.cancelar()
     assert not erros, erros
+
+
+def test_editor_de_shorts_mostra_a_situacao_de_cada_short(studio):  # noqa: F811
+    """Fase 8: na lista da esquerda, ✎ editado, ⟳ mudou depois de gerar e 📅 o dia agendado."""
+    import json
+    import os
+    import time
+
+    from interface import tema
+    from interface.editor_legendas import EditorLegendas
+
+    st, registro, erros = studio
+    info = st.projetos["teste das telas"]
+    pasta = info["pasta"]
+    (pasta / "legendas" / "01_editada.json").write_text(json.dumps({"palavras": [], "inicio": 10, "fim": 14}))
+    antigo = time.time() - 600
+    os.utime(pasta / "prontos" / "01 - Um.mp4", (antigo, antigo))  # o Short foi gerado ANTES de editar
+    pub = json.loads((pasta / "prontos" / "publicacao.json").read_text(encoding="utf-8"))
+    pub["shorts"][1]["agendado_para"] = "2099-03-06T12:00:00-03:00"
+    (pasta / "prontos" / "publicacao.json").write_text(json.dumps(pub), encoding="utf-8")
+    st.mostrar("shorts")
+    ed = EditorLegendas(st, info)
+    st.raiz.update()
+    si = tema.SITUACAO_SHORT
+    um, dois = ed.lista.get(0), ed.lista.get(1)
+    assert um.startswith(f"{si['editado']} {si['mudou']}") and si["agendado"] not in um
+    assert dois.endswith(f"{si['agendado']} 06/03") and si["editado"] not in dois
+    os.utime(pasta / "prontos" / "01 - Um.mp4", None)  # gerou de novo: o ⟳ some
+    assert si["mudou"] not in ed.rotulo_na_lista(ed.shorts[0])
+    ed.jan.destroy()
+    assert not erros, erros

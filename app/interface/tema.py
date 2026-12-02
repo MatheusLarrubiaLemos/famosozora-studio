@@ -96,6 +96,8 @@ ESPACO_PEQUENO = ESP_M
 
 # ------------------------------------------------------------------ icones (emoji) dos menus de botao direito
 # Emoji so nos menus de botao direito, e sempre o MESMO para a mesma acao. Use com_icone("pasta", "Abrir pasta").
+# situacao de cada Short na lista do editor de Shorts (1.13.0)
+SITUACAO_SHORT = {"editado": "✎", "mudou": "⟳", "agendado": "📅"}
 SINO = "🔔"  # o sino dos avisos na barra lateral (desenho, nao botao de acao)
 ICONES = {
     "pasta": "📁",  # abrir pasta / mostrar na pasta

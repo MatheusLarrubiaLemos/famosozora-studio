@@ -21,7 +21,7 @@ from interface import tema
 from interface.dica import dica
 from interface.telas import nova_janela
 from interface.utilidades import em_segundo_plano, janela_ja_aberta, lembrar_janela, rodar_script
-from nucleo.comum import carregar_config, ler_json, tempo_txt
+from nucleo.comum import carregar_config, ler_ajustes, ler_json, salvar_ajustes, tempo_txt
 from nucleo.registro import registrar
 
 ATALHOS = [
@@ -35,6 +35,11 @@ ATALHOS = [
     ("Ctrl + S", "salvar agora (ele já salva sozinho)"), ("?", "esta lista"),
 ]  # fmt: skip
 MODOS = [("original", "Original"), ("previa", "Prévia do resultado"), ("so_sai", "Só o que vai sair")]
+# 1.13.0: um seletor so "Ver: Tudo · Editado · Só os cortes" no lugar de "Assistir: ..." + a caixinha "Como ficou".
+#   Tudo = toca tudo (linha do tempo original) · Editado = "como ficou" (linha do tempo sem o que sai e o video
+#   pulando os cortes, a antiga Previa) · Só os cortes = toca so o que vai sair.
+VER = [("tudo", "Tudo"), ("editado", "Editado"), ("so_cortes", "Só os cortes")]
+DICA_ESTILO_TV = "Estilo TV: pausas naturais durante o jogo ficam. Isso segue as diretrizes do canal."
 NOMES_FILTRO = [("todos", "Todas"), ("silencio", "Silêncio"), ("sem_jogo", "Sem jogo"), ("sem_acao", "Sem ação"),
                 ("papo_fora", "Papo fora / dúvida"), ("fora_melhores", "Fora dos melhores")]  # fmt: skip
 CHAVE_DICA = "editor_dica_vista"
@@ -100,6 +105,7 @@ class JanelaEditor:
         self.video, self.duracao = None, 0.0
         self.player = None
         self.modo = tk.StringVar(value="original")
+        self.ver = tk.StringVar(value="tudo")  # o seletor "Ver" (longo)
         self.serie = tk.BooleanVar(value=False)
         self.vertical = tk.BooleanVar(value=True)
         self.filtro = tk.StringVar(value="todos")
@@ -186,15 +192,16 @@ class JanelaEditor:
                                  command=lambda: self.modo.set("previa" if self._previa_var.get() else "original")),
                  "Toca o Short já sem os pedaços cortados").grid(row=0, column=coluna, padx=(6, 0))  # fmt: skip
         else:
-            dicas = {"original": "Toca tudo, sem pular nada",
-                     "previa": "Pula sozinho o que vai sair: é assim que dá para assistir a live inteira em 4x",
-                     "so_sai": "Toca só os cortes, para conferir que nada bom foi embora"}  # fmt: skip
-            modos = tk.Frame(controles, bg=tema.FUNDO)  # segunda linha: os modos (nao espreme as velocidades)
+            dicas = {"tudo": "Toca tudo, sem pular nada (a linha do tempo mostra o vídeo original)",
+                     "editado": "Como vai ficar: a linha do tempo sem o que sai e o vídeo pulando os cortes "
+                                "(dá para assistir a live inteira em 4x)",
+                     "so_cortes": "Toca só os cortes, para conferir que nada bom foi embora"}  # fmt: skip
+            modos = tk.Frame(controles, bg=tema.FUNDO)  # segunda linha: o "Ver" (nao espreme as velocidades)
             modos.grid(row=1, column=0, columnspan=coluna, sticky="w", pady=(2, 0))
-            tk.Label(modos, text="Assistir:", bg=tema.FUNDO, fg=tema.TEXTO_2, font=tema.F_PEQUENA).pack(side="left")
-            for valor, texto in MODOS:
-                dica(ttk.Radiobutton(modos, text=texto, value=valor, variable=self.modo, style="Editor.TRadiobutton"),
-                     dicas[valor]).pack(side="left", padx=(6, 0))  # fmt: skip
+            tk.Label(modos, text="Ver:", bg=tema.FUNDO, fg=tema.TEXTO_2, font=tema.F_PEQUENA).pack(side="left")
+            for valor, texto in VER:
+                dica(ttk.Radiobutton(modos, text=texto, value=valor, variable=self.ver, style="Editor.TRadiobutton",
+                                     command=self._mudou_ver), dicas[valor]).pack(side="left", padx=(6, 0))  # fmt: skip
         return controles
 
     def _linha_da_timeline(self, baixo, largo: bool):
@@ -206,12 +213,7 @@ class JanelaEditor:
         self._b(zoom, "+", lambda: self.timeline and self.timeline.zoom(1.6), "Aproximar a timeline (Ctrl + roda do mouse)",
                 width=2).pack(side="left", padx=2)  # fmt: skip
         self._b(zoom, "Ver tudo", self._ver_tudo, "Mostrar o vídeo inteiro na timeline").pack(side="left")
-        self.var_como_ficou = tk.BooleanVar(value=False)
-        if self.tipo == "longo":
-            dica(ttk.Checkbutton(zoom, text="Como ficou", variable=self.var_como_ficou, style="Editor.TCheckbutton",
-                                 command=self._clicou_como_ficou),
-                 "A linha do tempo mostra o vídeo JÁ CORTADO (o que sai some) e o vídeo toca pulando os cortes").pack(
-                side="left", padx=(8, 0))  # fmt: skip
+        self.var_como_ficou = tk.BooleanVar(value=False)  # "Ver: Editado" (1.13.0: a caixinha virou o seletor)
         self.lbl_status = tk.Label(zoom, text="", bg=tema.FUNDO, fg=tema.TEXTO_2, font=tema.F_PEQUENA, anchor="w")
         self.lbl_status.pack(side="left", padx=8)
         self.barra = ttk.Progressbar(zoom, length=160, mode="determinate", maximum=100)
@@ -242,25 +244,23 @@ class JanelaEditor:
     def _montar(self):
         """Tela grande (estilo CapCut): lives a esquerda, video no meio, sugestoes a direita, timeline embaixo."""
         r = self.raiz
+        # barra de cima (1.13.0): a esquerda o nome e a predefinicao; a direita SO as acoes
         topo = tk.Frame(r, bg=tema.FUNDO)
         topo.pack(fill="x", padx=12, pady=(8, 2))
         tk.Label(topo, text=self.info.get("nome", ""), bg=tema.FUNDO, fg=tema.TEXTO,
                  font=tema.F_TEXTO_NEGRITO).pack(side="left")  # fmt: skip
         self.lbl_predef = tk.Label(topo, text="", bg=tema.FUNDO, fg=tema.TEXTO_2, font=tema.F_PEQUENA)
         self.lbl_predef.pack(side="left", padx=10)
-        self._b(topo, "? Atalhos", self.mostrar_atalhos, "Ver todos os atalhos de teclado").pack(side="right")
         if self.tipo == "longo":
+            dica(self.lbl_predef, DICA_ESTILO_TV)  # era um aviso amarelo fixo; agora aparece ao passar o mouse
             self._b(topo, "Gerar o episódio", self.exportar, "Gera o episódio a partir do vídeo ORIGINAL, com os "
-                    "cortes e o outro no final", principal=True).pack(side="right", padx=6)  # fmt: skip
-            dica(ttk.Checkbutton(topo, text="Episódio de série", variable=self.serie, command=self._mudou,
-                                 style="Editor.TCheckbutton"), "Marque se for episódio de série: o editor avisa se "
-                 "faltar a introdução").pack(side="right", padx=6)  # fmt: skip
+                    "cortes e o outro no final", principal=True).pack(side="right")  # fmt: skip
         else:
             self._b(topo, "Renderizar este Short", self.exportar, "Gera o Short com os cortes", principal=True).pack(
-                side="right", padx=6)
+                side="right")
             dica(ttk.Checkbutton(topo, text="Prévia vertical", variable=self.vertical, command=self._aplicar_filtro,
                                  style="Editor.TCheckbutton"), "Mostra o Short como ele vai sair").pack(
-                side="right", padx=6)  # fmt: skip
+                side="left", padx=6)  # fmt: skip
         self.btn_analisar = self._b(topo, "Analisar a live", self.analisar,
                                     "O Studio olha a live e sugere sozinho o que cortar (silêncio, sem jogo, sem ação)")
         self.btn_analisar.pack(side="right", padx=6)
@@ -268,20 +268,26 @@ class JanelaEditor:
                                   justify="left", wraplength=1400)  # fmt: skip
         self.lbl_aviso.pack(fill="x", padx=12)
 
-        self.lbl_dica = tk.Label(r, text="", bg=tema.FUNDO, fg=tema.TEXTO_2, font=tema.F_PEQUENA, anchor="w")
-        self.lbl_dica.pack(side="bottom", fill="x", padx=12, pady=(0, 4))
+        linha_dica = tk.Frame(r, bg=tema.FUNDO)
+        linha_dica.pack(side="bottom", fill="x", padx=12, pady=(0, 4))
+        self._b(linha_dica, "? Atalhos", self.mostrar_atalhos, "Ver todos os atalhos de teclado").pack(side="right")
+        self.lbl_dica = tk.Label(linha_dica, text="", bg=tema.FUNDO, fg=tema.TEXTO_2, font=tema.F_PEQUENA, anchor="w")
+        self.lbl_dica.pack(side="left", fill="x", expand=True)
         self.baixo = baixo = tk.Frame(r, bg=tema.FUNDO)  # a timeline tem o lugar dela garantido (empacotada antes)
         baixo.pack(side="bottom", fill="x", padx=12, pady=(0, 2))
         self._linha_da_timeline(baixo, largo=False)
         self.quadro_timeline = tk.Frame(baixo, bg=tema.FUNDO)
         self.quadro_timeline.pack(fill="x", pady=(2, 0))
 
-        if self.tipo == "longo":  # esquerda: as lives (trocar de live sem sair do editor)
-            esquerda = tk.Frame(r, bg=tema.FUNDO, width=200)
-            esquerda.pack(side="left", fill="y", padx=(12, 0), pady=4)
+        if self.tipo == "longo":  # esquerda: as lives (trocar de live sem sair do editor); recolhe com «
+            self.esquerda = esquerda = tk.Frame(r, bg=tema.FUNDO, width=200)
             esquerda.pack_propagate(False)
-            tk.Label(esquerda, text="Lives", bg=tema.FUNDO, fg=tema.TEXTO, font=tema.F_TEXTO_NEGRITO,
-                     anchor="w").pack(fill="x")  # fmt: skip
+            cab = tk.Frame(esquerda, bg=tema.FUNDO)
+            cab.pack(fill="x")
+            tk.Label(cab, text="Lives", bg=tema.FUNDO, fg=tema.TEXTO, font=tema.F_TEXTO_NEGRITO,
+                     anchor="w").pack(side="left")  # fmt: skip
+            self._b(cab, "«", lambda: self.recolher_lives(True), "Esconder a lista de lives (mais espaço para o vídeo)",
+                    width=2).pack(side="right")  # fmt: skip
             self.lista_lives = tk.Listbox(esquerda, font=tema.F_PEQUENA, activestyle="none", bg=tema.PAINEL,
                                           fg=tema.TEXTO, selectbackground=tema.LARANJA_ESCURO, highlightthickness=0,
                                           borderwidth=0, exportselection=False)  # fmt: skip
@@ -295,8 +301,12 @@ class JanelaEditor:
             self.lista_lives.bind("<<ListboxSelect>>", lambda e: self._trocar_live())
             tk.Label(esquerda, text="● = já analisada", bg=tema.FUNDO, fg=tema.TEXTO_2, font=tema.F_PEQUENA,
                      anchor="w").pack(fill="x")  # fmt: skip
+            self.esquerda_fechada = tk.Frame(r, bg=tema.FUNDO)
+            self._b(self.esquerda_fechada, "»", lambda: self.recolher_lives(False), "Mostrar a lista de lives",
+                    width=2).pack(anchor="n")  # fmt: skip
+            self.recolher_lives(bool(ler_ajustes().get("editor_lives_recolhida")), lembrar=False)
 
-        meio = tk.PanedWindow(r, orient="horizontal", bg=tema.FUNDO, sashwidth=6, bd=0)
+        self.meio = meio = tk.PanedWindow(r, orient="horizontal", bg=tema.FUNDO, sashwidth=6, bd=0)
         meio.pack(fill="both", expand=True, padx=12, pady=4)
         centro = tk.Frame(meio, bg=tema.FUNDO)
         self.tela = tk.Frame(centro, bg=tema.PRETO, height=280)
@@ -321,6 +331,9 @@ class JanelaEditor:
             self.combo_versao.bind("<<ComboboxSelected>>", lambda e: self._escolheu_versao())
             dica(self.combo_versao, "Cada versão corta de um jeito; a duração de cada uma aparece aqui. Trocar é na "
                  "hora (os cortes que você marcou à mão ficam).").pack(side="left", padx=6)  # fmt: skip
+            dica(ttk.Checkbutton(direita, text="Episódio de série", variable=self.serie, command=self._mudou,
+                                 style="Editor.TCheckbutton"), "Marque se for episódio de série: o editor avisa se "
+                 "faltar a introdução").pack(anchor="w", pady=(0, 6))  # fmt: skip
         tk.Label(direita, text="Sugestões de corte", bg=tema.FUNDO, fg=tema.TEXTO, font=tema.F_TEXTO_NEGRITO).pack(
             anchor="w")
         tk.Label(direita, text="clique numa para ir até ela · N = próxima · Enter = aceitar · Backspace = recusar",
@@ -362,6 +375,20 @@ class JanelaEditor:
                                        "que ficam. Você revisa e aceita como as outras.")  # fmt: skip
         self.btn_cortar_mais.pack(fill="x", pady=(2, 0))
         meio.add(direita, minsize=330)
+
+    def recolher_lives(self, recolher: bool = True, lembrar: bool = True):
+        """« esconde a lista de lives (fica so o »); a escolha fica guardada para a proxima vez."""
+        self.lives_recolhida = recolher
+        mostrar, esconder = (self.esquerda_fechada, self.esquerda) if recolher else (self.esquerda,
+                                                                                    self.esquerda_fechada)  # fmt: skip
+        esconder.pack_forget()
+        opcoes = {"side": "left", "fill": "y", "padx": (12, 0), "pady": 4}
+        meio = getattr(self, "meio", None)
+        if meio is not None and meio.winfo_manager():
+            opcoes["before"] = meio
+        mostrar.pack(**opcoes)
+        if lembrar:
+            salvar_ajustes({"editor_lives_recolhida": recolher})
 
     def _lives_do_studio(self) -> list:
         """As lives da aba Videos longos (para a lista da esquerda)."""
@@ -569,7 +596,6 @@ class JanelaEditor:
             self.player.carregar(fonte, self.estado.limites[0] if self.estado.limites else 0.0)
             self._aplicar_filtro()
         if self.tipo == "longo":
-            avisos.insert(0, "Estilo TV: pausas naturais durante o jogo ficam. Isso segue as diretrizes do canal.")
             if not r.get("analisado"):
                 avisos.append("Esta live ainda não foi analisada: o Studio está analisando agora para sugerir os "
                               "cortes (silêncio, sem jogo, sem ação). As sugestões aparecem aqui quando terminar.")  # fmt: skip
@@ -894,10 +920,26 @@ class JanelaEditor:
             self.var_como_ficou.set(False)
         self._ver_como_ficou(self.var_como_ficou.get())
 
+    def _mudou_ver(self):
+        """O seletor "Ver: Tudo · Editado · Só os cortes"."""
+        ver = self.ver.get()
+        if self.estado is None or self.timeline is None:  # ainda abrindo: volta para "Tudo"
+            self.ver.set("tudo")
+            return
+        if ver == "editado":
+            self._ver_como_ficou(True)
+            return
+        self._ver_como_ficou(False)
+        if ver == "so_cortes":
+            self.modo.set("so_sai")
+            self.ver.set("so_cortes")
+            self.lbl_status.configure(text="Tocando só os cortes: confira que nada bom foi embora.")
+
     @quando_pronto
     def _ver_como_ficou(self, ligado: bool, antes: str = ""):
         """Liga/desliga a visao "como ficou": a linha do tempo sem as partes que saem e o video pulando os cortes."""
         self.var_como_ficou.set(bool(ligado))
+        self.ver.set("editado" if ligado else "tudo")
         self.timeline.definir_como_ficou(ligado)
         if ligado:
             self.modo.set("previa")
@@ -1357,9 +1399,7 @@ class JanelaEditor:
             self.player.carregar(r["proxy"], t)
         self.btn_analisar.configure(text="Analisar de novo")
         avisos = [a for a in (ler_json(self.pasta / "analise" / "analise.json", {}) or {}).get("avisos", [])]
-        self.lbl_aviso.configure(text="\n".join("• " + a for a in
-                                               ["Estilo TV: pausas naturais durante o jogo ficam. Isso segue as "
-                                                "diretrizes do canal."] + avisos))  # fmt: skip
+        self.lbl_aviso.configure(text="\n".join("• " + a for a in avisos))
         self.atualizar_tudo()
 
     def cancelar_analise(self):

@@ -56,4 +56,5 @@ class _Dica:
 def dica(widget, texto: str):
     """Liga a dica no widget e devolve o proprio widget (para usar em cadeia)."""
     _Dica(widget, texto)
+    widget.texto_da_dica = texto  # (os testes leem)
     return widget

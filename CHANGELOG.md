@@ -73,6 +73,19 @@ Versão de **design**: as telas mostram onde cada live está e o que falta, sem 
   - espaços padrão `ESP_P` (4), `ESP_M` (8), `ESP_G` (16) e `ESP_XG` (24);
   - a tela **Marcar câmera** era a única com o visual claro do Windows: agora segue o tema (fundo escuro, botão laranja "Confirmar").
   - Arquivos: `interface/tema.py` e quase todas as telas de `interface/` e `editor/` (só troca de nome de cor e de fonte). Teste novo: `testes/test_1_13_0.py`.
+- **Editores mais limpos**:
+  - editor do vídeo longo: o aviso amarelo fixo "Estilo TV: pausas naturais..." virou a dica que aparece ao passar o
+    mouse na predefinição; a lista de lives da esquerda recolhe no « (e volta no »), e o Studio lembra a escolha;
+  - um seletor só **"Ver: Tudo · Editado · Só os cortes"** no lugar de "Assistir: Original · Prévia do resultado · Só o
+    que vai sair" + a caixinha "Como ficou" (que fazia quase o mesmo). Tudo = toca tudo; Editado = a linha do tempo já
+    sem o que sai e o vídeo pulando os cortes (o antigo "Como ficou" + "Prévia"); Só os cortes = toca só o que vai sair;
+  - barra de cima: o nome e a predefinição à esquerda; à direita só as ações ("Analisar a live", "Gerar o episódio").
+    "Episódio de série" foi para cima da lista de sugestões e "? Atalhos" para o canto de baixo;
+  - editor de Shorts: na lista da esquerda, a situação de cada Short com ícone: ✎ editado, ⟳ mudou depois de gerar
+    (precisa renderizar de novo), 📅 agendado para o dia.
+  - Arquivos: `editor/janela_editor.py` (`VER`, `_mudou_ver`, `recolher_lives`), `interface/editor_legendas.py`
+    (`rotulo_na_lista`, `mudou_depois_de_gerar`, `_agenda_dos_shorts`), `interface/tema.py` (`SITUACAO_SHORT`),
+    `interface/dica.py` (guarda o texto da dica para os testes).
 
 ## [1.12.0] - 2026-12-02
 

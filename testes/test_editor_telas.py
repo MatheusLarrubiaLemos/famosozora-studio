@@ -33,7 +33,8 @@ def test_editor_longo_atalhos_desfazer_e_salva_sozinho(studio):  # noqa: F811
     st, registro, erros = studio
     pasta = st.aba_longos.projetos["teste das telas"]["pasta"]
     ed = _abrir_longo(st)
-    assert "Estilo TV" in ed.lbl_aviso.cget("text")  # aviso das diretrizes do canal
+    # aviso das diretrizes do canal: desde a 1.13.0 e a dica da predefinicao (nao mais um aviso amarelo fixo)
+    assert "Estilo TV" in ed.lbl_predef.texto_da_dica and "Estilo TV" not in ed.lbl_aviso.cget("text")
     assert "ainda não foi analisada" in ed.lbl_aviso.cget("text")
     e = ed.estado
     # I / O / X: corta um pedaco
@@ -381,3 +382,39 @@ def test_palavra_falada_nao_cresce_mais(monkeypatch):
     assert "\\fscx112" not in texto and "\\1a&H00&}OI" in texto.upper().replace("\\1A", "\\1a")
     monkeypatch.setitem(legendas.CFG, "legenda_palavra_maior", True)
     assert "\\fscx112" in legendas.montar_ass([(0.0, palavras, 2.0)], "", "", 2.0, None)
+
+
+def test_editor_1_13_0_ver_lista_recolhe_e_barra_de_cima(studio):  # noqa: F811
+    """1.13.0 Fase 8: "Ver: Tudo · Editado · Só os cortes" faz o que os modos faziam; a lista de lives recolhe (e
+    lembra); a barra de cima tem so as acoes a direita."""
+    from nucleo.comum import ler_ajustes
+
+    st, registro, erros = studio
+    ed = _abrir_longo(st)
+    assert ed.ver.get() == "tudo" and ed.modo.get() == "original"
+    ed.ver.set("editado")
+    ed._mudou_ver()
+    assert ed.timeline.como_ficou and ed.modo.get() == "previa" and ed.var_como_ficou.get()
+    ed.ver.set("so_cortes")
+    ed._mudou_ver()
+    assert not ed.timeline.como_ficou and ed.modo.get() == "so_sai" and ed.ver.get() == "so_cortes"
+    ed.ver.set("tudo")
+    ed._mudou_ver()
+    assert ed.modo.get() == "original" and not ed.timeline.como_ficou
+    ed._ver_como_ficou(True)  # "Aceitar todas" liga o como ficou: o seletor acompanha
+    assert ed.ver.get() == "editado"
+    # lista de lives recolhe e lembra
+    assert ed.esquerda.winfo_manager() and not ed.esquerda_fechada.winfo_manager()
+    ed.recolher_lives(True)
+    st.raiz.update()
+    assert not ed.esquerda.winfo_manager() and ed.esquerda_fechada.winfo_manager()
+    assert ler_ajustes().get("editor_lives_recolhida") is True
+    ed.recolher_lives(False)
+    assert ed.esquerda.winfo_manager() and ler_ajustes().get("editor_lives_recolhida") is False
+    # barra de cima: a direita so as acoes
+    topo = ed.lbl_predef.master
+    direita = [w.cget("text") for w in topo.pack_slaves() if w.pack_info().get("side") == "right"]
+    assert sorted(direita) == sorted(["Gerar o episódio", ed.btn_analisar.cget("text")])
+    ed.fechar()
+    st.raiz.update()
+    assert not erros, erros

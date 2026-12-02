@@ -126,6 +126,11 @@ class EditorLegendas:
             selectbackground=tema.LARANJA_ESCURO, selectforeground=tema.TEXTO, highlightthickness=0, borderwidth=0, exportselection=False,
         )  # fmt: skip
         self.lista.pack(fill="y", expand=True, pady=(6, 0))
+        si = tema.SITUACAO_SHORT  # legenda dos icones da lista (1.13.0)
+        tk.Label(esquerda, text=f"{si['editado']} editado   {si['mudou']} mudou depois de gerar (renderize de novo)   "
+                 f"{si['agendado']} agendado", bg=COR_FUNDO, fg=tema.TEXTO_2, font=tema.F_PEQUENA,
+                 wraplength=170 if estreita else 300, justify="left").pack(anchor="w", pady=(4, 0))  # fmt: skip
+        self._agenda = self._agenda_dos_shorts()
         for s in self.shorts:
             self.lista.insert("end", self.rotulo_na_lista(s))
         self.lista.bind("<<ListboxSelect>>", lambda e: self.abrir_short())
@@ -416,10 +421,50 @@ class EditorLegendas:
         return self.cortes[n - 1] if 0 < n <= len(self.cortes) and isinstance(self.cortes[n - 1], dict) else {}
 
     def rotulo_na_lista(self, s: dict) -> str:
-        marca = "✎ " if self.foi_editado(s["n"]) else "   "
+        """'✎ ⟳ [8] 01 - titulo.mp4  📅 06/12': editado, mudou depois de gerar, nota do Claude, agendado para o dia."""
+        si = tema.SITUACAO_SHORT
+        editado = self.foi_editado(s["n"])
+        marca = (si["editado"] if editado else " ") + " " + (si["mudou"] if editado and self.mudou_depois_de_gerar(s)
+                                                              else " ")  # fmt: skip
         c = self.corte_do(s["n"])
         nota = f"[{nota_do(c):.0f}] " if "nota" in c else ""
-        return f"{marca}{nota}{s['arquivo']}"
+        dia = getattr(self, "_agenda", {}).get(s.get("arquivo", ""))
+        return f"{marca} {nota}{s['arquivo']}" + (f"  {si['agendado']} {dia}" if dia else "")
+
+    def mudou_depois_de_gerar(self, s: dict) -> bool:
+        """A legenda ou a edicao do Short foi salva DEPOIS do arquivo pronto: precisa renderizar de novo."""
+        pronto = self.pasta / "prontos" / s.get("arquivo", "")
+        if not pronto.exists():
+            return False
+        n = s["n"]
+        arqs = [self.pasta / "legendas" / f"{n:02d}_editada.json", self.pasta / "edicao_shorts" / f"{n:02d}_edicao.json",
+                self.pasta / "edicao_shorts" / f"{n:02d}_autoedit.json"]  # fmt: skip
+        datas = [a.stat().st_mtime for a in arqs if a.exists()]
+        return bool(datas) and max(datas) > pronto.stat().st_mtime + 1
+
+    def _agenda_dos_shorts(self) -> dict:
+        """{arquivo: 'dd/mm'} dos Shorts agendados (ou no ar) no YouTube ou na fila de publicacao."""
+        from publicacao import fila
+        from publicacao.horario import em_brasilia
+
+        dias = {}
+        try:
+            itens = fila.itens()
+        except Exception:
+            itens = []
+        for it in itens:
+            if it.get("tipo") == "short" and it.get("projeto") == self.info.get("nome") and it.get("status") != "erro":
+                dias[Path(str(it.get("video", ""))).name] = it.get("horario")
+        for s in self.shorts:
+            if s.get("agendado_para"):
+                dias[s.get("arquivo", "")] = s["agendado_para"]
+        saida = {}
+        for arq, quando in dias.items():
+            try:
+                saida[arq] = em_brasilia(quando).strftime("%d/%m")
+            except Exception:
+                continue
+        return saida
 
     def atual(self):
         sel = self.lista.curselection()
