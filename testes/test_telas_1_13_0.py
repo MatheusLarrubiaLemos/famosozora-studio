@@ -314,3 +314,62 @@ def test_editor_de_shorts_mostra_a_situacao_de_cada_short(studio):  # noqa: F811
     assert si["mudou"] not in ed.rotulo_na_lista(ed.shorts[0])
     ed.jan.destroy()
     assert not erros, erros
+
+
+def test_juntar_videos_dentro_do_studio(studio, tmp_path, monkeypatch):  # noqa: F811
+    """Fase 9: a tela Juntar (lista, ordem, nome, total, Juntar -> rodar_script) e a pergunta ao soltar 2 videos."""
+    from interface import janela_juntar, utilidades
+
+    st, registro, erros = studio
+    infos = {"duracao": 3600.0, "largura": 1920, "altura": 1080, "fps": 60.0, "tem_audio": True, "assinatura": "x"}
+    monkeypatch.setattr("videos_longos.juntar.info_video", lambda p: dict(infos))
+    partes = []
+    for nome in ("live parte 2.mp4", "live parte 1.mp4"):
+        (tmp_path / nome).write_bytes(b"x")
+        partes.append(tmp_path / nome)
+    st.mostrar("longos")
+    tela = st.aba_longos.juntar()  # o botao "Juntar videos" abre a tela dentro do Studio (nada de PowerShell)
+    assert not any("powershell" in r for r in registro)
+    tela.adicionar(partes)
+    assert _esperar(st, lambda: "duração total 2 h 00 min" in tela.lbl_total.cget("text"), 5)
+    assert [p.name for p in tela.partes] == ["live parte 1.mp4", "live parte 2.mp4"]  # em ordem de nome
+    assert tela.nome.get() == "live (completa)" and "Modo rápido" in tela.lbl_modo.cget("text")
+    tela.mover(1, 0)
+    assert [p.name for p in tela.partes] == ["live parte 2.mp4", "live parte 1.mp4"]
+    tela.mover(1, 0)
+    assert janela_juntar.JanelaJuntar.abrir(st) is tela  # abre uma vez so
+    tela.transcrever.set(True)
+    chamadas = []
+    monkeypatch.setattr(janela_juntar, "rodar_script", lambda *a: chamadas.append(a))
+    tela.juntar()
+    modulo, saida, *resto = chamadas[0]
+    assert modulo == "videos_longos.juntar" and saida == tmp_path / "live (completa).mp4"
+    assert resto == [*partes[::-1], "--transcrever"]
+    # soltar 2 videos na aba Videos longos: pergunta
+    st.raiz.update()
+    st.mostrar("longos")
+    pergunta = st.criar_projetos(partes)
+    assert pergunta.title() == "Vários vídeos"
+    pergunta.btn_separados.invoke()
+    assert chamadas[-1][:2] == ("nucleo.transcrever", "--analisar")
+    pergunta = st.criar_projetos(partes)
+    pergunta.btn_juntar.invoke()
+    tela = utilidades.janela_ja_aberta("juntar")
+    assert tela is not None and tela.transcrever.get() and len(tela.partes) == 2
+    tela.jan.destroy()
+    assert not erros, erros
+
+
+def test_tarefa_de_juntar_oferece_transcrever(studio, tmp_path):  # noqa: F811
+    import sys
+
+    from interface.tela_tarefa import TelaTarefa
+
+    st, registro, erros = studio
+    saida = tmp_path / "live.mp4"
+    t = TelaTarefa(st, [sys.executable, "-c", "print('ok')", "-m", "videos_longos.juntar", str(saida), "a.mp4",
+                        "b.mp4"], "Juntar vídeos", {}, ".")  # fmt: skip
+    assert _esperar(st, lambda: "pronto" in t.lbl.cget("text"), 8)
+    assert [b.cget("text") for b in t.botoes_fim.winfo_children()] == ["Transcrever e analisar agora", "Abrir a pasta"]
+    t.jan.pedir_fechar()
+    assert not erros, erros

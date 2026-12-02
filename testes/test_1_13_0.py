@@ -180,3 +180,51 @@ def test_frase_do_erro_pega_a_linha_erro_e_traduz():
     assert "código 3" in frase_do_erro("", 3)
     assert frase_principal("Transcrever") == "Transcrevendo"
     assert frase_principal("Renderizar o Short 4") == "Renderizando o Short 4"
+
+
+# ------------------------------------------------------------------ Fase 9: juntar videos (sem tela)
+def test_juntar_nome_livre_e_comando(tmp_path):
+    from videos_longos import juntar
+
+    (tmp_path / "live.mp4").write_bytes(b"x")
+    assert juntar.nome_livre(tmp_path, "live.mp4").name == "live_2.mp4"  # nunca sobrescreve
+    assert juntar.nome_livre(tmp_path, 'a:b?"c').name == "a_b__c.mp4"
+    assert juntar.nome_livre(tmp_path, "  ").name == "video_juntado.mp4"
+    igual = {"duracao": 10.0, "largura": 1920, "altura": 1080, "fps": 60.0, "tem_audio": True, "assinatura": "x"}
+    partes = [tmp_path / "p1.mp4", tmp_path / "it's p2.mp4"]
+    args = juntar.comando(partes, [igual, igual], tmp_path / "s.mp4", tmp_path / "lista.txt")
+    assert "-c" in args and args[args.index("-c") + 1] == "copy"  # modo rapido
+    assert "it'\\''s p2.mp4" in (tmp_path / "lista.txt").read_text(encoding="utf-8")
+    outra = {**igual, "assinatura": "y", "tem_audio": False}
+    args = juntar.comando(partes, [igual, outra], tmp_path / "s.mp4", tmp_path / "lista2.txt")
+    filtro = args[args.index("-filter_complex") + 1]
+    assert "libx264" in args and "scale=1920:1080" in filtro and "anullsrc" in filtro and "concat=n=2" in filtro
+
+
+@pytest.mark.lento
+def test_juntar_de_verdade_com_ffmpeg(tmp_path, monkeypatch):
+    import shutil
+    import subprocess
+
+    if not shutil.which("ffmpeg"):
+        pytest.skip("sem ffmpeg")
+    from nucleo import comum
+    from videos_longos import juntar
+
+    monkeypatch.setattr(juntar, "ARQ_ULTIMO_JUNTADO", tmp_path / "ultimo.txt")
+    partes = []
+    for k, tamanho in enumerate(("320x240", "320x240", "160x120")):
+        p = tmp_path / f"parte {k + 1}.mp4"
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", f"testsrc2=size={tamanho}:rate=25",
+                        "-f", "lavfi", "-i", "sine=frequency=440", "-t", "1", "-pix_fmt", "yuv420p", "-shortest",
+                        str(p)], check=True)  # fmt: skip
+        partes.append(p)
+    saida = juntar.juntar(tmp_path / "rapido.mp4", partes[:2])  # iguais: so emenda
+    assert 1.8 < juntar.info_video(saida)["duracao"] < 2.3
+    assert (tmp_path / "ultimo.txt").read_text(encoding="utf-8") == str(saida)
+    saida = juntar.juntar(tmp_path / "recodificado.mp4", partes)  # a 3a e diferente: recodifica
+    info = juntar.info_video(saida)
+    assert 2.7 < info["duracao"] < 3.4 and (info["largura"], info["altura"]) == (320, 240)
+    with pytest.raises(FileExistsError):
+        juntar.juntar(saida, partes[:2])
+    assert comum  # (importado so para garantir que o modulo carrega sem o Studio)

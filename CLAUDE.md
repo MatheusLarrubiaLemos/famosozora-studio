@@ -116,7 +116,9 @@ Fluxo do vídeo longo: transcrever → o Claude marca o que sai (`edicao.json`) 
   Horários sempre de Brasília (`horario.py`): Shorts às 12:00, um por dia.
 
 ## Vídeo longo
-- **Aba Vídeos longos = 4 passos** (Juntar, Transcrever, Editar, Publicar). A "Edição do Claude" ficou só no botão
+- **Aba Vídeos longos = 4 passos** (Juntar, Transcrever, Editar, Publicar). Juntar (1.13.0) = tela interna
+  `interface/janela_juntar.py` + processo `python -m videos_longos.juntar <final.mp4> <partes...> [--transcrever]`
+  (o `juntar_videos_gui.ps1` ficou sem botão na 1.13.0 e sai na versão seguinte). A "Edição do Claude" ficou só no botão
   direito: o título/descrição/tags o Publicar pede ao Claude se faltarem (`_pedir_textos_do_episodio`). O `edicao.json`
   existir NÃO quer dizer que o Claude editou (o Auto-Edit também cria): usar `pedido_edicao.tem_edicao_do_claude`.
 - `videos_longos/pedido_edicao.py` (pedido, formato e normalização do `edicao.json`, plano de trechos),

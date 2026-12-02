@@ -396,6 +396,10 @@ class Studio:
                 self.notificar("Só dá para soltar vídeos (mp4, mkv, mov...).", "aviso")
             return
         longo = self.tela_atual == "longos"  # soltou na aba Videos longos: ja analisa a live depois de transcrever
+        if longo and len(videos) >= 2:  # 1.13.0: podem ser partes da mesma live
+            from interface.janela_juntar import perguntar_partes
+
+            return perguntar_partes(self, videos)
         rodar_script("nucleo.transcrever", *(["--analisar"] if longo else []), *videos)
         nomes = videos[0].name if len(videos) == 1 else f"{len(videos)} vídeos"
         self.notificar(f"Transcrevendo {nomes}" + (" e depois analisando para sugerir os cortes" if longo else "")

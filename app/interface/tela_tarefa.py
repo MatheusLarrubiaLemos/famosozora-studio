@@ -25,7 +25,8 @@ from nucleo.registro import registrar
 
 SEM_JANELA = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 NOMES = {"nucleo.transcrever": "Transcrever", "shorts.gerar_shorts": "Gerar Shorts",
-         "videos_longos.editar_episodio": "Gerar o episódio", "nucleo.ativar_gpu": "Ativar a placa de vídeo"}  # fmt: skip
+         "videos_longos.editar_episodio": "Gerar o episódio", "nucleo.ativar_gpu": "Ativar a placa de vídeo",
+         "videos_longos.juntar": "Juntar vídeos"}  # fmt: skip
 # redes sociais (1.12.0): nomes das tarefas do robo em "Abertas agora"
 NOMES.update({"redes_sociais.postar": "Postar no TikTok e Reels", "redes_sociais.conectar": "Robô: conectar conta"})
 # o que aparece grande em cima enquanto roda ("Transcrevendo — parte 2 de 3")
@@ -288,6 +289,9 @@ class TelaTarefa:
             self.jan.title(f"✔ {self.nome}")
             self.studio.notificar(f"{self.nome}: pronto.", "ok", 5)
             self._botoes_depois()
+            if "videos_longos.juntar" in self.cmd and "--transcrever" in self.cmd:  # "Juntar e transcrever"
+                for _rotulo, comando in self.acoes_depois()[:1]:
+                    comando()
             self.jan.after(FECHAR_SOZINHA_MS, self._fechar_sozinha)
         else:
             frase = frase_do_erro(self.texto.get("1.0", "end"), self.fim)
@@ -343,6 +347,10 @@ class TelaTarefa:
             else:
                 acoes.append(("Revisar os Shorts", lambda: self._revisar_shorts(pasta)))
             acoes.append(("Abrir a pasta", lambda: abrir(pasta / "prontos" if (pasta / "prontos").exists() else pasta)))
+        elif modulo == "videos_longos.juntar" and arqs:
+            saida = Path(arqs[0])
+            acoes.append(("Transcrever e analisar agora", lambda: self._transcrever_juntado(saida)))
+            acoes.append(("Abrir a pasta", lambda: abrir(saida.parent)))
         elif modulo == "nucleo.transcrever":
             videos = [Path(a) for a in arqs]
             if len(videos) == 1:
@@ -354,6 +362,15 @@ class TelaTarefa:
             else:
                 acoes.append(("Ver na aba Shorts", lambda: self.studio.mostrar("shorts")))
         return acoes
+
+    def _transcrever_juntado(self, saida):
+        """Depois de juntar: transcreve e analisa o video novo (uma vez so, mesmo clicando de novo)."""
+        if getattr(self, "_ja_transcreveu", False):
+            return
+        self._ja_transcreveu = True
+        from interface.utilidades import rodar_script
+
+        rodar_script("nucleo.transcrever", "--analisar", saida)
 
     def _revisar_shorts(self, pasta):
         from interface.editor_legendas import EditorLegendas

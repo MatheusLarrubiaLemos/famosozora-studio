@@ -1,15 +1,13 @@
 # Aba "Videos longos / Lives": juntar as partes, transcrever a live e editar o video longo
 # (o Auto-Edit sugere o que sai, voce revisa e o Studio gera o episodio; a "Edicao do Claude" ficou no botao direito). Desde a 1.9.0: "Editar" abre o editor de
 # video do Studio (Auto-Edit: sugere sozinho o que cortar), e "Analisar os selecionados" analisa varias lives.
-import os
-import subprocess
 from tkinter import messagebox
 
 from interface import tema
 from interface.aba_base import AbaProjetos
 from interface.janela_edicao import JanelaEdicao
 from interface.utilidades import rodar_script
-from nucleo.comum import ARQ_ULTIMO_JUNTADO, FERRAMENTAS, PASTA_VIDEOS, ler_json
+from nucleo.comum import ler_json
 from videos_longos.pedido_edicao import tem_edicao_do_claude
 
 STATUS = {"transcrever": "Falta transcrever", "editar": "Falta editar", "revisar": "Revisar e gerar",
@@ -118,15 +116,11 @@ class AbaVideosLongos(AbaProjetos):
 
     # ---------------------------------------------------------- passos
     def juntar(self):
-        ps1 = FERRAMENTAS / "videos_longos" / "juntar_videos_gui.ps1"
-        if not ps1.exists():
-            messagebox.showinfo("Juntar vídeos", f"Não achei {ps1}.")
-            return
-        PASTA_VIDEOS.mkdir(parents=True, exist_ok=True)
-        comando = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-STA", "-WindowStyle", "Hidden"]
-        # FAMOSOZORA_ULTIMO_JUNTADO: onde anotar o video criado (o "Transcrever" abre na pasta dele)
-        env = dict(os.environ, FAMOSOZORA_VIDEOS=str(PASTA_VIDEOS), FAMOSOZORA_ULTIMO_JUNTADO=str(ARQ_ULTIMO_JUNTADO))
-        subprocess.Popen(comando + ["-File", str(ps1)], env=env)
+        """Abre a tela "Juntar vídeos" dentro do Studio (1.13.0). A janela antiga (juntar_videos_gui.ps1) continua no
+        app por esta versao, mas nenhum botao abre mais ela: sai na proxima versao."""
+        from interface.janela_juntar import JanelaJuntar
+
+        return JanelaJuntar.abrir(self.studio)
 
     def transcrever(self):
         """Transcreve e ja analisa a live (Auto-Edit): o editor abre com as sugestoes de corte prontas."""

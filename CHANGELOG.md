@@ -63,6 +63,20 @@ Versão de **design**: as telas mostram onde cada live está e o que falta, sem 
     salvo), então não dá para saber com certeza quais "nunca foram abertos".
   - Arquivo: `interface/janela_publicar.py` (`mostrar_miniatura`, `assistir`, `contar`).
 
+- **Juntar vídeos dentro do Studio** (era uma janela à parte, de tema claro, feita em PowerShell):
+  - a tela nova mostra as partes com miniatura e duração; dá para arrastar pela alça ≡ (ou usar ↑ ↓) para acertar a
+    ordem, escolher o nome do arquivo final (o Studio sugere "Live de sábado (completa)") e ver a duração total;
+  - o botão laranja "Juntar" usa o mesmo jeito de antes (partes iguais: só emenda, sem perder qualidade; diferentes:
+    recodifica no formato da parte 1), nunca mexe nos originais e nunca sobrescreve outro arquivo. Roda em
+    "Abertas agora", com a % e o tempo que falta;
+  - quando termina: "Transcrever e analisar agora" num clique (ou já transcreve sozinho, se a caixinha estiver marcada);
+  - soltar 2 ou mais vídeos na aba Vídeos longos pergunta "São partes da mesma live?" → "Juntar e transcrever" ou
+    "Cada um é uma live".
+  - A janela antiga (`videos_longos/juntar_videos_gui.ps1`) ainda vem no app nesta versão, mas nenhum botão abre mais
+    ela. **Ela sai na próxima versão.**
+  - Arquivos: `interface/janela_juntar.py` (novo), `videos_longos/juntar.py` (novo), `interface/aba_videos_longos.py`
+    (`juntar`), `interface/janela_principal.py` (`criar_projetos`), `interface/tela_tarefa.py`.
+
 ### Mudanças
 - **Letra mínima 9 e contraste mínimo 4,5:1 em todo o app** (Fase 1, a base do tema). Antes tinha letra tamanho 7 e 8 no editor e na linha do tempo, e textos quase invisíveis (o "F11 tela cheia · Ctrl+1..6" do rodapé da barra lateral tinha contraste 1,24:1). Agora:
   - todas as letras vêm de uma escala só no `interface/tema.py` (`F_TITULO`, `F_SUBTITULO`, `F_TEXTO`, `F_PEQUENA` (a menor, 9), `F_NUMERO` para % e tempo, `F_MONO` só para o texto do programa). Nenhum outro arquivo monta fonte na mão;
