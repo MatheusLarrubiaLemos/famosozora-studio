@@ -196,3 +196,32 @@ def test_inicio_rodando_agora(studio):  # noqa: F811
     st.pagina_inicio.atualizar_rodando()
     assert not st.pagina_inicio.area_rodando.winfo_children()  # vazio = some
     assert not erros, erros
+
+
+def test_tarefa_amigavel_certo_e_com_erro(studio):  # noqa: F811
+    """Fase 5: em cima a frase + % + barra; detalhes recolhidos; no fim ✓ e botoes, ou ✗, frase do erro e
+    "Reportar bug" com os detalhes abertos."""
+    import sys
+
+    from interface.tela_tarefa import TelaTarefa
+
+    st, registro, erros = studio
+    codigo = "import time; print('[2/4] Mosaicos da imagem  50.0%', flush=True); time.sleep(1)"
+    pasta = st.projetos["teste das telas"]["pasta"]
+    t = TelaTarefa(st, [sys.executable, "-c", codigo, "-m", "shorts.gerar_shorts", str(pasta)], "Gerar Shorts", {},
+                   ".")  # fmt: skip
+    assert _esperar(st, lambda: "parte 2 de 4" in t.lbl.cget("text"), 8)
+    assert t.lbl_pct.cget("text") == "38%" and not t.detalhes_abertos
+    assert _esperar(st, lambda: "pronto" in t.lbl.cget("text"), 8)
+    rotulos = [b.cget("text") for b in t.botoes_fim.winfo_children()]
+    assert rotulos == ["Revisar os Shorts", "Abrir a pasta"]
+    t.jan.pedir_fechar()
+
+    t2 = TelaTarefa(st, [sys.executable, "-c", "print('[ERRO] Permission denied: x.mp4'); raise SystemExit(1)"],
+                    "Transcrever", {}, ".")  # fmt: skip
+    assert _esperar(st, lambda: "deu erro" in t2.lbl.cget("text"), 8)
+    assert t2.detalhes_abertos
+    assert t2.lbl_erro.cget("text").startswith("O windows não deixou")
+    assert [b.cget("text") for b in t2.botoes_fim.winfo_children()] == ["Reportar bug"]
+    t2.jan.pedir_fechar()
+    assert not erros, erros

@@ -166,3 +166,17 @@ def test_cache_so_le_de_novo_quando_o_arquivo_muda(tmp_path):
     os.utime(arq, ns=(arq.stat().st_atime_ns, arq.stat().st_mtime_ns + 10**9))
     assert etapas.lido(arq, ler) == "22" and len(lidas) == 2
     assert etapas.lido(tmp_path / "nao_existe", ler, "padrao") == "padrao"
+
+
+# ------------------------------------------------------------------ Fase 5: tela Tarefa
+def test_frase_do_erro_pega_a_linha_erro_e_traduz():
+    from interface.tela_tarefa import frase_do_erro, frase_principal
+
+    texto = "andando 10%\nTraceback (most recent call last):\n  File x\n\n[ERRO] [Errno 28] No space left on device\n" \
+            "Tire um print desta janela e mande pro Claude.\n(detalhes em log)\n"  # fmt: skip
+    frase = frase_do_erro(texto, 1)
+    assert frase.startswith("O disco está cheio")
+    assert frase_do_erro("linha qualquer\nfalhou feio\n", 1) == "falhou feio"
+    assert "código 3" in frase_do_erro("", 3)
+    assert frase_principal("Transcrever") == "Transcrevendo"
+    assert frase_principal("Renderizar o Short 4") == "Renderizando o Short 4"

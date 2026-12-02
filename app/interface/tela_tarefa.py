@@ -1,8 +1,13 @@
 # Tela "Tarefa": no lugar da janela preta (console) do Windows. Desde a 1.9.2, transcrever, gerar Shorts, renderizar
-# um Short, gerar o episodio etc. rodam ESCONDIDOS e a saida aparece aqui, dentro do Studio:
-#   - o texto que o script escreve (com as linhas de andamento "\r ... 45%" atualizando no lugar);
-#   - a barra com a % (le "xx%" e "[n/total]" da saida) e o titulo em "Abertas agora" mostra a % tambem;
+# um Short, gerar o episodio etc. rodam ESCONDIDOS e a saida aparece aqui, dentro do Studio. Desde a 1.13.0:
+#   - em cima, grande: o que esta fazendo ("Transcrevendo — parte 2 de 3"), a % numa barra e o tempo que falta
+#     (nucleo/progresso.py le as linhas "[k/n] etapa xx%" que os scripts ja escrevem); o titulo em "Abertas agora"
+#     mostra a % tambem;
+#   - o texto do programa (com as linhas "\r ... 45%" atualizando no lugar) fica recolhido em "Ver detalhes ▸"
+#     (abre sozinho quando da erro);
 #   - quando o script pergunta algo (input), a tela vem para a frente e aparece a caixa para responder;
+#   - no fim: ✓ verde e os botoes do que fazer depois (Abrir a pasta, Assistir, Revisar os Shorts...), ou ✗ vermelho
+#     com a frase do erro e "Reportar bug". A tarefa que deu certo sai sozinha de "Abertas agora" depois de 10 min.
 #   - "Parar" encerra; no fim avisa no canto (pronto ou erro) e a tela pode ser fechada com Voltar.
 # A tela abre "por tras": quem estava na frente (o editor, por exemplo) continua na frente.
 import os
@@ -23,6 +28,45 @@ NOMES = {"nucleo.transcrever": "Transcrever", "shorts.gerar_shorts": "Gerar Shor
          "videos_longos.editar_episodio": "Gerar o episódio", "nucleo.ativar_gpu": "Ativar a placa de vídeo"}  # fmt: skip
 # redes sociais (1.12.0): nomes das tarefas do robo em "Abertas agora"
 NOMES.update({"redes_sociais.postar": "Postar no TikTok e Reels", "redes_sociais.conectar": "Robô: conectar conta"})
+# o que aparece grande em cima enquanto roda ("Transcrevendo — parte 2 de 3")
+GERUNDIO = {"Transcrever": "Transcrevendo", "Gerar Shorts": "Gerando os Shorts", "Gerar o episódio": "Gerando o episódio",
+            "Ativar a placa de vídeo": "Ativando a placa de vídeo", "Juntar vídeos": "Juntando os vídeos",
+            "Analisar a live": "Analisando a live"}  # fmt: skip
+FECHAR_SOZINHA_MS = 10 * 60 * 1000  # a tarefa que deu certo sai de "Abertas agora" depois de 10 min
+
+
+def frase_principal(nome: str) -> str:
+    if nome.startswith("Renderizar o Short"):
+        return nome.replace("Renderizar", "Renderizando", 1)
+    return GERUNDIO.get(nome, nome)
+
+
+def frase_do_erro(texto: str, codigo) -> str:
+    """A frase do erro em portugues: a linha "[ERRO] ..." que o programa escreveu, ou a ultima linha que diz algo."""
+    linhas = [x.strip() for x in texto.replace("\r", "\n").splitlines() if x.strip()]
+    for linha in reversed(linhas):
+        if linha.startswith("[ERRO]"):
+            return _traduzir(linha[6:].strip())
+    ignorar = ("Traceback", "File ", "Tire um print", "(detalhes em", "Pressione ENTER", "^")
+    for linha in reversed(linhas):
+        if not linha.startswith(ignorar):
+            return _traduzir(linha)[:300]
+    return f"O programa parou com erro (código {codigo})."
+
+
+TRADUCOES = [("No such file or directory", "arquivo ou pasta não encontrado"),
+             ("Permission denied", "o Windows não deixou mexer no arquivo (ele está aberto em outro programa?)"),
+             ("No space left on device", "o disco está cheio"),
+             ("MemoryError", "faltou memória no PC"),
+             ("CUDA out of memory", "faltou memória na placa de vídeo"),
+             ("Invalid data found when processing input", "o vídeo parece estragado (o ffmpeg não conseguiu ler)")]  # fmt: skip
+
+
+def _traduzir(frase: str) -> str:
+    for ingles, portugues in TRADUCOES:
+        if ingles in frase:
+            return f"{portugues.capitalize()}.  ({frase[:160]})"
+    return frase
 _RODANDO = []  # tarefas que ainda nao terminaram (o Studio pergunta antes de fechar e para todas)
 
 
@@ -74,30 +118,60 @@ class TelaTarefa:
     def _montar(self):
         j = self.jan
         topo = tk.Frame(j, bg=tema.FUNDO)
-        topo.pack(fill="x", padx=16, pady=(12, 6))
-        self.lbl = tk.Label(topo, text=f"{self.nome}: rodando...", bg=tema.FUNDO, fg=tema.TEXTO,
-                            font=tema.F_TEXTO_NEGRITO, anchor="w")  # fmt: skip
+        topo.pack(fill="x", padx=tema.ESP_XG, pady=(tema.ESP_G + tema.ESP_P, tema.ESP_M))
+        linha = tk.Frame(topo, bg=tema.FUNDO)
+        linha.pack(fill="x")
+        self.lbl = tk.Label(linha, text=f"{frase_principal(self.nome)}...", bg=tema.FUNDO, fg=tema.TEXTO,
+                            font=tema.F_TITULO_2, anchor="w", justify="left")  # fmt: skip
         self.lbl.pack(side="left", fill="x", expand=True)
-        self.btn_parar = ttk.Button(topo, text="⏹ Parar", command=self.parar)
+        self.btn_parar = ttk.Button(linha, text="Parar", style="Extra.TButton", command=self.parar)
         self.btn_parar.pack(side="right")
-        self.barra = ttk.Progressbar(j, mode="indeterminate", maximum=100)
-        self.barra.pack(fill="x", padx=16)
+        numeros = tk.Frame(topo, bg=tema.FUNDO)
+        numeros.pack(fill="x", pady=(tema.ESP_M, 0))
+        self.lbl_pct = tk.Label(numeros, text="", bg=tema.FUNDO, fg=tema.LARANJA_TEXTO, font=tema.F_NUMERO)
+        self.lbl_pct.pack(side="left")
+        self.lbl_falta = tk.Label(numeros, text="", bg=tema.FUNDO, fg=tema.TEXTO_2, font=tema.F_GRANDE)
+        self.lbl_falta.pack(side="left", padx=(tema.ESP_G, 0), pady=(tema.ESP_M, 0))
+        self.barra = ttk.Progressbar(topo, mode="indeterminate", maximum=100)
+        self.barra.pack(fill="x", pady=(tema.ESP_M, 0), ipady=3)
         self.barra.start(30)
-        quadro = tk.Frame(j, bg=tema.FUNDO)
-        quadro.pack(fill="both", expand=True, padx=16, pady=8)
-        self.texto = tk.Text(quadro, bg=tema.TERMINAL_FUNDO, fg=tema.TERMINAL_TEXTO, insertbackground=tema.TERMINAL_TEXTO, font=tema.F_MONO,
-                             relief="flat", wrap="word", state="disabled")  # fmt: skip
-        rolagem = ttk.Scrollbar(quadro, command=self.texto.yview)
+        # o que fazer quando terminar (botoes) ou a frase do erro
+        self.area_fim = tk.Frame(topo, bg=tema.FUNDO)
+        self.lbl_erro = tk.Label(self.area_fim, text="", bg=tema.FUNDO, fg=tema.VERMELHO, font=tema.F_TEXTO,
+                                 anchor="w", justify="left", wraplength=900)  # fmt: skip
+        self.botoes_fim = tk.Frame(self.area_fim, bg=tema.FUNDO)
+        self.caixa_resposta = tk.Frame(j, bg=tema.FUNDO)
+        self.lbl_pergunta = tk.Label(self.caixa_resposta, text="O programa perguntou algo. Resposta:", bg=tema.FUNDO,
+                                     fg=tema.AMARELO, font=tema.F_TEXTO_NEGRITO)  # fmt: skip
+        self.lbl_pergunta.pack(side="left")
+        self.resposta = ttk.Entry(self.caixa_resposta, width=30)
+        self.resposta.pack(side="left", padx=tema.ESP_M)
+        self.resposta.bind("<Return>", lambda e: self.responder())
+        ttk.Button(self.caixa_resposta, text="Enviar", command=self.responder).pack(side="left")
+        # o texto do programa: recolhido em "Ver detalhes"
+        self.btn_detalhes = tk.Label(j, text="Ver detalhes ▸", bg=tema.FUNDO, fg=tema.TEXTO_2, font=tema.F_TEXTO,
+                                     anchor="w", cursor="hand2")  # fmt: skip
+        self.btn_detalhes.pack(fill="x", padx=tema.ESP_XG, pady=(tema.ESP_M, 0))
+        self.btn_detalhes.bind("<Button-1>", lambda e: self.ver_detalhes(not self.detalhes_abertos))
+        self.detalhes_abertos = False
+        self.quadro_detalhes = tk.Frame(j, bg=tema.FUNDO)
+        self.texto = tk.Text(self.quadro_detalhes, bg=tema.TERMINAL_FUNDO, fg=tema.TERMINAL_TEXTO,
+                             insertbackground=tema.TERMINAL_TEXTO, font=tema.F_MONO, relief="flat", wrap="word",
+                             state="disabled")  # fmt: skip
+        rolagem = ttk.Scrollbar(self.quadro_detalhes, command=self.texto.yview)
         self.texto.configure(yscrollcommand=rolagem.set)
         rolagem.pack(side="right", fill="y")
         self.texto.pack(side="left", fill="both", expand=True)
-        self.caixa_resposta = tk.Frame(j, bg=tema.FUNDO)
-        tk.Label(self.caixa_resposta, text="O programa perguntou algo (veja acima). Resposta:", bg=tema.FUNDO,
-                 fg=tema.AMARELO, font=tema.F_TEXTO).pack(side="left")  # fmt: skip
-        self.resposta = ttk.Entry(self.caixa_resposta, width=30)
-        self.resposta.pack(side="left", padx=8)
-        self.resposta.bind("<Return>", lambda e: self.responder())
-        ttk.Button(self.caixa_resposta, text="Enviar", command=self.responder).pack(side="left")
+
+    def ver_detalhes(self, abrir: bool = True):
+        """Mostra (ou recolhe) o texto que o programa escreveu."""
+        self.detalhes_abertos = abrir
+        self.btn_detalhes.configure(text="Esconder detalhes ▾" if abrir else "Ver detalhes ▸")
+        if abrir:
+            self.quadro_detalhes.pack(fill="both", expand=True, padx=tema.ESP_XG, pady=(tema.ESP_P, tema.ESP_G))
+            self.texto.see("end")
+        else:
+            self.quadro_detalhes.pack_forget()
 
     # ------------------------------------------------ processo
     def _ler(self):
@@ -157,12 +231,17 @@ class TelaTarefa:
 
     def _ler_andamento(self):
         self.andamento.ler_ultima(self.texto.get("end-4l", "end"))
+        r = self.andamento.retrato()
+        sub = r["frase"] if r["frase"] != "Trabalhando..." else ""
+        self.lbl.configure(text=frase_principal(self.nome) + (f" — {sub}" if sub else "..."))
         pct = self.andamento.pct
         if pct is not None and 0 <= pct <= 100:
             if str(self.barra.cget("mode")) != "determinate":
                 self.barra.stop()
                 self.barra.configure(mode="determinate")
             self.barra["value"] = pct
+            self.lbl_pct.configure(text=f"{pct:.0f}%")
+            self.lbl_falta.configure(text=r["texto_falta"])
             self.jan.title(f"⏳ {self.nome} {pct:.0f}%")
 
     def _parece_pergunta(self) -> bool:
@@ -172,7 +251,11 @@ class TelaTarefa:
 
     def _perguntou(self):
         if not self.caixa_resposta.winfo_ismapped():
-            self.caixa_resposta.pack(fill="x", padx=16, pady=(0, 12))
+            pergunta = self.texto.get("end-1c linestart", "end-1c").strip()
+            self.lbl_pergunta.configure(text=f"O programa perguntou: {pergunta[-120:]}" if pergunta
+                                        else "O programa perguntou algo. Resposta:")  # fmt: skip
+            self.caixa_resposta.pack(fill="x", padx=tema.ESP_XG, pady=(tema.ESP_P, tema.ESP_M),
+                                     before=self.btn_detalhes)  # fmt: skip
             self.studio.navegacao.mostrar(self.jan)
             self.studio.notificar(f"{self.nome}: o programa está perguntando algo.", "aviso", 6)
         self.resposta.focus_set()
@@ -193,22 +276,109 @@ class TelaTarefa:
             _RODANDO.remove(self)
         self.barra.stop()
         self.btn_parar.configure(state="disabled")
+        self.btn_parar.pack_forget()  # terminou: nao tem o que parar
         self.caixa_resposta.pack_forget()
+        self.area_fim.pack(fill="x", pady=(tema.ESP_G, 0))
         if self.fim == 0:
             self.barra.configure(mode="determinate")
             self.barra["value"] = 100
-            self.lbl.configure(text=f"{self.nome}: pronto ✔", fg=tema.VERDE)
+            self.lbl.configure(text=f"✓ {self.nome}: pronto", fg=tema.VERDE)
+            self.lbl_pct.configure(text="100%", fg=tema.VERDE)
+            self.lbl_falta.configure(text="")
             self.jan.title(f"✔ {self.nome}")
             self.studio.notificar(f"{self.nome}: pronto.", "ok", 5)
-            self._botao_assistir()
+            self._botoes_depois()
+            self.jan.after(FECHAR_SOZINHA_MS, self._fechar_sozinha)
         else:
-            self.lbl.configure(text=f"{self.nome}: deu erro (veja o texto abaixo)", fg=tema.VERMELHO)
+            frase = frase_do_erro(self.texto.get("1.0", "end"), self.fim)
+            self.erro = frase
+            self.lbl.configure(text=f"✗ {self.nome}: deu erro", fg=tema.VERMELHO)
+            self.lbl_pct.master.pack_forget()  # a % e a barra nao dizem mais nada
+            self.barra.pack_forget()
+            self.lbl_erro.configure(text=frase)
+            self.lbl_erro.pack(fill="x", pady=(0, tema.ESP_M))
             self.jan.title(f"✖ {self.nome}")
             self.studio.notificar(f"{self.nome}: deu erro. Abra em \"Abertas agora\" para ver.", "erro", 8)
+            from interface import reportar_bug
+
+            self._botao_fim("Reportar bug", lambda: reportar_bug.abrir(self.jan), principal=True)
+            self.ver_detalhes(True)  # com erro, o texto do programa abre sozinho
+        self.botoes_fim.pack(fill="x")
         try:
             self.studio.pedir_atualizacao()
         except Exception:
             pass
+
+    def _botao_fim(self, texto, comando, principal=False):
+        ttk.Button(self.botoes_fim, text=texto, style="Passo.TButton" if principal else "Extra.TButton",
+                   command=comando).pack(side="left", padx=(0, tema.ESP_M))  # fmt: skip
+
+    def acoes_depois(self) -> list:
+        """[(rotulo, comando)] do que da para fazer depois que a tarefa deu certo (o primeiro e o principal)."""
+        from pathlib import Path
+
+        from interface.utilidades import abrir
+        from nucleo.comum import PASTA_SHORTS, nome_seguro
+
+        modulo = next((self.cmd[k + 1] for k, a in enumerate(self.cmd[:-1]) if a == "-m"), "")
+        args = self.cmd[self.cmd.index(modulo) + 1 :] if modulo in self.cmd else []
+        arqs = [a for a in args if not str(a).startswith("--")]
+        acoes = []
+        if modulo == "videos_longos.editar_episodio":
+            arq = self.episodio_gerado()
+            if arq:
+                acoes.append(("▶ Assistir o episódio", lambda: abrir(arq)))
+            if arqs:
+                pasta = Path(arqs[0])
+                acoes.append(("Abrir a pasta", lambda: abrir(pasta / "episodio" if (pasta / "episodio").exists()
+                                                             else pasta)))  # fmt: skip
+        elif modulo == "shorts.gerar_shorts" and arqs:
+            pasta = Path(arqs[0])
+            if "--so" in args:
+                k = args.index("--so")
+                n = int(args[k + 1]) if k + 1 < len(args) and str(args[k + 1]).isdigit() else 0
+                feito = next(iter(sorted((pasta / "prontos").glob(f"{n:02d} - *.mp4"))), None) if n else None
+                if feito:
+                    acoes.append(("▶ Assistir", lambda: abrir(feito)))
+            else:
+                acoes.append(("Revisar os Shorts", lambda: self._revisar_shorts(pasta)))
+            acoes.append(("Abrir a pasta", lambda: abrir(pasta / "prontos" if (pasta / "prontos").exists() else pasta)))
+        elif modulo == "nucleo.transcrever":
+            videos = [Path(a) for a in arqs]
+            if len(videos) == 1:
+                pasta = PASTA_SHORTS / nome_seguro(videos[0].stem)
+                acoes.append(("Ver na aba Shorts", lambda: self.studio.mostrar("shorts", pasta.name)))
+                if "--analisar" in args:
+                    acoes.insert(0, ("Ver em Vídeos longos", lambda: self.studio.mostrar("longos", pasta.name)))
+                acoes.append(("Abrir a pasta", lambda: abrir(pasta)))
+            else:
+                acoes.append(("Ver na aba Shorts", lambda: self.studio.mostrar("shorts")))
+        return acoes
+
+    def _revisar_shorts(self, pasta):
+        from interface.editor_legendas import EditorLegendas
+
+        info = (getattr(self.studio, "projetos", {}) or {}).get(pasta.name)
+        if info:
+            EditorLegendas.abrir(self.studio, info)
+        else:
+            self.studio.mostrar("shorts")
+
+    def _botoes_depois(self):
+        for k, (texto, comando) in enumerate(self.acoes_depois()):
+            self._botao_fim(texto, comando, principal=k == 0)
+
+    def _fechar_sozinha(self):
+        """Deu certo ha 10 min: sai de "Abertas agora". Se ela estiver na frente agora, espera mais 1 min."""
+        try:
+            if not self.jan.winfo_exists():
+                return
+        except tk.TclError:
+            return
+        if self.studio.navegacao.visivel is self.jan:
+            self.jan.after(60 * 1000, self._fechar_sozinha)
+            return
+        self.jan.destroy()
 
     def episodio_gerado(self):
         """Se esta tarefa gerou o episodio inteiro (nao a previa nem a emenda): o arquivo dele. Senao None."""
@@ -222,15 +392,6 @@ class TelaTarefa:
         if not args or any(a.startswith("--") for a in args[1:]):
             return None
         return episodio_do_projeto(Path(args[0]))
-
-    def _botao_assistir(self):
-        """Gerou o episodio: o botao Parar vira "Assistir o episodio" (abre no player do PC)."""
-        arq = self.episodio_gerado()
-        if not arq:
-            return
-        from interface.utilidades import abrir
-
-        self.btn_parar.configure(text="▶ Assistir o episódio", state="normal", command=lambda: abrir(arq))
 
     def parar(self):
         """Encerra a tarefa E os programas que ela abriu (o ffmpeg do episodio, por exemplo). So o terminate()

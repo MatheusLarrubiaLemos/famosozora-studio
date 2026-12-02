@@ -40,6 +40,14 @@ Versão de **design**: as telas mostram onde cada live está e o que falta, sem 
   - os 3 cartões de pendências ficaram lado a lado (os nomes compridos não passam mais por cima do texto do lado).
   - Arquivos: `interface/pagina_inicio.py`, `interface/janela_principal.py` (`itens_para_continuar`, `continuar_lote`, `nao_retomar_episodio`; o "perguntar ao abrir" saiu), `nucleo/progresso.py` (novo: lê a etapa, a % e o tempo que falta das linhas que os programas já escrevem), `nucleo/miniatura.py` (`miniatura_do_video`, guardada em `%LOCALAPPDATA%\FamosoZora Studio\temp\miniaturas`), `interface/utilidades.py` (`imagem_do_video`), `interface/tela_tarefa.py`.
 
+- **Tela "Tarefa" mais amigável** (a que aparece quando transcreve, gera os Shorts, gera o episódio...):
+  - em cima, grande: o que está fazendo ("Transcrevendo — parte 2 de 3"), a porcentagem, a barra e quanto tempo falta;
+  - o texto do programa ficou recolhido em "Ver detalhes ▸" (abre sozinho quando dá erro);
+  - quando termina: ✓ verde e os botões do que fazer depois (Revisar os Shorts, Assistir o episódio, Ver na aba Shorts, Abrir a pasta);
+  - quando dá erro: ✗ vermelho, a frase do erro em português (disco cheio, arquivo aberto em outro programa, falta de memória...) e o botão "Reportar bug";
+  - a tarefa que deu certo sai sozinha de "Abertas agora" depois de 10 minutos (as que deram erro ficam até você fechar).
+  - Arquivo: `interface/tela_tarefa.py` (`frase_principal`, `frase_do_erro`, `acoes_depois`).
+
 ### Mudanças
 - **Letra mínima 9 e contraste mínimo 4,5:1 em todo o app** (Fase 1, a base do tema). Antes tinha letra tamanho 7 e 8 no editor e na linha do tempo, e textos quase invisíveis (o "F11 tela cheia · Ctrl+1..6" do rodapé da barra lateral tinha contraste 1,24:1). Agora:
   - todas as letras vêm de uma escala só no `interface/tema.py` (`F_TITULO`, `F_SUBTITULO`, `F_TEXTO`, `F_PEQUENA` (a menor, 9), `F_NUMERO` para % e tempo, `F_MONO` só para o texto do programa). Nenhum outro arquivo monta fonte na mão;
