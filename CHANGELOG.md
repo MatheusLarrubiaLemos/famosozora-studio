@@ -54,6 +54,15 @@ Versão de **design**: as telas mostram onde cada live está e o que falta, sem 
   como lido. A lista fica só na memória: some quando o Studio fecha.
   - Arquivos: `interface/notificacao.py` (`HISTORICO`, `guardar`, `nao_lidos`, `marcar_lidos`), `interface/janela_avisos.py` (novo), `interface/janela_principal.py` (`_montar_sino`, `atualizar_sino`, `abrir_avisos`).
 
+- **Revisão antes de agendar mais fácil de conferir** (a tela "Revisar antes de publicar"):
+  - a miniatura do vídeo (um quadro dele) fica ao lado do título, com o botão "▶ Assistir" para ver antes de mandar;
+  - na lista da esquerda aparece o dia e a hora de cada vídeo ("qui 03/12 às 12:00 · título");
+  - o título com mais de 100 letras (o limite do YouTube) fica em destaque: o contador em vermelho e negrito, uma frase
+    dizendo quantas letras passou e o vídeo fica vermelho na lista também.
+  - O selo "não revisado" do plano **não entrou**: o Studio não guarda se um Short foi aberto no editor (só se foi
+    salvo), então não dá para saber com certeza quais "nunca foram abertos".
+  - Arquivo: `interface/janela_publicar.py` (`mostrar_miniatura`, `assistir`, `contar`).
+
 ### Mudanças
 - **Letra mínima 9 e contraste mínimo 4,5:1 em todo o app** (Fase 1, a base do tema). Antes tinha letra tamanho 7 e 8 no editor e na linha do tempo, e textos quase invisíveis (o "F11 tela cheia · Ctrl+1..6" do rodapé da barra lateral tinha contraste 1,24:1). Agora:
   - todas as letras vêm de uma escala só no `interface/tema.py` (`F_TITULO`, `F_SUBTITULO`, `F_TEXTO`, `F_PEQUENA` (a menor, 9), `F_NUMERO` para % e tempo, `F_MONO` só para o texto do programa). Nenhum outro arquivo monta fonte na mão;

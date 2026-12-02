@@ -254,3 +254,32 @@ def test_sino_guarda_os_avisos(studio):  # noqa: F811
     assert tela.linhas == [] and not notificacao.HISTORICO
     tela.jan.pedir_fechar()
     assert not erros, erros
+
+
+def test_revisao_de_agendar_miniatura_assistir_e_titulo_grande(studio):  # noqa: F811
+    """Fase 7: miniatura + "Assistir" ao lado do titulo, o dia de cada Short na lista e o aviso do titulo > 100."""
+    from interface import janela_publicar
+
+    st, registro, erros = studio
+    jan = st.publicar_shorts(st.projetos["teste das telas"])
+    st.raiz.update()
+    assert jan.mini.winfo_ismapped() and str(jan.btn_assistir.cget("state")) == "normal"
+    jan.assistir()
+    assert any(r.startswith("abre") and "01 - " in r for r in registro), registro[-3:]
+    linha = jan.lista.get(0)
+    assert " às " in linha and "·" in linha  # dia e hora de cada Short
+    jan.titulo.delete(0, "end")
+    jan.titulo.insert(0, "x" * 105)
+    jan.contar()
+    st.raiz.update()
+    assert jan.lbl_grande_demais.winfo_ismapped() and "passou 5 letra(s)" in jan.lbl_grande_demais.cget("text")
+    assert jan.lbl_conta.cget("fg") == janela_publicar.tema.VERMELHO
+    jan.guardar()
+    assert jan.lista.itemcget(0, "fg") == janela_publicar.tema.VERMELHO  # vermelho na lista tambem
+    jan.titulo.delete(0, "end")
+    jan.titulo.insert(0, "Curto")
+    jan.contar()
+    st.raiz.update()
+    assert not jan.lbl_grande_demais.winfo_ismapped()
+    jan.cancelar()
+    assert not erros, erros
