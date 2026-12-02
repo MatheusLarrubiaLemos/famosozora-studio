@@ -70,3 +70,40 @@ def test_trilha_do_video_longo_e_adicionar_live_no_topo(studio):  # noqa: F811
     _selecionar(st, aba)
     assert aba.trilha.situacao("revisados") == "feito" and aba.trilha.situacao("episodio") == "agora"
     assert not erros, erros
+
+
+# ------------------------------------------------------------------ Fase 3: cartao com numeros de verdade
+def test_cartao_dos_shorts_mostra_os_numeros_e_a_coluna_situacao(studio):  # noqa: F811
+    st, registro, erros = studio
+    st.mostrar("shorts")
+    aba = st.aba_shorts
+    pub = json.loads((PROJETO / "prontos" / "publicacao.json").read_text(encoding="utf-8"))
+    pub["shorts"][0].update(postado={"youtube": True}, agendado_para="2099-03-06T12:00:00-03:00")
+    (PROJETO / "prontos" / "publicacao.json").write_text(json.dumps(pub), encoding="utf-8")
+    _selecionar(st, aba)
+    texto = str(aba.lbl_passo.cget("text"))
+    assert "2 gerados  ·  1 revisado  ·  1 agendado" in texto, texto
+    assert "Próximo no ar:" in texto and "06/03" in texto
+    # uma coluna "Situacao" no lugar de "Etapa" + "Status"
+    titulos = [aba.tree.heading(c)["text"] for c in aba.tree["columns"]]
+    assert "Situação" in titulos and "Etapa" not in titulos and "Status" not in titulos
+    assert aba.tree.set("teste das telas", "status") == "Revisar os Shorts"
+    assert not erros, erros
+
+
+def test_cartao_do_video_longo_mostra_os_numeros(studio):  # noqa: F811
+    st, registro, erros = studio
+    st.mostrar("longos")
+    aba = st.aba_longos
+    dados = json.loads((PROJETO / "edicao.json").read_text(encoding="utf-8"))
+    dados["trechos"] = [{"inicio": 100, "fim": 160, "acao": "cortar", "motivo": "silencio", "origem": "auto",
+                         "revisado": True}, {"inicio": 200, "fim": 260, "acao": "cortar", "motivo": "silencio",
+                                             "origem": "auto"}]  # fmt: skip
+    (PROJETO / "edicao.json").write_text(json.dumps(dados), encoding="utf-8")
+    _selecionar(st, aba)
+    texto = str(aba.lbl_passo.cget("text"))
+    assert "Duração: 00:10:00  →  00:08:00 (prevista)" in texto, texto
+    assert "Sugestões de corte revisadas: 1 de 2" in texto
+    assert "Outro no final:" in texto
+    assert "O Auto-Edit sugere" not in str(aba.lbl_extra.cget("text"))
+    assert not erros, erros

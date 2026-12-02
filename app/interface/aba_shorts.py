@@ -7,17 +7,16 @@ from interface.aba_base import AbaProjetos
 from interface.editor_legendas import EditorLegendas
 from interface.utilidades import ARQ_DIRETRIZES, rodar_script
 from nucleo.comum import carregar_config, gravar_json, ler_json
-from nucleo.projetos import ESTADOS
 
 STATUS = {"transcrever": "Falta transcrever", "cortes": "Falta escolher os cortes", "gerar": "Falta gerar os Shorts",
-          "revisar": "Revisar e publicar", "pronto": "✓ Tudo publicado"}  # fmt: skip
+          "revisar": "Revisar os Shorts", "agendar": "Publicar os Shorts", "pronto": "✓ Tudo publicado"}  # fmt: skip
 
 
 class AbaShorts(AbaProjetos):
     TITULO = "Shorts"
     SUBTITULO = "da live aos Shorts: transcrever, escolher os cortes, gerar, revisar e publicar"
-    COLUNAS = [("estado", "Etapa", 118), ("shorts", "Shorts", 62), ("postados", "Publicados", 84),
-               ("status", "Status", 170)]  # fmt: skip
+    # 1.13.0: "Etapa" e "Status" diziam a mesma coisa: ficou uma coluna "Situacao" (o proximo passo)
+    COLUNAS = [("shorts", "Shorts", 62), ("postados", "Publicados", 84), ("status", "Situação", 210)]
     PASSOS = {"transcrever": ("Transcrever o vídeo", "transcrever_selecionado"),
               "cortes": ("Gerar cortes com o Claude", "pedir_cortes"),
               "gerar": ("Gerar os Shorts", "gerar"),
@@ -60,10 +59,9 @@ class AbaShorts(AbaProjetos):
 
     def valores(self, i: dict) -> tuple:
         return (
-            ESTADOS.get(i.get("estado", ""), ""),
             f"{i['n_shorts']}/{i['n_cortes']}" if i["tem_cortes"] else "-",
             f"{i['postados']}/{i['n_pub']}" if i["n_pub"] else "-",
-            STATUS.get(i.get("proximo", ""), ""),
+            STATUS.get(self.codigo_passo(i), ""),
         )
 
     def acao_especial(self):
@@ -86,7 +84,20 @@ class AbaShorts(AbaProjetos):
         self.studio.preparar_lote(sel)
 
     def texto_passo(self, i: dict) -> str:
-        return f"Próximo passo: {i['passo']}"
+        """1.13.0: o cartao mostra os numeros de verdade (lidos do cache de projetos, nucleo/etapas.py)."""
+        from publicacao.horario import texto_horario
+
+        num, n = i.get("numeros") or {}, i.get("n_shorts", 0)
+        if not n:
+            return i["passo"]  # ainda sem Shorts: a frase do que falta (ou do problema, ex.: cortes.json com erro)
+        linhas = [f"{n} gerado{'s' if n != 1 else ''}  ·  {num.get('revisados', 0)} revisado"
+                  f"{'s' if num.get('revisados', 0) != 1 else ''}  ·  {num.get('agendados', 0)} agendado"
+                  f"{'s' if num.get('agendados', 0) != 1 else ''}"]  # fmt: skip
+        dia = num.get("proximo_dia")
+        linhas.append(f"Próximo no ar: {texto_horario(dia)}" if dia else "Nenhum Short agendado para os próximos dias")
+        if i.get("proximo") == "pronto":
+            linhas.append(i["passo"])
+        return "\n".join(linhas)
 
     def texto_extra(self, i: dict) -> str:
         link = i["projeto"].get("link_video_completo") or "ainda não definido (usa o link do canal)"

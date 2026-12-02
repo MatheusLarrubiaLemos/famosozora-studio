@@ -25,6 +25,13 @@ Versão de **design**: as telas mostram onde cada live está e o que falta, sem 
   - os avisos que falavam em "passo 1, 2, 3" agora falam o nome da etapa.
   - Arquivos: `interface/trilha.py` (novo, o desenho), `nucleo/etapas.py` (novo: as etapas e os números de cada projeto, com um cache que só lê de novo o arquivo que mudou), `nucleo/projetos.py`, `interface/aba_base.py`, `interface/aba_shorts.py`, `interface/aba_videos_longos.py`. Testes novos: `testes/test_1_13_0.py` e `testes/test_telas_1_13_0.py`.
 
+- **Cartão do projeto com números de verdade** (Fase 3). Antes, na aba Vídeos longos, o cartão mostrava sempre a mesma frase ("O Auto-Edit sugere os cortes..."), para toda live. Agora:
+  - **Vídeos longos:** duração original → final prevista (com os cortes de agora), sugestões de corte revisadas ("4 de 9"), se o outro do final foi encontrado, e quando o episódio foi gerado ou para quando está agendado;
+  - **Shorts:** quantos foram gerados, revisados e agendados, e o próximo dia que um Short vai ao ar (ou o aviso de que não tem nenhum agendado);
+  - **aba Shorts com uma coluna "Situação"** (o próximo passo) no lugar de "Etapa" e "Status", que diziam a mesma coisa;
+  - os números vêm da lista de projetos, que guarda o que leu e só lê de novo o arquivo que mudou (a lista atualiza a cada 4 s; antes a coluna "Edição" relia o `edicao.json` inteiro a cada redesenho).
+  - Arquivos: `nucleo/etapas.py`, `interface/aba_shorts.py`, `interface/aba_videos_longos.py`, `interface/aba_base.py`.
+
 ### Mudanças
 - **Letra mínima 9 e contraste mínimo 4,5:1 em todo o app** (Fase 1, a base do tema). Antes tinha letra tamanho 7 e 8 no editor e na linha do tempo, e textos quase invisíveis (o "F11 tela cheia · Ctrl+1..6" do rodapé da barra lateral tinha contraste 1,24:1). Agora:
   - todas as letras vêm de uma escala só no `interface/tema.py` (`F_TITULO`, `F_SUBTITULO`, `F_TEXTO`, `F_PEQUENA` (a menor, 9), `F_NUMERO` para % e tempo, `F_MONO` só para o texto do programa). Nenhum outro arquivo monta fonte na mão;

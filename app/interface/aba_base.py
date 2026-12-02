@@ -333,7 +333,13 @@ class AbaProjetos(tk.Frame):
             return
         self.lbl_nome.config(text=info["nome"])
         self.lbl_passo.config(text=self.texto_passo(info))
-        self.lbl_extra.config(text=self.texto_extra(info))
+        extra = self.texto_extra(info)
+        self.lbl_extra.config(text=extra)
+        if extra and not self.lbl_extra.winfo_manager():
+            self.lbl_extra.pack(fill="x", pady=(tema.ESP_P, 0), before=self.trilha if self.trilha.winfo_manager()
+                                else self.btn_principal)  # fmt: skip
+        elif not extra:
+            self.lbl_extra.pack_forget()  # sem a linha vazia em cima da trilha
         self.lbl_imagem.config(image=self.imagem(info))
         if info.get(self.ETAPAS):
             self.trilha.mostrar(info[self.ETAPAS], self.detalhes_etapas(info))

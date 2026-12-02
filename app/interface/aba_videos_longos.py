@@ -84,13 +84,34 @@ class AbaVideosLongos(AbaProjetos):
         return info.get("proximo_longo", "")
 
     def valores(self, i: dict) -> tuple:
-        return (texto_edicao(i["pasta"]), STATUS.get(i.get("proximo_longo", ""), ""))
+        quem = (i.get("numeros_longo") or {}).get("quem_editou") or texto_edicao(i["pasta"])
+        return (quem, STATUS.get(i.get("proximo_longo", ""), ""))
 
     def texto_passo(self, i: dict) -> str:
-        return f"Próximo passo: {i['passo_longo']}"
+        """1.13.0: o cartao mostra os numeros de verdade (no lugar da mesma frase para toda live)."""
+        from datetime import datetime
 
-    def texto_extra(self, i: dict) -> str:
-        return "O Auto-Edit sugere os cortes: revise no editor antes de gerar. Título e descrição: o Claude escreve ao publicar."
+        from nucleo.comum import tempo_txt
+        from publicacao.horario import texto_horario
+
+        num = i.get("numeros_longo") or {}
+        if not i.get("transcrito"):
+            return i["passo_longo"]
+        linhas = []
+        if num.get("duracao"):
+            final = num.get("final")
+            linhas.append(f"Duração: {tempo_txt(num['duracao'])}"
+                          + (f"  →  {tempo_txt(final)} (prevista)" if final is not None else ""))  # fmt: skip
+        if num.get("sugestoes"):
+            linhas.append(f"Sugestões de corte revisadas: {num['revisadas']} de {num['sugestoes']}")
+        elif not num.get("analisado"):
+            linhas.append("Ainda sem análise: o editor analisa sozinho ao abrir")
+        linhas.append("Outro no final: encontrado" if num.get("outro") else "Outro no final: não encontrado (pasta outro)")
+        if num.get("agendado_para"):
+            linhas.append(f"Agendado para {texto_horario(num['agendado_para'])}")
+        elif num.get("gerado_em"):
+            linhas.append(f"Episódio gerado em {datetime.fromtimestamp(num['gerado_em']):%d/%m às %H:%M}")
+        return "\n".join(linhas)
 
     def pasta_para_abrir(self, i: dict):
         return i["pasta"] / "episodio" if (i["pasta"] / "episodio").exists() else i["pasta"]

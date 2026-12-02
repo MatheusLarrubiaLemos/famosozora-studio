@@ -118,7 +118,9 @@ def _resumo_edicao(arq: Path) -> dict:
             final = tr.duracao_final(lista, float(duracao), protegidos_do_claude(dados), extras)
     except Exception:
         final = None
-    return {"tem_trechos": bool(lista), "sugestoes": len(sugestoes),
+    from videos_longos.pedido_edicao import tem_edicao_do_claude
+
+    return {"tem_trechos": bool(lista), "claude": bool(tem_edicao_do_claude(dados)), "sugestoes": len(sugestoes),
             "revisadas": sum(1 for t in sugestoes if t.get("revisado")), "final": final}  # fmt: skip
 
 
@@ -153,6 +155,8 @@ def numeros_longo(info: dict) -> dict:
         "gerado_em": _episodio_gerado_em(pasta),
         "agendado_para": publicado.get("horario") if isinstance(publicado, dict) else None,
         "analisado": analisado(pasta, resumo),
+        "quem_editou": {(True, True): "editor + Claude", (True, False): "editor", (False, True): "Claude"}.get(
+            (bool(resumo.get("tem_trechos")), bool(resumo.get("claude"))), "-"),
     }
 
 
