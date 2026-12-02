@@ -343,8 +343,8 @@ class AbaProjetos(tk.Frame):
         sel = self.selecionados()
         if len(sel) > 1:
             return montar_menu(self, self.itens_do_menu_varios(sel)
-                               + [(f"🗑  Excluir {len(sel)} projetos...", self.excluir, "Delete")])  # fmt: skip
-        return montar_menu(self, self.itens_do_menu(sel[0]) + [None, ("🗑  Excluir...", self.excluir, "Delete")])
+                               + [(tema.com_icone("excluir", f"Excluir {len(sel)} projetos..."), self.excluir, "Delete")])  # fmt: skip
+        return montar_menu(self, self.itens_do_menu(sel[0]) + [None, (tema.com_icone("excluir", "Excluir..."), self.excluir, "Delete")])
 
     def itens_do_menu_varios(self, selecionados: list) -> list:
         """Itens do botao direito com varios projetos selecionados (antes do Excluir; cada tela define os seus)."""
@@ -352,7 +352,7 @@ class AbaProjetos(tk.Frame):
 
     def itens_do_menu(self, info: dict) -> list:
         """Itens do botao direito de um projeto (cada tela define os seus)."""
-        return [("📁  Abrir pasta", self.abrir_pasta)]
+        return [(tema.com_icone("pasta", "Abrir pasta"), self.abrir_pasta)]
 
     def excluir(self):
         """Excluir o(s) projeto(s) selecionado(s): pergunta o que excluir e manda para a Lixeira."""

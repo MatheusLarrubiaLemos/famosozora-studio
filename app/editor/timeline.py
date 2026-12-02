@@ -11,10 +11,9 @@ import tkinter as tk
 
 from interface import tema
 
-CORES = {"silencio": "#D9534F", "sem_jogo": "#8A8A8A", "sem_acao": "#9B6BD6", "papo_fora": "#E0B050",
-         "duvida": "#E0B050", "fora_melhores": "#5B6E86", "manual": "#D97757"}  # fmt: skip
-VERDE, SAI, ACELERA, INTRO = "#4F7A3F", "#5A2523", "#3D6E9E", "#2F5F8F"
-ICONES = {"short": "⭐", "capitulo": "📑", "nota": "📝"}
+CORES = tema.TL_SUGESTAO  # as cores ficam no interface/tema.py
+VERDE, SAI, ACELERA, INTRO = tema.TL_MANTIDO, tema.TL_CORTE, tema.TL_ACELERA, tema.TL_INTRO
+ICONES = {k: tema.ICONES[k] for k in ("short", "capitulo", "nota")}
 ALTURAS = [("regua", 16), ("mini", 46), ("onda", 40), ("sugestoes", 20), ("resultado", 16), ("marcadores", 18)]
 ALTURAS_BAIXAS = [("regua", 14), ("mini", 30), ("onda", 22), ("sugestoes", 16), ("resultado", 12), ("marcadores", 14)]
 PEGA = 5  # pixels perto da borda que contam como "pegar a borda"
@@ -159,7 +158,7 @@ class Timeline(tk.Canvas):
                 f["desenhar"](self, y0, y1)
             except Exception:
                 pass  # uma faixa extra com problema nao derruba a timeline
-            self.create_text(3, y0 + 1, text=f["nome"], anchor="nw", fill=tema.TEXTO_2, font=(tema.FONTE, 7, "bold"))
+            self.create_text(3, y0 + 1, text=f["nome"], anchor="nw", fill=tema.TEXTO_2, font=tema.F_PEQUENA_NEGRITO)
         self._marcas_io()
         self.mover_cursor(self.cursor_t)
 
@@ -176,7 +175,7 @@ class Timeline(tk.Canvas):
             self.create_text(x + 2, y0 + 1, text=_hms(u), anchor="nw", fill=tema.TEXTO_2, font=tema.F_PEQUENA)
             u += passo
         if self.como_ficou:
-            self.create_text(w - 4, y0 + 1, text="COMO FICOU (tempo do vídeo final)", anchor="ne", fill=tema.LARANJA,
+            self.create_text(w - 4, y0 + 1, text="COMO FICOU (tempo do vídeo final)", anchor="ne", fill=tema.LARANJA_TEXTO,
                              font=tema.F_PEQUENA)  # fmt: skip
 
     def _miniaturas(self, w):
@@ -217,7 +216,7 @@ class Timeline(tk.Canvas):
             pontos.append((x, pico))
         for x, p in pontos:
             h = max(1, p * alto)
-            self.create_line(x, meio - h, x, meio + h, fill="#6B8FB3")
+            self.create_line(x, meio - h, x, meio + h, fill=tema.TL_ONDA)
 
     def _sugestoes(self):
         y0, y1 = self.y["sugestoes"]
@@ -227,7 +226,7 @@ class Timeline(tk.Canvas):
             if t["fim"] < a or t["inicio"] > b:
                 continue
             x0, x1 = self.x_de(t["inicio"]), max(self.x_de(t["inicio"]) + 2, self.x_de(t["fim"]))
-            cor = CORES["manual"] if t["origem"] == "manual" else CORES.get(t["motivo"], "#888888")
+            cor = CORES["manual"] if t["origem"] == "manual" else CORES.get(t["motivo"], tema.TL_SEM_COR)
             recusada = t["revisado"] and t["acao"] == "manter"
             pendente = not t["revisado"] and t["origem"] == "auto"
             self.create_rectangle(x0, y0 + 2, x1, y1 - 2, fill="" if recusada else cor, outline=cor,
@@ -237,7 +236,7 @@ class Timeline(tk.Canvas):
                 self.create_rectangle(x0 - 1, y0, x1 + 1, y1, outline=tema.TEXTO, width=2)
         if self.estado.introducao:
             ia, ib = self.estado.introducao["inicio"], self.estado.introducao["fim"]
-            self.create_rectangle(self.x_de(ia), y0, self.x_de(ib), y0 + 4, fill="#6FA8DC", outline="")
+            self.create_rectangle(self.x_de(ia), y0, self.x_de(ib), y0 + 4, fill=tema.TL_COMO_FICOU, outline="")
 
     def _resultado(self, w):
         y0, y1 = self.y["resultado"]
@@ -250,7 +249,7 @@ class Timeline(tk.Canvas):
                 self.create_rectangle(x0, y0, x1, y1, fill=SAI, outline="")
                 x = max(0, x0)
                 while x < min(w, x1):  # riscado
-                    self.create_line(x, y1, min(x1, x + (y1 - y0)), y0, fill="#A04040")
+                    self.create_line(x, y1, min(x1, x + (y1 - y0)), y0, fill=tema.TL_CORTE_LINHA)
                     x += 8
             else:
                 self.create_rectangle(x0, y0, x1, y1, fill=ACELERA, outline="")
@@ -259,15 +258,15 @@ class Timeline(tk.Canvas):
                                      font=tema.F_PEQUENA)  # fmt: skip
         if self.estado.introducao:
             ia, ib = self.estado.introducao["inicio"], self.estado.introducao["fim"]
-            self.create_rectangle(self.x_de(ia), y0, self.x_de(ib), y1, outline="#6FA8DC", width=2)
-            self.create_text(self.x_de(ia) + 3, y0 + 1, text="INTRO", anchor="nw", fill="#CFE2F3",
+            self.create_rectangle(self.x_de(ia), y0, self.x_de(ib), y1, outline=tema.TL_COMO_FICOU, width=2)
+            self.create_text(self.x_de(ia) + 3, y0 + 1, text="INTRO", anchor="nw", fill=tema.TL_INTRO_TEXTO,
                              font=tema.F_PEQUENA)  # fmt: skip
         lim = getattr(self.estado, "limites", None)
         if lim:  # Short: fora do corte fica escuro
             for xa, xb in ((self.x_de(self.estado.inicio), self.x_de(lim[0])), (self.x_de(lim[1]),
                                                                                 self.x_de(self.estado.fim))):  # fmt: skip
                 if xb > xa:
-                    self.create_rectangle(xa, 0, xb, self.fundo(), fill="#000000", stipple="gray50",
+                    self.create_rectangle(xa, 0, xb, self.fundo(), fill=tema.PRETO, stipple="gray50",
                                           outline="")  # fmt: skip
             for t in lim:
                 x = self.x_de(t)
@@ -277,15 +276,15 @@ class Timeline(tk.Canvas):
         y0, y1 = self.y["marcadores"]
         for m in self.estado.marcadores:
             x = self.x_de(m["tempo"])
-            self.create_text(x, y0 + 1, text=ICONES.get(m["tipo"], "•"), anchor="n", fill=tema.AMARELO,
+            self.create_text(x, y0 + 1, text=ICONES.get(m["tipo"], "•"), anchor="n", fill=tema.TL_MARCADOR,
                              font=tema.F_PEQUENA)  # fmt: skip
 
     def _marcas_io(self):
         for t, nome in ((self.estado.marca_in, "I"), (self.estado.marca_out, "O")):
             if t is not None:
                 x = self.x_de(t)
-                self.create_line(x, 0, x, self.fundo(), fill="#FFD966", dash=(2, 2))
-                self.create_text(x + 2, 0, text=nome, anchor="nw", fill="#FFD966", font=tema.F_TEXTO_NEGRITO)
+                self.create_line(x, 0, x, self.fundo(), fill=tema.TL_MARCADOR, dash=(2, 2))
+                self.create_text(x + 2, 0, text=nome, anchor="nw", fill=tema.TL_MARCADOR, font=tema.F_TEXTO_NEGRITO)
 
     def mover_cursor(self, t: float):
         self.cursor_t = t

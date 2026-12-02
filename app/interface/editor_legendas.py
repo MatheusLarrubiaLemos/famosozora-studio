@@ -183,20 +183,20 @@ class EditorLegendas:
         self.tree.pack(fill="both", expand=True)
         self.tree.tag_configure("incerto", background=tema.INCERTO)
         self.tree.tag_configure("erro", foreground=tema.AMARELO)
-        self.tree.tag_configure("tocando", background="#2F5F8F")  # a fala que o video esta tocando agora
+        self.tree.tag_configure("tocando", background=tema.AZUL_FUNDO)  # a fala que o video esta tocando agora
         self.tree.bind("<<TreeviewSelect>>", lambda e: self.mostrar_linha())
         # duplo clique edita ali mesmo (texto ou tempo); botao direito abre o menu da linha
         self.tree.bind("<Double-1>", self.duplo_clique)
         ligar_botao_direito(self.tree, self.menu_da_linha)
 
         tk.Label(
-            direita, bg=COR_FUNDO, fg=tema.TEXTO_2, font=(tema.FONTE, 8), anchor="w", justify="left", wraplength=480,
+            direita, bg=COR_FUNDO, fg=tema.TEXTO_2, font=tema.F_PEQUENA, anchor="w", justify="left", wraplength=480,
             text="FALA SELECIONADA (edite aqui e aperte Enter)  ·  amarelo = o Claude não teve certeza  ·  "
             "sublinhado = possível erro  ·  riscado = censurada",
         )  # fmt: skip
         rotulo_linha = direita.winfo_children()[-1]
         self.caixa = tk.Text(
-            direita, height=2, wrap="word", font=("Segoe UI", 11), bg=tema.CAMPO, fg=COR_TEXTO, insertbackground=COR_TEXTO,
+            direita, height=2, wrap="word", font=tema.F_MAIOR, bg=tema.CAMPO, fg=COR_TEXTO, insertbackground=COR_TEXTO,
             relief="flat", padx=8, pady=6, undo=False, width=40,
         )  # fmt: skip
         self.caixa.tag_configure("incerto", background=COR_INCERTO)
@@ -225,11 +225,11 @@ class EditorLegendas:
         linha2 = tk.Frame(direita, bg=COR_FUNDO)
         from interface.dica import dica
 
-        dica(ttk.Button(linha2, text="💾 Salvar (Ctrl+S)", style="Editor.TButton", command=self.salvar),
+        dica(ttk.Button(linha2, text="Salvar (Ctrl+S)", style="Editor.TButton", command=self.salvar),
              "Salva a legenda revisada deste Short").pack(side="left")  # fmt: skip
-        dica(ttk.Button(linha2, text="📅 Publicar", style="EditorPasso.TButton", command=self.publicar),
+        dica(ttk.Button(linha2, text="Publicar", style="EditorPasso.TButton", command=self.publicar),
              "Agendar este Short no YouTube (você revisa antes)").pack(side="right")  # fmt: skip
-        dica(ttk.Button(linha2, text="🎬 Renderizar", style="EditorPasso.TButton", command=self.renderizar),
+        dica(ttk.Button(linha2, text="Renderizar", style="EditorPasso.TButton", command=self.renderizar),
              "Gera o Short de novo com a legenda, a música e os cortes desta tela").pack(side="right", padx=6)  # fmt: skip
         self.lbl_dica = tk.Label(
             direita,
@@ -338,13 +338,13 @@ class EditorLegendas:
             if not ws or ws[-1]["f"] < a or ws[0]["i"] > b:
                 continue
             x0, x1 = tl.x_de(ws[0]["i"]), max(tl.x_de(ws[0]["i"]) + 3, tl.x_de(ws[-1]["f"]))
-            cor = tema.LARANJA if k == sel else ("#2F5F8F" if k == self._linha_tocando else "#3E4A5C")
+            cor = tema.LARANJA if k == sel else (tema.AZUL_FUNDO if k == self._linha_tocando else tema.TL_FALA)
             tl.create_rectangle(x0, y0 + 2, x1, y1 - 2, fill=cor, outline=tema.BORDA)
             if x1 - x0 > 30:
                 texto = revisao.texto_da_linha(self.palavras, posicoes)
                 largura_letras = max(1, int((x1 - x0 - 6) / 6))
                 tl.create_text(x0 + 3, (y0 + y1) / 2, text=texto[:largura_letras], anchor="w", fill=tema.TEXTO,
-                               font=(tema.FONTE, 8))  # fmt: skip
+                               font=tema.F_PEQUENA)  # fmt: skip
 
     def _clicou_legenda(self, t: float):
         """Clique num bloco da faixa LEGENDA: seleciona a fala na lista (e o video vai ate ela)."""
@@ -366,18 +366,18 @@ class EditorLegendas:
         ed = self.edicao or {}
         musica = ed.get("musica") or {}
         if musica.get("ligada", True) and (musica.get("arquivo") or ed.get("trocas_musica")):
-            tl.create_rectangle(tl.x_de(ini), y0 + 3, tl.x_de(fim), y1 - 3, fill="#2E5E3E", outline="")
+            tl.create_rectangle(tl.x_de(ini), y0 + 3, tl.x_de(fim), y1 - 3, fill=tema.TL_MUSICA, outline="")
             nome = Path(str(musica.get("arquivo") or "")).stem
             if nome:
                 tl.create_text(tl.x_de(ini) + 40, (y0 + y1) / 2, text=nome[:40], anchor="w", fill=tema.TEXTO,
-                               font=(tema.FONTE, 7))  # fmt: skip
+                               font=tema.F_PEQUENA)  # fmt: skip
             for troca in ed.get("trocas_musica") or []:
                 x = tl.x_de(ini + float(troca.get("tempo", 0)))
-                tl.create_line(x, y0, x, y1, fill=tema.AMARELO, width=2)
+                tl.create_line(x, y0, x, y1, fill=tema.TL_MARCADOR, width=2)
         if ed.get("efeitos_ligados", True):
             for e in ed.get("efeitos") or []:
                 x = tl.x_de(ini + float(e.get("tempo", 0)))
-                tl.create_text(x, (y0 + y1) / 2, text="♪", fill=tema.AMARELO, font=(tema.FONTE, 9, "bold"))
+                tl.create_text(x, (y0 + y1) / 2, text="♪", fill=tema.TL_MARCADOR, font=tema.F_PEQUENA_NEGRITO)
 
     def _video_andou(self, t: float, tocando: bool):
         """O video andou: destaca na lista a fala que esta passando."""
@@ -1053,18 +1053,18 @@ class EditorLegendas:
 
     def itens_da_linha(self, k: int) -> list:
         return [
-            ("▶  Ouvir este trecho", self.tocar_ou_pausar, "Espaço"),
-            ("🎬  Assistir este trecho (vídeo)", self.ouvir),
+            (tema.com_icone("assistir", "Ouvir este trecho"), self.tocar_ou_pausar, "Espaço"),
+            (tema.com_icone("assistir", "Assistir este trecho (vídeo)"), self.ouvir),
             None,
-            ("✏  Editar texto", lambda: self.editar_celula("texto"), "F2"),
+            (tema.com_icone("editar", "Editar texto"), lambda: self.editar_celula("texto"), "F2"),
             ("⏱  Editar tempo", [("Início", lambda: self.editar_celula("ini")),
                                  ("Fim", lambda: self.editar_celula("fim"))]),  # fmt: skip
-            ("🗣  Trocar quem fala", self.itens_quem(k)),
-            ("🔇  Censurar palavra", self.itens_censura(k)),
-            ("📋  Sempre censurar (pôr na lista)", self.itens_lista(k)),
+            (tema.com_icone("falante", "Trocar quem fala"), self.itens_quem(k)),
+            (tema.com_icone("censura", "Censurar palavra"), self.itens_censura(k)),
+            (tema.com_icone("copiar", "Sempre censurar (pôr na lista)"), self.itens_lista(k)),
             None,
-            ("➕  Inserir linha abaixo", self.inserir_linha),
-            ("🗑  Excluir linha", self.excluir_linha, "Delete"),
+            (tema.com_icone("inserir", "Inserir linha abaixo"), self.inserir_linha),
+            (tema.com_icone("excluir", "Excluir linha"), self.excluir_linha, "Delete"),
             None,
             ("↶  Desfazer", self.desfazer if self.desfazer_pilha else None, "Ctrl+Z"),
         ]
@@ -1089,9 +1089,9 @@ class EditorLegendas:
             return None
         self.caixa.mark_set("insert", f"@{evento.x},{evento.y}")
         return montar_menu(self.jan, [
-            ("🔇  Censurar esta palavra", lambda: self.censurar_palavra(True)),
+            (tema.com_icone("censura", "Censurar esta palavra"), lambda: self.censurar_palavra(True)),
             ("Tirar a censura desta palavra", lambda: self.censurar_palavra(False)),
-            ("📋  Sempre censurar (pôr na lista)", self.adicionar_sempre),
+            (tema.com_icone("copiar", "Sempre censurar (pôr na lista)"), self.adicionar_sempre),
         ])  # fmt: skip
 
     def menu_do_short(self, evento):
@@ -1107,14 +1107,14 @@ class EditorLegendas:
 
     def itens_do_short(self) -> list:
         return [
-            ("▶  Abrir (assistir)", self.assistir),
+            (tema.com_icone("assistir", "Abrir (assistir)"), self.assistir),
             ("⟳  Renderizar de novo", self.renderizar),
-            ("📅  Publicar", self.publicar),
-            ("📁  Abrir pasta", self.abrir_pasta_do_short),
+            (tema.com_icone("agendar", "Publicar"), self.publicar),
+            (tema.com_icone("pasta", "Abrir pasta"), self.abrir_pasta_do_short),
             None,
-            ("↺  Voltar ao original (legenda)", self.voltar_ao_original),
+            (tema.com_icone("voltar", "Voltar ao original (legenda)"), self.voltar_ao_original),
             None,
-            ("🗑  Excluir este Short", self.excluir_short),
+            (tema.com_icone("excluir", "Excluir este Short"), self.excluir_short),
         ]
 
     def abrir_pasta_do_short(self):

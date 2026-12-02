@@ -15,7 +15,7 @@ from publicacao import claude_pc, fila
 from publicacao.horario import texto_horario
 from publicacao.pacote import texto_pedido
 
-CORES = {"na fila": tema.TEXTO, "enviando": tema.LARANJA, "agendado": tema.VERDE, "publicado": tema.TEXTO_2,
+CORES = {"na fila": tema.TEXTO, "enviando": tema.LARANJA_TEXTO, "agendado": tema.VERDE, "publicado": tema.TEXTO_2,
          "erro": tema.VERMELHO}  # fmt: skip
 TEXTO_STATUS = {"na fila": "na fila", "enviando": "com o Claude...", "agendado": "✓ agendado",
                 "publicado": "✓ no ar", "erro": "⚠ erro"}  # fmt: skip
@@ -31,7 +31,7 @@ class PaginaPublicacao(tk.Frame):
         tema.rotulo(topo, "   a fila do YouTube", "secundario").pack(side="left", pady=(8, 0))
         ttk.Button(topo, text="Publicar todos os Shorts prontos", style="Passo.TButton",
                    command=studio.publicar_todos_os_shorts).pack(side="right")  # fmt: skip
-        ttk.Button(topo, text="🧹 Limpar a lista", command=self.limpar_lista).pack(side="right", padx=8)
+        ttk.Button(topo, text="Limpar a lista", command=self.limpar_lista).pack(side="right", padx=8)
         self.btn_escondidos = ttk.Button(topo, text="Mostrar os escondidos", command=self.mostrar_escondidos)
         self.lbl_modo = tema.rotulo(self, "", "secundario")
         self.lbl_modo.pack(fill="x", padx=tema.ESPACO * 2)
@@ -148,26 +148,26 @@ class PaginaPublicacao(tk.Frame):
         if len(sel) > 1:  # varios selecionados: as acoes valem para todos
             podem = [i for i in sel if i["status"] in ("na fila", "enviando", "erro")]
             return montar_menu(self, [
-                (f"📤  Mandar para o Claude de novo ({len(podem)})", self.mandar_de_novo if podem else None),
-                (f"✓  Marcar como publicados ({len(sel)})", self.marcar_publicado),
+                (tema.com_icone("enviar", f"Mandar para o Claude de novo ({len(podem)})"), self.mandar_de_novo if podem else None),
+                (tema.com_icone("feito", f"Marcar como publicados ({len(sel)})"), self.marcar_publicado),
                 None,
-                (f"🗑  Tirar da fila ({len(sel)})", self.tirar_da_fila, "Delete"),
+                (tema.com_icone("excluir", f"Tirar da fila ({len(sel)})"), self.tirar_da_fila, "Delete"),
             ])  # fmt: skip
         pode_mandar = it["status"] in ("na fila", "enviando", "erro")
         return montar_menu(self, [
-            ("🔗  Abrir no YouTube", (lambda: webbrowser.open(it["link"])) if it.get("link") else None),
-            ("📁  Abrir o pacote", (lambda: abrir(it["pacote"])) if it.get("pacote") else None),
-            ("▶  Assistir o vídeo", lambda: abrir(it.get("video_pacote") or it["video"])),
-            ("📁  Mostrar o vídeo na pasta", lambda: mostrar_na_pasta(Path(it["video"]))),
+            (tema.com_icone("link", "Abrir no YouTube"), (lambda: webbrowser.open(it["link"])) if it.get("link") else None),
+            (tema.com_icone("pasta", "Abrir o pacote"), (lambda: abrir(it["pacote"])) if it.get("pacote") else None),
+            (tema.com_icone("assistir", "Assistir o vídeo"), lambda: abrir(it.get("video_pacote") or it["video"])),
+            (tema.com_icone("pasta", "Mostrar o vídeo na pasta"), lambda: mostrar_na_pasta(Path(it["video"]))),
             None,
-            ("📋  Copiar pedido para o Claude", self.copiar_pedido if it.get("pacote") else None),
-            ("📤  Mandar para o Claude de novo", self.mandar_de_novo if pode_mandar else None),
-            ("📤  Mandar de novo todos os com erro ou parados", self.mandar_de_novo_todos),
+            (tema.com_icone("copiar", "Copiar pedido para o Claude"), self.copiar_pedido if it.get("pacote") else None),
+            (tema.com_icone("enviar", "Mandar para o Claude de novo"), self.mandar_de_novo if pode_mandar else None),
+            (tema.com_icone("enviar", "Mandar de novo todos os com erro ou parados"), self.mandar_de_novo_todos),
             None,
-            ("✓  Marcar como agendado (já fiz)", self.marcar_agendado if it["status"] != "publicado" else None),
-            ("✓  Marcar como publicado", self.marcar_publicado if it["status"] != "publicado" else None),
+            (tema.com_icone("feito", "Marcar como agendado (já fiz)"), self.marcar_agendado if it["status"] != "publicado" else None),
+            (tema.com_icone("feito", "Marcar como publicado"), self.marcar_publicado if it["status"] != "publicado" else None),
             None,
-            ("🗑  Tirar da fila", self.tirar_da_fila, "Delete"),
+            (tema.com_icone("excluir", "Tirar da fila"), self.tirar_da_fila, "Delete"),
         ])  # fmt: skip
 
     def abrir_item(self):

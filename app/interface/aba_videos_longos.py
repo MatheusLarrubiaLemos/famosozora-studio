@@ -5,6 +5,7 @@ import os
 import subprocess
 from tkinter import messagebox
 
+from interface import tema
 from interface.aba_base import AbaProjetos
 from interface.janela_edicao import JanelaEdicao
 from interface.utilidades import rodar_script
@@ -41,26 +42,26 @@ class AbaVideosLongos(AbaProjetos):
         self.botao("3   Editar (editor de vídeo + Auto-Edit)", self.editor)
         self.botao("4   Publicar o episódio", self.publicar)
         self.secao("PROJETO SELECIONADO  (mais no botão direito)")
-        self.linha_de_botoes([("▶ Assistir", self.assistir), ("📁 Abrir pasta", self.abrir_pasta),
-                              ("🗑 Excluir...", self.excluir)])  # fmt: skip
+        self.linha_de_botoes([(tema.com_icone("assistir", "Assistir"), self.assistir), ("Abrir pasta", self.abrir_pasta),
+                              ("Excluir...", self.excluir)])  # fmt: skip
 
     def itens_do_menu(self, i: dict) -> list:
         return [
-            ("▶  Transcrever a live", self.transcrever),
-            ("🎬  Editar (editor de vídeo + Auto-Edit)", self.editor),
-            ("✂  Edição do Claude (cortes grandes) / revisar a lista", self.editar_longo),
-            ("🔁  Pedir a edição de novo ao Claude", self.editar_com_claude),
-            ("📋  Copiar pedido de edição (colar no Claude)", lambda: self.studio.pedir_edicao(self.exigir())),
-            ("📋  Colar edicao.json", lambda: self.studio.colar_edicao(self.exigir())),
-            ("▶  Assistir o episódio editado", self.assistir),
-            ("📅  Publicar o episódio", self.publicar),
+            (tema.com_icone("transcrever", "Transcrever a live"), self.transcrever),
+            (tema.com_icone("editor", "Editar (editor de vídeo + Auto-Edit)"), self.editor),
+            (tema.com_icone("claude", "Edição do Claude (cortes grandes) / revisar a lista"), self.editar_longo),
+            (tema.com_icone("de_novo", "Pedir a edição de novo ao Claude"), self.editar_com_claude),
+            (tema.com_icone("copiar", "Copiar pedido de edição (colar no Claude)"), lambda: self.studio.pedir_edicao(self.exigir())),
+            (tema.com_icone("copiar", "Colar edicao.json"), lambda: self.studio.colar_edicao(self.exigir())),
+            (tema.com_icone("assistir", "Assistir o episódio editado"), self.assistir),
+            (tema.com_icone("agendar", "Publicar o episódio"), self.publicar),
             None,
-            ("📁  Abrir pasta do episódio", self.abrir_pasta),
+            (tema.com_icone("pasta", "Abrir pasta do episódio"), self.abrir_pasta),
         ]
 
     def itens_do_menu_varios(self, selecionados: list) -> list:
-        return [(f"🔎  Analisar as {len(selecionados)} lives (Auto-Edit)", lambda: self.analisar_varios(selecionados)),
-                (f"🔎  Analisar as {len(selecionados)} sem o Claude (mais rápido)",
+        return [(tema.com_icone("claude", f"Analisar as {len(selecionados)} lives (Auto-Edit)"), lambda: self.analisar_varios(selecionados)),
+                (tema.com_icone("claude", f"Analisar as {len(selecionados)} sem o Claude (mais rápido)"),
                  lambda: self.analisar_varios(selecionados, False))]  # fmt: skip
 
     def acao_varios(self, selecionados: list):

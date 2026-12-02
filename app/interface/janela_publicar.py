@@ -72,7 +72,7 @@ class JanelaPublicar:
     def _montar_formulario(self, pai):
         f = tk.Frame(pai, bg=tema.FUNDO)
         f.pack(side="left", fill="both", expand=True)
-        self.lbl_tipo = tema.rotulo(f, "", "secao", cor=tema.LARANJA)
+        self.lbl_tipo = tema.rotulo(f, "", "secao", cor=tema.LARANJA_TEXTO)
         self.lbl_tipo.pack(fill="x")
 
         def campo(titulo):

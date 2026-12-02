@@ -2,6 +2,7 @@
 # revisar as legendas e publicar. Com 2 ou mais videos selecionados, o botao laranja gera os Shorts de todos (lote).
 from tkinter import messagebox, simpledialog
 
+from interface import tema
 from interface.aba_base import AbaProjetos
 from interface.editor_legendas import EditorLegendas
 from interface.utilidades import ARQ_DIRETRIZES, rodar_script
@@ -31,19 +32,19 @@ class AbaShorts(AbaProjetos):
         self.botao("4   Revisar legendas", self.revisar_legendas)
         self.botao("5   Publicar os Shorts prontos", self.publicar)
         self.secao("PROJETO SELECIONADO  (mais no botão direito)")
-        self.linha_de_botoes([("📁 Abrir pasta", self.abrir_pasta), ("🗑 Excluir...", self.excluir)])
+        self.linha_de_botoes([("Abrir pasta", self.abrir_pasta), ("Excluir...", self.excluir)])
 
     def itens_do_menu(self, i: dict) -> list:
         return [
-            ("▶  Transcrever o vídeo", self.transcrever_selecionado),
-            ("✂  Gerar cortes com o Claude", self.pedir_cortes),
-            ("📋  Copiar pedido de cortes (colar no Claude)", self.copiar_pedido_cortes),
-            ("⚙  Gerar os Shorts", self.gerar),
-            ("✏  Revisar os Shorts", self.revisar_legendas),
-            ("📅  Publicar", self.publicar),
+            (tema.com_icone("transcrever", "Transcrever o vídeo"), self.transcrever_selecionado),
+            (tema.com_icone("claude", "Gerar cortes com o Claude"), self.pedir_cortes),
+            (tema.com_icone("copiar", "Copiar pedido de cortes (colar no Claude)"), self.copiar_pedido_cortes),
+            (tema.com_icone("gerar", "Gerar os Shorts"), self.gerar),
+            (tema.com_icone("editar", "Revisar os Shorts"), self.revisar_legendas),
+            (tema.com_icone("agendar", "Publicar"), self.publicar),
             None,
-            ("🔗  Link do vídeo completo...", self.definir_link),
-            ("📁  Abrir pasta dos Shorts", self.abrir_pasta),
+            (tema.com_icone("link", "Link do vídeo completo..."), self.definir_link),
+            (tema.com_icone("pasta", "Abrir pasta dos Shorts"), self.abrir_pasta),
         ]
 
     def valores(self, i: dict) -> tuple:
@@ -61,7 +62,7 @@ class AbaShorts(AbaProjetos):
         return None
 
     def itens_do_menu_varios(self, selecionados: list) -> list:
-        return [(f"📅  Publicar os Shorts dos {len(selecionados)} selecionados", self.publicar)]
+        return [(tema.com_icone("agendar", f"Publicar os Shorts dos {len(selecionados)} selecionados"), self.publicar)]
 
     def acao_varios(self, selecionados: list):
         return (f"Gerar Shorts dos selecionados ({len(selecionados)})", self.gerar_lote)
@@ -78,7 +79,7 @@ class AbaShorts(AbaProjetos):
 
     def texto_extra(self, i: dict) -> str:
         link = i["projeto"].get("link_video_completo") or "ainda não definido (usa o link do canal)"
-        return f"🔗 Link do vídeo completo: {link}  (clique para mudar)"
+        return f"Link do vídeo completo: {link}  (clique para mudar)"
 
     def clique_extra(self):
         self.definir_link()

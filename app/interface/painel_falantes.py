@@ -48,7 +48,7 @@ class PainelFalantes:
         topo = tk.Frame(self.quadro, bg=COR_FUNDO)
         topo.pack(fill="x")
         tk.Label(
-            topo, bg=COR_FUNDO, fg=tema.TEXTO_2, font=("Segoe UI", 10), justify="left", anchor="w", wraplength=640,
+            topo, bg=COR_FUNDO, fg=tema.TEXTO_2, font=tema.F_TEXTO, justify="left", anchor="w", wraplength=640,
             text="Ligue cada voz a uma pessoa. Voz sem pessoa = a pessoa padrão (branco). "
             "Se o detector errar numa linha, troque na aba Legenda (\"Quem fala nesta linha\").",
         ).pack(side="left", fill="x", expand=True)  # fmt: skip
@@ -73,7 +73,7 @@ class PainelFalantes:
         vozes = vozes_do_short(self.editor.palavras)
         if not vozes:
             tk.Label(
-                self.linhas, bg=COR_FUNDO, fg=tema.TEXTO_2, font=("Segoe UI", 10), justify="left", anchor="w",
+                self.linhas, bg=COR_FUNDO, fg=tema.TEXTO_2, font=tema.F_TEXTO, justify="left", anchor="w",
                 text=f"Nenhuma voz separada neste Short: tudo sai como {padrao['nome']}.\n"
                 "(o detector de vozes estava desligado ou não conseguiu separar). "
                 "Você ainda pode trocar quem fala linha por linha, na aba Legenda.",
@@ -86,17 +86,17 @@ class PainelFalantes:
             linha = tk.Frame(self.linhas, bg=COR_FUNDO)
             linha.pack(fill="x", pady=3)
             tk.Label(linha, text=f"{nome_da_voz(voz)}  ·  {quantas} palavras", width=24, anchor="w", bg=COR_FUNDO,
-                     fg=COR_TEXTO, font=("Segoe UI", 10)).pack(side="left")  # fmt: skip
+                     fg=COR_TEXTO, font=tema.F_TEXTO).pack(side="left")  # fmt: skip
             ttk.Button(linha, text="▶ ouvir", style="Extra.TButton", width=8,
                        command=lambda v=voz: self.ouvir(v)).pack(side="left", padx=4)  # fmt: skip
             escolha = ttk.Combobox(linha, values=nomes + [NOVA], state="readonly", width=18)
             escolha.set(pessoa["nome"])
             escolha.bind("<<ComboboxSelected>>", lambda e, v=voz, cb=escolha: self.escolheu(v, cb.get()))
             escolha.pack(side="left", padx=4)
-            tk.Button(linha, text="  cor  ", bg=pessoa["cor"], fg="#000000", relief="flat",
+            tk.Button(linha, text="  cor  ", bg=pessoa["cor"], fg=tema.PRETO, relief="flat",
                       command=lambda p=pessoa["nome"]: self.trocar_cor(p)).pack(side="left", padx=4)  # fmt: skip
             tk.Label(linha, text=aviso_de_contraste(pessoa["cor"]), bg=COR_FUNDO, fg=tema.AMARELO,
-                     font=("Segoe UI", 9)).pack(side="left", padx=4)  # fmt: skip
+                     font=tema.F_PEQUENA).pack(side="left", padx=4)  # fmt: skip
 
     # ---------------------------------------------------------- acoes
     def ouvir(self, voz: str):

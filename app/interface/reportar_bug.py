@@ -12,7 +12,7 @@ from interface.telas import nova_janela
 from nucleo import relato_bug
 from nucleo.registro import registrar
 
-ITEM_DO_MENU = "🐞  Reportar bug..."
+ITEM_DO_MENU = tema.com_icone("bug", "Reportar bug...")
 _estado = {"studio": None, "janela": None}
 
 
@@ -149,7 +149,7 @@ class JanelaReportarBug:
         self.jan.configure(bg=tema.FUNDO)
         q = tk.Frame(self.jan, bg=tema.FUNDO, padx=22, pady=18)
         q.pack(fill="both", expand=True)
-        tema.rotulo(q, "🐞 Reportar bug", "subtitulo").pack(fill="x")
+        tema.rotulo(q, "Reportar bug", "subtitulo").pack(fill="x")
         tema.rotulo(q, "Conte o que aconteceu e o que você esperava que acontecesse. A primeira linha vira o "
                     "título. O GitHub do Studio é público: confira o texto no navegador antes de enviar.", "secundario", wraplength=560).pack(fill="x", pady=(2, 8))  # fmt: skip
         self.texto = tk.Text(q, height=9, width=70, wrap="word", bg=tema.PAINEL, fg=tema.TEXTO,

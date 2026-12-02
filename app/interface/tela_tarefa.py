@@ -85,7 +85,7 @@ class TelaTarefa:
         self.barra.start(30)
         quadro = tk.Frame(j, bg=tema.FUNDO)
         quadro.pack(fill="both", expand=True, padx=16, pady=8)
-        self.texto = tk.Text(quadro, bg="#0c0c0c", fg="#d8d8d8", insertbackground="#d8d8d8", font=("Consolas", 10),
+        self.texto = tk.Text(quadro, bg=tema.TERMINAL_FUNDO, fg=tema.TERMINAL_TEXTO, insertbackground=tema.TERMINAL_TEXTO, font=tema.F_MONO,
                              relief="flat", wrap="word", state="disabled")  # fmt: skip
         rolagem = ttk.Scrollbar(quadro, command=self.texto.yview)
         self.texto.configure(yscrollcommand=rolagem.set)

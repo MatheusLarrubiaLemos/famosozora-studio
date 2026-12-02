@@ -20,7 +20,7 @@ class JanelaTexto:
             bg=tema.CAMPO,
             fg=COR_TEXTO,
             insertbackground=COR_TEXTO,
-            font=("Segoe UI", 11),
+            font=tema.F_MAIOR,
             padx=16,
             pady=12,
             relief="flat",
@@ -29,9 +29,9 @@ class JanelaTexto:
         txt.configure(yscrollcommand=barra.set)
         barra.pack(side="right", fill="y")
         txt.pack(fill="both", expand=True)
-        txt.tag_configure("h1", font=("Segoe UI", 16, "bold"), foreground=COR_DESTAQUE, spacing1=8, spacing3=6)
-        txt.tag_configure("h2", font=("Segoe UI", 13, "bold"), foreground=COR_DESTAQUE, spacing1=10, spacing3=4)
-        txt.tag_configure("h3", font=("Segoe UI", 11, "bold"), foreground=tema.LARANJA, spacing1=6)
+        txt.tag_configure("h1", font=tema.F_TITULO_2, foreground=COR_DESTAQUE, spacing1=8, spacing3=6)
+        txt.tag_configure("h2", font=tema.F_GRANDE_NEGRITO, foreground=COR_DESTAQUE, spacing1=10, spacing3=4)
+        txt.tag_configure("h3", font=tema.F_MAIOR_NEGRITO, foreground=tema.LARANJA_TEXTO, spacing1=6)
         try:
             linhas = arquivo.read_text(encoding="utf-8").splitlines()
         except Exception:

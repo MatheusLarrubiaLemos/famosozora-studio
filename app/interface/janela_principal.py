@@ -229,9 +229,9 @@ class Studio:
         lateral = tk.Frame(self.raiz, bg=tema.PAINEL, width=220)
         lateral.pack(side="left", fill="y")
         lateral.pack_propagate(False)
-        tk.Label(lateral, text="FamosoZora", bg=tema.PAINEL, fg=tema.LARANJA, font=(tema.FONTE, 17, "bold"),
+        tk.Label(lateral, text="FamosoZora", bg=tema.PAINEL, fg=tema.LARANJA_TEXTO, font=tema.F_LOGO,
                  anchor="w").pack(fill="x", padx=20, pady=(22, 0))  # fmt: skip
-        tk.Label(lateral, text="Studio", bg=tema.PAINEL, fg=tema.TEXTO, font=(tema.FONTE, 12), anchor="w").pack(
+        tk.Label(lateral, text="Studio", bg=tema.PAINEL, fg=tema.TEXTO, font=tema.F_SUBTITULO, anchor="w").pack(
             fill="x", padx=20, pady=(0, 24)
         )
         self.itens_lateral = {}
@@ -242,7 +242,7 @@ class Studio:
             faixa.pack(side="left", fill="y")
             b = tk.Button(linha, text=f"  {simbolo}   {texto}", anchor="w", relief="flat", bd=0, cursor="hand2",
                           bg=tema.PAINEL, fg=tema.TEXTO_2, activebackground=tema.BORDA, activeforeground=tema.TEXTO,
-                          font=(tema.FONTE, 11), padx=12, pady=9, highlightthickness=0, command=lambda c=codigo: self.mostrar(c))  # fmt: skip
+                          font=tema.F_MAIOR, padx=12, pady=9, highlightthickness=0, command=lambda c=codigo: self.mostrar(c))  # fmt: skip
             b.pack(side="left", fill="x", expand=True)
             self.itens_lateral[codigo] = (b, faixa)
             self.linhas_lateral = getattr(self, "linhas_lateral", {})  # redes sociais (1.12.0): para tirar a aba
@@ -252,17 +252,17 @@ class Studio:
         rodape.pack(side="bottom", fill="x", padx=20, pady=16)
         # botao que so aparece quando tem versao nova (ou codigo novo no GitHub, no modo desenvolvedor)
         self.btn_atualizacao = tk.Button(rodape, text="", anchor="w", relief="flat", bd=0, cursor="hand2",
-                                         bg=tema.LARANJA, fg=tema.FUNDO, activebackground=tema.TEXTO,
-                                         activeforeground=tema.FUNDO, font=(tema.FONTE, 10, "bold"), padx=10, pady=7,
+                                         bg=tema.LARANJA, fg=tema.TEXTO_ESCURO, activebackground=tema.LARANJA_HOVER,
+                                         activeforeground=tema.TEXTO_ESCURO, font=tema.F_TEXTO_NEGRITO, padx=10, pady=7,
                                          highlightthickness=0)  # fmt: skip
         self.lbl_versao = tk.Label(rodape, text=f"versão {VERSAO}", bg=tema.PAINEL, fg=tema.TEXTO_2,
                                    font=tema.F_PEQUENA, anchor="w")  # fmt: skip
         self.lbl_versao.pack(fill="x")
         # redes sociais (1.12.0): "Ctrl+1..N" com o tamanho real da lista
         self.lbl_atalhos = tk.Label(rodape, text=f"F11 tela cheia  ·  Ctrl+1..{len(self.telas_barra)} telas",
-                                    bg=tema.PAINEL, fg=tema.BORDA, font=tema.F_PEQUENA, anchor="w")  # fmt: skip
+                                    bg=tema.PAINEL, fg=tema.TEXTO_2, font=tema.F_PEQUENA, anchor="w")  # fmt: skip
         self.lbl_atalhos.pack(fill="x")
-        bug = tk.Label(rodape, text="🐞 Reportar bug", bg=tema.PAINEL, fg=tema.TEXTO_2, font=tema.F_PEQUENA,
+        bug = tk.Label(rodape, text="Reportar bug", bg=tema.PAINEL, fg=tema.TEXTO_2, font=tema.F_PEQUENA,
                        anchor="w", cursor="hand2")  # fmt: skip
         bug.pack(fill="x", pady=(6, 0))
         bug.bind("<Button-1>", lambda e: reportar_bug.abrir(bug))
@@ -314,8 +314,8 @@ class Studio:
         self.telas[codigo].pack(fill="both", expand=True)
         for c, (b, faixa) in self.itens_lateral.items():
             ativo = c == codigo
-            b.config(fg=tema.LARANJA if ativo else tema.TEXTO_2, bg=tema.BORDA if ativo else tema.PAINEL,
-                     font=(tema.FONTE, 11, "bold" if ativo else "normal"))  # fmt: skip
+            b.config(fg=tema.LARANJA_TEXTO if ativo else tema.TEXTO_2, bg=tema.BORDA if ativo else tema.PAINEL,
+                     font=tema.F_MAIOR_NEGRITO if ativo else tema.F_MAIOR)  # fmt: skip
             faixa.config(bg=tema.LARANJA if ativo else tema.PAINEL)
         self.tela_atual = codigo
         relato_bug.anotar(f"abriu a tela {codigo}")

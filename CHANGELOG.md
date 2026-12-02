@@ -8,6 +8,21 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
+## [1.13.0] - em andamento
+
+Versão de **design**: as telas mostram onde cada live está e o que falta, sem botão repetido.
+
+### Mudanças
+- **Letra mínima 9 e contraste mínimo 4,5:1 em todo o app** (Fase 1, a base do tema). Antes tinha letra tamanho 7 e 8 no editor e na linha do tempo, e textos quase invisíveis (o "F11 tela cheia · Ctrl+1..6" do rodapé da barra lateral tinha contraste 1,24:1). Agora:
+  - todas as letras vêm de uma escala só no `interface/tema.py` (`F_TITULO`, `F_SUBTITULO`, `F_TEXTO`, `F_PEQUENA` (a menor, 9), `F_NUMERO` para % e tempo, `F_MONO` só para o texto do programa). Nenhum outro arquivo monta fonte na mão;
+  - todas as cores também ficam no tema, inclusive as da linha do tempo do editor (`TL_MANTIDO`, `TL_CORTE`, `TL_SUGESTAO`...), as cores sugeridas para as pessoas da legenda (`FALANTES`), o fundo do texto da tela Tarefa (`TERMINAL_FUNDO`) e o retângulo do "Marcar câmera";
+  - o cinza das dicas ficou um pouco mais claro, o vermelho de erro também (o botão de excluir usa um vermelho mais escuro, com letra branca) e o laranja das letras (`LARANJA_TEXTO`) ficou um tom mais claro que o do botão. Um teste novo calcula o contraste de cada par letra/fundo e falha se algum ficar abaixo de 4,5:1;
+  - regra das cores anotada no topo do `tema.py`: **laranja** = ação principal, **verde** = deu certo, **vermelho** = erro, **amarelo** = atenção. Os marcadores da linha do tempo (Short, capítulo, nota, troca de música, efeito) eram amarelos e ficaram lilás;
+  - **emoji só nos menus de botão direito**, sempre o mesmo para a mesma ação (tabela `ICONES` no tema: 📁 pasta, 🗑 excluir, ✨ Claude, 🎙 transcrever, ▶ assistir...). Os botões perderam o emoji ("Salvar (Ctrl+S)", "Gerar o episódio", "Analisar a live", "Limpar a lista"...);
+  - espaços padrão `ESP_P` (4), `ESP_M` (8), `ESP_G` (16) e `ESP_XG` (24);
+  - a tela **Marcar câmera** era a única com o visual claro do Windows: agora segue o tema (fundo escuro, botão laranja "Confirmar").
+  - Arquivos: `interface/tema.py` e quase todas as telas de `interface/` e `editor/` (só troca de nome de cor e de fonte). Teste novo: `testes/test_1_13_0.py`.
+
 ## [1.12.0] - 2026-12-02
 
 Versão de **recurso novo**: a aba **Reels e TikTok** posta o Short do dia no TikTok e no Instagram com um clique.

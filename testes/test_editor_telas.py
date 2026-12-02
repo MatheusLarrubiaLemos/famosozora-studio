@@ -77,7 +77,7 @@ def test_editor_longo_atalhos_desfazer_e_salva_sozinho(studio):  # noqa: F811
     assert cortes[-1]["origem"] == "editor"
     # menu do botao direito
     itens = [i[0] for i in ed.itens_do_menu(105.0, 0) if i]
-    assert "Cortar" in itens and "⭐ Mandar para Shorts (criar Short daqui)" in itens
+    assert "Cortar" in itens and "⭐  Mandar para Shorts (criar Short daqui)" in itens
     # ? mostra os atalhos
     _tecla(ed, "<question>")
     from interface import telas

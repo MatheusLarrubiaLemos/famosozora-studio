@@ -82,9 +82,9 @@ class PaginaInicio(tk.Frame):
         soltos = videos_sem_projeto()
         sem_transcricao = [i for i in projetos.values() if not i["transcrito"]]
         itens_t = [(f"{v.name}", "videos de", lambda v=v: self.studio.criar_projetos([v]),
-                    [("▶  Transcrever", lambda v=v: self.studio.criar_projetos([v])),
-                     ("📁  Mostrar na pasta", lambda v=v: mostrar_na_pasta(v)), None,
-                     ("🗑  Excluir vídeo (Lixeira)...", lambda v=v: self.excluir_video(v))]) for v in soltos]  # fmt: skip
+                    [(tema.com_icone("transcrever", "Transcrever"), lambda v=v: self.studio.criar_projetos([v])),
+                     (tema.com_icone("pasta", "Mostrar na pasta"), lambda v=v: mostrar_na_pasta(v)), None,
+                     (tema.com_icone("excluir", "Excluir vídeo (Lixeira)..."), lambda v=v: self.excluir_video(v))]) for v in soltos]  # fmt: skip
         itens_t += [(i["nome"], "transcrever", lambda n=i["nome"]: self.studio.mostrar("shorts", n))
                     for i in sem_transcricao]  # fmt: skip
         self._cartao("transcrever", itens_t, "Nada para transcrever. Arraste um vídeo para cá ou clique em "

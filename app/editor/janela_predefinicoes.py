@@ -42,7 +42,7 @@ class JanelaPredefinicoes:
         for tipo in predefinicoes.TIPOS:
             self._aba(tipo)
         tk.Label(self.jan, text="Longo (TV): segue as diretrizes do canal — pausas naturais durante o jogo ficam.",
-                 bg=tema.FUNDO, fg=tema.AMARELO, font=tema.F_PEQUENA).pack(anchor="w", padx=14, pady=(6, 10))  # fmt: skip
+                 bg=tema.FUNDO, fg=tema.TEXTO_2, font=tema.F_PEQUENA).pack(anchor="w", padx=14, pady=(6, 10))  # fmt: skip
 
     def _aba(self, tipo: str):
         regras = predefinicoes.da(tipo)

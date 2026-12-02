@@ -5,7 +5,7 @@ import sys
 import tempfile
 import tkinter as tk
 from pathlib import Path
-from tkinter import messagebox
+from tkinter import messagebox, ttk
 
 from interface import tema
 from interface.telas import nova_janela
@@ -73,14 +73,14 @@ class Marcador:
             [
                 "CAMERA",
                 LARG / ALTURA_CAMERA,
-                "#00e5ff",
+                tema.CAMERA_CONTORNO,
                 "PASSO 1 de 2: arraste com o mouse um retangulo BEM EM CIMA da sua CAMERA (o seu rosto).\n"
                 "O formato e fixo (padrao do canal). Se errar, e so arrastar de novo.",
             ],
             [
                 "GAMEPLAY",
                 LARG / (ALT - ALTURA_CAMERA),
-                "#ffd400",
+                tema.CAMERA_AVISO,
                 "PASSO 2 de 2: arraste em volta da parte da GAMEPLAY. Ela vai ocupar o resto da tela.\n"
                 "O retangulo ja tem o formato do espaco que sobrou. Ou clique em 'Usar o centro da tela'.",
             ],
@@ -95,29 +95,22 @@ class Marcador:
         self.raiz.title("Marcar camera e gameplay - FamosoZora")
         self.raiz.attributes("-topmost", True)
         self.raiz.after(500, lambda: self.raiz.attributes("-topmost", False))
-        self.lbl = tk.Label(self.raiz, font=("Segoe UI", 11), justify="left", anchor="w")
+        if pai is None:
+            tema.aplicar(self.raiz)  # sozinho (fora do Studio) tambem fica no tema
+        self.raiz.configure(bg=tema.FUNDO)
+        self.lbl = tk.Label(self.raiz, font=tema.F_MAIOR, justify="left", anchor="w", bg=tema.FUNDO, fg=tema.TEXTO)
         self.lbl.pack(fill="x", padx=10, pady=8)
         self.img = tk.PhotoImage(file=str(self.quadro))
         self.canvas = tk.Canvas(self.raiz, width=self.dw, height=self.dh, cursor="crosshair", highlightthickness=0)
         self.canvas.pack(padx=10)
         self.canvas.create_image(0, 0, anchor="nw", image=self.img)
-        barra = tk.Frame(self.raiz)
+        barra = tk.Frame(self.raiz, bg=tema.FUNDO)
         barra.pack(fill="x", padx=10, pady=10)
-        self.btn_ok = tk.Button(
-            barra,
-            text="Confirmar  >",
-            font=("Segoe UI", 11, "bold"),
-            width=16,
-            bg=tema.VERDE,
-            fg="white",
-            command=self.confirmar,
-            state="disabled",
-        )
+        self.btn_ok = ttk.Button(barra, text="Confirmar  ›", style="Passo.TButton", width=16, command=self.confirmar,
+                                 state="disabled")  # fmt: skip
         self.btn_ok.pack(side="right")
-        self.btn_centro = tk.Button(
-            barra, text="Usar o centro da tela", font=("Segoe UI", 10), command=self.usar_centro
-        )
-        self.btn_voltar = tk.Button(barra, text="<  Voltar", font=("Segoe UI", 10), command=self.voltar)
+        self.btn_centro = ttk.Button(barra, text="Usar o centro da tela", style="Extra.TButton", command=self.usar_centro)
+        self.btn_voltar = ttk.Button(barra, text="‹  Voltar", style="Extra.TButton", command=self.voltar)
 
         self.canvas.bind("<ButtonPress-1>", self.apertar)
         self.canvas.bind("<B1-Motion>", self.arrastar)
@@ -141,7 +134,7 @@ class Marcador:
                 y * self.dh,
                 (x + w) * self.dw,
                 (y + h) * self.dh,
-                outline="#00e5ff",
+                outline=tema.CAMERA_CONTORNO,
                 dash=(4, 4),
                 width=2,
                 tags="ret_cam",
@@ -248,9 +241,11 @@ class Marcador:
         jan.grab_set()
         foto = tk.PhotoImage(file=str(arq))
         jan.foto = foto
-        tk.Label(jan, text="Assim vai ficar o Short. Gostou?", font=("Segoe UI", 11, "bold")).pack(pady=6)
-        tk.Label(jan, image=foto).pack(padx=10)
-        bar = tk.Frame(jan)
+        tk.Label(jan, text="Assim vai ficar o Short. Gostou?", font=tema.F_MAIOR_NEGRITO, bg=tema.FUNDO, fg=tema.TEXTO).pack(
+            pady=6
+        )
+        tk.Label(jan, image=foto, bg=tema.FUNDO).pack(padx=10)
+        bar = tk.Frame(jan, bg=tema.FUNDO)
         bar.pack(fill="x", padx=10, pady=10)
 
         def salvar():
@@ -308,10 +303,8 @@ class Marcador:
             self.areas = {}
             self.mostrar_etapa()
 
-        tk.Button(
-            bar, text="Salvar", font=("Segoe UI", 11, "bold"), bg=tema.VERDE, fg="white", width=12, command=salvar
-        ).pack(side="right")
-        tk.Button(bar, text="Refazer", font=("Segoe UI", 10), command=refazer).pack(side="left")
+        ttk.Button(bar, text="Salvar", style="Passo.TButton", width=12, command=salvar).pack(side="right")
+        ttk.Button(bar, text="Refazer", style="Extra.TButton", command=refazer).pack(side="left")
 
     def rodar(self):
         self.raiz.mainloop()
