@@ -4,6 +4,7 @@
 #   Shorts         -> interface/aba_shorts.py
 #   Videos longos  -> interface/aba_videos_longos.py
 #   Publicacao     -> interface/pagina_publicacao.py
+#   Reels e TikTok -> interface/pagina_redes_sociais.py  (redes sociais 1.12.0; some com "redes_sociais_ativo": false)
 #   Configuracoes  -> interface/pagina_configuracoes.py
 # Da para arrastar videos para a janela: cada um vira um projeto (o Studio comeca a transcrever).
 import gc
@@ -58,12 +59,30 @@ from nucleo.projetos import listar_projetos
 from nucleo.registro import registrar
 from versao import VERSAO
 
+# redes sociais (1.12.0): a aba "Reels e TikTok" e importada protegida: se der erro ao carregar, o Studio abre sem ela
+try:
+    from interface.pagina_redes_sociais import PaginaRedesSociais
+except Exception as _erro:  # noqa: BLE001
+    PaginaRedesSociais = None
+    registrar("redes sociais: a aba Reels e TikTok nao carregou (o Studio abre sem ela)", _erro)
+
 # com o Studio aberto o dia todo, procura versao nova de hora em hora (antes da 1.11.5 era so ao abrir)
 PROCURAR_ATUALIZACAO_A_CADA_MS = 60 * 60 * 1000
 
 # (codigo, texto, simbolo) dos itens da barra lateral
 TELAS = [("inicio", "Início", "⌂"), ("longos", "Vídeos longos", "▤"), ("shorts", "Shorts", "▶"),
          ("publicacao", "Publicação", "◷"), ("configuracoes", "Configurações", "⚙")]  # fmt: skip
+TELA_REDES = ("redes", "Reels e TikTok", "♪")  # redes sociais (1.12.0)
+
+
+def telas_da_barra() -> list:
+    """Os itens da barra lateral. redes sociais (1.12.0): "Reels e TikTok" entre Publicacao e Configuracoes, so com
+    "redes_sociais_ativo" ligado e a pagina carregada (Ctrl+5 = Reels e TikTok, Ctrl+6 = Configuracoes)."""
+    try:
+        ativo = PaginaRedesSociais is not None and carregar_config().get("redes_sociais_ativo", True) is not False
+    except Exception:
+        ativo = False
+    return TELAS[:4] + [TELA_REDES] + TELAS[4:] if ativo else list(TELAS)
 
 
 def criar_janela_raiz():
@@ -105,6 +124,7 @@ class Studio:
         self.tela_atual = None
         self._precisa_atualizar = False
         self.projetos = {}
+        self.telas_barra = telas_da_barra()  # redes sociais (1.12.0): a lista pode ter a aba nova
         self._montar_lateral()
         self._montar_telas()
         self._abrir_maximizada()
@@ -172,7 +192,7 @@ class Studio:
         self.raiz.bind("<F11>", self.tela_cheia)
         self.raiz.bind("<Escape>", self.sair_tela_cheia)
         self.raiz.bind("<Delete>", self.tecla_delete)  # excluir o projeto selecionado, onde estiver o foco
-        for k, (codigo, _, _) in enumerate(TELAS, 1):  # Ctrl+1 ... Ctrl+5 trocam de tela
+        for k, (codigo, _, _) in enumerate(self.telas_barra, 1):  # Ctrl+1 ... Ctrl+N trocam de tela (redes sociais 1.12.0: N = tamanho real)
             self.raiz.bind(f"<Control-Key-{k}>", lambda e, c=codigo: self.mostrar(c))
 
     def fechar(self, perguntar=True):
@@ -215,7 +235,7 @@ class Studio:
             fill="x", padx=20, pady=(0, 24)
         )
         self.itens_lateral = {}
-        for codigo, texto, simbolo in TELAS:
+        for codigo, texto, simbolo in self.telas_barra:  # redes sociais (1.12.0): a lista calculada
             linha = tk.Frame(lateral, bg=tema.PAINEL)
             linha.pack(fill="x", pady=1)
             faixa = tk.Frame(linha, bg=tema.PAINEL, width=4)
@@ -225,6 +245,8 @@ class Studio:
                           font=(tema.FONTE, 11), padx=12, pady=9, highlightthickness=0, command=lambda c=codigo: self.mostrar(c))  # fmt: skip
             b.pack(side="left", fill="x", expand=True)
             self.itens_lateral[codigo] = (b, faixa)
+            self.linhas_lateral = getattr(self, "linhas_lateral", {})  # redes sociais (1.12.0): para tirar a aba
+            self.linhas_lateral[codigo] = linha
         self.lista_abertas = tk.Frame(lateral, bg=tema.PAINEL)  # "Abertas agora" (interface/telas.py)
         rodape = tk.Frame(lateral, bg=tema.PAINEL)
         rodape.pack(side="bottom", fill="x", padx=20, pady=16)
@@ -236,8 +258,10 @@ class Studio:
         self.lbl_versao = tk.Label(rodape, text=f"versão {VERSAO}", bg=tema.PAINEL, fg=tema.TEXTO_2,
                                    font=tema.F_PEQUENA, anchor="w")  # fmt: skip
         self.lbl_versao.pack(fill="x")
-        tk.Label(rodape, text="F11 tela cheia  ·  Ctrl+1..5 telas", bg=tema.PAINEL, fg=tema.BORDA,
-                 font=tema.F_PEQUENA, anchor="w").pack(fill="x")  # fmt: skip
+        # redes sociais (1.12.0): "Ctrl+1..N" com o tamanho real da lista
+        self.lbl_atalhos = tk.Label(rodape, text=f"F11 tela cheia  ·  Ctrl+1..{len(self.telas_barra)} telas",
+                                    bg=tema.PAINEL, fg=tema.BORDA, font=tema.F_PEQUENA, anchor="w")  # fmt: skip
+        self.lbl_atalhos.pack(fill="x")
         bug = tk.Label(rodape, text="🐞 Reportar bug", bg=tema.PAINEL, fg=tema.TEXTO_2, font=tema.F_PEQUENA,
                        anchor="w", cursor="hand2")  # fmt: skip
         bug.pack(fill="x", pady=(6, 0))
@@ -253,9 +277,27 @@ class Studio:
         self.pagina_configuracoes = PaginaConfiguracoes(self, self.conteudo)
         self.telas = {"inicio": self.pagina_inicio, "shorts": self.aba_shorts, "longos": self.aba_longos,
                       "publicacao": self.pagina_publicacao, "configuracoes": self.pagina_configuracoes}  # fmt: skip
+        self._montar_aba_redes()  # redes sociais (1.12.0)
         # 1.9.2: as outras "janelas" (Revisar legendas, editor, Publicar, Excluir...) abrem aqui dentro
         self.navegacao = telas.Navegacao(self, self.conteudo, self.lista_abertas)
         telas.registrar_studio(self)
+
+    def _montar_aba_redes(self):
+        """redes sociais (1.12.0): cria a aba "Reels e TikTok". Se der erro, o Studio segue sem ela (e grava no log)."""
+        self.pagina_redes = None
+        if TELA_REDES[0] not in self.itens_lateral:
+            return
+        try:
+            self.pagina_redes = PaginaRedesSociais(self, self.conteudo)
+            self.telas[TELA_REDES[0]] = self.pagina_redes
+        except Exception as e:
+            registrar("redes sociais: a aba Reels e TikTok deu erro ao abrir (o Studio segue sem ela)", e)
+            self.itens_lateral.pop(TELA_REDES[0], None)
+            linha = getattr(self, "linhas_lateral", {}).pop(TELA_REDES[0], None)
+            if linha is not None:
+                linha.destroy()
+            self.telas_barra = [t for t in self.telas_barra if t[0] != TELA_REDES[0]]
+            self.lbl_atalhos.configure(text=f"F11 tela cheia  ·  Ctrl+1..{len(self.telas_barra)} telas")
 
     def esconder_paginas(self):
         for tela in self.telas.values():

@@ -171,6 +171,28 @@ Fluxo do vídeo longo: transcrever → o Claude marca o que sai (`edicao.json`) 
 - Build: `montar_app.ps1` copia `autoedit` e `editor` e baixa o `libmpv-2.dll` (shinchiro, `mpv-dev-x86_64-*.7z`);
   se falhar, só avisa.
 
+## Reels e TikTok (1.12.0)
+- Aba `interface/pagina_redes_sociais.py` (+ tela "Contas do robô") e pasta `app/redes_sociais/`. Ganchos no resto do
+  código marcados `# redes sociais (1.12.0)` (janela_principal, tela_tarefa, comum, requirements, montar_app, test_telas).
+  `"redes_sociais_ativo": false` = a aba some. Remover de vez: `docs/REDES SOCIAIS.md`, seção 9.
+- Estado: `<pasta de trabalho>\configuracoes\redes_sociais.json` (mesmos `id` da fila do YouTube). Toda mudança por
+  `estado.alterar(funcao)` (trava curta `.trava` com O_EXCL): a aba e o processo do robô escrevem ao mesmo tempo.
+- `lista.py`: aparece o Short da fila (inclusive `oculto`) com dia <= hoje e status agendado/publicado (ou
+  enviando/erro com aviso); libera quando `agora() >= horario`. `legenda.py`: título + descrição da fila (ou
+  `legenda_editada`), 2200 em UTF-16, 30 hashtags no Instagram.
+- Robô: `navegador.abrir()` (patchright importado só lá dentro; Chrome/Edge instalado, `headless=False`,
+  `no_viewport=True`, perfil `DADOS_APP\redes_sociais\navegador\<chrome|msedge>`). Os passos (`tiktok.py`,
+  `instagram.py`) só falam com o `Robo` (os testes usam um robô falso). Seletores TODOS em `seletores.py`.
+- **Nunca postar duas vezes:** `publicar_clicado` é gravado ANTES do clique; erro antes = `erro` (tenta de novo até
+  `redes_sociais_tentativas`); depois = `conferir` (nunca tenta sozinho); robô morto (batida > 3 min) vira erro/conferir
+  pelo passo; `robo.trava` (PID) = um robô por vez. A legenda é lida de volta antes de publicar.
+- Processos: `python -m redes_sociais.postar <ids> [--redes] [--ensaio]`, `--teste <rede>`; `redes_sociais.conectar
+  <rede>|--abrir`. Nenhuma linha de saída pode terminar em ": " ou "? " (a tela Tarefa acha que é pergunta).
+- **Nada pessoal no log:** só o NOME do cookie de sessão, só o passo no `studio.log`; prints/HTML de erro ficam em
+  `DADOS_APP\redes_sociais\erros` (nunca no relato de bug nem no GitHub). Nenhum arquivo com "token" no nome.
+- Os seletores da 1.12.0 não foram conferidos com as contas do canal antes do lançamento (o dono decidiu testar no
+  uso): o primeiro bug de "não achei o botão" se resolve olhando o print/HTML em `erros\` e mudando `seletores.py`.
+
 ## Testes
 - `python -m pytest` = rápidos; `python -m pytest -m lento` = de ponta a ponta (ffmpeg de verdade) e telas botão a
   botão (`testes/test_telas.py`, `testes/test_editor_telas.py`, precisa de tkinter; no Linux, rodar com `xvfb-run`).

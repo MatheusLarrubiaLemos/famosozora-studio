@@ -233,6 +233,16 @@ def carregar_config() -> dict:
         "publicar_longo_hora": "18:00",  # sugestao para o video longo (voce pode mudar na hora de publicar)
         "publicar_longo_daqui_a_dias": 1,
         "publicar_limpar_pacotes_dias": 7,  # pacote de video no ar ha X dias vai para a Lixeira (0 = nunca)
+        # redes sociais (1.12.0): aba "Reels e TikTok" (app/redes_sociais/). false = a aba some e nada disso roda
+        "redes_sociais_ativo": True,
+        "redes_sociais_redes": ["tiktok", "instagram"],  # onde o botao "Postar" posta
+        "redes_sociais_navegador": "auto",  # auto = Chrome se tiver, senao Edge; ou "chrome" / "msedge"
+        "redes_sociais_janela": "normal",  # "minimizada" = a janela do robo fica minimizada (para nao entrar na live)
+        "redes_sociais_modo": "automatico",  # "assistido" = o robo preenche tudo e VOCE clica em Publicar
+        "redes_sociais_dias_na_lista": 7,
+        "redes_sociais_maximo_por_dia": 3,  # por rede: mais que isso parece spam
+        "redes_sociais_tentativas": 2,  # so para erro ANTES de clicar em Publicar
+        "redes_sociais_liberar_antes": False,  # True = pode postar antes do horario do YouTube
     }
     # primeiro o config.json que vem com o programa (GitHub); depois o deste PC, que tem a palavra final
     for arq in _sem_repetir(PASTA_PADRAO / "config.json", PASTA_CONFIG / "config.json"):

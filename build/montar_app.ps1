@@ -65,7 +65,8 @@ try {
 
 # 3) Scripts, configuracoes padrao, musicas e documentos
 Copy-Item (Join-Path $ferr "*.py"), (Join-Path $ferr "requirements.txt") "$app\ferramentas"
-foreach ($pasta in "interface", "shorts", "videos_longos", "nucleo", "publicacao", "padrao", "autoedit", "editor") {
+# redes sociais (1.12.0): + "redes_sociais"
+foreach ($pasta in "interface", "shorts", "videos_longos", "nucleo", "publicacao", "padrao", "autoedit", "editor", "redes_sociais") {
     Copy-Item (Join-Path $ferr $pasta) "$app\ferramentas\$pasta" -Recurse
 }
 Get-ChildItem "$app\ferramentas" -Recurse -Directory -Filter "__pycache__" | Remove-Item -Recurse -Force
@@ -80,14 +81,15 @@ foreach ($categoria in "risada", "impacto", "falha", "suspense", "vitoria", "tra
 }
 if (-not (Test-Path "$app\musicas\geral\idle_zora_01.m4a")) { throw "as musicas nao foram copiadas com as subpastas" }
 # so os guias vao no app (os relatorios de docs\relatorios ficam so no GitHub)
-Copy-Item (Join-Path $raiz "docs\COMO USAR.md"), (Join-Path $raiz "docs\DIRETRIZES DO CANAL.md"), (Join-Path $raiz "docs\PUBLICAR.md") $app
+# redes sociais (1.12.0): + REDES SOCIAIS.md
+Copy-Item (Join-Path $raiz "docs\COMO USAR.md"), (Join-Path $raiz "docs\DIRETRIZES DO CANAL.md"), (Join-Path $raiz "docs\PUBLICAR.md"), (Join-Path $raiz "docs\REDES SOCIAIS.md") $app
 Copy-Item (Join-Path $raiz "CHANGELOG.md") $app
 Copy-Item (Join-Path $PSScriptRoot "icone.ico") $app
 Set-Content -Path "$app\ferramentas\APP_INSTALADO" -Value "Instalado pelo instalador do FamosoZora Studio $versao"
 
-# teste: o app abre os modulos sem erro
+# teste: o app abre os modulos sem erro (redes sociais 1.12.0: + redes_sociais e patchright)
 Push-Location "$app\ferramentas"
-& "$app\python\python.exe" -c "import main, versao; from nucleo import comum, transcrever, ativar_gpu; from shorts import gerar_shorts, falantes, biblioteca, audio_short, lote; from videos_longos import pedido_edicao, editar_episodio, outro, edicao_com_claude; from autoedit import analisar, decidir_cortes, proxy, predefinicoes; from editor import janela_editor, estado, player, arquivos, janela_analise_lote, janela_predefinicoes; from interface import marcar_camera, editor_legendas, janela_principal, janela_publicar, janela_excluir, janela_claude, janela_lote, janela_preparar_lote, reportar_bug; from publicacao import fila, horario, pacote, claude_pc, rascunhos; from nucleo import claude_local, tocador, selecao, relato_bug; import tkinterdnd2, send2trash; print('modulos OK', versao.VERSAO, comum.APP_INSTALADO)"
+& "$app\python\python.exe" -c "import main, versao; from nucleo import comum, transcrever, ativar_gpu; from shorts import gerar_shorts, falantes, biblioteca, audio_short, lote; from videos_longos import pedido_edicao, editar_episodio, outro, edicao_com_claude; from autoedit import analisar, decidir_cortes, proxy, predefinicoes; from editor import janela_editor, estado, player, arquivos, janela_analise_lote, janela_predefinicoes; from interface import marcar_camera, editor_legendas, janela_principal, janela_publicar, janela_excluir, janela_claude, janela_lote, janela_preparar_lote, reportar_bug; from publicacao import fila, horario, pacote, claude_pc, rascunhos; from nucleo import claude_local, tocador, selecao, relato_bug; from redes_sociais import estado, lista, legenda, navegador, seletores, tiktok, instagram, postar, conectar; from interface import pagina_redes_sociais; import tkinterdnd2, send2trash, patchright; print('modulos OK', versao.VERSAO, comum.APP_INSTALADO)"
 $ok = $LASTEXITCODE
 Pop-Location
 if ($ok -ne 0) { throw "teste dos modulos falhou" }

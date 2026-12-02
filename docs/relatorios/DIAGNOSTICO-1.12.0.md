@@ -2,7 +2,11 @@
 
 Este documento é a **Fase 0** do plano da 1.12.0 (postar o Short do dia no TikTok e no Instagram com um clique).
 
-> **Situação: parte 1 pronta, parte 2 faltando.**
+> **Atualização (02/12/2026):** o dono decidiu **não fazer a parte 2 no PC** e testar no uso. A 1.12.0 foi terminada
+> com os seletores candidatos (seção 6), conferidos só em páginas falsas (o código do robô de verdade passou nelas, num
+> navegador real). O robô para antes de publicar quando algo não bate, e guarda print + HTML do erro para consertar.
+>
+> **Situação original: parte 1 pronta, parte 2 faltando.**
 > - **Parte 1 (feita):** ler o código da 1.11.5, medir a biblioteca do robô, gerar o vídeo de teste e escrever o
 >   script de prova. O script foi testado em **páginas falsas** que imitam o caminho do TikTok e do Instagram.
 > - **Parte 2 (falta):** a prova de verdade, **no seu PC e com as suas contas** (login, ensaio, um post de teste).

@@ -67,6 +67,7 @@ def studio(monkeypatch, tmp_path):
     import interface.janela_edicao
     import interface.janela_principal
     import interface.janela_publicar
+    import interface.pagina_redes_sociais  # redes sociais (1.12.0)
     import interface.utilidades
     from shorts import pessoas
 
@@ -99,11 +100,11 @@ def studio(monkeypatch, tmp_path):
     monkeypatch.setenv("FAMOSOZORA_SEM_MPV", "1")  # o editor de video abre sem o player (so as miniaturas)
     for modulo in (interface.aba_shorts, interface.aba_videos_longos, interface.janela_edicao,
                    interface.editor_legendas, interface.janela_principal, interface.utilidades,
-                   editor.janela_editor):  # fmt: skip
+                   editor.janela_editor, interface.pagina_redes_sociais):  # fmt: skip  (redes sociais 1.12.0: nunca abre navegador)
         if hasattr(modulo, "rodar_script"):
             monkeypatch.setattr(modulo, "rodar_script", fazer("roda"))
     for modulo in (interface.aba_base, interface.janela_edicao, interface.editor_legendas, interface.janela_principal,
-                   interface.janela_publicar):  # fmt: skip
+                   interface.janela_publicar, interface.pagina_redes_sociais):  # fmt: skip
         for nome in ("abrir", "abrir_texto", "mostrar_na_pasta"):
             if hasattr(modulo, nome):
                 monkeypatch.setattr(modulo, nome, fazer(f"abre ({nome})"))
@@ -254,7 +255,8 @@ def test_cada_botao_de_cada_tela(studio):
                         continue
                     _apertar(st, b, registro, erros, tabela, f"  janela {janela.title()[:28]}")
                 janela.destroy()
-    for codigo, nome_tela in (("inicio", "Início"), ("publicacao", "Publicação"), ("configuracoes", "Configurações")):
+    for codigo, nome_tela in (("inicio", "Início"), ("publicacao", "Publicação"), ("redes", "Reels e TikTok"),
+                              ("configuracoes", "Configurações")):  # redes sociais (1.12.0): + Reels e TikTok
         st.mostrar(codigo)
         st.raiz.update()
         for botao in _botoes(st.telas[codigo]):
@@ -1281,3 +1283,80 @@ def test_procura_atualizacao_de_hora_em_hora_com_o_studio_aberto(studio, monkeyp
     monkeypatch.setattr(tela_tarefa, "rodando", lambda: [])
     assert st._pode_atualizar_agora()  # sem tarefa: atualiza sem perguntar
     assert not erros
+
+
+# ---------------------------------------------------------------- redes sociais (1.12.0): aba "Reels e TikTok"
+def test_aba_reels_e_tiktok_postar_contas_e_botao_direito(studio):
+    """O Short que ja saiu no YouTube aparece, o botao mira nele sozinho, o clique manda o robo (so registra), e a tela
+    Contas tem todos os botoes funcionando. Nenhum navegador abre."""
+    from datetime import datetime, timedelta
+
+    from interface import menus
+    from publicacao import fila
+    from publicacao.horario import BRASILIA
+    from redes_sociais import estado
+
+    st, registro, erros = studio
+    import interface.pagina_redes_sociais as prs
+
+    # "Salvar os ajustes" so anota (nao grava no config.json de verdade, que no modo desenvolvedor vai para o GitHub)
+    prs_salvar = prs.salvar_config
+    prs.salvar_config = lambda mudancas: registro.append("salva ajustes do robô")
+    estado.arquivo().unlink(missing_ok=True)
+    video = Path(st.projetos["teste das telas"]["pasta"]) / "prontos" / "saiu.mp4"
+    video.write_bytes(b"x")
+    quando = (datetime.now(BRASILIA) - timedelta(hours=1)).isoformat(timespec="minutes")
+    fila.adicionar([{"id": "rs1", "tipo": "short", "projeto": "teste das telas", "video": str(video),
+                     "titulo": "Short que saiu", "descricao": "Desc #a", "tags": [], "horario": quando,
+                     "status": "publicado", "link": "https://youtu.be/x", "pacote": ""}])  # fmt: skip
+    st.mostrar("redes")
+    pag = st.pagina_redes
+    st.raiz.update()
+    assert pag.tree.exists("rs1")
+    # sem conta conectada: pergunta se quer conectar (o teste responde nao) e nao roda nada
+    assert "Short que saiu" in str(pag.btn_postar.cget("text"))
+    pag.btn_postar.invoke()
+    assert "pergunta: Reels e TikTok" in registro and not any("redes_sociais.postar" in r for r in registro)
+    for r in ("tiktok", "instagram"):
+        estado.marcar_conta(r, True)
+    pag.atualizar_lista()
+    pag.btn_postar.invoke()
+    assert any(r == "roda redes_sociais.postar" for r in registro), registro
+    # botao direito: todos os itens abrem sem erro
+    pag.tree.selection_set("rs1")
+    evento = type("E", (), {"y": pag.tree.bbox("rs1")[1] + 2})()
+    for rotulo, k, menu in menus.todos_os_itens(pag.menu_do_item(evento)):
+        if "Postar de novo" in rotulo or "Mudar a legenda" in rotulo:
+            continue
+        menu.invoke(k)
+        st.raiz.update()
+    # tela Contas: cada botao
+    pag.abrir_contas()
+    st.raiz.update()
+    contas = [w for w in _janelas(st) if w.title() == "Contas do robô"][0]
+    for b in _botoes(contas):
+        if b.winfo_exists() and str(b.cget("text")) not in ("Fechar",):
+            b.invoke()
+            st.raiz.update()
+    prs.salvar_config = prs_salvar
+    assert any(r == "roda redes_sociais.conectar" for r in registro)
+    # as caixinhas das redes foram clicadas (desmarcadas) antes do Salvar: ele avisa em vez de salvar sem rede nenhuma
+    assert "salva ajustes do robô" in registro or "aviso: Ajustes" in registro
+    assert not erros, erros
+    assert not [r for r in registro if r.startswith("ERRO")], registro
+
+
+def test_studio_abre_sem_a_aba_se_ela_der_erro(studio, monkeypatch):
+    """Se a pagina nova der erro ao abrir, o Studio abre sem ela (e grava no log)."""
+    import interface.janela_principal as jp
+
+    def quebrada(*a, **k):
+        raise RuntimeError("pagina quebrada de proposito")
+
+    monkeypatch.setattr(jp, "PaginaRedesSociais", quebrada)
+    st2 = jp.Studio()
+    try:
+        assert "redes" not in st2.telas and "redes" not in st2.itens_lateral
+        assert "Ctrl+1..5" in str(st2.lbl_atalhos.cget("text"))
+    finally:
+        st2.raiz.destroy()
