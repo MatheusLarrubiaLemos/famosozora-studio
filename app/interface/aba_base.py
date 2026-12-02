@@ -1,6 +1,7 @@
 # Base das telas de projetos (Shorts e Videos longos): os cartoes dos projetos (miniatura, nome, quantos Shorts
-# e status) a esquerda, e a direita o projeto selecionado com UM botao laranja (o proximo passo) e as outras
-# acoes discretas. Cada tela (Shorts, Videos longos) so diz quais colunas, passos e acoes tem.
+# e status) a esquerda, e a direita o projeto selecionado: os numeros dele, a TRILHA DE ETAPAS (1.13.0: onde ele
+# esta e o que falta; interface/trilha.py) e UM botao laranja (o proximo passo). O resto fica no botao direito.
+# Cada tela (Shorts, Videos longos) so diz quais colunas, etapas, passos e acoes tem.
 # Da para selecionar varios: caixinha em cada linha, Ctrl + clique, Shift + clique, "Selecionar todos".
 import threading
 import tkinter as tk
@@ -8,6 +9,7 @@ from tkinter import messagebox, ttk
 
 from interface import tema
 from interface.menus import ligar_botao_direito, montar_menu
+from interface.trilha import Trilha
 from interface.utilidades import abrir
 from nucleo import selecao
 from nucleo.miniatura import gerar_miniatura, miniatura
@@ -21,7 +23,10 @@ class AbaProjetos(tk.Frame):
     SUBTITULO = ""
     COLUNAS = []  # [(id, titulo, largura)] - cada tela define as suas
     PASSOS = {}  # codigo do proximo passo -> (texto do botao laranja, nome do metodo)
-    TEXTO_VAZIO = "Nenhum vídeo ainda.\nArraste um vídeo para esta janela ou clique em Adicionar vídeo."
+    TEXTO_VAZIO = "Nenhum vídeo ainda.\nArraste um vídeo para esta janela ou clique em Adicionar live."
+    TEXTO_ADICIONAR = "+  Adicionar live"
+    ETAPAS = "etapas"  # chave do info com as etapas da trilha (nucleo/etapas.py)
+    ACOES_ETAPAS = {}  # codigo da etapa -> nome do metodo que faz ela (clicar na etapa)
 
     def __init__(self, studio, pai):
         super().__init__(pai, bg=tema.FUNDO)
@@ -33,9 +38,9 @@ class AbaProjetos(tk.Frame):
         self._ja_preencheu = False
         self._montar_cabecalho()
         corpo = tema.quadro(self)
-        corpo.pack(fill="both", expand=True, padx=tema.ESPACO * 2, pady=(0, tema.ESPACO))
-        self.direita = tema.quadro(corpo)
-        self.direita.pack(side="right", fill="y", padx=(tema.ESPACO, 0))
+        corpo.pack(fill="both", expand=True, padx=tema.ESP_XG + tema.ESP_M, pady=(0, tema.ESP_G))
+        self.direita = tema.quadro(corpo, width=330)
+        self.direita.pack(side="right", fill="y", padx=(tema.ESP_G, 0))
         esquerda = tema.quadro(corpo)
         esquerda.pack(side="left", fill="both", expand=True)
         self._montar_lista(esquerda)
@@ -45,9 +50,19 @@ class AbaProjetos(tk.Frame):
     # ---------------------------------------------------------- montagem
     def _montar_cabecalho(self):
         topo = tema.quadro(self)
-        topo.pack(fill="x", padx=tema.ESPACO * 2, pady=(tema.ESPACO, tema.ESPACO / 2))
+        topo.pack(fill="x", padx=tema.ESP_XG + tema.ESP_M, pady=(tema.ESP_G, tema.ESP_M))
         tema.rotulo(topo, self.TITULO, "titulo").pack(side="left")
-        tema.rotulo(topo, "   " + self.SUBTITULO, "secundario").pack(side="left", pady=(8, 0))
+        tema.rotulo(topo, "   " + self.SUBTITULO, "secundario").pack(side="left", pady=(tema.ESP_M, 0))
+        # "Adicionar live" fica sempre no topo (nao depende do projeto selecionado)
+        self.btn_adicionar = ttk.Button(topo, text=self.TEXTO_ADICIONAR, style="Extra.TButton",
+                                        command=self.studio.adicionar_video)  # fmt: skip
+        self.btn_adicionar.pack(side="right")
+        for texto, comando in self.botoes_do_topo():
+            ttk.Button(topo, text=texto, style="Extra.TButton", command=comando).pack(side="right", padx=(0, tema.ESP_P))
+
+    def botoes_do_topo(self) -> list:
+        """Outros botoes do topo, do lado do "Adicionar live" (cada tela decide): [(texto, comando)]."""
+        return []
 
     def _montar_lista(self, pai):
         barra_sel = tema.quadro(pai)
@@ -89,7 +104,7 @@ class AbaProjetos(tk.Frame):
 
     def _montar_detalhe(self):
         """O projeto selecionado: miniatura, nome, proximo passo e o botao laranja."""
-        self.cartao = tema.cartao(self.direita, padx=14, pady=14)
+        self.cartao = tema.cartao(self.direita, padx=tema.ESP_G, pady=tema.ESP_G)
         self.cartao.pack(fill="x")
         self.lbl_imagem = tk.Label(self.cartao, bg=tema.PAINEL)
         self.lbl_imagem.pack(anchor="w")
@@ -101,11 +116,14 @@ class AbaProjetos(tk.Frame):
                                   anchor="w", justify="left", wraplength=290, cursor="hand2")  # fmt: skip
         self.lbl_extra.pack(fill="x", pady=(4, 0))
         self.lbl_extra.bind("<Button-1>", lambda e: self.clique_extra())
+        # 1.13.0: a trilha de etapas no lugar dos 5 botoes numerados do "PASSO A PASSO"
+        self.trilha = Trilha(self.cartao, ao_clicar=self.clicar_etapa)
+        self.trilha.pack(fill="x", pady=(tema.ESP_M, 0))
         self.btn_principal = ttk.Button(self.cartao, text="", style="Passo.TButton", command=self.acao_principal)
-        self.btn_principal.pack(fill="x", pady=(12, 0))
+        self.btn_principal.pack(fill="x", pady=(tema.ESP_M + tema.ESP_P, 0))
 
     def secao(self, texto):
-        ttk.Label(self.direita, text=texto, style="Sec.TLabel").pack(anchor="w", pady=(12, 3))
+        ttk.Label(self.direita, text=texto, style="Sec.TLabel").pack(anchor="w", pady=(tema.ESP_G, tema.ESP_P))
 
     def linha_de_botoes(self, botoes: list):
         """Varios botoes discretos lado a lado (ocupa menos altura: cabe em telas de 1366x768)."""
@@ -123,7 +141,22 @@ class AbaProjetos(tk.Frame):
 
     # ---------------------------------------------------------- o que cada aba define
     def montar_botoes(self):
-        raise NotImplementedError
+        """Os botoes discretos embaixo do cartao (Abrir pasta, Excluir...). O resto fica no botao direito."""
+        self.secao("PROJETO SELECIONADO  (mais no botão direito)")
+        self.linha_de_botoes(self.botoes_do_projeto())
+
+    def botoes_do_projeto(self) -> list:
+        return [("Abrir pasta", self.abrir_pasta), ("Excluir...", self.excluir)]
+
+    def detalhes_etapas(self, info: dict) -> dict:
+        """Texto pequeno do lado de cada etapa da trilha (ex.: {"gerados": "2/3"}). Cada tela decide."""
+        return {}
+
+    def clicar_etapa(self, codigo: str):
+        """Clicou numa etapa da trilha: faz a acao dela (de novo, se ja foi feita)."""
+        metodo = self.ACOES_ETAPAS.get(codigo)
+        if metodo and self.selecionado():
+            getattr(self, metodo)()
 
     def valores(self, info: dict) -> tuple:
         """O que aparece em cada coluna para um projeto."""
@@ -283,6 +316,7 @@ class AbaProjetos(tk.Frame):
             self.lbl_passo.config(text=lista)
             self.lbl_extra.config(text="")
             self.lbl_imagem.config(image="")
+            self.trilha.pack_forget()
             self.btn_principal.config(text=varios[0], command=self.acao_principal)
             return
         info = self.selecionado()
@@ -293,13 +327,20 @@ class AbaProjetos(tk.Frame):
             self.lbl_passo.config(text=self.TEXTO_VAZIO.replace("\n", " "))
             self.lbl_extra.config(text="")
             self.lbl_imagem.config(image="")
+            self.trilha.pack_forget()  # nada selecionado: a trilha some e fica so o "Adicionar live"
             if not varios:
-                self.btn_principal.config(text="Adicionar vídeo", command=self.studio.adicionar_video)
+                self.btn_principal.config(text=self.TEXTO_ADICIONAR.strip("+ "), command=self.studio.adicionar_video)
             return
         self.lbl_nome.config(text=info["nome"])
         self.lbl_passo.config(text=self.texto_passo(info))
         self.lbl_extra.config(text=self.texto_extra(info))
         self.lbl_imagem.config(image=self.imagem(info))
+        if info.get(self.ETAPAS):
+            self.trilha.mostrar(info[self.ETAPAS], self.detalhes_etapas(info))
+            if not self.trilha.winfo_manager():
+                self.trilha.pack(fill="x", pady=(tema.ESP_M, 0), before=self.btn_principal)
+        else:
+            self.trilha.pack_forget()
         if not varios:
             texto, _ = self.PASSOS.get(self.codigo_passo(info), ("Abrir pasta", "abrir_pasta"))
             self.btn_principal.config(text=texto, command=self.acao_principal)

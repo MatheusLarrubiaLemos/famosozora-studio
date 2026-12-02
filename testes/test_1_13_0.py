@@ -74,3 +74,95 @@ def test_emoji_so_nos_menus_e_sempre_o_mesmo():
 def test_espacos_do_tema():
     tema = pytest.importorskip("interface.tema")
     assert (tema.ESP_P, tema.ESP_M, tema.ESP_G, tema.ESP_XG) == (4, 8, 16, 24)
+
+
+# ------------------------------------------------------------------ Fase 2: trilha de etapas (sem tela)
+def _info(**k):
+    base = {"pasta": Path("/nao/existe"), "nome": "x", "transcrito": False, "tem_cortes": False, "n_cortes": 0,
+            "n_shorts": 0, "postados": 0, "n_pub": 0, "limpo": False, "projeto": {}, "episodio": "-"}  # fmt: skip
+    base.update(k)
+    return base
+
+
+@pytest.mark.parametrize(
+    "info, numeros, atual",
+    [
+        (_info(), {}, "transcrito"),
+        (_info(transcrito=True), {}, "cortes"),
+        (_info(transcrito=True, tem_cortes=True, n_cortes=0), {}, "cortes"),  # o Claude nao achou corte bom
+        (_info(transcrito=True, tem_cortes=True, n_cortes=3, n_shorts=1), {}, "gerados"),
+        (_info(transcrito=True, tem_cortes=True, n_cortes=2, n_shorts=2), {"revisados": 1}, "revisados"),
+        (_info(transcrito=True, tem_cortes=True, n_cortes=2, n_shorts=2), {"revisados": 2, "agendados": 1}, "agendados"),
+        (_info(transcrito=True, tem_cortes=True, n_cortes=2, n_shorts=2), {"revisados": 2, "agendados": 2}, None),
+    ],
+)
+def test_etapas_dos_shorts(info, numeros, atual):
+    from nucleo import etapas
+
+    assert etapas.etapa_atual(etapas.etapas_shorts(info, numeros)) == atual
+
+
+@pytest.mark.parametrize(
+    "info, numeros, atual",
+    [
+        (_info(), {}, "transcrito"),
+        (_info(transcrito=True), {"analisado": False}, "analisado"),
+        (_info(transcrito=True), {"analisado": True, "sugestoes": 10, "revisadas": 4}, "revisados"),
+        (_info(transcrito=True), {"analisado": True, "sugestoes": 10, "revisadas": 10}, "episodio"),
+        (_info(transcrito=True, episodio="ok"), {"analisado": True}, "agendado"),
+        (_info(transcrito=True, episodio="ok", projeto={"episodio_publicado": {"horario": "x"}}), {}, None),
+    ],
+)
+def test_etapas_do_video_longo(info, numeros, atual):
+    from nucleo import etapas
+
+    assert etapas.etapa_atual(etapas.etapas_longo(info, numeros)) == atual
+
+
+def test_situacoes_da_trilha():
+    trilha = pytest.importorskip("interface.trilha")
+    etapas = [("a", "A", True), ("b", "B", False), ("c", "C", False), ("d", "D", True)]
+    assert [s for *_, s in trilha.situacoes(etapas)] == ["feito", "agora", "falta", "feito"]
+
+
+def test_numeros_dos_shorts_le_publicacao_e_fila(tmp_path):
+    """Revisado = mexido no editor ou ja mandado agendar; agendado = postado no YouTube ou na fila (sem erro)."""
+    import json
+
+    from nucleo import etapas
+
+    (tmp_path / "prontos").mkdir()
+    (tmp_path / "legendas").mkdir()
+    (tmp_path / "legendas" / "01_editada.json").write_text("{}")
+    shorts = [{"n": 1, "arquivo": "01 - a.mp4"}, {"n": 2, "arquivo": "02 - b.mp4", "postado": {"youtube": True},
+              "agendado_para": "2099-01-02T12:00:00-03:00"}, {"n": 3, "arquivo": "03 - c.mp4"}]  # fmt: skip
+    (tmp_path / "prontos" / "publicacao.json").write_text(json.dumps({"shorts": shorts}))
+    fila = [{"tipo": "short", "projeto": "proj", "video": str(tmp_path / "prontos" / "03 - c.mp4"), "status": "erro"}]
+    num = etapas.numeros_shorts({"pasta": tmp_path, "nome": "proj", "n_shorts": 3}, fila)
+    assert (num["revisados"], num["agendados"]) == (2, 1)  # o 3 deu erro na fila: nao conta
+    assert num["proximo_dia"].year == 2099
+    fila[0]["status"] = "na fila"
+    etapas.limpar_cache()
+    num = etapas.numeros_shorts({"pasta": tmp_path, "nome": "proj", "n_shorts": 3}, fila)
+    assert (num["revisados"], num["agendados"]) == (3, 2)
+
+
+def test_cache_so_le_de_novo_quando_o_arquivo_muda(tmp_path):
+    import os
+
+    from nucleo import etapas
+
+    arq = tmp_path / "a.txt"
+    arq.write_text("1")
+    lidas = []
+
+    def ler(p):
+        lidas.append(1)
+        return p.read_text()
+
+    assert etapas.lido(arq, ler) == "1" and etapas.lido(arq, ler) == "1"
+    assert len(lidas) == 1
+    arq.write_text("22")
+    os.utime(arq, ns=(arq.stat().st_atime_ns, arq.stat().st_mtime_ns + 10**9))
+    assert etapas.lido(arq, ler) == "22" and len(lidas) == 2
+    assert etapas.lido(tmp_path / "nao_existe", ler, "padrao") == "padrao"

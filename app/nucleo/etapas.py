@@ -1,0 +1,177 @@
+# Etapas e numeros de cada projeto (1.13.0): o que a trilha de etapas e o cartao do projeto mostram nas abas
+# Shorts e Videos longos. Tudo e calculado aqui, sem tela (da para testar), e cada arquivo lido fica guardado num
+# cache pela data e tamanho: a lista e refeita a cada 4 s, mas so le de novo o arquivo que mudou.
+#   Shorts:        Transcrito -> Cortes -> Shorts gerados -> Revisados -> Agendados
+#   Videos longos: Transcrito -> Analisado -> Cortes revisados -> Episodio gerado -> Agendado
+import threading
+from pathlib import Path
+
+from nucleo.comum import ler_json
+
+ETAPAS_SHORTS = [("transcrito", "Transcrito"), ("cortes", "Cortes"), ("gerados", "Shorts gerados"),
+                 ("revisados", "Revisados"), ("agendados", "Agendados")]  # fmt: skip
+ETAPAS_LONGO = [("transcrito", "Transcrito"), ("analisado", "Analisado"), ("revisados", "Cortes revisados"),
+                ("episodio", "Episódio gerado"), ("agendado", "Agendado")]  # fmt: skip
+
+# ------------------------------------------------------------------ cache dos arquivos
+_CACHE: dict = {}
+_TRAVA = threading.Lock()
+
+
+def lido(arq: Path, funcao, padrao=None):
+    """funcao(arq) guardada pela data e tamanho do arquivo: so roda de novo quando o arquivo muda.
+    Arquivo que nao existe devolve o padrao."""
+    try:
+        st = Path(arq).stat()
+    except OSError:
+        return padrao
+    chave = (str(arq), getattr(funcao, "__name__", ""))
+    marca = (st.st_mtime_ns, st.st_size)
+    with _TRAVA:
+        guardado = _CACHE.get(chave)
+        if guardado and guardado[0] == marca:
+            return guardado[1]
+    try:
+        valor = funcao(Path(arq))
+    except Exception:
+        valor = padrao
+    with _TRAVA:
+        _CACHE[chave] = (marca, valor)
+    return valor
+
+
+def limpar_cache():
+    with _TRAVA:
+        _CACHE.clear()
+
+
+# ------------------------------------------------------------------ Shorts
+def _revisado(pasta: Path, n: int) -> bool:
+    """O Short n foi mexido no editor (legenda editada ou edicao do Short)?"""
+    return (pasta / "legendas" / f"{n:02d}_editada.json").exists() or (
+        pasta / "edicao_shorts" / f"{n:02d}_edicao.json"
+    ).exists()
+
+
+def numeros_shorts(info: dict, fila_itens: list | None = None) -> dict:
+    """{gerados, revisados, agendados, proximo_dia, n} dos Shorts deste projeto.
+    Revisado = mexido no editor OU ja mandado para agendar (quem agenda ja conferiu).
+    Agendado = ja tem horario no YouTube (agendado ou no ar) ou esta na fila de publicacao."""
+    pasta = info["pasta"]
+    pub = lido(pasta / "prontos" / "publicacao.json", ler_json, {}) or {}
+    shorts = pub.get("shorts", []) if isinstance(pub, dict) else []
+    na_fila = {}
+    for it in fila_itens or []:
+        if it.get("tipo") == "short" and it.get("projeto") == info["nome"] and it.get("status") != "erro":
+            na_fila[Path(str(it.get("video", ""))).name] = it
+    agendados, revisados, dias = 0, 0, []
+    for s in shorts:
+        item = na_fila.get(s.get("arquivo", ""))
+        agendado = bool((s.get("postado") or {}).get("youtube")) or item is not None
+        agendados += agendado
+        revisados += agendado or _revisado(pasta, int(s.get("n") or 0))
+        quando = s.get("agendado_para") or (item or {}).get("horario")
+        if quando:
+            dias.append(str(quando))
+    from publicacao.horario import agora, em_brasilia
+
+    futuros = []
+    for d in dias:
+        try:
+            if em_brasilia(d) >= agora():
+                futuros.append(em_brasilia(d))
+        except Exception:
+            continue
+    gerados = info.get("n_shorts", 0)
+    return {"n": len(shorts), "gerados": gerados, "revisados": min(revisados, gerados),
+            "agendados": min(agendados, gerados), "proximo_dia": min(futuros) if futuros else None}  # fmt: skip
+
+
+def etapas_shorts(info: dict, numeros: dict) -> list:
+    """[(codigo, nome, feito)] da trilha dos Shorts."""
+    n = info.get("n_shorts", 0)
+    gerados = info.get("tem_cortes") and info.get("n_cortes", 0) > 0 and n >= info.get("n_cortes", 0)
+    feito = {
+        "transcrito": bool(info.get("transcrito")),
+        "cortes": bool(info.get("tem_cortes") and info.get("n_cortes", 0) > 0),
+        "gerados": bool(gerados and n > 0) or bool(info.get("limpo") and info.get("tem_cortes")),
+        "revisados": n > 0 and numeros.get("revisados", 0) >= n,
+        "agendados": n > 0 and numeros.get("agendados", 0) >= n,
+    }
+    return [(c, nome, feito[c]) for c, nome in ETAPAS_SHORTS]
+
+
+# ------------------------------------------------------------------ video longo
+def _resumo_edicao(arq: Path) -> dict:
+    """O que o cartao do video longo mostra, tirado do edicao.json (lido uma vez por mudanca no arquivo)."""
+    from autoedit import trechos as tr
+    from editor.arquivos import cortes_do_claude, protegidos_do_claude
+
+    dados = ler_json(arq, {}) or {}
+    lista = tr.normalizar(dados.get("trechos") or [])
+    sugestoes = [t for t in lista if t["origem"] == "auto" and t["acao"] != "manter"]
+    duracao = ler_json(arq.parent / "projeto.json", {}).get("duracao") or 0
+    final = None
+    try:
+        if duracao and (lista or dados.get("remover") or dados.get("cortes")):
+            extras = [(a, b) for a, b, ativo, _ in cortes_do_claude(dados) if ativo] if not lista else []
+            final = tr.duracao_final(lista, float(duracao), protegidos_do_claude(dados), extras)
+    except Exception:
+        final = None
+    return {"tem_trechos": bool(lista), "sugestoes": len(sugestoes),
+            "revisadas": sum(1 for t in sugestoes if t.get("revisado")), "final": final}  # fmt: skip
+
+
+def analisado(pasta: Path, resumo: dict | None = None) -> bool:
+    """Mesma regra do editor: tem trechos, ou o som.json e o imagem.json da analise."""
+    if (resumo or {}).get("tem_trechos"):
+        return True
+    return (pasta / "analise" / "som.json").exists() and (pasta / "analise" / "imagem.json").exists()
+
+
+def _episodio_gerado_em(pasta: Path):
+    ep = pasta / "episodio"
+    if not ep.exists():
+        return None
+    datas = [f.stat().st_mtime for f in ep.glob("*.mp4") if not f.name.startswith("_")]
+    return max(datas) if datas else None
+
+
+def numeros_longo(info: dict) -> dict:
+    """{duracao, final, sugestoes, revisadas, outro, gerado_em, agendado_para, analisado} do video longo."""
+    from videos_longos.outro import achar_outro
+
+    pasta = info["pasta"]
+    resumo = lido(pasta / "edicao.json", _resumo_edicao, {}) or {}
+    publicado = info.get("projeto", {}).get("episodio_publicado") or {}
+    return {
+        "duracao": float(info.get("projeto", {}).get("duracao") or 0),
+        "final": resumo.get("final"),
+        "sugestoes": resumo.get("sugestoes", 0),
+        "revisadas": resumo.get("revisadas", 0),
+        "outro": achar_outro() is not None,
+        "gerado_em": _episodio_gerado_em(pasta),
+        "agendado_para": publicado.get("horario") if isinstance(publicado, dict) else None,
+        "analisado": analisado(pasta, resumo),
+    }
+
+
+def etapas_longo(info: dict, numeros: dict) -> list:
+    """[(codigo, nome, feito)] da trilha do video longo."""
+    gerado = info.get("episodio") == "ok"
+    agendado = bool(info.get("projeto", {}).get("episodio_publicado"))
+    revisados = gerado or agendado or (numeros.get("sugestoes", 0) > 0
+                                       and numeros.get("revisadas", 0) >= numeros["sugestoes"])  # fmt: skip
+    feito = {
+        "transcrito": bool(info.get("transcrito")),
+        "analisado": bool(numeros.get("analisado")) or gerado or agendado,
+        "revisados": revisados,
+        "episodio": gerado or agendado,
+        "agendado": agendado,
+    }
+    return [(c, nome, feito[c]) for c, nome in ETAPAS_LONGO]
+
+
+def etapa_atual(etapas: list) -> str | None:
+    """O codigo da primeira etapa que falta (None = tudo feito)."""
+    return next((c for c, _, feito in etapas if not feito), None)

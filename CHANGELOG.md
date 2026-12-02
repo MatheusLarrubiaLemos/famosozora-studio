@@ -12,6 +12,19 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
 
 Versão de **design**: as telas mostram onde cada live está e o que falta, sem botão repetido.
 
+### Novidades
+- **Trilha de etapas nas abas Shorts e Vídeos longos** (Fase 2). Antes, o painel da direita tinha 5 botões numerados ("PASSO A PASSO") que faziam o mesmo que o botão laranja e o botão direito (três jeitos de fazer a mesma coisa), e nenhum mostrava onde o projeto estava. Agora o cartão do projeto selecionado mostra as etapas:
+  - **Shorts:** Transcrito → Cortes → Shorts gerados → Revisados → Agendados (com "2/3" do lado de quantos já foram);
+  - **Vídeos longos:** Transcrito → Analisado → Cortes revisados → Episódio gerado → Agendado;
+  - ✓ verde = feito · ● laranja, em negrito = a etapa de agora · ○ cinza = ainda falta;
+  - **clicar numa etapa feita faz ela de novo** (com a mesma pergunta de sempre), e embaixo fica **um botão laranja só**, o do próximo passo. Com os Shorts todos revisados, ele vira "Publicar os Shorts";
+  - um Short conta como **revisado** quando foi mexido no editor (legenda ou edição) ou já foi mandado para agendar, e como **agendado** quando já tem horário no YouTube ou está na fila de publicação;
+  - com nada selecionado, a trilha some e o botão vira "Adicionar live";
+  - **"+ Adicionar live"** fica sempre no topo das duas abas. Na aba Vídeos longos, o **"Juntar vídeos"** também foi para o topo;
+  - na aba Vídeos longos, "Transcrever a live" (botão laranja e trilha) transcreve a live selecionada, em vez de pedir para escolher o arquivo;
+  - os avisos que falavam em "passo 1, 2, 3" agora falam o nome da etapa.
+  - Arquivos: `interface/trilha.py` (novo, o desenho), `nucleo/etapas.py` (novo: as etapas e os números de cada projeto, com um cache que só lê de novo o arquivo que mudou), `nucleo/projetos.py`, `interface/aba_base.py`, `interface/aba_shorts.py`, `interface/aba_videos_longos.py`. Testes novos: `testes/test_1_13_0.py` e `testes/test_telas_1_13_0.py`.
+
 ### Mudanças
 - **Letra mínima 9 e contraste mínimo 4,5:1 em todo o app** (Fase 1, a base do tema). Antes tinha letra tamanho 7 e 8 no editor e na linha do tempo, e textos quase invisíveis (o "F11 tela cheia · Ctrl+1..6" do rodapé da barra lateral tinha contraste 1,24:1). Agora:
   - todas as letras vêm de uma escala só no `interface/tema.py` (`F_TITULO`, `F_SUBTITULO`, `F_TEXTO`, `F_PEQUENA` (a menor, 9), `F_NUMERO` para % e tempo, `F_MONO` só para o texto do programa). Nenhum outro arquivo monta fonte na mão;

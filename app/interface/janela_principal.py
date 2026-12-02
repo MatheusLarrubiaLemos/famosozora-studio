@@ -640,7 +640,8 @@ class Studio:
         assinatura = [
             (n, i["transcrito"], i["n_cortes"], i["n_shorts"], i["postados"], i["n_pub"], i["passo"], i["passo_longo"],
              i["projeto"].get("link_video_completo"), i["episodio"], (i["pasta"] / "edicao.json").exists(),
-             (i["pasta"] / "miniatura.png").exists())
+             (i["pasta"] / "miniatura.png").exists(), i.get("etapas"), i.get("etapas_longo"), i.get("numeros"),
+             i.get("numeros_longo"))
             for n, i in projetos.items()
         ]  # fmt: skip
         if not forcar and assinatura == self._assinatura:

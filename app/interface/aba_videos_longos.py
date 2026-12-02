@@ -29,21 +29,34 @@ class AbaVideosLongos(AbaProjetos):
     SUBTITULO = "a live vira episódio: juntar as partes, transcrever, editar e gerar"
     COLUNAS = [("edicao", "Edição", 130), ("status", "Status", 170)]
     TEXTO_VAZIO = "Nenhuma live ainda.\nJunte as partes da live ou arraste um vídeo para esta janela."
-    PASSOS = {"transcrever": ("Transcrever a live", "transcrever"),
+    PASSOS = {"transcrever": ("Transcrever a live", "transcrever_selecionado"),
               "editar": ("Editar (vídeo e cortes)", "editor"),
               "revisar": ("Editar (vídeo e cortes)", "editor"),
               "publicar": ("Publicar o episódio", "publicar"),
               "pronto": ("Abrir a pasta do episódio", "abrir_pasta")}  # fmt: skip
 
-    def montar_botoes(self):
-        self.secao("PASSO A PASSO")
-        self.botao("1   Juntar vídeos (partes da live)", self.juntar)
-        self.botao("2   Transcrever a live", self.transcrever)
-        self.botao("3   Editar (editor de vídeo + Auto-Edit)", self.editor)
-        self.botao("4   Publicar o episódio", self.publicar)
-        self.secao("PROJETO SELECIONADO  (mais no botão direito)")
-        self.linha_de_botoes([(tema.com_icone("assistir", "Assistir"), self.assistir), ("Abrir pasta", self.abrir_pasta),
-                              ("Excluir...", self.excluir)])  # fmt: skip
+    ETAPAS = "etapas_longo"
+    # 1.13.0: clicar numa etapa da trilha faz a acao dela (no lugar dos botoes do "PASSO A PASSO")
+    ACOES_ETAPAS = {"transcrito": "transcrever_selecionado", "analisado": "editor", "revisados": "editor",
+                    "episodio": "editor", "agendado": "publicar"}  # fmt: skip
+
+    def botoes_do_topo(self) -> list:
+        return [("Juntar vídeos (partes da live)", self.juntar)]
+
+    def botoes_do_projeto(self) -> list:
+        return [("▶ Assistir", self.assistir), ("Abrir pasta", self.abrir_pasta), ("Excluir...", self.excluir)]
+
+    def detalhes_etapas(self, i: dict) -> dict:
+        num = i.get("numeros_longo") or {}
+        return {"revisados": f"{num['revisadas']}/{num['sugestoes']}"} if num.get("sugestoes") else {}
+
+    def transcrever_selecionado(self):
+        """Transcreve de novo a live selecionada (e ja analisa)."""
+        from nucleo.miniatura import video_do_projeto
+
+        i = self.selecionado()
+        video = video_do_projeto(i["pasta"]) if i else None
+        rodar_script("nucleo.transcrever", "--analisar", *([video] if video else []))
 
     def itens_do_menu(self, i: dict) -> list:
         return [
@@ -103,7 +116,7 @@ class AbaVideosLongos(AbaProjetos):
         if not i:
             return
         if not i["transcrito"]:
-            messagebox.showinfo("Editar vídeo longo", "Essa live ainda não foi transcrita. Faça o passo 2 antes.")
+            messagebox.showinfo("Editar vídeo longo", "Essa live ainda não foi transcrita. Faça a etapa “Transcrito” antes.")
             return
         if not tem_edicao_do_claude(ler_json(i["pasta"] / "edicao.json", {})):
             self.editar_com_claude()  # o edicao.json pode existir so com os cortes do Auto-Edit (tela ficava vazia)

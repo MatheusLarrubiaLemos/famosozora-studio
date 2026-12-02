@@ -22,17 +22,28 @@ class AbaShorts(AbaProjetos):
               "cortes": ("Gerar cortes com o Claude", "pedir_cortes"),
               "gerar": ("Gerar os Shorts", "gerar"),
               "revisar": ("Revisar os Shorts", "revisar_legendas"),
+              "agendar": ("Publicar os Shorts", "publicar"),
               "pronto": ("Abrir a pasta dos Shorts", "abrir_pasta")}  # fmt: skip
 
-    def montar_botoes(self):
-        self.secao("PASSO A PASSO")
-        self.botao("1   Transcrever vídeo novo", self.transcrever)
-        self.botao("2   Gerar cortes com o Claude", self.pedir_cortes)
-        self.botao("3   Gerar Shorts", self.gerar)
-        self.botao("4   Revisar legendas", self.revisar_legendas)
-        self.botao("5   Publicar os Shorts prontos", self.publicar)
-        self.secao("PROJETO SELECIONADO  (mais no botão direito)")
-        self.linha_de_botoes([("Abrir pasta", self.abrir_pasta), ("Excluir...", self.excluir)])
+    # 1.13.0: clicar numa etapa da trilha faz a acao dela (no lugar dos 5 botoes do "PASSO A PASSO")
+    ACOES_ETAPAS = {"transcrito": "transcrever_selecionado", "cortes": "pedir_cortes", "gerados": "gerar",
+                    "revisados": "revisar_legendas", "agendados": "publicar"}  # fmt: skip
+
+    def detalhes_etapas(self, i: dict) -> dict:
+        """Quantos de quantos, do lado das etapas dos Shorts."""
+        num, total = i.get("numeros") or {}, i.get("n_cortes", 0)
+        if not i.get("n_shorts") and not total:
+            return {}
+        n = i.get("n_shorts", 0)
+        return {"gerados": f"{n}/{total}" if total else "", "revisados": f"{num.get('revisados', 0)}/{n}" if n else "",
+                "agendados": f"{num.get('agendados', 0)}/{n}" if n else ""}  # fmt: skip
+
+    def codigo_passo(self, info: dict) -> str:
+        """O botao laranja segue a trilha: com tudo revisado, o proximo passo e agendar."""
+        codigo = info.get("proximo", "")
+        if codigo == "revisar" and dict((c, f) for c, _, f in info.get("etapas", [])).get("revisados"):
+            return "agendar"
+        return codigo
 
     def itens_do_menu(self, i: dict) -> list:
         return [
@@ -107,7 +118,7 @@ class AbaShorts(AbaProjetos):
         if not i:
             return
         if not i["transcrito"]:
-            messagebox.showinfo("Gerar cortes", "Esse vídeo ainda não foi transcrito. Faça o passo 1 antes.")
+            messagebox.showinfo("Gerar cortes", "Esse vídeo ainda não foi transcrito. Faça a etapa “Transcrito” antes.")
             return
         if not claude_local.disponivel():
             self.copiar_pedido_cortes(sem_claude_code=True)
@@ -182,7 +193,7 @@ class AbaShorts(AbaProjetos):
         if not i:
             return
         if not i["tem_cortes"]:
-            messagebox.showinfo("Gerar Shorts", "Esse vídeo ainda não tem cortes. Faça o passo 2 antes.")
+            messagebox.showinfo("Gerar Shorts", "Esse vídeo ainda não tem cortes. Faça a etapa “Cortes” antes.")
             return
         if i["n_cortes"] == 0:
             from shorts.cortes import MENSAGEM_ZERO
@@ -190,7 +201,7 @@ class AbaShorts(AbaProjetos):
             messagebox.showinfo(
                 "Gerar Shorts",
                 f"{MENSAGEM_ZERO}\n\nO Claude não achou nenhum corte chamativo ou engraçado o bastante.\n"
-                "Se discordar, peça de novo (passo 2) dizendo qual momento você queria.",
+                "Se discordar, peça de novo (etapa “Cortes”) dizendo qual momento você queria.",
             )
             return
         cfg = carregar_config()
@@ -227,7 +238,7 @@ class AbaShorts(AbaProjetos):
             return
         pub = ler_json(i["pasta"] / "prontos" / "publicacao.json", None)
         if not pub or not pub.get("shorts"):
-            messagebox.showinfo("Revisar legendas", "Esse vídeo ainda não tem Shorts gerados. Faça o passo 3 antes.")
+            messagebox.showinfo("Revisar legendas", "Esse vídeo ainda não tem Shorts gerados. Faça a etapa “Shorts gerados” antes.")
             return
         EditorLegendas.abrir(self.studio, i)
 
@@ -242,7 +253,7 @@ class AbaShorts(AbaProjetos):
             return
         pub = ler_json(i["pasta"] / "prontos" / "publicacao.json", None)
         if not pub or not pub.get("shorts"):
-            messagebox.showinfo("Publicar", "Esse vídeo ainda não tem Shorts gerados. Faça o passo 3 antes.")
+            messagebox.showinfo("Publicar", "Esse vídeo ainda não tem Shorts gerados. Faça a etapa “Shorts gerados” antes.")
             return
         self.studio.publicar_shorts(i)
 
