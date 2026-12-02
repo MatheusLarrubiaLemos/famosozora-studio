@@ -137,13 +137,15 @@ class Studio:
         self.lote_atual = None  # o lote de Shorts rodando agora (shorts/lote.py), se tiver
         self.janela_lote = None
         self.lote_avisado = False
+        self.item_atualizacao = None  # 1.13.0: versao nova vira um item do "Continuar" do Inicio (texto, comando)
+        self.atualizacao_dispensada = None
         self.atualizar()
         self.mostrar(ler_ajustes().get("ultima_tela") or "inicio")
         self.raiz.protocol("WM_DELETE_WINDOW", self.fechar)
         self.raiz.after(4000, self.auto_atualizar)
         self.raiz.after(600, self.boas_vindas)
-        self.raiz.after(1500, self.perguntar_retomar_lote)
-        self.raiz.after(2500, self.perguntar_retomar_episodio)
+        # 1.13.0: lote parado e episodio pela metade NAO perguntam mais sozinhos ao abrir: viram itens do
+        # "Continuar" no topo do Inicio (itens_para_continuar)
         self.raiz.after(8000, self.limpar_pacotes_antigos)
         # o modo desenvolvedor confere o GitHub antes de abrir (sincronizar_antes_de_abrir)
         if APP_INSTALADO and ler_ajustes().get("verificar_atualizacoes", True):
@@ -598,6 +600,59 @@ class Studio:
             self.notificar(texto_notificacao(lote) + "\nNada foi publicado: revise antes de publicar.",
                            "aviso" if erros else "ok", 10)  # fmt: skip
 
+    def itens_para_continuar(self) -> list:
+        """O que da para continuar (faixa no topo do Inicio): [{chave, texto, botoes: [(rotulo, comando)]}].
+        O ultimo botao de cada item e o principal (laranja)."""
+        from interface import tela_tarefa
+        from shorts import lote as motor
+        from videos_longos import retomar
+
+        itens = []
+        if self.item_atualizacao and self.atualizacao_dispensada != self.item_atualizacao[0]:
+            texto, comando = self.item_atualizacao
+            itens.append({"chave": "atualizacao", "texto": texto,
+                          "botoes": [("Depois", lambda: setattr(self, "atualizacao_dispensada", texto)),
+                                     ("Ver e atualizar", comando)]})  # fmt: skip
+        salvo = motor.carregar()
+        if not self.lote_rodando() and motor.retomavel(salvo):
+            faltam = len(motor.pendentes(salvo))
+            itens.append({"chave": "lote", "texto": f"Lote de Shorts parado: {faltam} vídeo(s) faltando",
+                          "botoes": [("Descartar", lambda: self.continuar_lote(False)),
+                                     ("Continuar", lambda: self.continuar_lote(True))]})  # fmt: skip
+        ja_respondidos = set(ler_ajustes().get("episodios_nao_retomar") or [])
+        rodando = " ".join(" ".join(map(str, t.cmd)) for t in tela_tarefa.rodando())
+        for nome, i in sorted(self.projetos.items()):
+            if str(i["pasta"]) in rodando:
+                continue  # o episodio esta sendo gerado agora: nao e "pela metade"
+            metade = retomar.pela_metade(i["pasta"])
+            marca = retomar.marca(i["pasta"])
+            if not metade or marca in ja_respondidos:
+                continue
+            prontos, total = metade
+            itens.append({"chave": f"episodio:{nome}",
+                          "texto": f"Episódio pela metade: “{nome}” ({prontos} de {total} pedaço(s) prontos)",
+                          "botoes": [("Descartar", lambda m=marca: self.nao_retomar_episodio(m)),
+                                     ("Continuar", lambda i=i: rodar_script("videos_longos.editar_episodio",
+                                                                            i["pasta"]))]})  # fmt: skip
+        return itens
+
+    def continuar_lote(self, sim: bool):
+        """Botao do "Continuar" do Inicio: continua o lote parado (sim) ou descarta (fica como cancelado)."""
+        from shorts import lote as motor
+
+        salvo = motor.carregar()
+        if not motor.retomavel(salvo):
+            return
+        if sim:
+            self.comecar_lote(salvo)
+        else:
+            salvo["situacao"] = "cancelado"
+            motor.salvar(salvo)
+
+    def nao_retomar_episodio(self, marca: str):
+        ja = set(ler_ajustes().get("episodios_nao_retomar") or [])
+        salvar_ajustes({"episodios_nao_retomar": sorted(ja | {marca})[-20:]})
+
     def perguntar_retomar_lote(self):
         """Ao abrir: se um lote parou no meio (app fechado, PC desligou), pergunta se quer continuar."""
         from shorts import lote as motor
@@ -822,9 +877,16 @@ class Studio:
         self.btn_atualizacao.configure(text=texto, command=comando)
         if not self.btn_atualizacao.winfo_manager():  # ainda nao esta na barra
             self.btn_atualizacao.pack(fill="x", pady=(0, 10), before=self.lbl_versao)
+        # 1.13.0: tambem vira um item do "Continuar" no topo do Inicio (no lugar da tela que abria sozinha)
+        novo = (texto.replace("⬆  Atualizar para", "Versão nova do Studio:").replace("⬇", "").strip(), comando)
+        if self.item_atualizacao is None or self.item_atualizacao[0] != novo[0]:
+            self.item_atualizacao = novo
+            self.pagina_inicio.atualizar_continuar()
 
     def _esconder_botao_atualizacao(self):
         self.btn_atualizacao.pack_forget()
+        self.item_atualizacao = None
+        self.pagina_inicio.atualizar_continuar()
 
     def _avisar_no_canto(self, chave, texto):
         """Aviso no canto da tela, uma vez so para cada versao nova (a procura de hora em hora nao repete)."""
@@ -868,8 +930,9 @@ class Studio:
             if sozinho:
                 self._avisar_no_canto(versao, f"Tem versão nova do Studio: {versao}!\n"
                                               'Clique em "Atualizar" na barra da esquerda quando puder.')  # fmt: skip
-            else:
+            elif manual:
                 self.abrir_aviso_atualizacao(release)
+            # ao abrir (sem ser manual): so o botao e o item do "Continuar" no Inicio, nenhuma tela pula sozinha
         elif sozinho:
             return
         elif manual and release:

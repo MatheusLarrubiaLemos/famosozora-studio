@@ -32,6 +32,14 @@ Versão de **design**: as telas mostram onde cada live está e o que falta, sem 
   - os números vêm da lista de projetos, que guarda o que leu e só lê de novo o arquivo que mudou (a lista atualiza a cada 4 s; antes a coluna "Edição" relia o `edicao.json` inteiro a cada redesenho).
   - Arquivos: `nucleo/etapas.py`, `interface/aba_shorts.py`, `interface/aba_videos_longos.py`, `interface/aba_base.py`.
 
+- **Início novo** (Fase 4):
+  - **"Continuar" no topo**, no lugar das perguntas que pulavam sozinhas ao abrir o Studio: "Lote de Shorts parado: 2 vídeos faltando [Descartar] [Continuar]" e "Episódio pela metade: ... [Descartar] [Continuar]". A **versão nova do Studio** também vira um item daí ("Ver e atualizar" / "Depois"), em vez de abrir a tela de novidades sozinha (o botão "Atualizar" da barra da esquerda continua igual). O episódio que está sendo gerado agora não aparece como "pela metade";
+  - cartão **"Rodando agora"**: cada tarefa e o lote, com o nome, a etapa ("Mosaicos da imagem — parte 2 de 7"), a barra, a % e o tempo que falta. Clicar abre a tarefa (ou a tela do lote). Sem nada rodando, ele some;
+  - **faixa dos próximos 7 dias** no lugar da lista "Próximos agendamentos": um quadrado por dia com o Short do dia (miniatura, hora e título) e o episódio, se tiver. **Dia sem Short fica vazio, com borda tracejada**, e o topo diz quantos dias estão sem Short;
+  - a dica "arraste um vídeo" só aparece enquanto não existe nenhum projeto;
+  - os 3 cartões de pendências ficaram lado a lado (os nomes compridos não passam mais por cima do texto do lado).
+  - Arquivos: `interface/pagina_inicio.py`, `interface/janela_principal.py` (`itens_para_continuar`, `continuar_lote`, `nao_retomar_episodio`; o "perguntar ao abrir" saiu), `nucleo/progresso.py` (novo: lê a etapa, a % e o tempo que falta das linhas que os programas já escrevem), `nucleo/miniatura.py` (`miniatura_do_video`, guardada em `%LOCALAPPDATA%\FamosoZora Studio\temp\miniaturas`), `interface/utilidades.py` (`imagem_do_video`), `interface/tela_tarefa.py`.
+
 ### Mudanças
 - **Letra mínima 9 e contraste mínimo 4,5:1 em todo o app** (Fase 1, a base do tema). Antes tinha letra tamanho 7 e 8 no editor e na linha do tempo, e textos quase invisíveis (o "F11 tela cheia · Ctrl+1..6" do rodapé da barra lateral tinha contraste 1,24:1). Agora:
   - todas as letras vêm de uma escala só no `interface/tema.py` (`F_TITULO`, `F_SUBTITULO`, `F_TEXTO`, `F_PEQUENA` (a menor, 9), `F_NUMERO` para % e tempo, `F_MONO` só para o texto do programa). Nenhum outro arquivo monta fonte na mão;

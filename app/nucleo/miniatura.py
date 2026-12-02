@@ -60,3 +60,44 @@ def gerar_miniatura(pasta: Path):
     segundo = min(60.0, duracao * 0.1) if duracao else 5.0
     arq = Path(pasta) / NOME
     return arq if tirar_quadro(video, arq, segundo, LARGURA, ALTURA) else None
+
+
+# ------------------------------------------------------------------ miniatura de um video qualquer (1.13.0)
+# A faixa dos proximos 7 dias (Inicio) e a revisao antes de agendar mostram um quadro de cada Short. Fica guardado
+# em %LOCALAPPDATA%\FamosoZora Studio\temp\miniaturas, com um nome que muda quando o video muda.
+def _arq_miniatura_video(video: Path, largura: int, altura: int):
+    import hashlib
+
+    from nucleo.comum import DADOS_APP
+
+    try:
+        st = Path(video).stat()
+    except OSError:
+        return None
+    chave = f"{Path(video).resolve()}|{st.st_size}|{st.st_mtime_ns}|{largura}x{altura}"
+    return DADOS_APP / "temp" / "miniaturas" / (hashlib.sha1(chave.encode("utf-8")).hexdigest()[:20] + ".png")
+
+
+def miniatura_do_video(video: Path, largura: int, altura: int):
+    """A miniatura deste video nesse tamanho, se ja foi feita (None se ainda nao)."""
+    arq = _arq_miniatura_video(video, largura, altura)
+    return arq if arq and arq.exists() and arq.stat().st_size > 0 else None
+
+
+def gerar_miniatura_do_video(video: Path, largura: int, altura: int, segundo: float | None = None):
+    """Faz a miniatura (um quadro a 1/3 do video, ou no segundo pedido). Devolve o arquivo ou None.
+    Demora (ffmpeg): chamar fora da linha da tela."""
+    pronta = miniatura_do_video(video, largura, altura)
+    if pronta:
+        return pronta
+    arq = _arq_miniatura_video(video, largura, altura)
+    if arq is None:
+        return None
+    if segundo is None:
+        from nucleo.video import duracao_video
+
+        try:
+            segundo = (duracao_video(Path(video)) or 3.0) / 3
+        except (Exception, SystemExit):  # sem ffprobe ou video estragado: um quadro do comeco
+            segundo = 1.0
+    return arq if tirar_quadro(Path(video), arq, segundo, largura, altura) else None

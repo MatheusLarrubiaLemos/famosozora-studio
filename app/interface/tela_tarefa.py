@@ -15,6 +15,7 @@ from tkinter import ttk
 
 from interface import tema
 from interface.telas import TelaInterna
+from nucleo.progresso import Andamento
 from nucleo.registro import registrar
 
 SEM_JANELA = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -22,8 +23,6 @@ NOMES = {"nucleo.transcrever": "Transcrever", "shorts.gerar_shorts": "Gerar Shor
          "videos_longos.editar_episodio": "Gerar o episódio", "nucleo.ativar_gpu": "Ativar a placa de vídeo"}  # fmt: skip
 # redes sociais (1.12.0): nomes das tarefas do robo em "Abertas agora"
 NOMES.update({"redes_sociais.postar": "Postar no TikTok e Reels", "redes_sociais.conectar": "Robô: conectar conta"})
-RE_PCT = re.compile(r"(\d{1,3}(?:[.,]\d)?)\s?%")
-RE_FRACAO = re.compile(r"\[(\d+)\s*/\s*(\d+)\]")
 _RODANDO = []  # tarefas que ainda nao terminaram (o Studio pergunta antes de fechar e para todas)
 
 
@@ -51,6 +50,7 @@ class TelaTarefa:
         self._resto = ""
         self._pedacos = []  # texto que chegou do processo (a linha de leitura poe aqui; a tela tira)
         self._trava = threading.Lock()
+        self.andamento = Andamento(nome)  # 1.13.0: etapa, % e tempo que falta (nucleo/progresso.py)
         nav = studio.navegacao
         antes = nav.visivel
         self.jan = TelaInterna(studio)
@@ -156,16 +156,8 @@ class TelaTarefa:
         self._chegou = time.monotonic()
 
     def _ler_andamento(self):
-        ultimas = self.texto.get("end-4l", "end")
-        pct = None
-        achados = RE_PCT.findall(ultimas)
-        if achados:
-            pct = float(achados[-1].replace(",", "."))
-        else:
-            fr = RE_FRACAO.findall(ultimas)
-            if fr:
-                n, total = int(fr[-1][0]), int(fr[-1][1])
-                pct = 100 * max(0, n - 1) / total if total else None
+        self.andamento.ler_ultima(self.texto.get("end-4l", "end"))
+        pct = self.andamento.pct
         if pct is not None and 0 <= pct <= 100:
             if str(self.barra.cget("mode")) != "determinate":
                 self.barra.stop()

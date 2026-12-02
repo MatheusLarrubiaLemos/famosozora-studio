@@ -107,3 +107,92 @@ def test_cartao_do_video_longo_mostra_os_numeros(studio):  # noqa: F811
     assert "Outro no final:" in texto
     assert "O Auto-Edit sugere" not in str(aba.lbl_extra.cget("text"))
     assert not erros, erros
+
+
+# ------------------------------------------------------------------ Fase 4: Inicio
+def test_inicio_continuar_no_lugar_das_perguntas_ao_abrir(studio, monkeypatch):  # noqa: F811
+    """Lote parado e episodio pela metade viram itens do "Continuar" (nada pergunta sozinho ao abrir)."""
+    from shorts import lote as motor
+
+    st, registro, erros = studio
+    info = st.projetos["teste das telas"]
+    salvo = motor.montar_lote([info], refazer={"teste das telas": True})
+    salvo["situacao"] = "rodando"
+    motor.salvar(salvo)
+    temp = PROJETO / "episodio" / "_temp" / "episodio"
+    temp.mkdir(parents=True, exist_ok=True)
+    (temp / "plano.json").write_text(json.dumps({"partes": [[0, 1], [1, 1], [2, 1]]}), encoding="utf-8")
+    (temp / "feitas.json").write_text("[1]", encoding="utf-8")
+    (temp / "parte_0001.mp4").write_bytes(b"x")
+    comecados = []
+    monkeypatch.setattr(st, "comecar_lote", lambda lote, janela=None: comecados.append(lote))
+    st.mostrar("inicio")
+    inicio = st.pagina_inicio
+    textos = [i["texto"] for i in inicio.itens_continuar]
+    assert any("Lote de Shorts parado: 1 vídeo(s) faltando" in t for t in textos), textos
+    assert any("Episódio pela metade" in t and "1 de 3" in t for t in textos), textos
+    assert inicio.area_continuar.winfo_children()  # a faixa aparece
+    lote = next(i for i in inicio.itens_continuar if i["chave"] == "lote")
+    dict(lote["botoes"])["Continuar"]()
+    assert len(comecados) == 1
+    ep = next(i for i in inicio.itens_continuar if i["chave"].startswith("episodio"))
+    dict(ep["botoes"])["Descartar"]()  # nao aparece mais
+    inicio.atualizar_continuar()
+    assert not [i for i in inicio.itens_continuar if i["chave"].startswith("episodio")]
+    # versao nova: item do "Continuar" (e o botao da barra), sem abrir tela sozinha
+    release = {"versao": "99.0.0", "notas": "x", "url_instalador": "", "pagina": ""}
+    st._resultado_release(release, False)
+    assert any("Versão nova do Studio: 99.0.0" in i["texto"] for i in inicio.itens_continuar)
+    assert not [j for j in st.navegacao.abertas if "versão" in str(j.title()).lower()]
+    motor.arquivo().unlink(missing_ok=True)
+    assert not erros, erros
+
+
+def test_inicio_faixa_dos_7_dias_e_dica(studio):  # noqa: F811
+    from interface.pagina_inicio import dias_da_semana
+    from publicacao import fila
+    from publicacao.horario import agora
+
+    st, registro, erros = studio
+    amanha = agora().replace(hour=12, minute=0, second=0, microsecond=0)
+    from datetime import timedelta
+
+    item = fila.novo_item("short", "teste das telas", PROJETO / "prontos" / "01 - Um.mp4", "Um Short",
+                          amanha + timedelta(days=1))  # fmt: skip
+    fila.adicionar([item])
+    dias = dias_da_semana()
+    assert len(dias) == 7 and dias[0]["rotulo"] == "hoje" and dias[1]["rotulo"] == "amanhã"
+    assert [len(d["shorts"]) for d in dias] == [0, 1, 0, 0, 0, 0, 0]
+    st.mostrar("inicio")
+    st.atualizar(forcar=True)
+    st.raiz.update()
+    assert "6 dia(s) sem Short" in str(st.pagina_inicio.lbl_semana.cget("text"))
+    # com projeto, a dica de arrastar nao aparece
+    assert st.pagina_inicio.dica.winfo_manager() == ""
+    assert not erros, erros
+
+
+def test_inicio_rodando_agora(studio):  # noqa: F811
+    import sys
+
+    from interface.tela_tarefa import TelaTarefa
+
+    st, registro, erros = studio
+    st.mostrar("inicio")
+    codigo = "import time,sys; print('[1/2] Mosaicos da imagem  50.0%', flush=True); time.sleep(30)"
+    t = TelaTarefa(st, [sys.executable, "-c", codigo], "Analisar a live", {}, ".")
+    assert _esperar(st, lambda: st.pagina_inicio.tarefas_rodando()
+                    and st.pagina_inicio.tarefas_rodando()[0]["pct"] == 25.0, 8)  # fmt: skip
+    tarefa = st.pagina_inicio.tarefas_rodando()[0]
+    assert tarefa["nome"] == "Analisar a live" and "Mosaicos da imagem" in tarefa["frase"]
+    assert "parte 1 de 2" in tarefa["frase"]
+    st.pagina_inicio.atualizar_rodando()
+    assert st.pagina_inicio.area_rodando.winfo_children()  # o cartao "Rodando agora" aparece
+    tarefa["abrir"]()
+    assert st.navegacao.visivel is t.jan
+    t.parar()
+    assert _esperar(st, lambda: not st.pagina_inicio.tarefas_rodando(), 8)
+    st.mostrar("inicio")
+    st.pagina_inicio.atualizar_rodando()
+    assert not st.pagina_inicio.area_rodando.winfo_children()  # vazio = some
+    assert not erros, erros
