@@ -225,3 +225,32 @@ def test_tarefa_amigavel_certo_e_com_erro(studio):  # noqa: F811
     assert [b.cget("text") for b in t2.botoes_fim.winfo_children()] == ["Reportar bug"]
     t2.jan.pedir_fechar()
     assert not erros, erros
+
+
+def test_sino_guarda_os_avisos(studio):  # noqa: F811
+    """Fase 6: os ultimos 30 avisos ficam no sino; o numero e os nao lidos; erro deixa o sino vermelho ate abrir."""
+    from interface import notificacao, tema
+
+    st, registro, erros = studio
+    notificacao.limpar_historico()
+    st.raiz.update()
+    assert st.sino.cget("text") == f"{tema.SINO}  Avisos"
+    for k in range(35):
+        st.notificar(f"aviso {k}", "ok", 0.1)
+    st.notificar("Transcrever: deu erro.", "erro", 0.1)
+    st.raiz.update()
+    assert len(notificacao.HISTORICO) == 30 and notificacao.HISTORICO[0]["texto"] == "aviso 6"
+    assert "(30 novos)" in st.sino.cget("text") and st.sino.cget("fg") == tema.VERMELHO
+    tela = st.abrir_avisos()
+    st.raiz.update()
+    assert tela.linhas[0] == ("erro", "Transcrever: deu erro.") and len(tela.linhas) == 30
+    assert st.sino.cget("text") == f"{tema.SINO}  Avisos" and st.sino.cget("fg") == tema.TEXTO_2
+    assert st.abrir_avisos() is tela  # abre uma vez so
+    st.notificar("mais um", "info", 0.1)  # com a lista aberta, ela se atualiza
+    st.raiz.update()
+    assert tela.linhas[0] == ("info", "mais um")
+    tela.limpar()
+    st.raiz.update()
+    assert tela.linhas == [] and not notificacao.HISTORICO
+    tela.jan.pedir_fechar()
+    assert not erros, erros

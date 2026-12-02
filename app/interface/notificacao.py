@@ -1,12 +1,58 @@
 # Notificacoes discretas no canto de baixo da janela ("Short renderizado", "Agendado para 18/11 as 12:00").
 # Aparecem por alguns segundos e somem sozinhas, sem travar a tela como as janelas de aviso.
+# Desde a 1.13.0 os ultimos 30 avisos ficam guardados (so na memoria, somem ao fechar o Studio): o sino da barra
+# lateral mostra quantos nao foram lidos e abre a lista (interface/janela_avisos.py).
 import tkinter as tk
 import weakref
+from collections import deque
+from datetime import datetime
 
 from interface import tema
 
 CORES = {"ok": tema.VERDE, "info": tema.LARANJA, "aviso": tema.AMARELO, "erro": tema.VERMELHO}
 _abertas = weakref.WeakKeyDictionary()  # janela -> notificacoes visiveis (para empilhar uma em cima da outra)
+MAXIMO_GUARDADO = 30
+HISTORICO = deque(maxlen=MAXIMO_GUARDADO)  # [{texto, tipo, hora, lido}], o mais novo no fim
+_OUVINTES = []  # funcoes chamadas quando a lista muda (o sino)
+
+
+def guardar(texto: str, tipo: str = "ok", hora: datetime | None = None):
+    """Guarda o aviso na lista do sino (os ultimos 30)."""
+    HISTORICO.append({"texto": texto, "tipo": tipo if tipo in CORES else "info", "hora": hora or datetime.now(),
+                      "lido": False})  # fmt: skip
+    _avisar()
+
+
+def nao_lidos() -> int:
+    return sum(1 for a in HISTORICO if not a["lido"])
+
+
+def tem_erro_nao_lido() -> bool:
+    return any(a["tipo"] == "erro" and not a["lido"] for a in HISTORICO)
+
+
+def marcar_lidos():
+    """Abriu a lista: tudo vira lido (os erros tambem, porque agora voce viu)."""
+    for a in HISTORICO:
+        a["lido"] = True
+    _avisar()
+
+
+def limpar_historico():
+    HISTORICO.clear()
+    _avisar()
+
+
+def ao_mudar(funcao):
+    _OUVINTES.append(funcao)
+
+
+def _avisar():
+    for f in list(_OUVINTES):
+        try:
+            f()
+        except tk.TclError:
+            _OUVINTES.remove(f)  # a tela do sino ja fechou
 
 
 def _existe(w) -> bool:
@@ -18,6 +64,7 @@ def _existe(w) -> bool:
 
 def notificar(janela: tk.Misc, texto: str, tipo: str = "ok", segundos: float = 4.5):
     """Mostra uma notificacao no canto de baixo, a direita, da janela (a principal ou outra)."""
+    guardar(texto, tipo)
     try:
         raiz = janela.winfo_toplevel()
     except tk.TclError:

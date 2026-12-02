@@ -48,6 +48,12 @@ Versão de **design**: as telas mostram onde cada live está e o que falta, sem 
   - a tarefa que deu certo sai sozinha de "Abertas agora" depois de 10 minutos (as que deram erro ficam até você fechar).
   - Arquivo: `interface/tela_tarefa.py` (`frase_principal`, `frase_do_erro`, `acoes_depois`).
 
+- **Sino com os últimos avisos**: os avisos do canto ("Short renderizado", "deu erro"...) continuam iguais, mas agora
+  ficam guardados (os últimos 30). O "🔔 Avisos" na barra da esquerda, embaixo de "Abertas agora", mostra quantos são
+  novos (fica vermelho se algum for erro); clicar abre a lista com a hora e a cor de cada um. Abrir a lista marca tudo
+  como lido. A lista fica só na memória: some quando o Studio fecha.
+  - Arquivos: `interface/notificacao.py` (`HISTORICO`, `guardar`, `nao_lidos`, `marcar_lidos`), `interface/janela_avisos.py` (novo), `interface/janela_principal.py` (`_montar_sino`, `atualizar_sino`, `abrir_avisos`).
+
 ### Mudanças
 - **Letra mínima 9 e contraste mínimo 4,5:1 em todo o app** (Fase 1, a base do tema). Antes tinha letra tamanho 7 e 8 no editor e na linha do tempo, e textos quase invisíveis (o "F11 tela cheia · Ctrl+1..6" do rodapé da barra lateral tinha contraste 1,24:1). Agora:
   - todas as letras vêm de uma escala só no `interface/tema.py` (`F_TITULO`, `F_SUBTITULO`, `F_TEXTO`, `F_PEQUENA` (a menor, 9), `F_NUMERO` para % e tempo, `F_MONO` só para o texto do programa). Nenhum outro arquivo monta fonte na mão;

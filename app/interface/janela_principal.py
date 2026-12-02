@@ -15,10 +15,11 @@ import webbrowser
 from pathlib import Path
 from tkinter import messagebox, ttk
 
-from interface import reportar_bug, telas, tema
+from interface import notificacao, reportar_bug, telas, tema
 from interface.aba_shorts import AbaShorts
 from interface.aba_videos_longos import AbaVideosLongos
 from interface.aviso_atualizacao import AvisoAtualizacao, avisar_codigo_novo
+from interface.dica import dica
 from interface.janela_texto import JanelaTexto
 from interface.notificacao import notificar
 from interface.pagina_configuracoes import PaginaConfiguracoes
@@ -249,7 +250,12 @@ class Studio:
             self.itens_lateral[codigo] = (b, faixa)
             self.linhas_lateral = getattr(self, "linhas_lateral", {})  # redes sociais (1.12.0): para tirar a aba
             self.linhas_lateral[codigo] = linha
-        self.lista_abertas = tk.Frame(lateral, bg=tema.PAINEL)  # "Abertas agora" (interface/telas.py)
+        # "Abertas agora" (interface/telas.py) e, embaixo dela, o sino dos avisos (1.13.0). O sino fica no fundo do
+        # bloco: a lista some e volta (pack) e ele continua sempre embaixo dela.
+        bloco = tk.Frame(lateral, bg=tema.PAINEL)
+        bloco.pack(fill="x")
+        self.lista_abertas = tk.Frame(bloco, bg=tema.PAINEL)
+        self._montar_sino(bloco)
         rodape = tk.Frame(lateral, bg=tema.PAINEL)
         rodape.pack(side="bottom", fill="x", padx=20, pady=16)
         # botao que so aparece quando tem versao nova (ou codigo novo no GitHub, no modo desenvolvedor)
@@ -268,6 +274,28 @@ class Studio:
                        anchor="w", cursor="hand2")  # fmt: skip
         bug.pack(fill="x", pady=(6, 0))
         bug.bind("<Button-1>", lambda e: reportar_bug.abrir(bug))
+
+    def _montar_sino(self, pai):
+        """O sino: quantos avisos nao foram lidos (vermelho se tem erro). Clicar abre a lista."""
+        self.sino = tk.Label(pai, text="", bg=tema.PAINEL, fg=tema.TEXTO_2, font=tema.F_TEXTO, anchor="w",
+                             cursor="hand2", padx=20, pady=6)  # fmt: skip
+        self.sino.pack(side="bottom", fill="x", pady=(14, 0))
+        self.sino.bind("<Button-1>", lambda e: self.abrir_avisos())
+        dica(self.sino, "Os últimos avisos (o que apareceu no canto da tela)")
+        notificacao.ao_mudar(lambda: self.raiz.after_idle(self.atualizar_sino))
+        self.atualizar_sino()
+
+    def atualizar_sino(self):
+        n = notificacao.nao_lidos()
+        erro = notificacao.tem_erro_nao_lido()
+        self.sino.configure(text=f"{tema.SINO}  Avisos" + (f"  ({n} novo{'s' if n > 1 else ''})" if n else ""),
+                            fg=tema.VERMELHO if erro else tema.LARANJA_TEXTO if n else tema.TEXTO_2,
+                            font=tema.F_TEXTO_NEGRITO if n else tema.F_TEXTO)  # fmt: skip
+
+    def abrir_avisos(self):
+        from interface.janela_avisos import JanelaAvisos
+
+        return JanelaAvisos.abrir(self)
 
     def _montar_telas(self):
         self.conteudo = tk.Frame(self.raiz, bg=tema.FUNDO)
