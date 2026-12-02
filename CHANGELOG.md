@@ -8,12 +8,34 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
-## [1.12.0] - em andamento
+## [1.12.0] - 2026-12-02
 
-Versão de **recurso novo** (em preparação): a aba **Reels e TikTok** vai postar o Short do dia no TikTok e no Instagram com um clique.
+Versão de **recurso novo**: a aba **Reels e TikTok** posta o Short do dia no TikTok e no Instagram com um clique.
 
-### Até agora
-- **Fase 0 (diagnóstico), parte 1:** `docs/relatorios/DIAGNOSTICO-1.12.0.md`. O que o código da 1.11.5 já tem para a aba nova, os detalhes que mudam o plano, o tamanho da biblioteca do robô (`patchright`: ~25 MB a mais no instalador) e o roteiro da prova no seu PC (login, ensaio e um post de teste), que ainda falta. Nada mudou no Studio.
+### Novidades
+- **Aba "Reels e TikTok"** (barra lateral, entre Publicação e Configurações): no dia em que um Short sai no YouTube, ele aparece aqui (e um aviso aparece no canto: "🎬 Liberado para TikTok e Reels"). Um clique em **"▶ Postar … no TikTok e Reels"** e o Studio posta nas duas redes com **o mesmo título e a mesma descrição** do YouTube. Com um Short só liberado, o botão já mira nele: é só clicar.
+  - Antes do horário do YouTube o Short aparece como "libera às 12:00" (não sai no TikTok antes do YouTube).
+  - Os Shorts que o "Limpar a lista" escondeu na tela Publicação continuam aparecendo aqui. "Mostrar mais antigos" mostra os de mais de 7 dias.
+  - Botão direito num Short: postar só no TikTok ou só no Reels, ver e mudar a legenda (só para TikTok e Reels), abrir no YouTube, assistir, ver o print do post ou do erro, "Já está lá", "Não está lá: postar de novo", não postar numa rede, esconder.
+- **Robô do Studio:** um navegador (Chrome ou Edge) com um perfil **só do Studio**, onde você entra no TikTok e no Instagram **uma vez por PC** (tela **⚙ Contas**, pode ser pelo QR code do celular). Não usa o seu Chrome do dia a dia nem o Claude. O Studio nunca vê nem guarda a sua senha.
+- **Nunca posta duas vezes:** o robô anota que vai clicar em Publicar antes de clicar. Erro antes disso = **⚠ erro** (nada foi publicado; ele tenta de novo sozinho mais uma vez). Erro depois = **? conferir**: o Studio pergunta (botão direito) em vez de postar de novo. Só um robô roda por vez, e o "Parar" no meio também é tratado.
+- **A legenda é conferida:** antes de publicar, o robô lê a legenda de volta. Se não ficou igual ao texto do YouTube, não publica.
+- **Testar sem postar** (⚙ Contas): o robô faz o caminho inteiro com um vídeo de teste e para antes de publicar.
+- **Modo assistido** (⚙ Contas): o robô preenche tudo e você clica em Publicar. **Janela minimizada**: a janela do robô não aparece (bom durante a live). **Limite por dia**: 3 por rede (para não parecer spam).
+- Captcha ou "confirme que é você" no caminho: o robô pede para você resolver na janela dele e espera 3 minutos. Ele nunca tenta resolver sozinho.
+
+### Mudanças
+- **Atalhos:** `Ctrl+5` agora abre **Reels e TikTok**; **Configurações passou para `Ctrl+6`**. O rodapé da barra lateral mostra "Ctrl+1..6".
+- A tela Tarefa ("Abertas agora") mostra "Postar no TikTok e Reels" e "Robô: conectar conta".
+- O instalador ficou ~25 MB maior (a biblioteca `patchright` do robô; ela usa o Chrome/Edge do PC, não baixa navegador).
+
+### Bom saber
+- **Primeira versão do robô.** Os botões dos sites foram montados sem um teste com as contas do canal (você escolheu testar no uso). Se algum passo falhar, o Studio para antes de publicar, guarda um print do erro em `%LOCALAPPDATA%\FamosoZora Studio\redes_sociais\erros` (só no seu PC) e avisa. Use o 🐞 Reportar bug; enquanto isso, o modo assistido ajuda.
+- O robô usa os sites do TikTok e do Instagram. **Isso pode ir contra as regras deles sobre automação:** com 1 post por dia o risco é baixo, mas não é zero.
+- O link na legenda não é clicável no TikTok nem no Instagram (é assim nos dois apps).
+- Para desligar a aba: `"redes_sociais_ativo": false` no `config.json`. Para remover de vez: `docs/REDES SOCIAIS.md` (seção 9).
+- Detalhes técnicos: pasta nova `app/redes_sociais/` (`estado.py`, `lista.py`, `legenda.py`, `navegador.py`, `seletores.py`, `tiktok.py`, `instagram.py`, `postar.py`, `conectar.py`) e `app/interface/pagina_redes_sociais.py`. Ganchos marcados `# redes sociais (1.12.0)` em `interface/janela_principal.py`, `interface/tela_tarefa.py`, `nucleo/comum.py`, `app/requirements.txt`, `build/montar_app.ps1` e `testes/test_telas.py`. Estado em `<pasta de trabalho>\configuracoes\redes_sociais.json`. Testes novos: `testes/test_1_12_0.py` e a aba no teste de telas. Guia novo: `docs/REDES SOCIAIS.md`; seções novas no `COMO USAR.md` (18 e os ajustes), `PUBLICAR.md`, `README.md` e `CLAUDE.md`.
+- Diagnóstico: `docs/relatorios/DIAGNOSTICO-1.12.0.md`.
 
 ## [1.11.5] - 2026-11-29
 

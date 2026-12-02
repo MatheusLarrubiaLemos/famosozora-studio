@@ -84,3 +84,4 @@ Como o Studio sabe que deu certo? Quando termina cada vídeo, o Claude grava um 
 - O vídeo no pacote é uma **"ligação"** para o arquivo original (não ocupa espaço de novo) quando os dois estão no mesmo disco. Se não der, o Studio faz uma cópia.
 - O pedido de cada envio fica salvo em `publicar\pedido_<data>.txt`.
 - **API oficial do YouTube:** não foi usada nesta versão (você preferiu publicar pelo Claude no PC). Ela exigiria um projeto no Google Cloud e uma auditoria do YouTube que pode levar semanas; sem a auditoria, todo vídeo enviado pela API fica travado como privado.
+- **TikTok e Reels:** desde a 1.12.0, depois que o Short sai no YouTube, a aba **Reels e TikTok** posta o mesmo Short nas duas redes com um clique. Veja o **REDES SOCIAIS.md**.

@@ -30,7 +30,7 @@ Os vídeos originais **nunca são alterados**: o Studio só lê os vídeos e cri
 ## 2. A janela do Studio
 
 - Abre **sempre maximizada**, no monitor onde estava da última vez. **F11** = tela cheia sem bordas; **Esc** sai da tela cheia.
-- **Barra lateral** (à esquerda): **Início · Vídeos longos · Shorts · Publicação · Configurações**. Atalhos: `Ctrl+1` a `Ctrl+5`.
+- **Barra lateral** (à esquerda): **Início · Vídeos longos · Shorts · Publicação · Reels e TikTok · Configurações**. Atalhos: `Ctrl+1` a `Ctrl+6` (**Reels e TikTok = `Ctrl+5`**, Configurações = `Ctrl+6`; desde a 1.12.0). Sem a aba Reels e TikTok (desligada), Configurações volta a ser `Ctrl+5`.
 - **Início:** o que está pendente: vídeos para transcrever, Shorts para fazer/revisar/publicar, vídeos longos esperando revisão ou publicação e os próximos agendamentos. Clique num item para ir direto para ele.
 - **Arrastar e soltar:** arraste um ou vários vídeos para a janela. Cada um vira um projeto e o Studio já começa a transcrever. Ou use **+ Adicionar vídeo** no Início.
 - **Telas Shorts e Vídeos longos:** à esquerda, os **cartões** dos projetos (miniatura, nome, quantos Shorts, publicados e status). À direita, o projeto selecionado com **um botão laranja**: o próximo passo. Duplo clique no projeto faz o mesmo.
@@ -47,7 +47,8 @@ Os vídeos originais **nunca são alterados**: o Studio só lê os vídeos e cri
 | Short da lista (editor) | Abrir · Renderizar de novo · Publicar · Abrir pasta · Voltar ao original · Excluir | duplo clique assiste |
 | Trecho do vídeo longo (revisão) | Ouvir o trecho que sai · Ouvir a emenda · Manter · Remover | `Espaço` manter/remover; duplo clique ouve |
 | Item da fila (Publicação) | Abrir no YouTube · Abrir o pacote · Copiar pedido · Mandar de novo · Marcar como agendado/publicado · Tirar da fila | duplo clique abre o link; `Delete` tira da fila |
-| Janela principal | — | `F11` tela cheia · `Esc` sai · `Ctrl+1..5` telas |
+| Short da lista (Reels e TikTok) | Postar no TikTok e Reels / só num · Ver / mudar a legenda · Abrir no YouTube · Ver o print · Já está lá · Postar de novo · Não postar numa rede · Esconder | duplo clique mostra a legenda |
+| Janela principal | — | `F11` tela cheia · `Esc` sai · `Ctrl+1..6` telas |
 
 ---
 
@@ -441,6 +442,13 @@ Abra em *Configurações → Configurações avançadas (config.json)* (Bloco de
 | `publicar_shorts_hora` | Horário dos Shorts (Brasília), um por dia | `12:00` |
 | `publicar_longo_hora` / `publicar_longo_daqui_a_dias` | Sugestão de horário para o vídeo longo | `18:00` / `1` |
 | `publicar_limpar_pacotes_dias` | Quantos dias depois de o vídeo entrar no ar o pacote de publicação (pasta `publicar`) vai sozinho para a Lixeira (`0` = nunca) | `7` |
+| `redes_sociais_ativo` | Aba **Reels e TikTok** (1.12.0): `false` = a aba some e nada do robô roda | `true` |
+| `redes_sociais_redes` | Onde o botão Postar posta | `["tiktok", "instagram"]` |
+| `redes_sociais_navegador` | Navegador do robô: `auto` (Chrome se tiver, senão Edge), `chrome` ou `msedge` | `auto` |
+| `redes_sociais_janela` | `minimizada` = a janela do robô não aparece (bom durante a live) | `normal` |
+| `redes_sociais_modo` | `assistido` = o robô preenche tudo e você clica em Publicar | `automatico` |
+| `redes_sociais_maximo_por_dia` / `redes_sociais_tentativas` | Posts por dia em cada rede / novas tentativas quando o erro foi antes de publicar | `3` / `2` |
+| `redes_sociais_dias_na_lista` / `redes_sociais_liberar_antes` | Dias que a aba mostra / `true` = pode postar antes do horário do YouTube | `7` / `false` |
 | `modelo_claude` | Modelo do Claude para cortes e edição (vazio = o padrão do Claude Code) | vazio |
 | `claude_limite_caracteres` | Tamanho de cada parte da transcrição mandada ao Claude | `250000` |
 | `claude_pedidos_simultaneos` | Live longa (dividida em partes): quantas partes vão ao Claude ao mesmo tempo (`1` = uma de cada vez) | `2` |
@@ -599,3 +607,20 @@ São as regras que o Auto-Edit usa. Ficam em **Configurações → Cortes autom�
 - Mudou uma regra? No editor, **Analisar de novo com esta predefinição** refaz as sugestões na hora, sem perder os seus cortes. A versão da predefinição sobe a cada mudança e fica anotada na edição.
 - Volume e movimento vão de 0 a 1. Se o Studio estiver achando "sem ação" demais num jogo calmo, abaixe o "Movimento que conta como sem ação".
 
+---
+
+## 18. Reels e TikTok (desde a 1.12.0)
+
+A aba **Reels e TikTok** (`Ctrl+5`) posta o Short do dia no **TikTok** e no **Instagram (Reels)** com **um clique**,
+com o mesmo título e a mesma descrição do YouTube. Passo a passo completo: **REDES SOCIAIS.md** (na pasta do app).
+
+1. **Uma vez por PC:** ⚙ Contas → **Conectar** no TikTok e no Instagram (entre na janela do robô; pode ser pelo QR code
+   do celular). Opcional: **Testar sem postar**.
+2. **Todo dia:** quando o Short sai no YouTube (12:00), ele aparece na aba e um aviso aparece no canto. Clique em
+   **▶ Postar "…" no TikTok e Reels**. Pronto.
+3. **Situações:** `✓ postado` · `⚠ erro` (nada foi publicado; dá para tentar de novo) · `? conferir` (pode estar no ar:
+   olhe no celular e escolha no botão direito "Já está lá" ou "Não está lá: postar de novo") · `entrar de novo` (o
+   login venceu).
+- O robô nunca posta duas vezes, respeita o limite do dia (3 por rede) e nunca tenta resolver captcha.
+- Durante a live: ⚙ Contas → Janela do robô: **Minimizada**.
+- Para desligar: `"redes_sociais_ativo": false` no `config.json`.

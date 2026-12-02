@@ -36,10 +36,11 @@ app/
 ├─ editor/              editor de vídeo do Studio (player mpv, timeline, Ajustar corte do Short)
 ├─ nucleo/              base usada por todo mundo (pastas, ffmpeg, Whisper, transcrição, Claude sem janela)
 ├─ publicacao/          publicar no YouTube: fila, horário, pacote e o pedido ao Claude
+├─ redes_sociais/       aba Reels e TikTok: o robô que posta o Short no TikTok e no Instagram (1.12.0)
 └─ padrao/              configurações do canal (config.json, pessoas.json, vocabulario.txt, correcoes.txt, censura.txt)
 musicas/                músicas de fundo dos Shorts, uma subpasta por clima (engracado, epico... e geral)
 efeitos/                efeitos sonoros dos Shorts, uma subpasta por categoria (risada, impacto...)
-docs/                   guias (COMO USAR.md, PUBLICAR.md) e DIRETRIZES DO CANAL.md
+docs/                   guias (COMO USAR.md, PUBLICAR.md, REDES SOCIAIS.md) e DIRETRIZES DO CANAL.md
 └─ relatorios/          relatórios antigos de diagnóstico e de testes de cada versão (só no GitHub)
 build/                  monta o instalador (montar_app.ps1 + instalador.iss)
 CHANGELOG.md            patch notes de cada versão
@@ -65,6 +66,13 @@ testes/                 testes automáticos (pytest)
 | A tela Início (pendências) | `app/interface/pagina_inicio.py` |
 | A tela Configurações | `app/interface/pagina_configuracoes.py` |
 | A tela Publicação (a fila) | `app/interface/pagina_publicacao.py` |
+| A aba Reels e TikTok (lista, botão Postar, botão direito, tela ⚙ Contas) | `app/interface/pagina_redes_sociais.py` |
+| Quais Shorts aparecem na aba Reels e TikTok e quando liberam | `app/redes_sociais/lista.py` |
+| O texto que vai no TikTok e no Reels (limites, hashtags) | `app/redes_sociais/legenda.py` |
+| Os botões e campos que o robô procura nos sites (o TikTok/Instagram mudou o site) | `app/redes_sociais/seletores.py` |
+| Os passos do robô no TikTok / no Instagram | `app/redes_sociais/tiktok.py` / `app/redes_sociais/instagram.py` |
+| O navegador do robô (perfil, prints de erro, legenda lida de volta) | `app/redes_sociais/navegador.py` |
+| O que foi postado onde e as regras de nunca postar duas vezes | `app/redes_sociais/estado.py` e `app/redes_sociais/postar.py` |
 | Os menus de botão direito (o jeito de montar) | `app/interface/menus.py` |
 | As notificações do canto da tela | `app/interface/notificacao.py` |
 | Os botões, as colunas e o botão direito da tela Shorts | `app/interface/aba_shorts.py` |
