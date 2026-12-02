@@ -31,9 +31,11 @@ Os vídeos originais **nunca são alterados**: o Studio só lê os vídeos e cri
 
 - Abre **sempre maximizada**, no monitor onde estava da última vez. **F11** = tela cheia sem bordas; **Esc** sai da tela cheia.
 - **Barra lateral** (à esquerda): **Início · Vídeos longos · Shorts · Publicação · Reels e TikTok · Configurações**. Atalhos: `Ctrl+1` a `Ctrl+6` (**Reels e TikTok = `Ctrl+5`**, Configurações = `Ctrl+6`; desde a 1.12.0). Sem a aba Reels e TikTok (desligada), Configurações volta a ser `Ctrl+5`.
-- **Início:** o que está pendente: vídeos para transcrever, Shorts para fazer/revisar/publicar, vídeos longos esperando revisão ou publicação e os próximos agendamentos. Clique num item para ir direto para ele.
+- **Início (desde a 1.13.0):** em cima, o que dá para **continuar** (versão nova do Studio, lote de Shorts parado, episódio pela metade), cada um com o seu botão; depois **Rodando agora** (o que está trabalhando, com a % e quanto falta); a faixa dos **próximos 7 dias** com a miniatura e a hora de cada Short (dia sem Short aparece vazio, com borda tracejada; clicar abre a Publicação) e, embaixo, os cartões do que está pendente (vídeos para transcrever, Shorts para fazer e revisar, vídeos longos em andamento). Clique num item para ir direto para ele.
+- **Tela da tarefa (desde a 1.13.0):** transcrever, gerar os Shorts, gerar o episódio, juntar vídeos... rodam escondidos e aparecem em **Abertas agora**. A tela mostra em letra grande o que está fazendo ("Transcrevendo — parte 2 de 3"), a %, a barra e quanto falta. O texto do programa fica recolhido em **Ver detalhes ▸** (abre sozinho quando dá erro). No fim: ✓ verde e os botões do que fazer depois (Revisar os Shorts, Assistir o episódio, Abrir a pasta...), ou ✗ vermelho com a frase do erro e **Reportar bug**. A tarefa que deu certo sai sozinha de "Abertas agora" depois de 10 minutos.
+- **🔔 Avisos (desde a 1.13.0):** embaixo de "Abertas agora", com quantos avisos novos (vermelho se algum for erro). Clique para ver os últimos 30 avisos, com a hora. A lista some quando o Studio fecha.
 - **Arrastar e soltar:** arraste um ou vários vídeos para a janela. Cada um vira um projeto e o Studio já começa a transcrever. Ou use **+ Adicionar vídeo** no Início.
-- **Telas Shorts e Vídeos longos:** à esquerda, os **cartões** dos projetos (miniatura, nome, quantos Shorts, publicados e status). À direita, o projeto selecionado com **um botão laranja**: o próximo passo. Duplo clique no projeto faz o mesmo.
+- **Telas Shorts e Vídeos longos:** à esquerda, a lista dos projetos (com a coluna **Situação**: o que falta fazer). À direita, o projeto selecionado: os números de verdade (Shorts: "2 gerados · 1 revisado · 1 agendado" e o próximo dia no ar; vídeo longo: a duração antes → depois, quantas sugestões de corte você já revisou, se o outro foi encontrado e quando o episódio foi gerado ou agendado), a **trilha de etapas** (✓ verde = feito, ● laranja = a de agora, ○ cinza = falta; clicar numa feita faz ela de novo) e **um botão laranja**: o próximo passo. Duplo clique no projeto faz o mesmo. O resto fica no botão direito.
 - **Avisos discretos** aparecem no canto de baixo ("Agendado: ... qua 18/11 às 12:00") e somem sozinhos.
 - **Configurações:** pasta de trabalho, legenda e Shorts (pessoas e cores, máximo de Shorts, vocabulário, correções, marcar câmera, `config.json`), músicas e efeitos, **Claude** (como publicar), atualizações e ajuda.
 
@@ -55,7 +57,7 @@ Os vídeos originais **nunca são alterados**: o Studio só lê os vídeos e cri
 ## 3. Shorts
 
 ### Passo 1 — Transcrever vídeo novo
-- Arraste o vídeo para a janela, ou clique em **1 Transcrever vídeo novo** e escolha o vídeo. Para escolher **vários**: segure `Ctrl` e clique em cada um, ou clique no primeiro, segure `Shift` e clique no último (ou `Ctrl` + `A` para todos da pasta). Eles são transcritos um depois do outro.
+- Arraste o vídeo para a janela, ou clique em **+ Adicionar live** (no alto das abas e do Início) e escolha o vídeo. Para escolher **vários**: segure `Ctrl` e clique em cada um, ou clique no primeiro, segure `Shift` e clique no último (ou `Ctrl` + `A` para todos da pasta). Eles são transcritos um depois do outro.
 - Uma janela preta mostra o progresso. Com placa de vídeo, 3h de vídeo levam uns 10 a 20 minutos.
 - Isso gera, na pasta do vídeo dentro de `shorts`:
   - `legenda_video_completo.srt`: legenda do vídeo longo. Dá pra importar no CapCut.
@@ -64,7 +66,7 @@ Os vídeos originais **nunca são alterados**: o Studio só lê os vídeos e cri
 > Se o vídeo estiver em partes, junte antes, na tela **Vídeos longos** (passo 1).
 
 ### Passo 2 — Gerar cortes com o Claude
-- Selecione o vídeo e clique em **2 Gerar cortes com o Claude** (ou no botão laranja).
+- Selecione o vídeo e clique no botão laranja (ou na etapa **Cortes** da trilha, ou botão direito → Gerar cortes com o Claude).
 - O Studio manda a transcrição e as diretrizes do canal para o **Claude Code** do seu PC e recebe o `cortes.json` **sozinho**, sem copiar e colar. Uma janela mostra o progresso, com **Cancelar**.
   - Live muito longa: o Studio divide em partes e junta as respostas.
   - Erro de rede: tenta de novo sozinho até 3 vezes. Resposta quebrada: pede de novo uma vez. Se não der, avisa e não muda nada.
@@ -81,7 +83,7 @@ Os vídeos originais **nunca são alterados**: o Studio só lê os vídeos e cri
   - **Textos do YouTube:** título (até 100 caracteres), descrição e tags.
 
 ### Passo 3 — Gerar Shorts
-- Clique em **3 Gerar Shorts**.
+- Clique no botão laranja **Gerar os Shorts** (ou na etapa **Shorts gerados** da trilha).
 - Se o vídeo já tiver Shorts, ele pergunta:
   - **SIM:** refaz todos. Os atuais vão para a **Lixeira** (dá para restaurar), nada é apagado de vez.
   - **NÃO:** gera só os que faltam.
@@ -139,7 +141,7 @@ Aparece o resumo (quantos Shorts de cada vídeo, quanto tempo levou, quais deram
 depois publique como sempre (passo 5).
 
 ### Passo 4 — Revisar os Shorts
-Clique em **4 Revisar legendas**. À esquerda ficam os Shorts do projeto (os de nota mais alta em cima). Ao escolher um, o topo mostra a nota, o clima e por que o trecho prende, e embaixo há **três abas**: **Legenda**, **Falantes** e **Áudio e edição**. Embaixo de tudo ficam só três botões: **Salvar** (`Ctrl+S`), **Renderizar** e **Publicar** (laranja). O resto está no **botão direito** e nos atalhos.
+Clique em **Revisar os Shorts** (botão laranja ou etapa "Revisados" da trilha). À esquerda ficam os Shorts do projeto (os de nota mais alta em cima), cada um com a situação: **✎** editado, **⟳** mudou depois de gerar (renderize de novo), **📅** o dia em que está agendado. Ao escolher um, o topo mostra a nota, o clima e por que o trecho prende, e embaixo há **três abas**: **Legenda**, **Falantes** e **Áudio e edição**. Embaixo de tudo ficam só três botões: **Salvar** (`Ctrl+S`), **Renderizar** e **Publicar** (laranja). O resto está no **botão direito** e nos atalhos.
 
 **Aba Legenda:** a legenda em linhas, com início, fim, quem fala e o texto.
 
@@ -183,9 +185,9 @@ Clique em **4 Revisar legendas**. À esquerda ficam os Shorts do projeto (os de 
 
 ### Passo 5 — Publicar
 - **Um Short:** botão **Publicar** no editor (ou botão direito no Short → Publicar).
-- **Todos os prontos deste vídeo:** **5 Publicar os Shorts prontos**. **Todos de todos os vídeos:** tela **Publicação → Publicar todos os Shorts prontos**.
+- **Todos os prontos deste vídeo:** botão laranja **Publicar os Shorts** (ou a etapa **Agendados** da trilha). **Todos de todos os vídeos:** tela **Publicação → Publicar todos os Shorts prontos**.
 - O horário é automático: **12:00 (Brasília)**, **um por dia**, no dia depois do último Short já agendado.
-- Abre a **revisão**: título (até 100 caracteres), data e hora, descrição, tags e playlist. Confira e clique em **Confirmar e publicar**.
+- Abre a **revisão**: a miniatura do vídeo com **▶ Assistir**, título (até 100 caracteres: passou, o contador fica vermelho e aparece quantas letras sobram), data e hora, descrição, tags e playlist. Com vários vídeos, a lista da esquerda mostra o dia e a hora de cada um. Confira e clique em **Confirmar e publicar**.
 - O Studio monta o **pacote** (`publicar\<data> <título>\`) e manda o pedido para o **Claude no seu PC**, que agenda pelo **YouTube Studio** no seu Chrome. Acompanhe na tela **Publicação**. Uma semana depois de o vídeo entrar no ar, o pacote vai sozinho para a Lixeira (ele não serve mais e segurava o espaço do vídeo). Detalhes, o que instalar e o que fazer quando dá erro: **`PUBLICAR.md`**.
 
 > **Link do vídeo completo:** clique no texto 🔗 "Link do vídeo completo" no cartão do projeto (ou botão direito → Link do vídeo completo...). As descrições passam a apontar pra ele. Quando o vídeo longo é agendado pelo Studio, o link entra sozinho.
@@ -198,7 +200,9 @@ Clique em **4 Revisar legendas**. À esquerda ficam os Shorts do projeto (os de 
 Transforma a live bruta (umas 3 horas) num episódio editado, **estilo programa de TV**: sem as partes paradas, **sem gancho** (começa normal, com a intro) e com o seu **outro** no final.
 
 ### Passo 1 — Juntar vídeos (partes da live)
-Se a live ficou em várias partes, junte numa só. Arraste os arquivos para a lista, acerte a ordem e clique em **JUNTAR**. Os originais não são tocados.
+Se a live ficou em várias partes, junte numa só: botão **Juntar vídeos (partes da live)** no alto da aba (desde a 1.13.0 é uma tela dentro do Studio). A tela mostra as partes com miniatura e duração; arraste pela alça **≡** (ou use ↑ ↓) para acertar a ordem, confira o nome do arquivo final e a duração total e clique no botão laranja **Juntar**. Os originais não são tocados e nada é sobrescrito. Partes gravadas do mesmo jeito só são emendadas (rápido, sem perder qualidade); partes diferentes são recodificadas (demora). No fim, **Transcrever e analisar agora** faz o próximo passo num clique (ou marque a caixinha antes para ele já seguir sozinho).
+
+> **Atalho:** solte 2 ou mais vídeos na aba **Vídeos longos** e o Studio pergunta **"São partes da mesma live?"** → **Juntar e transcrever** (abre a tela de juntar já com eles) ou **Cada um é uma live**.
 
 ### Passo 2 — Transcrever a live
 O mesmo passo 1 dos Shorts: uma transcrição serve para os Shorts e para o episódio.
@@ -206,7 +210,7 @@ O mesmo passo 1 dos Shorts: uma transcrição serve para os Shorts e para o epis
 ### Passo 3 — Editar (editor de vídeo + Auto-Edit) — desde a 1.9.0
 O jeito novo de editar a live, sem precisar do CapCut para cortar. O vídeo original **nunca é alterado**: o editor só guarda a lista do que sai (no `edicao.json`).
 
-**1. Abrir.** Selecione a live e clique em **Editar** (botão laranja, ou **3 Editar** na lateral, ou o botão direito). O editor abre ocupando a tela toda, no estilo CapCut: **lives à esquerda** (clique noutra para trocar; ● = já analisada), **vídeo no meio**, **sugestões à direita** e **timeline embaixo**. Passe o mouse em cima de qualquer botão para ver o que ele faz.
+**1. Abrir.** Selecione a live e clique em **Editar** (botão laranja, ou a etapa **Cortes revisados** da trilha, ou o botão direito). O editor abre ocupando a tela toda, no estilo CapCut: **lives à esquerda** (clique noutra para trocar; ● = já analisada; **«** esconde a lista para sobrar mais espaço, e o Studio lembra), **vídeo no meio**, **sugestões à direita** e **timeline embaixo**. Passe o mouse em cima de qualquer botão para ver o que ele faz.
 
 **2. Analisar a live (automático).** Desde a 1.10.0 o **Transcrever a live** já analisa em seguida, e o editor começa a análise sozinho numa live que ainda não foi analisada (mostrando a etapa, a % e quanto falta). Ela fica guardada em `<projeto>\analise\` (se o app fechar, as etapas prontas não são refeitas):
 1. uma **versão leve** do vídeo para o editor pular rápido (no PC com placa NVIDIA é bem mais rápido);
@@ -230,19 +234,21 @@ Trocar de versão é na hora (os cortes que você marcou à mão ficam; **Ctrl+Z
 
 **3. Revisar assistindo (até 4x).**
 - **Em cima, o vídeo.** Botões **0,5x · 1x · 1,5x · 2x · 3x · 4x** (a voz continua normal).
-- **Prévia do resultado:** toca pulando sozinho o que sai. É assim que você assiste a live inteira em 4x.
-- **Só o que vai sair:** toca só os cortes, para conferir que nada bom foi embora.
+- **Ver: Tudo · Editado · Só os cortes** (desde a 1.13.0, embaixo do vídeo):
+  - **Tudo:** toca tudo, sem pular nada (a timeline mostra o vídeo original);
+  - **Editado:** como vai ficar: a timeline sem o que sai e o vídeo pulando os cortes. É assim que você assiste a live inteira em 4x;
+  - **Só os cortes:** toca só o que vai sair, para conferir que nada bom foi embora.
 - **Embaixo, a timeline:** miniaturas, onda do som, **sugestões coloridas** (🟥 silêncio · ⬜ sem jogo · 🟪 sem ação · 🟨 dúvida/papo fora · 🟧 corte seu) e o **resultado** (verde fica, riscado sai, azul acelera). As sugestões com tracejado ainda não foram revisadas.
 - **Do lado, a lista** das sugestões. Clique numa para ir até ela. Filtre por tipo e use **Aceitar todas deste tipo** quando confiar.
 - **N** vai para a próxima sugestão, **Enter** aceita, **Backspace** recusa.
 - Ao lado da predefinição aparece o relatório: "Saem 41 min: 18 de silêncio, 15 de sem jogo...". Se você recusar muitas de um tipo, o Studio sugere afrouxar a regra (você decide).
 
-**Conferir como ficou e cortar mais (desde a 1.11.0).** Ao aceitar as sugestões, a caixinha **👁 Como ficou** (ao lado de "Ver tudo") liga sozinha: a timeline mostra o vídeo **já cortado** (o que sai some, a régua mostra o tempo do vídeo final) e o vídeo toca pulando os cortes. Ainda está longo? **✂ Cortar mais** faz uma rodada nova de sugestões, mais rígida, **só no que ficou** (a lista mostra "(2ª)", "(3ª)"...). Repita até ficar bom.
+**Conferir como ficou e cortar mais (desde a 1.11.0).** Ao aceitar as sugestões, o **Ver** passa sozinho para **Editado**: a timeline mostra o vídeo **já cortado** (o que sai some, a régua mostra o tempo do vídeo final) e o vídeo toca pulando os cortes. Ainda está longo? **✂ Cortar mais** faz uma rodada nova de sugestões, mais rígida, **só no que ficou** (a lista mostra "(2ª)", "(3ª)"...). Repita até ficar bom.
 
 **4. Cortar do seu jeito.** **I** marca o início, **O** o fim, **X** corta. **C** divide no ponto atual, **Delete** corta o trecho selecionado, **R** volta a manter. Arraste a borda de um trecho para ajustar (ela gruda nas palavras e trocas de cena; segurando **Alt**, não gruda). **Ctrl+Z** desfaz, sem limite.
 
 **5. Introdução, capítulos e Shorts.**
-- **Introdução** (episódio de série): aparece em azul no começo e é **protegida**. Cortar dentro dela pede confirmação. Para marcar a mão: **I** e **O** em volta dela → botão direito → *Marcar I–O como introdução*. Marque **Episódio de série** no topo para o Studio avisar se faltar.
+- **Introdução** (episódio de série): aparece em azul no começo e é **protegida**. Cortar dentro dela pede confirmação. Para marcar a mão: **I** e **O** em volta dela → botão direito → *Marcar I–O como introdução*. Marque **Episódio de série** (em cima da lista de sugestões) para o Studio avisar se faltar.
 - **Capítulos:** botão direito → **📑 Virar capítulo aqui**. Os tempos são recalculados para o vídeo final.
 - **Short:** botão direito → **⭐ Mandar para Shorts**. O corte vai para o estúdio de Shorts, com começo e fim sugeridos.
 

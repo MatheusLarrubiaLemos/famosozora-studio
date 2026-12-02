@@ -8,12 +8,13 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
-## [1.13.0] - em andamento
+## [1.13.0] - 2026-12-02
 
-Versão de **design**: as telas mostram onde cada live está e o que falta, sem botão repetido.
+Versão de **design**: as telas mostram onde cada live está e o que falta, sem botão repetido. Nada mudou no jeito de
+gravar os arquivos nem no que cada botão faz; mudou como as coisas aparecem.
 
 ### Novidades
-- **Trilha de etapas nas abas Shorts e Vídeos longos** (Fase 2). Antes, o painel da direita tinha 5 botões numerados ("PASSO A PASSO") que faziam o mesmo que o botão laranja e o botão direito (três jeitos de fazer a mesma coisa), e nenhum mostrava onde o projeto estava. Agora o cartão do projeto selecionado mostra as etapas:
+- **Trilha de etapas nas abas Shorts e Vídeos longos**. Antes, o painel da direita tinha 5 botões numerados ("PASSO A PASSO") que faziam o mesmo que o botão laranja e o botão direito (três jeitos de fazer a mesma coisa), e nenhum mostrava onde o projeto estava. Agora o cartão do projeto selecionado mostra as etapas:
   - **Shorts:** Transcrito → Cortes → Shorts gerados → Revisados → Agendados (com "2/3" do lado de quantos já foram);
   - **Vídeos longos:** Transcrito → Analisado → Cortes revisados → Episódio gerado → Agendado;
   - ✓ verde = feito · ● laranja, em negrito = a etapa de agora · ○ cinza = ainda falta;
@@ -25,14 +26,14 @@ Versão de **design**: as telas mostram onde cada live está e o que falta, sem 
   - os avisos que falavam em "passo 1, 2, 3" agora falam o nome da etapa.
   - Arquivos: `interface/trilha.py` (novo, o desenho), `nucleo/etapas.py` (novo: as etapas e os números de cada projeto, com um cache que só lê de novo o arquivo que mudou), `nucleo/projetos.py`, `interface/aba_base.py`, `interface/aba_shorts.py`, `interface/aba_videos_longos.py`. Testes novos: `testes/test_1_13_0.py` e `testes/test_telas_1_13_0.py`.
 
-- **Cartão do projeto com números de verdade** (Fase 3). Antes, na aba Vídeos longos, o cartão mostrava sempre a mesma frase ("O Auto-Edit sugere os cortes..."), para toda live. Agora:
+- **Cartão do projeto com números de verdade**. Antes, na aba Vídeos longos, o cartão mostrava sempre a mesma frase ("O Auto-Edit sugere os cortes..."), para toda live. Agora:
   - **Vídeos longos:** duração original → final prevista (com os cortes de agora), sugestões de corte revisadas ("4 de 9"), se o outro do final foi encontrado, e quando o episódio foi gerado ou para quando está agendado;
   - **Shorts:** quantos foram gerados, revisados e agendados, e o próximo dia que um Short vai ao ar (ou o aviso de que não tem nenhum agendado);
   - **aba Shorts com uma coluna "Situação"** (o próximo passo) no lugar de "Etapa" e "Status", que diziam a mesma coisa;
   - os números vêm da lista de projetos, que guarda o que leu e só lê de novo o arquivo que mudou (a lista atualiza a cada 4 s; antes a coluna "Edição" relia o `edicao.json` inteiro a cada redesenho).
   - Arquivos: `nucleo/etapas.py`, `interface/aba_shorts.py`, `interface/aba_videos_longos.py`, `interface/aba_base.py`.
 
-- **Início novo** (Fase 4):
+- **Início novo**:
   - **"Continuar" no topo**, no lugar das perguntas que pulavam sozinhas ao abrir o Studio: "Lote de Shorts parado: 2 vídeos faltando [Descartar] [Continuar]" e "Episódio pela metade: ... [Descartar] [Continuar]". A **versão nova do Studio** também vira um item daí ("Ver e atualizar" / "Depois"), em vez de abrir a tela de novidades sozinha (o botão "Atualizar" da barra da esquerda continua igual). O episódio que está sendo gerado agora não aparece como "pela metade";
   - cartão **"Rodando agora"**: cada tarefa e o lote, com o nome, a etapa ("Mosaicos da imagem — parte 2 de 7"), a barra, a % e o tempo que falta. Clicar abre a tarefa (ou a tela do lote). Sem nada rodando, ele some;
   - **faixa dos próximos 7 dias** no lugar da lista "Próximos agendamentos": um quadrado por dia com o Short do dia (miniatura, hora e título) e o episódio, se tiver. **Dia sem Short fica vazio, com borda tracejada**, e o topo diz quantos dias estão sem Short;
@@ -78,7 +79,7 @@ Versão de **design**: as telas mostram onde cada live está e o que falta, sem 
     (`juntar`), `interface/janela_principal.py` (`criar_projetos`), `interface/tela_tarefa.py`.
 
 ### Mudanças
-- **Letra mínima 9 e contraste mínimo 4,5:1 em todo o app** (Fase 1, a base do tema). Antes tinha letra tamanho 7 e 8 no editor e na linha do tempo, e textos quase invisíveis (o "F11 tela cheia · Ctrl+1..6" do rodapé da barra lateral tinha contraste 1,24:1). Agora:
+- **Letra mínima 9 e contraste mínimo 4,5:1 em todo o app**. Antes tinha letra tamanho 7 e 8 no editor e na linha do tempo, e textos quase invisíveis (o "F11 tela cheia · Ctrl+1..6" do rodapé da barra lateral tinha contraste 1,24:1). Agora:
   - todas as letras vêm de uma escala só no `interface/tema.py` (`F_TITULO`, `F_SUBTITULO`, `F_TEXTO`, `F_PEQUENA` (a menor, 9), `F_NUMERO` para % e tempo, `F_MONO` só para o texto do programa). Nenhum outro arquivo monta fonte na mão;
   - todas as cores também ficam no tema, inclusive as da linha do tempo do editor (`TL_MANTIDO`, `TL_CORTE`, `TL_SUGESTAO`...), as cores sugeridas para as pessoas da legenda (`FALANTES`), o fundo do texto da tela Tarefa (`TERMINAL_FUNDO`) e o retângulo do "Marcar câmera";
   - o cinza das dicas ficou um pouco mais claro, o vermelho de erro também (o botão de excluir usa um vermelho mais escuro, com letra branca) e o laranja das letras (`LARANJA_TEXTO`) ficou um tom mais claro que o do botão. Um teste novo calcula o contraste de cada par letra/fundo e falha se algum ficar abaixo de 4,5:1;
@@ -100,6 +101,9 @@ Versão de **design**: as telas mostram onde cada live está e o que falta, sem 
   - Arquivos: `editor/janela_editor.py` (`VER`, `_mudou_ver`, `recolher_lives`), `interface/editor_legendas.py`
     (`rotulo_na_lista`, `mudou_depois_de_gerar`, `_agenda_dos_shorts`), `interface/tema.py` (`SITUACAO_SHORT`),
     `interface/dica.py` (guarda o texto da dica para os testes).
+- Revisão final das telas: o cartão do projeto não deixa mais um espaço vazio em cima quando ainda não tem miniatura, e
+  a coluna "Status" da aba Vídeos longos virou "Situação" (igual à aba Shorts).
+- Bugs reportados pelo app: nenhuma issue `bug-do-app` aberta nesta versão.
 
 ## [1.12.0] - 2026-12-02
 

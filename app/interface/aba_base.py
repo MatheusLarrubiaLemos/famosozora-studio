@@ -106,8 +106,7 @@ class AbaProjetos(tk.Frame):
         """O projeto selecionado: miniatura, nome, proximo passo e o botao laranja."""
         self.cartao = tema.cartao(self.direita, padx=tema.ESP_G, pady=tema.ESP_G)
         self.cartao.pack(fill="x")
-        self.lbl_imagem = tk.Label(self.cartao, bg=tema.PAINEL)
-        self.lbl_imagem.pack(anchor="w")
+        self.lbl_imagem = tk.Label(self.cartao, bg=tema.PAINEL)  # so aparece quando tem miniatura (sem buraco vazio)
         self.lbl_nome = tema.rotulo(self.cartao, "", "subtitulo", fundo=tema.PAINEL, wraplength=290)
         self.lbl_nome.pack(fill="x", pady=(8, 2))
         self.lbl_passo = tema.rotulo(self.cartao, "", "secundario", fundo=tema.PAINEL, wraplength=290)
@@ -200,6 +199,13 @@ class AbaProjetos(tk.Frame):
         else:
             self.lbl_vazio.place(relx=0.5, rely=0.45, anchor="center")
         self.selecao_mudou()
+
+    def _mostrar_imagem(self, imagem):
+        self.lbl_imagem.config(image=imagem)
+        if imagem and not self.lbl_imagem.winfo_manager():
+            self.lbl_imagem.pack(anchor="w", before=self.lbl_nome)
+        elif not imagem:
+            self.lbl_imagem.pack_forget()
 
     def imagem(self, info: dict):
         """Miniatura do projeto. Se ainda nao existe, cria em segundo plano e mostra na proxima atualizacao."""
@@ -315,7 +321,7 @@ class AbaProjetos(tk.Frame):
             self.lbl_nome.config(text=selecao.texto_contador(len(sel)))
             self.lbl_passo.config(text=lista)
             self.lbl_extra.config(text="")
-            self.lbl_imagem.config(image="")
+            self._mostrar_imagem("")
             self.trilha.pack_forget()
             self.btn_principal.config(text=varios[0], command=self.acao_principal)
             return
@@ -326,7 +332,7 @@ class AbaProjetos(tk.Frame):
             self.lbl_nome.config(text="Nenhum vídeo selecionado")
             self.lbl_passo.config(text=self.TEXTO_VAZIO.replace("\n", " "))
             self.lbl_extra.config(text="")
-            self.lbl_imagem.config(image="")
+            self._mostrar_imagem("")
             self.trilha.pack_forget()  # nada selecionado: a trilha some e fica so o "Adicionar live"
             if not varios:
                 self.btn_principal.config(text=self.TEXTO_ADICIONAR.strip("+ "), command=self.studio.adicionar_video)
@@ -340,7 +346,7 @@ class AbaProjetos(tk.Frame):
                                 else self.btn_principal)  # fmt: skip
         elif not extra:
             self.lbl_extra.pack_forget()  # sem a linha vazia em cima da trilha
-        self.lbl_imagem.config(image=self.imagem(info))
+        self._mostrar_imagem(self.imagem(info))
         if info.get(self.ETAPAS):
             self.trilha.mostrar(info[self.ETAPAS], self.detalhes_etapas(info))
             if not self.trilha.winfo_manager():

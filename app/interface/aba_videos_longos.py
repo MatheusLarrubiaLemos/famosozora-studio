@@ -25,7 +25,7 @@ class AbaVideosLongos(AbaProjetos):
     TITULO = "Vídeos longos"
     TELA = "longos"
     SUBTITULO = "a live vira episódio: juntar as partes, transcrever, editar e gerar"
-    COLUNAS = [("edicao", "Edição", 130), ("status", "Status", 170)]
+    COLUNAS = [("edicao", "Edição", 130), ("status", "Situação", 170)]
     TEXTO_VAZIO = "Nenhuma live ainda.\nJunte as partes da live ou arraste um vídeo para esta janela."
     PASSOS = {"transcrever": ("Transcrever a live", "transcrever_selecionado"),
               "editar": ("Editar (vídeo e cortes)", "editor"),

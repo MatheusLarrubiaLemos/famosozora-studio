@@ -86,6 +86,16 @@ Fluxo do vídeo longo: transcrever → o Claude marca o que sai (`edicao.json`) 
 - `subprocess` chamado a partir da tela (pythonw) precisa de `creationflags=CREATE_NO_WINDOW`, senão pisca uma
   janela preta (`nucleo/video.SEM_JANELA`).
 
+## Design (1.13.0)
+- **Tema único** (`interface/tema.py`): toda cor e fonte vem de lá (teste em `testes/test_1_13_0.py` procura cor/fonte
+  solta); letra mínima 9; contraste ≥ 4,5:1 (`PARES_DE_CONTRASTE`); emoji só em menu via `tema.com_icone(acao, texto)`.
+- **Trilha de etapas** (`interface/trilha.py`) nas abas Shorts e Vídeos longos; as etapas e os números do cartão vêm de
+  `nucleo/etapas.py` (cache por data+tamanho do arquivo; `info["etapas"]`, `info["numeros"]`, `info["numeros_longo"]`).
+- **Andamento das tarefas** (`nucleo/progresso.py`): lê "[k/n] etapa xx%" e "falta ~HH:MM:SS" da saída; usado pela tela
+  Tarefa (frase grande, %, tempo que falta, "Ver detalhes", botões do que fazer depois em `acoes_depois`) e pelo
+  "Rodando agora" do Início. Início = Continuar (`Studio.itens_para_continuar`), Rodando agora, próximos 7 dias.
+- **Avisos**: `notificacao.HISTORICO` (últimos 30, só na memória) + sino na barra lateral (`interface/janela_avisos.py`).
+
 ## Shorts (detalhes)
 - `shorts/gerar_shorts.py`: mede o corte, prepara a legenda (`legendas.py`: retranscrição com Whisper mais preciso
   só com placa NVIDIA, conferida com a original; alinha o texto do Claude no tempo das palavras), vozes
