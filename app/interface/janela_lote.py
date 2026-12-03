@@ -65,7 +65,7 @@ class JanelaLote:
 
         baixo = tk.Frame(q, bg=tema.FUNDO)
         baixo.pack(fill="x", pady=(12, 0))
-        self.btn_revisar = ttk.Button(baixo, text="✏ Revisar", style="Extra.TButton", command=self.revisar)
+        self.btn_revisar = ttk.Button(baixo, text="Revisar", style="Extra.TButton", command=self.revisar)
         self.btn_revisar.pack(side="left")
         self.btn_tentar = ttk.Button(baixo, text="⟳ Tentar de novo só este", style="Extra.TButton",
                                      command=self.tentar_de_novo)  # fmt: skip

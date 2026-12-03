@@ -14,7 +14,7 @@ from interface import tema
 
 def montar_menu(pai: tk.Misc, itens: list) -> tk.Menu:
     menu = tk.Menu(pai, tearoff=0, bg=tema.PAINEL, fg=tema.TEXTO, activebackground=tema.LARANJA,
-                   activeforeground=tema.TEXTO_ESCURO, disabledforeground=tema.BORDA, font=tema.F_TEXTO,
+                   activeforeground=tema.TEXTO_ESCURO, disabledforeground=tema.TEXTO_2, font=tema.F_TEXTO,
                    relief="flat", bd=1)  # fmt: skip
     for item in itens:
         if item is None:

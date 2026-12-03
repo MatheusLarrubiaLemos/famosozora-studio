@@ -2,56 +2,66 @@
 # revisar as legendas e publicar. Com 2 ou mais videos selecionados, o botao laranja gera os Shorts de todos (lote).
 from tkinter import messagebox, simpledialog
 
+from interface import tema
 from interface.aba_base import AbaProjetos
 from interface.editor_legendas import EditorLegendas
 from interface.utilidades import ARQ_DIRETRIZES, rodar_script
 from nucleo.comum import carregar_config, gravar_json, ler_json
-from nucleo.projetos import ESTADOS
 
 STATUS = {"transcrever": "Falta transcrever", "cortes": "Falta escolher os cortes", "gerar": "Falta gerar os Shorts",
-          "revisar": "Revisar e publicar", "pronto": "✓ Tudo publicado"}  # fmt: skip
+          "revisar": "Revisar os Shorts", "agendar": "Publicar os Shorts", "pronto": "✓ Tudo publicado"}  # fmt: skip
 
 
 class AbaShorts(AbaProjetos):
     TITULO = "Shorts"
     SUBTITULO = "da live aos Shorts: transcrever, escolher os cortes, gerar, revisar e publicar"
-    COLUNAS = [("estado", "Etapa", 118), ("shorts", "Shorts", 62), ("postados", "Publicados", 84),
-               ("status", "Status", 170)]  # fmt: skip
+    # 1.13.0: "Etapa" e "Status" diziam a mesma coisa: ficou uma coluna "Situacao" (o proximo passo)
+    COLUNAS = [("shorts", "Shorts", 62), ("postados", "Publicados", 84), ("status", "Situação", 210)]
     PASSOS = {"transcrever": ("Transcrever o vídeo", "transcrever_selecionado"),
               "cortes": ("Gerar cortes com o Claude", "pedir_cortes"),
               "gerar": ("Gerar os Shorts", "gerar"),
               "revisar": ("Revisar os Shorts", "revisar_legendas"),
+              "agendar": ("Publicar os Shorts", "publicar"),
               "pronto": ("Abrir a pasta dos Shorts", "abrir_pasta")}  # fmt: skip
 
-    def montar_botoes(self):
-        self.secao("PASSO A PASSO")
-        self.botao("1   Transcrever vídeo novo", self.transcrever)
-        self.botao("2   Gerar cortes com o Claude", self.pedir_cortes)
-        self.botao("3   Gerar Shorts", self.gerar)
-        self.botao("4   Revisar legendas", self.revisar_legendas)
-        self.botao("5   Publicar os Shorts prontos", self.publicar)
-        self.secao("PROJETO SELECIONADO  (mais no botão direito)")
-        self.linha_de_botoes([("📁 Abrir pasta", self.abrir_pasta), ("🗑 Excluir...", self.excluir)])
+    # 1.13.0: clicar numa etapa da trilha faz a acao dela (no lugar dos 5 botoes do "PASSO A PASSO")
+    ACOES_ETAPAS = {"transcrito": "transcrever_selecionado", "cortes": "pedir_cortes", "gerados": "gerar",
+                    "revisados": "revisar_legendas", "agendados": "publicar"}  # fmt: skip
+
+    def detalhes_etapas(self, i: dict) -> dict:
+        """Quantos de quantos, do lado das etapas dos Shorts."""
+        num, total = i.get("numeros") or {}, i.get("n_cortes", 0)
+        if not i.get("n_shorts") and not total:
+            return {}
+        n = i.get("n_shorts", 0)
+        return {"gerados": f"{n}/{total}" if total else "", "revisados": f"{num.get('revisados', 0)}/{n}" if n else "",
+                "agendados": f"{num.get('agendados', 0)}/{n}" if n else ""}  # fmt: skip
+
+    def codigo_passo(self, info: dict) -> str:
+        """O botao laranja segue a trilha: com tudo revisado, o proximo passo e agendar."""
+        codigo = info.get("proximo", "")
+        if codigo == "revisar" and dict((c, f) for c, _, f in info.get("etapas", [])).get("revisados"):
+            return "agendar"
+        return codigo
 
     def itens_do_menu(self, i: dict) -> list:
         return [
-            ("▶  Transcrever o vídeo", self.transcrever_selecionado),
-            ("✂  Gerar cortes com o Claude", self.pedir_cortes),
-            ("📋  Copiar pedido de cortes (colar no Claude)", self.copiar_pedido_cortes),
-            ("⚙  Gerar os Shorts", self.gerar),
-            ("✏  Revisar os Shorts", self.revisar_legendas),
-            ("📅  Publicar", self.publicar),
+            (tema.com_icone("transcrever", "Transcrever o vídeo"), self.transcrever_selecionado),
+            (tema.com_icone("claude", "Gerar cortes com o Claude"), self.pedir_cortes),
+            (tema.com_icone("copiar", "Copiar pedido de cortes (colar no Claude)"), self.copiar_pedido_cortes),
+            (tema.com_icone("gerar", "Gerar os Shorts"), self.gerar),
+            (tema.com_icone("editar", "Revisar os Shorts"), self.revisar_legendas),
+            (tema.com_icone("agendar", "Publicar"), self.publicar),
             None,
-            ("🔗  Link do vídeo completo...", self.definir_link),
-            ("📁  Abrir pasta dos Shorts", self.abrir_pasta),
+            (tema.com_icone("link", "Link do vídeo completo..."), self.definir_link),
+            (tema.com_icone("pasta", "Abrir pasta dos Shorts"), self.abrir_pasta),
         ]
 
     def valores(self, i: dict) -> tuple:
         return (
-            ESTADOS.get(i.get("estado", ""), ""),
             f"{i['n_shorts']}/{i['n_cortes']}" if i["tem_cortes"] else "-",
             f"{i['postados']}/{i['n_pub']}" if i["n_pub"] else "-",
-            STATUS.get(i.get("proximo", ""), ""),
+            STATUS.get(self.codigo_passo(i), ""),
         )
 
     def acao_especial(self):
@@ -61,7 +71,7 @@ class AbaShorts(AbaProjetos):
         return None
 
     def itens_do_menu_varios(self, selecionados: list) -> list:
-        return [(f"📅  Publicar os Shorts dos {len(selecionados)} selecionados", self.publicar)]
+        return [(tema.com_icone("agendar", f"Publicar os Shorts dos {len(selecionados)} selecionados"), self.publicar)]
 
     def acao_varios(self, selecionados: list):
         return (f"Gerar Shorts dos selecionados ({len(selecionados)})", self.gerar_lote)
@@ -74,11 +84,24 @@ class AbaShorts(AbaProjetos):
         self.studio.preparar_lote(sel)
 
     def texto_passo(self, i: dict) -> str:
-        return f"Próximo passo: {i['passo']}"
+        """1.13.0: o cartao mostra os numeros de verdade (lidos do cache de projetos, nucleo/etapas.py)."""
+        from publicacao.horario import texto_horario
+
+        num, n = i.get("numeros") or {}, i.get("n_shorts", 0)
+        if not n:
+            return i["passo"]  # ainda sem Shorts: a frase do que falta (ou do problema, ex.: cortes.json com erro)
+        linhas = [f"{n} gerado{'s' if n != 1 else ''}  ·  {num.get('revisados', 0)} revisado"
+                  f"{'s' if num.get('revisados', 0) != 1 else ''}  ·  {num.get('agendados', 0)} agendado"
+                  f"{'s' if num.get('agendados', 0) != 1 else ''}"]  # fmt: skip
+        dia = num.get("proximo_dia")
+        linhas.append(f"Próximo no ar: {texto_horario(dia)}" if dia else "Nenhum Short agendado para os próximos dias")
+        if i.get("proximo") == "pronto":
+            linhas.append(i["passo"])
+        return "\n".join(linhas)
 
     def texto_extra(self, i: dict) -> str:
         link = i["projeto"].get("link_video_completo") or "ainda não definido (usa o link do canal)"
-        return f"🔗 Link do vídeo completo: {link}  (clique para mudar)"
+        return f"Link do vídeo completo: {link}  (clique para mudar)"
 
     def clique_extra(self):
         self.definir_link()
@@ -106,7 +129,7 @@ class AbaShorts(AbaProjetos):
         if not i:
             return
         if not i["transcrito"]:
-            messagebox.showinfo("Gerar cortes", "Esse vídeo ainda não foi transcrito. Faça o passo 1 antes.")
+            messagebox.showinfo("Gerar cortes", "Esse vídeo ainda não foi transcrito. Faça a etapa “Transcrito” antes.")
             return
         if not claude_local.disponivel():
             self.copiar_pedido_cortes(sem_claude_code=True)
@@ -181,7 +204,7 @@ class AbaShorts(AbaProjetos):
         if not i:
             return
         if not i["tem_cortes"]:
-            messagebox.showinfo("Gerar Shorts", "Esse vídeo ainda não tem cortes. Faça o passo 2 antes.")
+            messagebox.showinfo("Gerar Shorts", "Esse vídeo ainda não tem cortes. Faça a etapa “Cortes” antes.")
             return
         if i["n_cortes"] == 0:
             from shorts.cortes import MENSAGEM_ZERO
@@ -189,7 +212,7 @@ class AbaShorts(AbaProjetos):
             messagebox.showinfo(
                 "Gerar Shorts",
                 f"{MENSAGEM_ZERO}\n\nO Claude não achou nenhum corte chamativo ou engraçado o bastante.\n"
-                "Se discordar, peça de novo (passo 2) dizendo qual momento você queria.",
+                "Se discordar, peça de novo (etapa “Cortes”) dizendo qual momento você queria.",
             )
             return
         cfg = carregar_config()
@@ -226,7 +249,7 @@ class AbaShorts(AbaProjetos):
             return
         pub = ler_json(i["pasta"] / "prontos" / "publicacao.json", None)
         if not pub or not pub.get("shorts"):
-            messagebox.showinfo("Revisar legendas", "Esse vídeo ainda não tem Shorts gerados. Faça o passo 3 antes.")
+            messagebox.showinfo("Revisar legendas", "Esse vídeo ainda não tem Shorts gerados. Faça a etapa “Shorts gerados” antes.")
             return
         EditorLegendas.abrir(self.studio, i)
 
@@ -241,7 +264,7 @@ class AbaShorts(AbaProjetos):
             return
         pub = ler_json(i["pasta"] / "prontos" / "publicacao.json", None)
         if not pub or not pub.get("shorts"):
-            messagebox.showinfo("Publicar", "Esse vídeo ainda não tem Shorts gerados. Faça o passo 3 antes.")
+            messagebox.showinfo("Publicar", "Esse vídeo ainda não tem Shorts gerados. Faça a etapa “Shorts gerados” antes.")
             return
         self.studio.publicar_shorts(i)
 

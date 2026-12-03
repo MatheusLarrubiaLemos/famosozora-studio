@@ -178,10 +178,10 @@ class Navegacao:
         self.barra = tk.Frame(conteudo, bg=tema.PAINEL)
         self.btn_voltar = tk.Button(self.barra, text="←  Voltar", relief="flat", bd=0, cursor="hand2",
                                     bg=tema.PAINEL, fg=tema.TEXTO, activebackground=tema.BORDA,
-                                    activeforeground=tema.TEXTO, font=(tema.FONTE, 10, "bold"), padx=14, pady=6,
+                                    activeforeground=tema.TEXTO, font=tema.F_TEXTO_NEGRITO, padx=14, pady=6,
                                     highlightthickness=0, command=self.voltar)  # fmt: skip
         self.btn_voltar.pack(side="left")
-        self.lbl_titulo = tk.Label(self.barra, text="", bg=tema.PAINEL, fg=tema.TEXTO_2, font=(tema.FONTE, 10),
+        self.lbl_titulo = tk.Label(self.barra, text="", bg=tema.PAINEL, fg=tema.TEXTO_2, font=tema.F_TEXTO,
                                    anchor="w")  # fmt: skip
         self.lbl_titulo.pack(side="left", fill="x", expand=True, padx=8)
         self.area = tk.Frame(conteudo, bg=tema.FUNDO)
@@ -291,7 +291,7 @@ class Navegacao:
                 ativo = t is self.visivel
                 b = tk.Button(linha, text=self._texto_do_botao(t), anchor="w",
                               relief="flat", bd=0, cursor="hand2", bg=tema.BORDA if ativo else tema.PAINEL,
-                              fg=tema.LARANJA if ativo else tema.TEXTO_2, activebackground=tema.BORDA,
+                              fg=tema.LARANJA_TEXTO if ativo else tema.TEXTO_2, activebackground=tema.BORDA,
                               activeforeground=tema.TEXTO, font=tema.F_PEQUENA, padx=14, pady=4,
                               highlightthickness=0, command=lambda t=t: self.mostrar(t))  # fmt: skip
                 b.pack(side="left", fill="x", expand=True)

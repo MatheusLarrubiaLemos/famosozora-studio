@@ -15,10 +15,11 @@ import webbrowser
 from pathlib import Path
 from tkinter import messagebox, ttk
 
-from interface import reportar_bug, telas, tema
+from interface import notificacao, reportar_bug, telas, tema
 from interface.aba_shorts import AbaShorts
 from interface.aba_videos_longos import AbaVideosLongos
 from interface.aviso_atualizacao import AvisoAtualizacao, avisar_codigo_novo
+from interface.dica import dica
 from interface.janela_texto import JanelaTexto
 from interface.notificacao import notificar
 from interface.pagina_configuracoes import PaginaConfiguracoes
@@ -137,13 +138,15 @@ class Studio:
         self.lote_atual = None  # o lote de Shorts rodando agora (shorts/lote.py), se tiver
         self.janela_lote = None
         self.lote_avisado = False
+        self.item_atualizacao = None  # 1.13.0: versao nova vira um item do "Continuar" do Inicio (texto, comando)
+        self.atualizacao_dispensada = None
         self.atualizar()
         self.mostrar(ler_ajustes().get("ultima_tela") or "inicio")
         self.raiz.protocol("WM_DELETE_WINDOW", self.fechar)
         self.raiz.after(4000, self.auto_atualizar)
         self.raiz.after(600, self.boas_vindas)
-        self.raiz.after(1500, self.perguntar_retomar_lote)
-        self.raiz.after(2500, self.perguntar_retomar_episodio)
+        # 1.13.0: lote parado e episodio pela metade NAO perguntam mais sozinhos ao abrir: viram itens do
+        # "Continuar" no topo do Inicio (itens_para_continuar)
         self.raiz.after(8000, self.limpar_pacotes_antigos)
         # o modo desenvolvedor confere o GitHub antes de abrir (sincronizar_antes_de_abrir)
         if APP_INSTALADO and ler_ajustes().get("verificar_atualizacoes", True):
@@ -229,9 +232,9 @@ class Studio:
         lateral = tk.Frame(self.raiz, bg=tema.PAINEL, width=220)
         lateral.pack(side="left", fill="y")
         lateral.pack_propagate(False)
-        tk.Label(lateral, text="FamosoZora", bg=tema.PAINEL, fg=tema.LARANJA, font=(tema.FONTE, 17, "bold"),
+        tk.Label(lateral, text="FamosoZora", bg=tema.PAINEL, fg=tema.LARANJA_TEXTO, font=tema.F_LOGO,
                  anchor="w").pack(fill="x", padx=20, pady=(22, 0))  # fmt: skip
-        tk.Label(lateral, text="Studio", bg=tema.PAINEL, fg=tema.TEXTO, font=(tema.FONTE, 12), anchor="w").pack(
+        tk.Label(lateral, text="Studio", bg=tema.PAINEL, fg=tema.TEXTO, font=tema.F_SUBTITULO, anchor="w").pack(
             fill="x", padx=20, pady=(0, 24)
         )
         self.itens_lateral = {}
@@ -242,30 +245,57 @@ class Studio:
             faixa.pack(side="left", fill="y")
             b = tk.Button(linha, text=f"  {simbolo}   {texto}", anchor="w", relief="flat", bd=0, cursor="hand2",
                           bg=tema.PAINEL, fg=tema.TEXTO_2, activebackground=tema.BORDA, activeforeground=tema.TEXTO,
-                          font=(tema.FONTE, 11), padx=12, pady=9, highlightthickness=0, command=lambda c=codigo: self.mostrar(c))  # fmt: skip
+                          font=tema.F_MAIOR, padx=12, pady=9, highlightthickness=0, command=lambda c=codigo: self.mostrar(c))  # fmt: skip
             b.pack(side="left", fill="x", expand=True)
             self.itens_lateral[codigo] = (b, faixa)
             self.linhas_lateral = getattr(self, "linhas_lateral", {})  # redes sociais (1.12.0): para tirar a aba
             self.linhas_lateral[codigo] = linha
-        self.lista_abertas = tk.Frame(lateral, bg=tema.PAINEL)  # "Abertas agora" (interface/telas.py)
+        # "Abertas agora" (interface/telas.py) e, embaixo dela, o sino dos avisos (1.13.0). O sino fica no fundo do
+        # bloco: a lista some e volta (pack) e ele continua sempre embaixo dela.
+        bloco = tk.Frame(lateral, bg=tema.PAINEL)
+        bloco.pack(fill="x")
+        self.lista_abertas = tk.Frame(bloco, bg=tema.PAINEL)
+        self._montar_sino(bloco)
         rodape = tk.Frame(lateral, bg=tema.PAINEL)
         rodape.pack(side="bottom", fill="x", padx=20, pady=16)
         # botao que so aparece quando tem versao nova (ou codigo novo no GitHub, no modo desenvolvedor)
         self.btn_atualizacao = tk.Button(rodape, text="", anchor="w", relief="flat", bd=0, cursor="hand2",
-                                         bg=tema.LARANJA, fg=tema.FUNDO, activebackground=tema.TEXTO,
-                                         activeforeground=tema.FUNDO, font=(tema.FONTE, 10, "bold"), padx=10, pady=7,
+                                         bg=tema.LARANJA, fg=tema.TEXTO_ESCURO, activebackground=tema.LARANJA_HOVER,
+                                         activeforeground=tema.TEXTO_ESCURO, font=tema.F_TEXTO_NEGRITO, padx=10, pady=7,
                                          highlightthickness=0)  # fmt: skip
         self.lbl_versao = tk.Label(rodape, text=f"versão {VERSAO}", bg=tema.PAINEL, fg=tema.TEXTO_2,
                                    font=tema.F_PEQUENA, anchor="w")  # fmt: skip
         self.lbl_versao.pack(fill="x")
         # redes sociais (1.12.0): "Ctrl+1..N" com o tamanho real da lista
         self.lbl_atalhos = tk.Label(rodape, text=f"F11 tela cheia  ·  Ctrl+1..{len(self.telas_barra)} telas",
-                                    bg=tema.PAINEL, fg=tema.BORDA, font=tema.F_PEQUENA, anchor="w")  # fmt: skip
+                                    bg=tema.PAINEL, fg=tema.TEXTO_2, font=tema.F_PEQUENA, anchor="w")  # fmt: skip
         self.lbl_atalhos.pack(fill="x")
-        bug = tk.Label(rodape, text="🐞 Reportar bug", bg=tema.PAINEL, fg=tema.TEXTO_2, font=tema.F_PEQUENA,
+        bug = tk.Label(rodape, text="Reportar bug", bg=tema.PAINEL, fg=tema.TEXTO_2, font=tema.F_PEQUENA,
                        anchor="w", cursor="hand2")  # fmt: skip
         bug.pack(fill="x", pady=(6, 0))
         bug.bind("<Button-1>", lambda e: reportar_bug.abrir(bug))
+
+    def _montar_sino(self, pai):
+        """O sino: quantos avisos nao foram lidos (vermelho se tem erro). Clicar abre a lista."""
+        self.sino = tk.Label(pai, text="", bg=tema.PAINEL, fg=tema.TEXTO_2, font=tema.F_TEXTO, anchor="w",
+                             cursor="hand2", padx=20, pady=6)  # fmt: skip
+        self.sino.pack(side="bottom", fill="x", pady=(14, 0))
+        self.sino.bind("<Button-1>", lambda e: self.abrir_avisos())
+        dica(self.sino, "Os últimos avisos (o que apareceu no canto da tela)")
+        notificacao.ao_mudar(lambda: self.raiz.after_idle(self.atualizar_sino))
+        self.atualizar_sino()
+
+    def atualizar_sino(self):
+        n = notificacao.nao_lidos()
+        erro = notificacao.tem_erro_nao_lido()
+        self.sino.configure(text=f"{tema.SINO}  Avisos" + (f"  ({n} novo{'s' if n > 1 else ''})" if n else ""),
+                            fg=tema.VERMELHO if erro else tema.LARANJA_TEXTO if n else tema.TEXTO_2,
+                            font=tema.F_TEXTO_NEGRITO if n else tema.F_TEXTO)  # fmt: skip
+
+    def abrir_avisos(self):
+        from interface.janela_avisos import JanelaAvisos
+
+        return JanelaAvisos.abrir(self)
 
     def _montar_telas(self):
         self.conteudo = tk.Frame(self.raiz, bg=tema.FUNDO)
@@ -314,8 +344,8 @@ class Studio:
         self.telas[codigo].pack(fill="both", expand=True)
         for c, (b, faixa) in self.itens_lateral.items():
             ativo = c == codigo
-            b.config(fg=tema.LARANJA if ativo else tema.TEXTO_2, bg=tema.BORDA if ativo else tema.PAINEL,
-                     font=(tema.FONTE, 11, "bold" if ativo else "normal"))  # fmt: skip
+            b.config(fg=tema.LARANJA_TEXTO if ativo else tema.TEXTO_2, bg=tema.BORDA if ativo else tema.PAINEL,
+                     font=tema.F_MAIOR_NEGRITO if ativo else tema.F_MAIOR)  # fmt: skip
             faixa.config(bg=tema.LARANJA if ativo else tema.PAINEL)
         self.tela_atual = codigo
         relato_bug.anotar(f"abriu a tela {codigo}")
@@ -366,6 +396,10 @@ class Studio:
                 self.notificar("Só dá para soltar vídeos (mp4, mkv, mov...).", "aviso")
             return
         longo = self.tela_atual == "longos"  # soltou na aba Videos longos: ja analisa a live depois de transcrever
+        if longo and len(videos) >= 2:  # 1.13.0: podem ser partes da mesma live
+            from interface.janela_juntar import perguntar_partes
+
+            return perguntar_partes(self, videos)
         rodar_script("nucleo.transcrever", *(["--analisar"] if longo else []), *videos)
         nomes = videos[0].name if len(videos) == 1 else f"{len(videos)} vídeos"
         self.notificar(f"Transcrevendo {nomes}" + (" e depois analisando para sugerir os cortes" if longo else "")
@@ -598,6 +632,59 @@ class Studio:
             self.notificar(texto_notificacao(lote) + "\nNada foi publicado: revise antes de publicar.",
                            "aviso" if erros else "ok", 10)  # fmt: skip
 
+    def itens_para_continuar(self) -> list:
+        """O que da para continuar (faixa no topo do Inicio): [{chave, texto, botoes: [(rotulo, comando)]}].
+        O ultimo botao de cada item e o principal (laranja)."""
+        from interface import tela_tarefa
+        from shorts import lote as motor
+        from videos_longos import retomar
+
+        itens = []
+        if self.item_atualizacao and self.atualizacao_dispensada != self.item_atualizacao[0]:
+            texto, comando = self.item_atualizacao
+            itens.append({"chave": "atualizacao", "texto": texto,
+                          "botoes": [("Depois", lambda: setattr(self, "atualizacao_dispensada", texto)),
+                                     ("Ver e atualizar", comando)]})  # fmt: skip
+        salvo = motor.carregar()
+        if not self.lote_rodando() and motor.retomavel(salvo):
+            faltam = len(motor.pendentes(salvo))
+            itens.append({"chave": "lote", "texto": f"Lote de Shorts parado: {faltam} vídeo(s) faltando",
+                          "botoes": [("Descartar", lambda: self.continuar_lote(False)),
+                                     ("Continuar", lambda: self.continuar_lote(True))]})  # fmt: skip
+        ja_respondidos = set(ler_ajustes().get("episodios_nao_retomar") or [])
+        rodando = " ".join(" ".join(map(str, t.cmd)) for t in tela_tarefa.rodando())
+        for nome, i in sorted(self.projetos.items()):
+            if str(i["pasta"]) in rodando:
+                continue  # o episodio esta sendo gerado agora: nao e "pela metade"
+            metade = retomar.pela_metade(i["pasta"])
+            marca = retomar.marca(i["pasta"])
+            if not metade or marca in ja_respondidos:
+                continue
+            prontos, total = metade
+            itens.append({"chave": f"episodio:{nome}",
+                          "texto": f"Episódio pela metade: “{nome}” ({prontos} de {total} pedaço(s) prontos)",
+                          "botoes": [("Descartar", lambda m=marca: self.nao_retomar_episodio(m)),
+                                     ("Continuar", lambda i=i: rodar_script("videos_longos.editar_episodio",
+                                                                            i["pasta"]))]})  # fmt: skip
+        return itens
+
+    def continuar_lote(self, sim: bool):
+        """Botao do "Continuar" do Inicio: continua o lote parado (sim) ou descarta (fica como cancelado)."""
+        from shorts import lote as motor
+
+        salvo = motor.carregar()
+        if not motor.retomavel(salvo):
+            return
+        if sim:
+            self.comecar_lote(salvo)
+        else:
+            salvo["situacao"] = "cancelado"
+            motor.salvar(salvo)
+
+    def nao_retomar_episodio(self, marca: str):
+        ja = set(ler_ajustes().get("episodios_nao_retomar") or [])
+        salvar_ajustes({"episodios_nao_retomar": sorted(ja | {marca})[-20:]})
+
     def perguntar_retomar_lote(self):
         """Ao abrir: se um lote parou no meio (app fechado, PC desligou), pergunta se quer continuar."""
         from shorts import lote as motor
@@ -640,7 +727,8 @@ class Studio:
         assinatura = [
             (n, i["transcrito"], i["n_cortes"], i["n_shorts"], i["postados"], i["n_pub"], i["passo"], i["passo_longo"],
              i["projeto"].get("link_video_completo"), i["episodio"], (i["pasta"] / "edicao.json").exists(),
-             (i["pasta"] / "miniatura.png").exists())
+             (i["pasta"] / "miniatura.png").exists(), i.get("etapas"), i.get("etapas_longo"), i.get("numeros"),
+             i.get("numeros_longo"))
             for n, i in projetos.items()
         ]  # fmt: skip
         if not forcar and assinatura == self._assinatura:
@@ -821,9 +909,16 @@ class Studio:
         self.btn_atualizacao.configure(text=texto, command=comando)
         if not self.btn_atualizacao.winfo_manager():  # ainda nao esta na barra
             self.btn_atualizacao.pack(fill="x", pady=(0, 10), before=self.lbl_versao)
+        # 1.13.0: tambem vira um item do "Continuar" no topo do Inicio (no lugar da tela que abria sozinha)
+        novo = (texto.replace("⬆  Atualizar para", "Versão nova do Studio:").replace("⬇", "").strip(), comando)
+        if self.item_atualizacao is None or self.item_atualizacao[0] != novo[0]:
+            self.item_atualizacao = novo
+            self.pagina_inicio.atualizar_continuar()
 
     def _esconder_botao_atualizacao(self):
         self.btn_atualizacao.pack_forget()
+        self.item_atualizacao = None
+        self.pagina_inicio.atualizar_continuar()
 
     def _avisar_no_canto(self, chave, texto):
         """Aviso no canto da tela, uma vez so para cada versao nova (a procura de hora em hora nao repete)."""
@@ -867,8 +962,9 @@ class Studio:
             if sozinho:
                 self._avisar_no_canto(versao, f"Tem versão nova do Studio: {versao}!\n"
                                               'Clique em "Atualizar" na barra da esquerda quando puder.')  # fmt: skip
-            else:
+            elif manual:
                 self.abrir_aviso_atualizacao(release)
+            # ao abrir (sem ser manual): so o botao e o item do "Continuar" no Inicio, nenhuma tela pula sozinha
         elif sozinho:
             return
         elif manual and release:

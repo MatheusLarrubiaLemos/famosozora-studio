@@ -25,7 +25,7 @@ def escolher_da_lista(pai, titulo: str, opcoes: list, atual: str = ""):
     jan.title(titulo)
     jan.geometry("460x380")
     jan.configure(bg=COR_FUNDO)
-    lista = tk.Listbox(jan, font=("Segoe UI", 10), bg=tema.PAINEL, fg=COR_TEXTO, selectbackground=tema.LARANJA_ESCURO, selectforeground=tema.TEXTO,
+    lista = tk.Listbox(jan, font=tema.F_TEXTO, bg=tema.PAINEL, fg=COR_TEXTO, selectbackground=tema.LARANJA_ESCURO, selectforeground=tema.TEXTO,
                        highlightthickness=0, exportselection=False)  # fmt: skip
     lista.pack(fill="both", expand=True, padx=10, pady=10)
     for k, o in enumerate(opcoes):
@@ -67,10 +67,10 @@ class PainelAudio:
                    command=self.restaurar).pack(side="right")  # fmt: skip
 
         # ---- musica tema
-        tk.Label(q, text="MÚSICA TEMA", bg=COR_FUNDO, fg=COR_DESTAQUE, font=("Segoe UI", 9, "bold"), anchor="w").pack(
+        tk.Label(q, text="MÚSICA TEMA", bg=COR_FUNDO, fg=COR_DESTAQUE, font=tema.F_SECAO, anchor="w").pack(
             fill="x", pady=(10, 2)
         )
-        self.lbl_musica = tk.Label(q, text="", bg=COR_FUNDO, fg=COR_TEXTO, font=("Segoe UI", 10), anchor="w",
+        self.lbl_musica = tk.Label(q, text="", bg=COR_FUNDO, fg=COR_TEXTO, font=tema.F_TEXTO, anchor="w",
                                    justify="left")  # fmt: skip
         self.lbl_musica.pack(fill="x")
         ligar_botao_direito(self.lbl_musica, lambda e: montar_menu(self.editor.jan, self.itens_musica()))
@@ -83,20 +83,20 @@ class PainelAudio:
                  font=tema.F_PEQUENA).pack(side="left", padx=8)  # fmt: skip
         linha_vol = tk.Frame(q, bg=COR_FUNDO)
         linha_vol.pack(fill="x", pady=(4, 0))
-        tk.Label(linha_vol, text="🔊 Volume da música (%):", bg=COR_FUNDO, fg=COR_TEXTO).pack(side="left", padx=(0, 6))
+        tk.Label(linha_vol, text="Volume da música (%):", bg=COR_FUNDO, fg=COR_TEXTO).pack(side="left", padx=(0, 6))
         self.lbl_volume = tk.Label(linha_vol, text="", bg=COR_FUNDO, fg=COR_TEXTO, font=tema.F_TEXTO_NEGRITO, width=5)
         self.volume = ttk.Scale(linha_vol, from_=0, to=100, orient="horizontal", length=260,
                                 command=lambda v: self.lbl_volume.config(text=f"{float(v):.0f}%"))  # fmt: skip
         self.volume.pack(side="left")
         self.lbl_volume.pack(side="left", padx=6)
         self.volume.bind("<ButtonRelease-1>", lambda e: self.mudou_volume())
-        self.lbl_trocas = tk.Label(q, text="", bg=COR_FUNDO, fg=tema.TEXTO_2, font=("Segoe UI", 9), anchor="w")
+        self.lbl_trocas = tk.Label(q, text="", bg=COR_FUNDO, fg=tema.TEXTO_2, font=tema.F_PEQUENA, anchor="w")
         self.lbl_trocas.pack(fill="x", pady=(2, 0))
         ligar_botao_direito(self.lbl_trocas, lambda e: montar_menu(self.editor.jan, [
-            ("🗑  Tirar a troca de música", self.tirar_troca if self.ed.get("trocas_musica") else None)]))  # fmt: skip
+            (tema.com_icone("excluir", "Tirar a troca de música"), self.tirar_troca if self.ed.get("trocas_musica") else None)]))  # fmt: skip
 
         # ---- efeitos
-        tk.Label(q, text="EFEITOS SONOROS", bg=COR_FUNDO, fg=COR_DESTAQUE, font=("Segoe UI", 9, "bold"),
+        tk.Label(q, text="EFEITOS SONOROS", bg=COR_FUNDO, fg=COR_DESTAQUE, font=tema.F_SECAO,
                  anchor="w").pack(fill="x", pady=(12, 2))  # fmt: skip
         quadro = tk.Frame(q, bg=COR_FUNDO)
         quadro.pack(fill="both", expand=True)
@@ -108,7 +108,7 @@ class PainelAudio:
             self.tree.column(col, width=largura, anchor="w", stretch=(col == "motivo"))
         self.tree.tag_configure("fala", foreground=tema.VERMELHO)
         self.tree.pack(fill="both", expand=True)
-        self.lbl_aviso_efeito = tk.Label(q, text="", bg=COR_FUNDO, fg=tema.AMARELO, font=("Segoe UI", 9), anchor="w")
+        self.lbl_aviso_efeito = tk.Label(q, text="", bg=COR_FUNDO, fg=tema.AMARELO, font=tema.F_PEQUENA, anchor="w")
         self.lbl_aviso_efeito.pack(fill="x")
         ligar_botao_direito(self.tree, self.menu_do_efeito)
         self.tree.bind("<Double-1>", lambda e: self.ouvir_efeito() if self.tree.identify_row(e.y) else None)
@@ -129,12 +129,12 @@ class PainelAudio:
     def itens_musica(self) -> list:
         tem = bool(self.ed["musica"].get("arquivo"))
         return [
-            ("▶  Ouvir", self.ouvir_musica if tem else None),
-            ("🔄  Trocar...", self.trocar_musica),
-            ("🎲  Sortear outra do clima", self.sortear_musica),
-            ("🔊  Volume...", self.volume_musica_pedir if tem else None),
+            (tema.com_icone("assistir", "Ouvir"), self.ouvir_musica if tem else None),
+            (tema.com_icone("trocar", "Trocar..."), self.trocar_musica),
+            (tema.com_icone("sortear", "Sortear outra do clima"), self.sortear_musica),
+            (tema.com_icone("volume", "Volume..."), self.volume_musica_pedir if tem else None),
             None,
-            ("🗑  Excluir (sem música)", self.excluir_musica if tem else None),
+            (tema.com_icone("excluir", "Excluir (sem música)"), self.excluir_musica if tem else None),
         ]
 
     def menu_do_efeito(self, evento):
@@ -146,14 +146,14 @@ class PainelAudio:
 
     def itens_efeito(self) -> list:
         return [
-            ("▶  Ouvir o efeito sozinho", self.ouvir_efeito),
-            ("▶  Ouvir o trecho com o efeito", self.ouvir_trecho),
+            (tema.com_icone("assistir", "Ouvir o efeito sozinho"), self.ouvir_efeito),
+            (tema.com_icone("assistir", "Ouvir o trecho com o efeito"), self.ouvir_trecho),
             None,
-            ("🔄  Trocar arquivo...", self.trocar_efeito),
-            ("🔊  Volume...", self.volume_efeito),
+            (tema.com_icone("trocar", "Trocar arquivo..."), self.trocar_efeito),
+            (tema.com_icone("volume", "Volume..."), self.volume_efeito),
             ("⏱  Mudar o tempo...", self.mudar_tempo),
             None,
-            ("🗑  Excluir", self.excluir_efeito, "Delete"),
+            (tema.com_icone("excluir", "Excluir"), self.excluir_efeito, "Delete"),
             None,
             ("+  Adicionar outro efeito", self.adicionar_efeito),
         ]

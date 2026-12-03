@@ -4,6 +4,8 @@ import os
 import shutil
 import subprocess
 import sys
+import threading
+import tkinter as tk
 from pathlib import Path
 
 from interface import tema
@@ -61,7 +63,7 @@ COR_FUNDO = tema.FUNDO  # as cores ficam todas em interface/tema.py
 COR_TEXTO = tema.TEXTO
 
 
-COR_DESTAQUE = tema.LARANJA
+COR_DESTAQUE = tema.LARANJA_TEXTO
 
 
 def achar_git():
@@ -184,3 +186,41 @@ def lembrar_janela(chave, obj):
         return obj
     _janelas_abertas[chave] = obj
     return obj
+
+
+# ------------------------------------------------------------------ miniatura de um video (1.13.0)
+_VAGAS_MINI_VIDEO = threading.Semaphore(2)  # no maximo 2 ffmpeg de miniatura ao mesmo tempo
+_IMAGENS_VIDEO = {}  # arquivo -> PhotoImage (o tkinter precisa guardar a referencia)
+_TENTADAS = set()  # miniaturas ja pedidas nesta vez que o Studio abriu
+
+
+def imagem_do_video(raiz, video, largura: int, altura: int, ao_ficar_pronta=None):
+    """A miniatura do video (PhotoImage) se ja existe; se nao, faz em segundo plano e chama ao_ficar_pronta()
+    quando ficar pronta (na linha da tela). Devolve "" enquanto nao tem."""
+    from nucleo.miniatura import gerar_miniatura_do_video, miniatura_do_video
+
+    if not video:
+        return ""
+    arq = miniatura_do_video(video, largura, altura)
+    if arq is not None:
+        if str(arq) not in _IMAGENS_VIDEO:
+            try:
+                _IMAGENS_VIDEO[str(arq)] = tk.PhotoImage(master=raiz, file=str(arq))
+            except tk.TclError:
+                return ""
+        return _IMAGENS_VIDEO[str(arq)]
+    chave = (str(video), largura, altura)
+    if chave in _TENTADAS:  # ja esta sendo feita (ou nao deu certo): nao abre outro ffmpeg a cada redesenho
+        return ""
+    _TENTADAS.add(chave)
+
+    def trabalho():
+        with _VAGAS_MINI_VIDEO:
+            return gerar_miniatura_do_video(video, largura, altura)
+
+    def pronto(r):
+        if isinstance(r, Path) and ao_ficar_pronta:
+            ao_ficar_pronta()
+
+    em_segundo_plano(raiz, trabalho, pronto)
+    return ""

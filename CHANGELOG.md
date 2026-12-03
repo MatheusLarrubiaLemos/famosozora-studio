@@ -8,6 +8,103 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
+## [1.13.0] - 2026-12-02
+
+Versão de **design**: as telas mostram onde cada live está e o que falta, sem botão repetido. Nada mudou no jeito de
+gravar os arquivos nem no que cada botão faz; mudou como as coisas aparecem.
+
+### Novidades
+- **Trilha de etapas nas abas Shorts e Vídeos longos**. Antes, o painel da direita tinha 5 botões numerados ("PASSO A PASSO") que faziam o mesmo que o botão laranja e o botão direito (três jeitos de fazer a mesma coisa), e nenhum mostrava onde o projeto estava. Agora o cartão do projeto selecionado mostra as etapas:
+  - **Shorts:** Transcrito → Cortes → Shorts gerados → Revisados → Agendados (com "2/3" do lado de quantos já foram);
+  - **Vídeos longos:** Transcrito → Analisado → Cortes revisados → Episódio gerado → Agendado;
+  - ✓ verde = feito · ● laranja, em negrito = a etapa de agora · ○ cinza = ainda falta;
+  - **clicar numa etapa feita faz ela de novo** (com a mesma pergunta de sempre), e embaixo fica **um botão laranja só**, o do próximo passo. Com os Shorts todos revisados, ele vira "Publicar os Shorts";
+  - um Short conta como **revisado** quando foi mexido no editor (legenda ou edição) ou já foi mandado para agendar, e como **agendado** quando já tem horário no YouTube ou está na fila de publicação;
+  - com nada selecionado, a trilha some e o botão vira "Adicionar live";
+  - **"+ Adicionar live"** fica sempre no topo das duas abas. Na aba Vídeos longos, o **"Juntar vídeos"** também foi para o topo;
+  - na aba Vídeos longos, "Transcrever a live" (botão laranja e trilha) transcreve a live selecionada, em vez de pedir para escolher o arquivo;
+  - os avisos que falavam em "passo 1, 2, 3" agora falam o nome da etapa.
+  - Arquivos: `interface/trilha.py` (novo, o desenho), `nucleo/etapas.py` (novo: as etapas e os números de cada projeto, com um cache que só lê de novo o arquivo que mudou), `nucleo/projetos.py`, `interface/aba_base.py`, `interface/aba_shorts.py`, `interface/aba_videos_longos.py`. Testes novos: `testes/test_1_13_0.py` e `testes/test_telas_1_13_0.py`.
+
+- **Cartão do projeto com números de verdade**. Antes, na aba Vídeos longos, o cartão mostrava sempre a mesma frase ("O Auto-Edit sugere os cortes..."), para toda live. Agora:
+  - **Vídeos longos:** duração original → final prevista (com os cortes de agora), sugestões de corte revisadas ("4 de 9"), se o outro do final foi encontrado, e quando o episódio foi gerado ou para quando está agendado;
+  - **Shorts:** quantos foram gerados, revisados e agendados, e o próximo dia que um Short vai ao ar (ou o aviso de que não tem nenhum agendado);
+  - **aba Shorts com uma coluna "Situação"** (o próximo passo) no lugar de "Etapa" e "Status", que diziam a mesma coisa;
+  - os números vêm da lista de projetos, que guarda o que leu e só lê de novo o arquivo que mudou (a lista atualiza a cada 4 s; antes a coluna "Edição" relia o `edicao.json` inteiro a cada redesenho).
+  - Arquivos: `nucleo/etapas.py`, `interface/aba_shorts.py`, `interface/aba_videos_longos.py`, `interface/aba_base.py`.
+
+- **Início novo**:
+  - **"Continuar" no topo**, no lugar das perguntas que pulavam sozinhas ao abrir o Studio: "Lote de Shorts parado: 2 vídeos faltando [Descartar] [Continuar]" e "Episódio pela metade: ... [Descartar] [Continuar]". A **versão nova do Studio** também vira um item daí ("Ver e atualizar" / "Depois"), em vez de abrir a tela de novidades sozinha (o botão "Atualizar" da barra da esquerda continua igual). O episódio que está sendo gerado agora não aparece como "pela metade";
+  - cartão **"Rodando agora"**: cada tarefa e o lote, com o nome, a etapa ("Mosaicos da imagem — parte 2 de 7"), a barra, a % e o tempo que falta. Clicar abre a tarefa (ou a tela do lote). Sem nada rodando, ele some;
+  - **faixa dos próximos 7 dias** no lugar da lista "Próximos agendamentos": um quadrado por dia com o Short do dia (miniatura, hora e título) e o episódio, se tiver. **Dia sem Short fica vazio, com borda tracejada**, e o topo diz quantos dias estão sem Short;
+  - a dica "arraste um vídeo" só aparece enquanto não existe nenhum projeto;
+  - os 3 cartões de pendências ficaram lado a lado (os nomes compridos não passam mais por cima do texto do lado).
+  - Arquivos: `interface/pagina_inicio.py`, `interface/janela_principal.py` (`itens_para_continuar`, `continuar_lote`, `nao_retomar_episodio`; o "perguntar ao abrir" saiu), `nucleo/progresso.py` (novo: lê a etapa, a % e o tempo que falta das linhas que os programas já escrevem), `nucleo/miniatura.py` (`miniatura_do_video`, guardada em `%LOCALAPPDATA%\FamosoZora Studio\temp\miniaturas`), `interface/utilidades.py` (`imagem_do_video`), `interface/tela_tarefa.py`.
+
+- **Tela "Tarefa" mais amigável** (a que aparece quando transcreve, gera os Shorts, gera o episódio...):
+  - em cima, grande: o que está fazendo ("Transcrevendo — parte 2 de 3"), a porcentagem, a barra e quanto tempo falta;
+  - o texto do programa ficou recolhido em "Ver detalhes ▸" (abre sozinho quando dá erro);
+  - quando termina: ✓ verde e os botões do que fazer depois (Revisar os Shorts, Assistir o episódio, Ver na aba Shorts, Abrir a pasta);
+  - quando dá erro: ✗ vermelho, a frase do erro em português (disco cheio, arquivo aberto em outro programa, falta de memória...) e o botão "Reportar bug";
+  - a tarefa que deu certo sai sozinha de "Abertas agora" depois de 10 minutos (as que deram erro ficam até você fechar).
+  - Arquivo: `interface/tela_tarefa.py` (`frase_principal`, `frase_do_erro`, `acoes_depois`).
+
+- **Sino com os últimos avisos**: os avisos do canto ("Short renderizado", "deu erro"...) continuam iguais, mas agora
+  ficam guardados (os últimos 30). O "🔔 Avisos" na barra da esquerda, embaixo de "Abertas agora", mostra quantos são
+  novos (fica vermelho se algum for erro); clicar abre a lista com a hora e a cor de cada um. Abrir a lista marca tudo
+  como lido. A lista fica só na memória: some quando o Studio fecha.
+  - Arquivos: `interface/notificacao.py` (`HISTORICO`, `guardar`, `nao_lidos`, `marcar_lidos`), `interface/janela_avisos.py` (novo), `interface/janela_principal.py` (`_montar_sino`, `atualizar_sino`, `abrir_avisos`).
+
+- **Revisão antes de agendar mais fácil de conferir** (a tela "Revisar antes de publicar"):
+  - a miniatura do vídeo (um quadro dele) fica ao lado do título, com o botão "▶ Assistir" para ver antes de mandar;
+  - na lista da esquerda aparece o dia e a hora de cada vídeo ("qui 03/12 às 12:00 · título");
+  - o título com mais de 100 letras (o limite do YouTube) fica em destaque: o contador em vermelho e negrito, uma frase
+    dizendo quantas letras passou e o vídeo fica vermelho na lista também.
+  - O selo "não revisado" do plano **não entrou**: o Studio não guarda se um Short foi aberto no editor (só se foi
+    salvo), então não dá para saber com certeza quais "nunca foram abertos".
+  - Arquivo: `interface/janela_publicar.py` (`mostrar_miniatura`, `assistir`, `contar`).
+
+- **Juntar vídeos dentro do Studio** (era uma janela à parte, de tema claro, feita em PowerShell):
+  - a tela nova mostra as partes com miniatura e duração; dá para arrastar pela alça ≡ (ou usar ↑ ↓) para acertar a
+    ordem, escolher o nome do arquivo final (o Studio sugere "Live de sábado (completa)") e ver a duração total;
+  - o botão laranja "Juntar" usa o mesmo jeito de antes (partes iguais: só emenda, sem perder qualidade; diferentes:
+    recodifica no formato da parte 1), nunca mexe nos originais e nunca sobrescreve outro arquivo. Roda em
+    "Abertas agora", com a % e o tempo que falta;
+  - quando termina: "Transcrever e analisar agora" num clique (ou já transcreve sozinho, se a caixinha estiver marcada);
+  - soltar 2 ou mais vídeos na aba Vídeos longos pergunta "São partes da mesma live?" → "Juntar e transcrever" ou
+    "Cada um é uma live".
+  - A janela antiga (`videos_longos/juntar_videos_gui.ps1`) ainda vem no app nesta versão, mas nenhum botão abre mais
+    ela. **Ela sai na próxima versão.**
+  - Arquivos: `interface/janela_juntar.py` (novo), `videos_longos/juntar.py` (novo), `interface/aba_videos_longos.py`
+    (`juntar`), `interface/janela_principal.py` (`criar_projetos`), `interface/tela_tarefa.py`.
+
+### Mudanças
+- **Letra mínima 9 e contraste mínimo 4,5:1 em todo o app**. Antes tinha letra tamanho 7 e 8 no editor e na linha do tempo, e textos quase invisíveis (o "F11 tela cheia · Ctrl+1..6" do rodapé da barra lateral tinha contraste 1,24:1). Agora:
+  - todas as letras vêm de uma escala só no `interface/tema.py` (`F_TITULO`, `F_SUBTITULO`, `F_TEXTO`, `F_PEQUENA` (a menor, 9), `F_NUMERO` para % e tempo, `F_MONO` só para o texto do programa). Nenhum outro arquivo monta fonte na mão;
+  - todas as cores também ficam no tema, inclusive as da linha do tempo do editor (`TL_MANTIDO`, `TL_CORTE`, `TL_SUGESTAO`...), as cores sugeridas para as pessoas da legenda (`FALANTES`), o fundo do texto da tela Tarefa (`TERMINAL_FUNDO`) e o retângulo do "Marcar câmera";
+  - o cinza das dicas ficou um pouco mais claro, o vermelho de erro também (o botão de excluir usa um vermelho mais escuro, com letra branca) e o laranja das letras (`LARANJA_TEXTO`) ficou um tom mais claro que o do botão. Um teste novo calcula o contraste de cada par letra/fundo e falha se algum ficar abaixo de 4,5:1;
+  - regra das cores anotada no topo do `tema.py`: **laranja** = ação principal, **verde** = deu certo, **vermelho** = erro, **amarelo** = atenção. Os marcadores da linha do tempo (Short, capítulo, nota, troca de música, efeito) eram amarelos e ficaram lilás;
+  - **emoji só nos menus de botão direito**, sempre o mesmo para a mesma ação (tabela `ICONES` no tema: 📁 pasta, 🗑 excluir, ✨ Claude, 🎙 transcrever, ▶ assistir...). Os botões perderam o emoji ("Salvar (Ctrl+S)", "Gerar o episódio", "Analisar a live", "Limpar a lista"...);
+  - espaços padrão `ESP_P` (4), `ESP_M` (8), `ESP_G` (16) e `ESP_XG` (24);
+  - a tela **Marcar câmera** era a única com o visual claro do Windows: agora segue o tema (fundo escuro, botão laranja "Confirmar").
+  - Arquivos: `interface/tema.py` e quase todas as telas de `interface/` e `editor/` (só troca de nome de cor e de fonte). Teste novo: `testes/test_1_13_0.py`.
+- **Editores mais limpos**:
+  - editor do vídeo longo: o aviso amarelo fixo "Estilo TV: pausas naturais..." virou a dica que aparece ao passar o
+    mouse na predefinição; a lista de lives da esquerda recolhe no « (e volta no »), e o Studio lembra a escolha;
+  - um seletor só **"Ver: Tudo · Editado · Só os cortes"** no lugar de "Assistir: Original · Prévia do resultado · Só o
+    que vai sair" + a caixinha "Como ficou" (que fazia quase o mesmo). Tudo = toca tudo; Editado = a linha do tempo já
+    sem o que sai e o vídeo pulando os cortes (o antigo "Como ficou" + "Prévia"); Só os cortes = toca só o que vai sair;
+  - barra de cima: o nome e a predefinição à esquerda; à direita só as ações ("Analisar a live", "Gerar o episódio").
+    "Episódio de série" foi para cima da lista de sugestões e "? Atalhos" para o canto de baixo;
+  - editor de Shorts: na lista da esquerda, a situação de cada Short com ícone: ✎ editado, ⟳ mudou depois de gerar
+    (precisa renderizar de novo), 📅 agendado para o dia.
+  - Arquivos: `editor/janela_editor.py` (`VER`, `_mudou_ver`, `recolher_lives`), `interface/editor_legendas.py`
+    (`rotulo_na_lista`, `mudou_depois_de_gerar`, `_agenda_dos_shorts`), `interface/tema.py` (`SITUACAO_SHORT`),
+    `interface/dica.py` (guarda o texto da dica para os testes).
+- Revisão final das telas: o cartão do projeto não deixa mais um espaço vazio em cima quando ainda não tem miniatura, e
+  a coluna "Status" da aba Vídeos longos virou "Situação" (igual à aba Shorts).
+- Bugs reportados pelo app: nenhuma issue `bug-do-app` aberta nesta versão.
+
 ## [1.12.0] - 2026-12-02
 
 Versão de **recurso novo**: a aba **Reels e TikTok** posta o Short do dia no TikTok e no Instagram com um clique.

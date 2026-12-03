@@ -1,14 +1,13 @@
 # Aba "Videos longos / Lives": juntar as partes, transcrever a live e editar o video longo
 # (o Auto-Edit sugere o que sai, voce revisa e o Studio gera o episodio; a "Edicao do Claude" ficou no botao direito). Desde a 1.9.0: "Editar" abre o editor de
 # video do Studio (Auto-Edit: sugere sozinho o que cortar), e "Analisar os selecionados" analisa varias lives.
-import os
-import subprocess
 from tkinter import messagebox
 
+from interface import tema
 from interface.aba_base import AbaProjetos
 from interface.janela_edicao import JanelaEdicao
 from interface.utilidades import rodar_script
-from nucleo.comum import ARQ_ULTIMO_JUNTADO, FERRAMENTAS, PASTA_VIDEOS, ler_json
+from nucleo.comum import ler_json
 from videos_longos.pedido_edicao import tem_edicao_do_claude
 
 STATUS = {"transcrever": "Falta transcrever", "editar": "Falta editar", "revisar": "Revisar e gerar",
@@ -26,41 +25,54 @@ class AbaVideosLongos(AbaProjetos):
     TITULO = "Vídeos longos"
     TELA = "longos"
     SUBTITULO = "a live vira episódio: juntar as partes, transcrever, editar e gerar"
-    COLUNAS = [("edicao", "Edição", 130), ("status", "Status", 170)]
+    COLUNAS = [("edicao", "Edição", 130), ("status", "Situação", 170)]
     TEXTO_VAZIO = "Nenhuma live ainda.\nJunte as partes da live ou arraste um vídeo para esta janela."
-    PASSOS = {"transcrever": ("Transcrever a live", "transcrever"),
+    PASSOS = {"transcrever": ("Transcrever a live", "transcrever_selecionado"),
               "editar": ("Editar (vídeo e cortes)", "editor"),
               "revisar": ("Editar (vídeo e cortes)", "editor"),
               "publicar": ("Publicar o episódio", "publicar"),
               "pronto": ("Abrir a pasta do episódio", "abrir_pasta")}  # fmt: skip
 
-    def montar_botoes(self):
-        self.secao("PASSO A PASSO")
-        self.botao("1   Juntar vídeos (partes da live)", self.juntar)
-        self.botao("2   Transcrever a live", self.transcrever)
-        self.botao("3   Editar (editor de vídeo + Auto-Edit)", self.editor)
-        self.botao("4   Publicar o episódio", self.publicar)
-        self.secao("PROJETO SELECIONADO  (mais no botão direito)")
-        self.linha_de_botoes([("▶ Assistir", self.assistir), ("📁 Abrir pasta", self.abrir_pasta),
-                              ("🗑 Excluir...", self.excluir)])  # fmt: skip
+    ETAPAS = "etapas_longo"
+    # 1.13.0: clicar numa etapa da trilha faz a acao dela (no lugar dos botoes do "PASSO A PASSO")
+    ACOES_ETAPAS = {"transcrito": "transcrever_selecionado", "analisado": "editor", "revisados": "editor",
+                    "episodio": "editor", "agendado": "publicar"}  # fmt: skip
+
+    def botoes_do_topo(self) -> list:
+        return [("Juntar vídeos (partes da live)", self.juntar)]
+
+    def botoes_do_projeto(self) -> list:
+        return [("▶ Assistir", self.assistir), ("Abrir pasta", self.abrir_pasta), ("Excluir...", self.excluir)]
+
+    def detalhes_etapas(self, i: dict) -> dict:
+        num = i.get("numeros_longo") or {}
+        return {"revisados": f"{num['revisadas']}/{num['sugestoes']}"} if num.get("sugestoes") else {}
+
+    def transcrever_selecionado(self):
+        """Transcreve de novo a live selecionada (e ja analisa)."""
+        from nucleo.miniatura import video_do_projeto
+
+        i = self.selecionado()
+        video = video_do_projeto(i["pasta"]) if i else None
+        rodar_script("nucleo.transcrever", "--analisar", *([video] if video else []))
 
     def itens_do_menu(self, i: dict) -> list:
         return [
-            ("▶  Transcrever a live", self.transcrever),
-            ("🎬  Editar (editor de vídeo + Auto-Edit)", self.editor),
-            ("✂  Edição do Claude (cortes grandes) / revisar a lista", self.editar_longo),
-            ("🔁  Pedir a edição de novo ao Claude", self.editar_com_claude),
-            ("📋  Copiar pedido de edição (colar no Claude)", lambda: self.studio.pedir_edicao(self.exigir())),
-            ("📋  Colar edicao.json", lambda: self.studio.colar_edicao(self.exigir())),
-            ("▶  Assistir o episódio editado", self.assistir),
-            ("📅  Publicar o episódio", self.publicar),
+            (tema.com_icone("transcrever", "Transcrever a live"), self.transcrever),
+            (tema.com_icone("editor", "Editar (editor de vídeo + Auto-Edit)"), self.editor),
+            (tema.com_icone("claude", "Edição do Claude (cortes grandes) / revisar a lista"), self.editar_longo),
+            (tema.com_icone("de_novo", "Pedir a edição de novo ao Claude"), self.editar_com_claude),
+            (tema.com_icone("copiar", "Copiar pedido de edição (colar no Claude)"), lambda: self.studio.pedir_edicao(self.exigir())),
+            (tema.com_icone("copiar", "Colar edicao.json"), lambda: self.studio.colar_edicao(self.exigir())),
+            (tema.com_icone("assistir", "Assistir o episódio editado"), self.assistir),
+            (tema.com_icone("agendar", "Publicar o episódio"), self.publicar),
             None,
-            ("📁  Abrir pasta do episódio", self.abrir_pasta),
+            (tema.com_icone("pasta", "Abrir pasta do episódio"), self.abrir_pasta),
         ]
 
     def itens_do_menu_varios(self, selecionados: list) -> list:
-        return [(f"🔎  Analisar as {len(selecionados)} lives (Auto-Edit)", lambda: self.analisar_varios(selecionados)),
-                (f"🔎  Analisar as {len(selecionados)} sem o Claude (mais rápido)",
+        return [(tema.com_icone("claude", f"Analisar as {len(selecionados)} lives (Auto-Edit)"), lambda: self.analisar_varios(selecionados)),
+                (tema.com_icone("claude", f"Analisar as {len(selecionados)} sem o Claude (mais rápido)"),
                  lambda: self.analisar_varios(selecionados, False))]  # fmt: skip
 
     def acao_varios(self, selecionados: list):
@@ -70,28 +82,45 @@ class AbaVideosLongos(AbaProjetos):
         return info.get("proximo_longo", "")
 
     def valores(self, i: dict) -> tuple:
-        return (texto_edicao(i["pasta"]), STATUS.get(i.get("proximo_longo", ""), ""))
+        quem = (i.get("numeros_longo") or {}).get("quem_editou") or texto_edicao(i["pasta"])
+        return (quem, STATUS.get(i.get("proximo_longo", ""), ""))
 
     def texto_passo(self, i: dict) -> str:
-        return f"Próximo passo: {i['passo_longo']}"
+        """1.13.0: o cartao mostra os numeros de verdade (no lugar da mesma frase para toda live)."""
+        from datetime import datetime
 
-    def texto_extra(self, i: dict) -> str:
-        return "O Auto-Edit sugere os cortes: revise no editor antes de gerar. Título e descrição: o Claude escreve ao publicar."
+        from nucleo.comum import tempo_txt
+        from publicacao.horario import texto_horario
+
+        num = i.get("numeros_longo") or {}
+        if not i.get("transcrito"):
+            return i["passo_longo"]
+        linhas = []
+        if num.get("duracao"):
+            final = num.get("final")
+            linhas.append(f"Duração: {tempo_txt(num['duracao'])}"
+                          + (f"  →  {tempo_txt(final)} (prevista)" if final is not None else ""))  # fmt: skip
+        if num.get("sugestoes"):
+            linhas.append(f"Sugestões de corte revisadas: {num['revisadas']} de {num['sugestoes']}")
+        elif not num.get("analisado"):
+            linhas.append("Ainda sem análise: o editor analisa sozinho ao abrir")
+        linhas.append("Outro no final: encontrado" if num.get("outro") else "Outro no final: não encontrado (pasta outro)")
+        if num.get("agendado_para"):
+            linhas.append(f"Agendado para {texto_horario(num['agendado_para'])}")
+        elif num.get("gerado_em"):
+            linhas.append(f"Episódio gerado em {datetime.fromtimestamp(num['gerado_em']):%d/%m às %H:%M}")
+        return "\n".join(linhas)
 
     def pasta_para_abrir(self, i: dict):
         return i["pasta"] / "episodio" if (i["pasta"] / "episodio").exists() else i["pasta"]
 
     # ---------------------------------------------------------- passos
     def juntar(self):
-        ps1 = FERRAMENTAS / "videos_longos" / "juntar_videos_gui.ps1"
-        if not ps1.exists():
-            messagebox.showinfo("Juntar vídeos", f"Não achei {ps1}.")
-            return
-        PASTA_VIDEOS.mkdir(parents=True, exist_ok=True)
-        comando = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-STA", "-WindowStyle", "Hidden"]
-        # FAMOSOZORA_ULTIMO_JUNTADO: onde anotar o video criado (o "Transcrever" abre na pasta dele)
-        env = dict(os.environ, FAMOSOZORA_VIDEOS=str(PASTA_VIDEOS), FAMOSOZORA_ULTIMO_JUNTADO=str(ARQ_ULTIMO_JUNTADO))
-        subprocess.Popen(comando + ["-File", str(ps1)], env=env)
+        """Abre a tela "Juntar vídeos" dentro do Studio (1.13.0). A janela antiga (juntar_videos_gui.ps1) continua no
+        app por esta versao, mas nenhum botao abre mais ela: sai na proxima versao."""
+        from interface.janela_juntar import JanelaJuntar
+
+        return JanelaJuntar.abrir(self.studio)
 
     def transcrever(self):
         """Transcreve e ja analisa a live (Auto-Edit): o editor abre com as sugestoes de corte prontas."""
@@ -102,7 +131,7 @@ class AbaVideosLongos(AbaProjetos):
         if not i:
             return
         if not i["transcrito"]:
-            messagebox.showinfo("Editar vídeo longo", "Essa live ainda não foi transcrita. Faça o passo 2 antes.")
+            messagebox.showinfo("Editar vídeo longo", "Essa live ainda não foi transcrita. Faça a etapa “Transcrito” antes.")
             return
         if not tem_edicao_do_claude(ler_json(i["pasta"] / "edicao.json", {})):
             self.editar_com_claude()  # o edicao.json pode existir so com os cortes do Auto-Edit (tela ficava vazia)

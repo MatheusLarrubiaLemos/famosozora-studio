@@ -38,7 +38,7 @@ class JanelaEdicao:
         topo = tk.Frame(self.jan, bg=COR_FUNDO)
         topo.pack(fill="x", padx=16, pady=(12, 2))
         tema.rotulo(topo, "Revisar a edição do vídeo longo", "titulo").pack(side="left")
-        self.lbl_dur = tk.Label(self.jan, text="", bg=COR_FUNDO, fg=COR_TEXTO, font=(tema.FONTE, 13, "bold"),
+        self.lbl_dur = tk.Label(self.jan, text="", bg=COR_FUNDO, fg=COR_TEXTO, font=tema.F_GRANDE_NEGRITO,
                                 anchor="w")  # fmt: skip
         self.lbl_dur.pack(fill="x", padx=16)
         self.lbl_info = tk.Label(self.jan, text="", bg=COR_FUNDO, fg=tema.TEXTO_2, font=tema.F_TEXTO, anchor="w",
@@ -259,21 +259,21 @@ class JanelaEdicao:
     def itens_do_trecho(self, n: int) -> list:
         ativo = self.dados["cortes"][n - 1].get("ativo", True) is not False if self.dados else True
         return [
-            ("▶  Ouvir o trecho que sai", self.ouvir_trecho),
-            ("▶  Ouvir a emenda (como fica)", self.ouvir),
+            (tema.com_icone("assistir", "Ouvir o trecho que sai"), self.ouvir_trecho),
+            (tema.com_icone("assistir", "Ouvir a emenda (como fica)"), self.ouvir),
             None,
-            ("✓  Manter este trecho (não sai)", self.alternar if ativo else None),
-            ("✂  Remover este trecho", self.alternar if not ativo else None),
+            (tema.com_icone("manter", "Manter este trecho (não sai)"), self.alternar if ativo else None),
+            (tema.com_icone("cortar", "Remover este trecho"), self.alternar if not ativo else None),
         ]
 
     def mais_opcoes(self):
         menu = montar_menu(self.jan, [
-            ("▶  Ouvir a emenda do trecho selecionado", self.ouvir),
+            (tema.com_icone("assistir", "Ouvir a emenda do trecho selecionado"), self.ouvir),
             None,
-            ("🔁  Pedir de novo ao Claude", self.pedir_de_novo),
-            ("📋  Colar edicao.json", self.colar),
+            (tema.com_icone("de_novo", "Pedir de novo ao Claude"), self.pedir_de_novo),
+            (tema.com_icone("copiar", "Colar edicao.json"), self.colar),
             None,
-            ("📁  Abrir pasta do episódio", self.abrir_pasta_ep),
+            (tema.com_icone("pasta", "Abrir pasta do episódio"), self.abrir_pasta_ep),
         ])  # fmt: skip
         menu.tk_popup(self.btn_mais.winfo_rootx(), self.btn_mais.winfo_rooty() + self.btn_mais.winfo_height())
         menu.grab_release()

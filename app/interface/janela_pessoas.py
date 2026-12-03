@@ -10,7 +10,7 @@ from interface.utilidades import COR_DESTAQUE, COR_FUNDO, COR_TEXTO
 from shorts import pessoas
 
 # cores sugeridas para pessoas novas (as mesmas da versao 1.3.0, sem amarelo)
-CORES_SUGERIDAS = ["#8CE6FF", "#FF96C8", "#96FF9B", "#FFB46E", "#C8A0FF", "#5AB4FF", "#FF6464"]
+CORES_SUGERIDAS = tema.FALANTES  # cores da legenda de cada pessoa (ficam no tema)
 
 
 def proxima_cor() -> str:
@@ -50,17 +50,17 @@ class JanelaPessoas:
         self.jan.geometry("520x420")
         self.jan.configure(bg=COR_FUNDO)
         tk.Label(self.jan, text="Pessoas e cores da legenda", bg=COR_FUNDO, fg=COR_DESTAQUE,
-                 font=("Segoe UI", 12, "bold")).pack(anchor="w", padx=14, pady=(12, 0))  # fmt: skip
+                 font=tema.F_SUBTITULO).pack(anchor="w", padx=14, pady=(12, 0))  # fmt: skip
         tk.Label(
-            self.jan, bg=COR_FUNDO, fg=tema.TEXTO_2, font=("Segoe UI", 9), justify="left", anchor="w",
+            self.jan, bg=COR_FUNDO, fg=tema.TEXTO_2, font=tema.F_PEQUENA, justify="left", anchor="w",
             text="Vale para todos os projetos. A pessoa ★ padrão fica com as falas que não forem ligadas a ninguém.",
             wraplength=490,
         ).pack(fill="x", padx=14)  # fmt: skip
-        self.lista = tk.Listbox(self.jan, font=("Segoe UI", 11), bg=tema.PAINEL, fg=COR_TEXTO, activestyle="none",
+        self.lista = tk.Listbox(self.jan, font=tema.F_MAIOR, bg=tema.PAINEL, fg=COR_TEXTO, activestyle="none",
                                 selectbackground=tema.LARANJA_ESCURO, selectforeground=tema.TEXTO, highlightthickness=0, exportselection=False)  # fmt: skip
         self.lista.pack(fill="both", expand=True, padx=14, pady=8)
         self.lista.bind("<<ListboxSelect>>", lambda e: self.mostrar_aviso())
-        self.lbl_aviso = tk.Label(self.jan, text="", bg=COR_FUNDO, fg=tema.AMARELO, font=("Segoe UI", 9), anchor="w")
+        self.lbl_aviso = tk.Label(self.jan, text="", bg=COR_FUNDO, fg=tema.AMARELO, font=tema.F_PEQUENA, anchor="w")
         self.lbl_aviso.pack(fill="x", padx=14)
         botoes = tk.Frame(self.jan, bg=COR_FUNDO)
         botoes.pack(fill="x", padx=14, pady=(4, 12))

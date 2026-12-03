@@ -2,17 +2,23 @@
 # publicar. Nada vai para o YouTube sem o clique em "Confirmar e publicar".
 # Depois do clique: o video entra na fila, o Studio monta o pacote (video, thumb, dados) e manda o pedido para
 # o Claude no seu computador (Claude Code + Chrome, ou Cowork), que agenda pelo YouTube Studio.
+# Desde a 1.13.0: a miniatura do video (um quadro dele) ao lado do titulo, com o botao "Assistir"; o dia e a hora de
+# cada video na lista da esquerda (o titulo grande demais fica vermelho la tambem); o contador do titulo fica em
+# destaque quando passa de 100 letras (o limite do YouTube).
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 from interface import tema
 from interface.telas import nova_janela
-from interface.utilidades import em_segundo_plano
+from interface.utilidades import abrir, em_segundo_plano, imagem_do_video
 from nucleo.comum import salvar_ajustes
 from publicacao import claude_pc, fila
 from publicacao.horario import agora, iso, ler_caixa, para_caixa, texto_horario
 from publicacao.pacote import LIMITE_TITULO, problemas_do_item
+
+MINI_SHORT = (90, 160)  # a miniatura do Short (em pe)
+MINI_LONGO = (192, 108)  # a do video longo (deitada)
 
 
 class JanelaPublicar:
@@ -72,7 +78,18 @@ class JanelaPublicar:
     def _montar_formulario(self, pai):
         f = tk.Frame(pai, bg=tema.FUNDO)
         f.pack(side="left", fill="both", expand=True)
-        self.lbl_tipo = tema.rotulo(f, "", "secao", cor=tema.LARANJA)
+        # em cima: a miniatura (com "Assistir") e, do lado, o tipo, o titulo e a data
+        cabeca = tk.Frame(f, bg=tema.FUNDO)
+        cabeca.pack(fill="x")
+        coluna_mini = tk.Frame(cabeca, bg=tema.FUNDO)
+        coluna_mini.pack(side="left", anchor="n", padx=(0, tema.ESP_G))
+        self.mini = tk.Label(coluna_mini, bg=tema.PAINEL, width=MINI_SHORT[0] // 8, height=MINI_SHORT[1] // 17)
+        self.mini.pack()
+        self.btn_assistir = ttk.Button(coluna_mini, text="▶ Assistir", style="Extra.TButton", command=self.assistir)
+        self.btn_assistir.pack(fill="x", pady=(tema.ESP_M, 0))
+        f = tk.Frame(cabeca, bg=tema.FUNDO)
+        f.pack(side="left", fill="both", expand=True, anchor="n")
+        self.lbl_tipo = tema.rotulo(f, "", "secao", cor=tema.LARANJA_TEXTO)
         self.lbl_tipo.pack(fill="x")
 
         def campo(titulo):
@@ -85,6 +102,8 @@ class JanelaPublicar:
         self.titulo.pack(side="left", fill="x", expand=True)
         self.lbl_conta = tema.rotulo(linha, "", "pequeno", width=8, anchor="e")
         self.lbl_conta.pack(side="left", padx=(8, 0))
+        self.lbl_grande_demais = tk.Label(f, text="", bg=tema.FUNDO, fg=tema.VERMELHO, font=tema.F_TEXTO_NEGRITO,
+                                          anchor="w")  # fmt: skip
         self.titulo.bind("<KeyRelease>", lambda e: self.contar())
 
         campo("DATA E HORA  (horário de Brasília)")
@@ -95,6 +114,7 @@ class JanelaPublicar:
         self.lbl_dia = tema.rotulo(linha, "", "secundario")
         self.lbl_dia.pack(side="left", padx=10)
         self.horario.bind("<KeyRelease>", lambda e: self.mostrar_dia())
+        f = cabeca.master  # o resto (descricao, tags...) ocupa a largura toda
 
         campo("DESCRIÇÃO")
         self.descricao = tk.Text(f, height=9, wrap="word", font=tema.F_TEXTO, bg=tema.CAMPO, fg=tema.TEXTO,
@@ -126,8 +146,10 @@ class JanelaPublicar:
     def preencher_lista(self):
         sel = self.lista.curselection()
         self.lista.delete(0, "end")
-        for item in self.itens:
-            self.lista.insert("end", f"{texto_horario(item['horario'])}   {item['titulo'][:40]}")
+        for k, item in enumerate(self.itens):
+            self.lista.insert("end", f"{texto_horario(item['horario'])}  ·  {item['titulo'][:36]}")
+            if len(item["titulo"]) > LIMITE_TITULO:  # titulo grande demais: vermelho na lista tambem
+                self.lista.itemconfig(k, fg=tema.VERMELHO)
         if sel:
             self.lista.selection_set(sel[0])
 
@@ -157,10 +179,41 @@ class JanelaPublicar:
             self.btn_thumb.pack(side="left", padx=10)
         self.contar()
         self.mostrar_dia()
+        self.mostrar_miniatura()
 
     def contar(self):
         n = len(self.titulo.get())
-        self.lbl_conta.config(text=f"{n}/{LIMITE_TITULO}", fg=tema.VERMELHO if n > LIMITE_TITULO else tema.TEXTO_2)
+        passou = n > LIMITE_TITULO
+        self.lbl_conta.config(text=f"{n}/{LIMITE_TITULO}", fg=tema.VERMELHO if passou else tema.TEXTO_2,
+                              font=tema.F_TEXTO_NEGRITO if passou else tema.F_PEQUENA)  # fmt: skip
+        if passou:
+            self.lbl_grande_demais.config(text=f"O título passou {n - LIMITE_TITULO} letra(s) do limite do YouTube "
+                                          f"({LIMITE_TITULO}). Encurte antes de confirmar.")  # fmt: skip
+            if not self.lbl_grande_demais.winfo_manager():
+                self.lbl_grande_demais.pack(fill="x", pady=(tema.ESP_P, 0), after=self.titulo.master)
+        else:
+            self.lbl_grande_demais.pack_forget()
+
+    def mostrar_miniatura(self):
+        """Um quadro do video ao lado do titulo (feito em segundo plano na primeira vez)."""
+        it = self.atual
+        if it is None:
+            return
+        largura, altura = MINI_SHORT if it["tipo"] == "short" else MINI_LONGO
+        video = it.get("video")
+        existe = bool(video) and Path(video).exists()
+        self.btn_assistir.configure(state="normal" if existe else "disabled")
+        imagem = imagem_do_video(self.jan, video, largura, altura, self.mostrar_miniatura) if existe else ""
+        if imagem:
+            self.mini.configure(image=imagem, width=largura, height=altura, text="")
+        else:  # sem imagem o Label conta em letras: um quadro vazio do mesmo tamanho
+            self.mini.configure(image="", text="sem imagem" if not existe else "", fg=tema.TEXTO_2,
+                                font=tema.F_PEQUENA, width=largura // 8, height=altura // 17)  # fmt: skip
+        self.mini.imagem = imagem
+
+    def assistir(self):
+        if self.atual and self.atual.get("video"):
+            abrir(self.atual["video"])
 
     def mostrar_dia(self):
         try:

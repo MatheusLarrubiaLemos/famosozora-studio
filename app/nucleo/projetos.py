@@ -29,31 +29,31 @@ def estado_episodio(p: Path) -> str:
 
 def _passo_shorts(info: dict, cortes_com_erro: bool) -> str:
     if not info["transcrito"]:
-        return "Transcrever o vídeo (passo 1)."
+        return "Transcrever o vídeo."
     if cortes_com_erro:
         return "O cortes.json está com erro de formatação: peça pro Claude conferir."
     if not info["tem_cortes"]:
-        return "Pedir os cortes ao Claude (passo 2)."
+        return "Pedir os cortes ao Claude."
     if info["n_cortes"] == 0:
         return "Nenhum trecho forte o bastante nesse vídeo (o Claude não achou corte bom). Pode pedir de novo."
     if info["limpo"] and info["n_shorts"] == 0:
         return "Projeto limpo: a mídia foi para a Lixeira e o resumo ficou guardado."
     if info["n_shorts"] < info["n_cortes"]:
-        return "Gerar os Shorts (passo 3)."
+        return "Gerar os Shorts."
     if info["postados"] < info["n_shorts"]:
-        return "Revisar os Shorts (passo 4) e publicar (passo 5)."
+        return "Revisar os Shorts e publicar."
     return "Tudo publicado! Se quiser liberar espaço: botão direito > Excluir > Só os Shorts gerados."
 
 
 def _passo_longo(info: dict) -> str:
     if not info["transcrito"]:
-        return "Transcrever a live (passo 2)."
+        return "Transcrever a live."
     if info["episodio"] == "-":
-        return "Editar a live (passo 3: Editar)."
+        return "Editar a live."
     if info["episodio"] == "revisar":
         if info["limpo"]:
             return "Projeto limpo: o episódio foi para a Lixeira e o resumo ficou guardado."
-        return "Revisar os cortes e gerar o episódio (passo 3: Editar)."
+        return "Revisar os cortes e gerar o episódio."
     if info["projeto"].get("episodio_publicado"):
         return "Episódio publicado! Se quiser liberar espaço: botão direito > Excluir > Só o episódio gerado."
     return "Episódio gerado! Publique (botão laranja) e confira o outro no final."
@@ -96,8 +96,9 @@ def estado_video(info: dict) -> str:
     return "com_cortes" if info.get("tem_cortes") else "transcrito"
 
 
-def info_projeto(p: Path, maximo=None, ativas: list | None = None) -> dict:
-    """Tudo o que a lista mostra de um projeto. ativas = redes_ativas() (quem lista varios passa uma vez so)."""
+def info_projeto(p: Path, maximo=None, ativas: list | None = None, fila_itens: list | None = None) -> dict:
+    """Tudo o que a lista mostra de um projeto. ativas = redes_ativas() (quem lista varios passa uma vez so).
+    fila_itens = a fila de publicacao (lida uma vez por quem lista varios), para contar os Shorts agendados."""
     from shorts.cortes import escolhidos, ler_cortes
 
     cortes = ler_cortes(p, gravar_migracao=False)
@@ -128,6 +129,16 @@ def info_projeto(p: Path, maximo=None, ativas: list | None = None) -> dict:
     info["proximo"] = proximo_shorts(info, cortes_com_erro)
     info["proximo_longo"] = proximo_longo(info)
     info["estado"] = estado_video(info)
+    # 1.13.0: etapas da trilha e numeros do cartao (nucleo/etapas.py guarda o que leu: so le de novo se mudar)
+    from nucleo import etapas
+
+    try:
+        info["numeros"] = etapas.numeros_shorts(info, fila_itens)
+        info["numeros_longo"] = etapas.numeros_longo(info)
+    except Exception:
+        info["numeros"], info["numeros_longo"] = {}, {}
+    info["etapas"] = etapas.etapas_shorts(info, info["numeros"])
+    info["etapas_longo"] = etapas.etapas_longo(info, info["numeros_longo"])
     return info
 
 
@@ -144,4 +155,10 @@ def listar_projetos():
 
     cfg = carregar_config()  # uma vez so (antes lia o config.json de novo para cada projeto, a cada 4 s)
     maximo, ativas = maximo_de_shorts(cfg), redes_ativas(cfg)
-    return [info_projeto(p, maximo, ativas) for p in pastas]
+    try:
+        from publicacao import fila
+
+        fila_itens = fila.itens()
+    except Exception:
+        fila_itens = []
+    return [info_projeto(p, maximo, ativas, fila_itens) for p in pastas]

@@ -65,6 +65,7 @@ def studio(monkeypatch, tmp_path):
     import interface.aba_videos_longos
     import interface.editor_legendas
     import interface.janela_edicao
+    import interface.janela_juntar
     import interface.janela_principal
     import interface.janela_publicar
     import interface.pagina_redes_sociais  # redes sociais (1.12.0)
@@ -100,7 +101,8 @@ def studio(monkeypatch, tmp_path):
     monkeypatch.setenv("FAMOSOZORA_SEM_MPV", "1")  # o editor de video abre sem o player (so as miniaturas)
     for modulo in (interface.aba_shorts, interface.aba_videos_longos, interface.janela_edicao,
                    interface.editor_legendas, interface.janela_principal, interface.utilidades,
-                   editor.janela_editor, interface.pagina_redes_sociais):  # fmt: skip  (redes sociais 1.12.0: nunca abre navegador)
+                   editor.janela_editor, interface.pagina_redes_sociais,
+                   interface.janela_juntar):  # fmt: skip  (redes sociais 1.12.0: nunca abre navegador)
         if hasattr(modulo, "rodar_script"):
             monkeypatch.setattr(modulo, "rodar_script", fazer("roda"))
     for modulo in (interface.aba_base, interface.janela_edicao, interface.editor_legendas, interface.janela_principal,
@@ -114,7 +116,6 @@ def studio(monkeypatch, tmp_path):
     monkeypatch.setattr(shorts.lote, "rodar_processo", lambda args, cancelar, ao_ler=None: (
         registro.append("analisa a live: " + " ".join(map(str, args[:1]))), (0, []))[1])  # fmt: skip
     # troca so o "subprocess" destas telas (trocar o do Python inteiro quebraria o resto do programa)
-    monkeypatch.setattr(interface.aba_videos_longos, "subprocess", SimpleNamespace(Popen=fazer("abre juntar vídeos")))
     # a janela principal tambem abre programas (o .bat de desenvolvedor, o Studio de novo): so registra
     monkeypatch.setattr(interface.janela_principal, "subprocess", SimpleNamespace(
         Popen=fazer("roda programa"), run=fazer("roda programa"), CREATE_NO_WINDOW=0))  # fmt: skip
