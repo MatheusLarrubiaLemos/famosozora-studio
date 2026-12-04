@@ -8,6 +8,15 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
+## Próxima versão (em andamento)
+
+### Só para quem mexe no código (não muda nada no app)
+- **Claude Code configurado para este projeto** (pasta nova `.claude/`):
+  - `.claude/settings.json`: libera sem perguntar os comandos de conferir e testar (`pytest`, `ruff`, `black`, `git status/diff/log`, ler issues) e bloqueia a leitura de `.env`, `ajustes.json` e arquivos com "token" no nome;
+  - **hook** `.claude/hooks/formatar.py`: a cada arquivo `.py` editado pelo Claude, roda o black e o ruff sozinho; se sobrar erro do ruff, devolve para o Claude consertar na hora. Antes isso dependia de o Claude lembrar;
+  - **comando `/lancar-versao`** (`.claude/commands/lancar-versao.md`): o passo a passo de lançar versão (bugs reportados, versão, CHANGELOG, testes, esperar o OK, push), para nunca pular uma etapa.
+- **`CLAUDE.md` mais leve** (de 236 para ~60 linhas): ficaram as regras, um resumo e uma tabela "vai mexer em X → leia a seção Y". O mapa detalhado foi inteiro, sem mudar o texto, para `docs/ARQUITETURA.md`, que o Claude só lê quando precisa. O `CLAUDE.md` entra em toda conversa: menor = mais rápido e menos confusão.
+
 ## [1.13.0] - 2026-12-02
 
 Versão de **design**: as telas mostram onde cada live está e o que falta, sem botão repetido. Nada mudou no jeito de
