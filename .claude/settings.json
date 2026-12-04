@@ -1,0 +1,33 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python -m pytest:*)",
+      "Bash(python -m ruff check:*)",
+      "Bash(xvfb-run python -m pytest:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git show:*)",
+      "Bash(git branch:*)",
+      "Bash(gh api repos/MatheusLarrubiaLemos/famosozora-studio/issues:*)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./**/*token*)",
+      "Read(./**/ajustes.json)"
+    ]
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/conferir_codigo.py\"",
+            "timeout": 180
+          }
+        ]
+      }
+    ]
+  }
+}

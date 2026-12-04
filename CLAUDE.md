@@ -58,7 +58,8 @@ Fluxo do vídeo longo: transcrever → o Claude marca o que sai (`edicao.json`) 
 - Conferir o código: `python -m ruff check app testes` (formatação: black, linha de 120).
 - Formatação: o `black` reformataria 34 arquivos antigos, então ele NÃO roda sozinho. Use só nos arquivos que
   você criar ou reescrever: `python -m black <arquivo>`.
-- Antes de terminar uma mudança em `.py`, rode `python -m ruff check app testes` (o GitHub barra a versão com erro).
+- O hook `.claude/hooks/conferir_codigo.py` (ligado em `.claude/settings.json`) roda o ruff no fim de cada resposta
+  quando há `.py` mudado; se ele apontar erro, conserte antes de terminar (o GitHub barra a versão com erro).
 
 ## Lançar uma versão
 Use o comando **`/lancar-versao`** (`.claude/skills/lancar-versao/SKILL.md`): ele tem o passo a passo inteiro

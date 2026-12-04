@@ -35,3 +35,6 @@ ajustes.json
 # Windows
 Thumbs.db
 desktop.ini
+
+# configuracao pessoal do Claude Code (cada PC tem a sua)
+.claude/settings.local.json
