@@ -8,6 +8,17 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
+## [Próxima versão] - em andamento
+
+### Só para quem mexe no código (o app não muda)
+- **`CLAUDE.md` mais leve.** Ele tinha 236 linhas, lidas inteiras pelo Claude em toda conversa. Agora tem ~90: as
+  regras, o resumo do app, as regras do código que valem para tudo, os testes e as armadilhas. O mapa detalhado de
+  cada parte foi para o **`docs/ARQUITETURA.md`** (novo), que o Claude lê só quando vai mexer naquela parte. Assim
+  cada conversa começa mais rápido e o Claude se confunde menos. Nenhuma informação foi apagada, só mudou de lugar.
+- **Comando `/lancar-versao`** (`.claude/skills/lancar-versao/SKILL.md`, novo): o passo a passo de lançar uma versão
+  (revisar os bugs reportados pelo app, subir o número, fechar o CHANGELOG, rodar ruff e testes, esperar o seu "pode",
+  push, fechar as issues). Antes isso dependia de o Claude lembrar de tudo.
+
 ## [1.13.0] - 2026-12-02
 
 Versão de **design**: as telas mostram onde cada live está e o que falta, sem botão repetido. Nada mudou no jeito de
