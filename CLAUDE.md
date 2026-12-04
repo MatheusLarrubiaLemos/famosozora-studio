@@ -38,7 +38,6 @@ Fluxo do vídeo longo: transcrever → o Claude marca o que sai (`edicao.json`) 
 - `app/nucleo/comum.py` decide tudo: `FERRAMENTAS` (pasta do código), `PASTA_APP` (raiz), `APP_INSTALADO`,
   `PASTA_BIN` (entra no PATH).
 
-
 ## Regras do código (valem para tudo)
 - Passo pesado (ffmpeg, Whisper, Claude) roda como **processo separado**: `rodar_script("modulo", ...)`, com
   `comum.rodar(main)` no script. Trabalho curto da tela vai em `utilidades.em_segundo_plano`. Nunca rodar ffmpeg ou
@@ -57,7 +56,6 @@ Fluxo do vídeo longo: transcrever → o Claude marca o que sai (`edicao.json`) 
 - Os testes de tela trocam `subprocess`, `rodar_script`, `abrir` etc. por funções que só anotam no `registro`.
   O que roda em segundo plano: esperar com `_esperar(st, condição)`.
 - Conferir o código: `python -m ruff check app testes` (formatação: black, linha de 120).
-
 - Formatação: o `black` reformataria 34 arquivos antigos, então ele NÃO roda sozinho. Use só nos arquivos que
   você criar ou reescrever: `python -m black <arquivo>`.
 - Antes de terminar uma mudança em `.py`, rode `python -m ruff check app testes` (o GitHub barra a versão com erro).
