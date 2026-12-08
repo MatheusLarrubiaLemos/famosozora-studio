@@ -8,6 +8,24 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
+## [Próxima versão] - em andamento
+
+### Só para quem mexe no código (o app não muda)
+- **`CLAUDE.md` mais leve.** Ele tinha 236 linhas, lidas inteiras pelo Claude em toda conversa. Agora tem ~90: as
+  regras, o resumo do app, as regras do código que valem para tudo, os testes e as armadilhas. O mapa detalhado de
+  cada parte foi para o **`docs/ARQUITETURA.md`** (novo), que o Claude lê só quando vai mexer naquela parte. Assim
+  cada conversa começa mais rápido e o Claude se confunde menos. Nenhuma informação foi apagada, só mudou de lugar.
+- **Comando `/lancar-versao`** (`.claude/skills/lancar-versao/SKILL.md`, novo): o passo a passo de lançar uma versão
+  (revisar os bugs reportados pelo app, subir o número, fechar o CHANGELOG, rodar ruff e testes, esperar o seu "pode",
+  push, fechar as issues). Antes isso dependia de o Claude lembrar de tudo.
+- **Conferência automática do código** (`.claude/hooks/conferir_codigo.py`, novo, ligado em `.claude/settings.json`):
+  no fim de cada resposta do Claude, se algum `.py` mudou, roda o ruff (o mesmo que o GitHub confere). Se achar erro,
+  o Claude conserta na hora, em vez de você descobrir só quando o GitHub barrar a versão. Só lê o código, não mexe
+  em nada. O `black` ficou de fora de propósito: ele reformataria 34 arquivos antigos.
+- **Permissões do Claude** (`.claude/settings.json`, novo): liberados sem perguntar só os comandos que leem ou
+  conferem (testes, ruff, `git status`/`diff`/`log`, ler as issues). Bloqueada a leitura do `.env`, de arquivos com
+  "token" no nome e do `ajustes.json`. O `.claude/settings.local.json` (ajustes de cada PC) fica fora do GitHub.
+
 ## [1.13.0] - 2026-12-02
 
 Versão de **design**: as telas mostram onde cada live está e o que falta, sem botão repetido. Nada mudou no jeito de
