@@ -14,7 +14,7 @@ import re
 from fractions import Fraction
 from pathlib import Path
 
-from nucleo.comum import CANAL_URL, carregar_config, ler_json, ler_tempo, tempo_txt
+from nucleo.comum import CANAL_URL, carregar_config, com_ingles, ler_json, ler_tempo, tempo_txt
 from nucleo.video import duracao_video, fps_video
 
 CORTE_CURTO = 30.0  # cortes menores que isso ganham aviso na revisao
@@ -43,6 +43,21 @@ EXEMPLO = """{
 }"""
 
 
+def exemplo() -> str:
+    """O EXEMPLO do edicao.json; sem os campos em ingles quando a traducao esta desligada ("traducao_ingles")."""
+    if com_ingles():
+        return EXEMPLO
+    sem_caps_en = EXEMPLO.replace(', "titulo_en": "Chemistry class"', "")
+    return sem_caps_en.replace('  "titulo_en": "...", "descricao_en": "...",\n', "")
+
+
+def _json_textos() -> str:
+    """O JSON de resposta dos pedidos so de textos (resumo de live dividida e textos sem cortes)."""
+    ingles = ' "titulo_en": "...", "descricao_en": "...",' if com_ingles() else ""
+    return ('Responda SÓ com um JSON: {"titulo": "...", "descricao": "...",' + ingles
+            + ' "opcoes_titulo": ["...", "...", "..."], "ideia_miniatura": "...", "tags": ["..."]}')
+
+
 # ================================================================== pedido para o Claude
 def texto_pedido(nome: str, pasta: Path, arq_diretrizes: Path, duracao: float) -> str:
     return (
@@ -56,7 +71,7 @@ def texto_pedido(nome: str, pasta: Path, arq_diretrizes: Path, duracao: float) -
         "é bem editado mas não picotado; o foco é sempre a parte em que estou jogando.\n\n"
         + criterios()
         + "Salve como edicao.json nessa pasta, neste formato (tempos do vídeo original, HH:MM:SS):\n"
-        f"{EXEMPLO}\n\n"
+        f"{exemplo()}\n\n"
         "Se você não conseguir salvar no meu PC, me mande só o JSON completo num bloco de código "
         'que eu colo no Studio (botão "Colar edicao.json").'
     )
@@ -64,6 +79,11 @@ def texto_pedido(nome: str, pasta: Path, arq_diretrizes: Path, duracao: float) -
 
 def criterios() -> str:
     """As regras da edicao do video longo (iguais no pedido de copiar e colar e no automatico)."""
+    if com_ingles():
+        caps_idioma = "títulos curtos em português (titulo) e inglês (titulo_en)"
+        textos_en = "titulo_en e descricao_en, "
+    else:
+        caps_idioma, textos_en = "títulos curtos em português (titulo)", ""
     return (
         "ESTILO: programa de TV. Bem editado, mas SEM picotar: corte só onde realmente não acontece nada.\n"
         "- SEM GANCHO: o vídeo começa normal, do começo. A intro (a apresentação do começo) FICA.\n"
@@ -81,9 +101,9 @@ def criterios() -> str:
         'Explique cada um no campo "motivo".\n\n'
         "TAMBÉM QUERO\n"
         "- capitulos: tempos do vídeo ORIGINAL (o Studio converte pro episódio editado), o primeiro no começo "
-        "do jogo, no mínimo 3, títulos curtos em português (titulo) e inglês (titulo_en).\n"
+        f"do jogo, no mínimo 3, {caps_idioma}.\n"
         "- titulo: honesto e chamativo, com o objetivo do episódio. Palavrão pode. Se for série, cite o episódio.\n"
-        "- descricao (sem os capítulos, o Studio coloca), titulo_en e descricao_en, 3 opcoes_titulo, "
+        f"- descricao (sem os capítulos, o Studio coloca), {textos_en}3 opcoes_titulo, "
         "ideia_miniatura (número do episódio + 2 ou 3 palavras + personagem principal do dia) e poucas tags.\n"
         + _padrao_do_canal()
         + "\n"
@@ -120,7 +140,7 @@ def pedido_automatico(nome: str, duracao: float, diretrizes: str, transcricao: s
         + diretrizes.strip()
         + "\n\n=== FORMATO DA RESPOSTA ===\n"
         "Responda SÓ com um JSON válido neste formato (tempos do vídeo original, HH:MM:SS; sem texto antes ou "
-        "depois):\n" + EXEMPLO + "\n\n=== TRANSCRIÇÃO ([início-fim] fala) ===\n" + transcricao
+        "depois):\n" + exemplo() + "\n\n=== TRANSCRIÇÃO ([início-fim] fala) ===\n" + transcricao
     )
 
 
@@ -132,8 +152,7 @@ def pedido_resumo(nome: str, capitulos: list, removidos: int) -> str:
         f"({removidos} trechos sem jogo foram removidos.)\n\n"
         "Escreva o título, a descrição e as tags do episódio. Título honesto e chamativo, com o objetivo do "
         "episódio; palavrão pode; se for série, cite o episódio. Descrição sem os capítulos (o Studio coloca).\n"
-        'Responda SÓ com um JSON: {"titulo": "...", "descricao": "...", "titulo_en": "...", "descricao_en": "...", '
-        '"opcoes_titulo": ["...", "...", "..."], "ideia_miniatura": "...", "tags": ["..."]}'
+        + _json_textos()
     )
 
 
@@ -162,9 +181,8 @@ def pedido_textos(nome: str, transcricao: str) -> str:
         "Escreva o título, a descrição e as tags do episódio editado para o YouTube. Título honesto e chamativo, com "
         "o objetivo ou o momento marcante do episódio; palavrão pode; se for série, cite o episódio. Descrição curta, "
         "sem capítulos (o Studio coloca) e sem inventar o que não aparece na transcrição.\n"
-        'Responda SÓ com um JSON: {"titulo": "...", "descricao": "...", "titulo_en": "...", "descricao_en": "...", '
-        '"opcoes_titulo": ["...", "...", "..."], "ideia_miniatura": "...", "tags": ["..."]}\n\n'
-        f"TRANSCRIÇÃO:\n{transcricao}"
+        + _json_textos()
+        + f"\n\nTRANSCRIÇÃO:\n{transcricao}"
     )
 
 
@@ -834,7 +852,7 @@ def textos_episodio(dados: dict, caps, avisos_caps, arquivo: str, dur_final: flo
     if caps:
         L += ["", "Capítulos:", bloco_caps()]
     L.append("")
-    if dados.get("titulo_en") or dados.get("descricao_en"):
+    if com_ingles() and (dados.get("titulo_en") or dados.get("descricao_en")):
         L += [
             "=" * 70,
             "YOUTUBE - INGLÊS (YouTube Studio → Idiomas → adicionar tradução)",
