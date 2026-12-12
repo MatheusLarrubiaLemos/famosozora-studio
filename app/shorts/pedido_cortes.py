@@ -4,6 +4,7 @@
 # e, se houver efeitos na pasta, as sugestoes de efeitos sonoros (so as categorias que tem arquivo).
 from pathlib import Path
 
+from nucleo.comum import com_ingles
 from shorts import duracao as tamanho
 from shorts.cortes import CLIMAS, VERSAO, maximo_de_shorts
 
@@ -54,8 +55,9 @@ def regras(cfg: dict, categorias: list | None = None) -> str:
         "NÃO coloque o nome do vídeo, da live, do episódio nem do canal no título (nem no fim, nem depois de "
         '" - ", " | " ou entre parênteses): o título é só a frase do momento.\n'
         "- Falas naturais, palavrão pode ficar. Pouca hashtag; o conteúdo é que vende.\n"
-        "- Inclua também título e descrição em inglês (youtube_titulo_en, youtube_descricao_en).\n"
-        "QUANTOS CORTES: gere só os cortes que valem a pena: chamativos e/ou engraçados. "
+        + ("- Inclua também título e descrição em inglês (youtube_titulo_en, youtube_descricao_en).\n"
+           if com_ingles(cfg) else "- Tudo em português (o canal não publica tradução em inglês).\n")
+        + "QUANTOS CORTES: gere só os cortes que valem a pena: chamativos e/ou engraçados. "
         'Pode ser 0, 3 ou 15. Qualidade acima de quantidade. Se nada prestar, salve "cortes": [].\n'
         f"{teto}"
         "Em cada corte, além do que já vai:\n"
@@ -91,6 +93,13 @@ FORMATO = """{
     }
   ]
 }"""
+
+
+def formato(cfg: dict) -> str:
+    """O FORMATO do cortes.json; sem os campos em ingles quando a traducao esta desligada (config "traducao_ingles")."""
+    if com_ingles(cfg):
+        return FORMATO
+    return "".join(linha for linha in FORMATO.splitlines(keepends=True) if "_en\"" not in linha)
 
 
 def texto_duracao(cfg: dict) -> str:
@@ -134,7 +143,7 @@ def pedido_automatico(nome: str, cfg: dict, categorias: list, diretrizes: str, t
         + diretrizes.strip()
         + "\n\n=== FORMATO DA RESPOSTA ===\n"
         "Responda SÓ com um JSON válido neste formato (sem texto antes ou depois, sem comentários):\n"
-        + FORMATO
+        + formato(cfg)
         + "\n\n=== TRANSCRIÇÃO ([início-fim] fala) ===\n"
         + transcricao
     )

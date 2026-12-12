@@ -11,13 +11,15 @@
 # Desde a 1.11.3 a pasta publicar\ fica so com duas coisas: "ENVIAR ESTES VIDEOS" (os videos do envio juntos, para
 # voce arrastar de uma vez) e "pacotes" (um pacote por video + os pedidos: e onde o Claude grava o resultado.json).
 # Os pacotes antigos (direto em publicar\) continuam valendo: a fila guarda o caminho de cada um.
+# Idioma: o pedido manda marcar o idioma do video, do titulo e da descricao como Portugues (Brasil). A traducao em
+# ingles ("Idiomas" do YouTube) so vai quando "traducao_ingles" esta ligado (nucleo/comum.com_ingles).
 import json
 import os
 import shutil
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from nucleo.comum import PASTA_PUBLICAR, nome_seguro
+from nucleo.comum import PASTA_PUBLICAR, com_ingles, nome_seguro
 from publicacao.horario import agora, em_brasilia, texto_horario
 
 LIMITE_TITULO = 100  # o YouTube nao aceita titulo maior que isso
@@ -96,7 +98,7 @@ def texto_dados(item: dict) -> str:
     ]
     if item.get("playlist"):
         linhas += ["", "PLAYLIST:", item["playlist"]]
-    if item.get("titulo_en") or item.get("descricao_en"):
+    if com_ingles() and (item.get("titulo_en") or item.get("descricao_en")):
         linhas += [
             "",
             "INGLÊS (YouTube Studio > Idiomas):",
@@ -130,6 +132,8 @@ def montar_pacote(item: dict, progresso=None) -> Path:
     (pasta / "dados.txt").write_text(texto_dados(item), encoding="utf-8")
     dados = {k: item.get(k) for k in ("tipo", "titulo", "descricao", "tags", "playlist", "horario", "titulo_en",
                                       "descricao_en")}  # fmt: skip
+    if not com_ingles():  # traducao desligada: o pacote nao leva o ingles (o Claude nao tem o que adicionar)
+        dados["titulo_en"] = dados["descricao_en"] = ""
     dados["arquivo"] = destino.name
     (pasta / "dados.json").write_text(json.dumps(dados, ensure_ascii=False, indent=2), encoding="utf-8")
     (pasta / "resultado.json").unlink(missing_ok=True)  # mandando de novo: o resultado antigo nao vale
@@ -139,6 +143,11 @@ def montar_pacote(item: dict, progresso=None) -> Path:
 
 def texto_pedido(itens: list) -> str:
     """O pedido para o Claude agendar os videos no YouTube Studio (pelo Chrome, com o Claude in Chrome)."""
+    ingles = com_ingles()
+    if ingles:
+        passo_idiomas = "5. Se tiver título e descrição em inglês, adicione em 'Idiomas' depois de salvar (se der)."
+    else:
+        passo_idiomas = "5. NÃO adicione tradução nenhuma em 'Idiomas': o canal fica só em português."
     partes = [
         "Claude, agende estes vídeos no meu canal do YouTube (FamosoZora) pelo YouTube Studio, usando o Chrome "
         "(Claude in Chrome). Eu já estou logado no canal.",
@@ -154,9 +163,11 @@ def texto_pedido(itens: list) -> str:
         "título. Para CADA vídeo da lista abaixo, um por um, abra o rascunho que tem o nome do arquivo dele e:",
         "1. Confira se é o vídeo certo (nome do arquivo e duração). Se não achar, avise e siga para o próximo.",
         "2. Preencha o título, a descrição e as tags EXATAMENTE como estão (as tags ficam em 'Mostrar mais').",
+        "   Ainda em 'Mostrar mais', em 'Idioma e certificação de legendas': escolha Português (Brasil) em 'Idioma do "
+        "vídeo' e em 'Idioma do título e da descrição' (se aparecer).",
         "3. Público: 'Não, não é conteúdo para crianças'.",
         "4. Se tiver playlist, coloque na playlist (crie se não existir).",
-        "5. Se tiver título e descrição em inglês, adicione em 'Idiomas' depois de salvar (se der).",
+        passo_idiomas,
         "6. Se tiver thumb.png e não for Short, envie como miniatura (a imagem é pequena: essa você pode enviar).",
         "7. Em Visibilidade, escolha AGENDAR, com a data e a hora indicadas (fuso: Horário de Brasília). "
         "NUNCA publique como público na hora.",
@@ -181,9 +192,9 @@ def texto_pedido(itens: list) -> str:
         ]
         if item.get("playlist"):
             partes.append(f"Playlist: {item['playlist']}")
-        if item.get("titulo_en"):
+        if ingles and item.get("titulo_en"):
             partes.append(f"Título em inglês: {item['titulo_en']}")
-        if item.get("descricao_en"):
+        if ingles and item.get("descricao_en"):
             partes += ["Descrição em inglês:", item["descricao_en"]]
         partes.append("(os mesmos dados estão em dados.txt dentro da pasta do pacote)")
     partes += ["", "No fim, me diga em português quais deram certo e quais não."]
