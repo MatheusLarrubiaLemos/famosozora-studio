@@ -191,6 +191,7 @@ Clique em **Revisar os Shorts** (botão laranja ou etapa "Revisados" da trilha).
 - O Studio monta o **pacote** (`publicar\<data> <título>\`) e manda o pedido para o **Claude no seu PC**, que agenda pelo **YouTube Studio** no seu Chrome. Acompanhe na tela **Publicação**. Uma semana depois de o vídeo entrar no ar, o pacote vai sozinho para a Lixeira (ele não serve mais e segurava o espaço do vídeo). Detalhes, o que instalar e o que fazer quando dá erro: **`PUBLICAR.md`**.
 
 > **Link do vídeo completo:** clique no texto 🔗 "Link do vídeo completo" no cartão do projeto (ou botão direito → Link do vídeo completo...). As descrições passam a apontar pra ele. Quando o vídeo longo é agendado pelo Studio, o link entra sozinho.
+> **Publicando o episódio e os Shorts juntos** (o Studio pergunta ao publicar o episódio), cada Short sai com o link do vídeo longo: na revisão a descrição mostra `[link do vídeo longo]`, e o Claude troca pelo link de verdade assim que agenda o episódio. Publicando só os Shorts antes do episódio, eles vão com o link do canal.
 > No YouTube Studio, também dá pra ligar cada Short ao vídeo completo pelo campo **Vídeo relacionado**.
 
 ---
@@ -278,6 +279,10 @@ Trocar de versão é na hora (os cortes que você marcou à mão ficam; **Ctrl+Z
 
 ### Passo 4 — Publicar o episódio
 Botão **Publicar** (na revisão, no botão laranja ou no botão direito do projeto). Abre a mesma revisão dos Shorts, com a descrição **já com os capítulos**, as tags, a sugestão de horário (padrão: amanhã às 18:00, ajustável) e **Escolher thumb...** (senão vai um quadro do vídeo). Depois de agendado, o projeto mostra "✓ Publicado".
+
+Se o projeto tem Shorts prontos, o Studio pergunta se quer **publicar junto**: os Shorts entram na mesma revisão, um por dia **depois** do episódio, e cada um sai com o link do vídeo longo na descrição.
+
+**Episódio de série** (caixa "Episódio de série" no editor, ou um projeto que já tem série): a revisão tem a linha **SÉRIE** com o **nome**, o **episódio nº** e o **dia fixo** da semana. **Aplicar no título e na data** põe o número no fim do título ("A base gigante | Hytale #4", ou só "#4" se o título já fala o nome da série), agenda no próximo dia fixo (no horário que estiver na caixa) e usa a playlist da série. Ao confirmar, o Studio lembra a série: o próximo episódio já vem com o número seguinte, o dia fixo, o horário e a playlist. Para uma série nova, é só escrever o nome.
 
 **Como o episódio é montado:**
 

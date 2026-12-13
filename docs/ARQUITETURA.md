@@ -5,7 +5,8 @@ tudo em toda conversa: o `CLAUDE.md` tem as regras e um índice; aqui fica o det
 Atualize este arquivo quando mudar algo importante na estrutura.
 
 ## Onde cada coisa é gravada
-- **`DADOS_APP`** = `%LOCALAPPDATA%\FamosoZora Studio`: `ajustes.json` (pasta de trabalho, última tela, playlists...),
+- **`DADOS_APP`** = `%LOCALAPPDATA%\FamosoZora Studio`: `ajustes.json` (pasta de trabalho, última tela, playlists,
+  `series` e `ultima_serie`...),
   `logs\studio.log` (`nucleo/registro.py`), `temp\` (trechos para ouvir, instalador baixado), `bugs\` (cópia dos
   relatos), `modelos\falantes\` (modelos de voz), `gpu\` (bibliotecas NVIDIA do app instalado), `marcar_camera\`,
   `ultimo_video_juntado.txt` (o "Juntar vídeos" anota o vídeo criado; o Transcrever abre na pasta dele).
@@ -17,7 +18,7 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   `videos\` (lives), `shorts\<projeto>\` (um por vídeo), `outro\` (final dos episódios), `publicar\` (pacotes para o
   Claude publicar), `configuracoes\` (`fila_publicacao.json`, `lote.json`).
 - **Projeto** = `shorts\<nome_seguro(nome do vídeo)>\`: `projeto.json` (vídeo, duração, `limpo_em`,
-  `link_video_completo`, `episodio_publicado`), `transcricao.json` (segmentos com palavras `{i, f, p}`),
+  `link_video_completo`, `episodio_publicado`, `serie`), `transcricao.json` (segmentos com palavras `{i, f, p}`),
   `transcricao_para_claude.txt`, `legenda_video_completo.srt`, `cortes.json` (versão 3; `cortes_anterior.json`,
   `cortes.bak.json`), `prontos\` (`NN - título.mp4`, `publicacao.json`, `textos_para_postar.txt`, `antigos\`,
   `_gerando_NN.mp4` temporário), `legendas\NN_original.json` / `NN_editada.json` (com o trecho; as de outro trecho
@@ -92,6 +93,17 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   1.11.2 era `_para_enviar`) e `pacotes\` (`pasta_pacotes`: um pacote por vídeo + `pedido_*.txt`). O Claude Code abre a
   pasta de enviar com `explorer.exe` (liberado por `--allowedTools "Bash(explorer.exe:*)"`, antes do `--add-dir`).
   Horários sempre de Brasília (`horario.py`): Shorts às 12:00, um por dia.
+- **Série** (`publicacao/series.py`): `ajustes.json` guarda `series` (`{nome: {episodio, dia, hora, playlist}}`, dia
+  0 = segunda) e `ultima_serie`. `rascunho_longo` aplica a série quando o `edicao.json` tem `"serie": true` ou o
+  `projeto.json` já tem `serie`: "#N" no título (`titulo_com_numero`), próximo dia fixo (`proximo_dia_fixo`) e a
+  playlist da série. Na revisão, a linha SÉRIE (só no vídeo longo) e "Aplicar no título e na data"; no Confirmar,
+  `series.lembrar` anota nos ajustes e no `projeto.json`.
+- **Link do longo no Short**: sem `link_video_completo` e com o episódio gerado (e não publicado), o `{link}` do Short
+  vira a marca `LINK_DO_LONGO` (`nucleo/comum.py`). "Publicar o episódio" oferece pôr os Shorts prontos junto (depois
+  do episódio, um por dia). No Confirmar, `rascunhos.ligar_links_dos_shorts` liga cada Short ao longo que vai junto
+  (`link_do_longo` = id do longo) ou troca a marca pelo link do canal. `pacote.texto_pedido` põe o longo primeiro e
+  manda o Claude trocar a marca pelo link dele; `fila.trocar_links_dos_shorts` (no `conferir`) troca no texto da fila
+  quando o link chega (o texto do TikTok/Reels sai dali; `legenda.base` nunca deixa a marca passar).
 
 ## Vídeo longo
 - **Aba Vídeos longos = 4 passos** (Juntar, Transcrever, Editar, Publicar). Juntar (1.13.0) = tela interna

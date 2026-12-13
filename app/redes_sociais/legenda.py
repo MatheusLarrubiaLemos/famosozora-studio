@@ -5,6 +5,8 @@
 # fim de uma palavra e poe "…". Nunca fica vazia.
 import re
 
+from nucleo.comum import CANAL_URL, LINK_DO_LONGO
+
 LIMITE = 2200
 MAX_HASHTAGS = 30
 MAX_MENCOES = 20
@@ -22,6 +24,7 @@ def base(fila_item: dict, legenda_editada=None) -> str:
         return str(legenda_editada).strip()
     titulo = str(fila_item.get("titulo") or "").strip()
     descricao = str(fila_item.get("descricao") or "").strip()
+    descricao = descricao.replace(LINK_DO_LONGO, CANAL_URL)  # o longo ainda sem link: vai o do canal
     return "\n\n".join(p for p in (titulo, descricao) if p)
 
 

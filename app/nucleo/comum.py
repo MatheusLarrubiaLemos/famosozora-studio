@@ -144,6 +144,9 @@ def mover_para_antigos(pasta: Path, arquivos) -> Path:
 EXTENSOES_VIDEO = {".mp4", ".mov", ".mkv", ".m4v", ".avi", ".ts", ".flv"}
 EXTENSOES_AUDIO = {".mp3", ".m4a", ".wav", ".ogg", ".aac", ".flac"}
 CANAL_URL = "https://www.youtube.com/@famosozora"
+# Marca na descricao do Short quando o video longo dele ainda nao tem link: se o longo vai na mesma publicacao, o Claude
+# troca pelo link dele; senao o Studio troca pelo link do canal (publicacao/rascunhos.ligar_links_dos_shorts).
+LINK_DO_LONGO = "[link do vídeo longo]"
 
 PAUSAR = "--pausar" in sys.argv
 if PAUSAR:

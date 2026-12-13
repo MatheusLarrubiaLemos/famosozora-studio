@@ -19,7 +19,7 @@ import shutil
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from nucleo.comum import PASTA_PUBLICAR, com_ingles, nome_seguro
+from nucleo.comum import CANAL_URL, LINK_DO_LONGO, PASTA_PUBLICAR, com_ingles, nome_seguro
 from publicacao.horario import agora, em_brasilia, texto_horario
 
 LIMITE_TITULO = 100  # o YouTube nao aceita titulo maior que isso
@@ -144,6 +144,8 @@ def montar_pacote(item: dict, progresso=None) -> Path:
 def texto_pedido(itens: list) -> str:
     """O pedido para o Claude agendar os videos no YouTube Studio (pelo Chrome, com o Claude in Chrome)."""
     ingles = com_ingles()
+    itens = sorted(itens, key=lambda i: i["tipo"] != "longo")  # o video longo primeiro: os Shorts usam o link dele
+    numero = {i.get("id"): k for k, i in enumerate(itens, 1)}
     if ingles:
         passo_idiomas = "5. Se tiver título e descrição em inglês, adicione em 'Idiomas' depois de salvar (se der)."
     else:
@@ -160,7 +162,8 @@ def texto_pedido(itens: list) -> str:
         "no terminal: 'Abri a pasta: selecione todos (Ctrl+A) e arraste para a janela de envio do YouTube'. Eu "
         "arrasto e respondo 'pronto' quando todos estiverem enviados. ESPERE o meu 'pronto'.",
         "B. Depois, em Conteúdo, os vídeos aparecem como rascunho/privado, com o NOME DO ARQUIVO (sem o .mp4) como "
-        "título. Para CADA vídeo da lista abaixo, um por um, abra o rascunho que tem o nome do arquivo dele e:",
+        "título. Para CADA vídeo da lista abaixo, um por um E NA ORDEM DA LISTA, abra o rascunho que tem o nome do "
+        "arquivo dele e:",
         "1. Confira se é o vídeo certo (nome do arquivo e duração). Se não achar, avise e siga para o próximo.",
         "2. Preencha o título, a descrição e as tags EXATAMENTE como estão (as tags ficam em 'Mostrar mais').",
         "   Ainda em 'Mostrar mais', em 'Idioma e certificação de legendas': escolha Português (Brasil) em 'Idioma do "
@@ -188,8 +191,16 @@ def texto_pedido(itens: list) -> str:
             f"Título: {item['titulo']}",
             "Descrição:",
             item.get("descricao") or "(vazia)",
-            f"Tags: {', '.join(item.get('tags') or []) or '(nenhuma)'}",
         ]
+        if LINK_DO_LONGO in (item.get("descricao") or ""):
+            k_longo = numero.get(item.get("link_do_longo"))
+            partes.append(
+                f"LINK: na descrição, troque {LINK_DO_LONGO} pelo link do VÍDEO {k_longo} (o vídeo longo, o mesmo "
+                f"link que você gravou no resultado.json dele). Se o VÍDEO {k_longo} deu erro, use {CANAL_URL}."
+                if k_longo
+                else f"LINK: na descrição, troque {LINK_DO_LONGO} por {CANAL_URL}."
+            )
+        partes.append(f"Tags: {', '.join(item.get('tags') or []) or '(nenhuma)'}")
         if item.get("playlist"):
             partes.append(f"Playlist: {item['playlist']}")
         if ingles and item.get("titulo_en"):

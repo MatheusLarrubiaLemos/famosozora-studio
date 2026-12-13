@@ -83,6 +83,11 @@ def studio(monkeypatch, tmp_path):
         colorchooser, "askcolor", lambda *a, **k: (registro.append("escolhe cor"), (None, "#00008b"))[1]
     )
     monkeypatch.setattr(pessoas, "PASTA_CONFIG", tmp_path)  # o cadastro de pessoas do teste fica numa pasta temporaria
+    from nucleo import comum
+
+    # o config.json do teste tambem (no modo desenvolvedor ele ficaria em app/padrao: o clique numa caixa de marcar
+    # das Configuracoes mudaria o arquivo do repositorio)
+    monkeypatch.setattr(comum, "PASTA_CONFIG", tmp_path / "configuracoes")
     from shorts import biblioteca
 
     for nome in ("PASTA_MUSICAS_APP", "PASTA_MUSICAS", "PASTA_EFEITOS_APP", "PASTA_EFEITOS"):  # sons de teste
@@ -646,6 +651,61 @@ def test_revisao_do_video_longo_linha_do_tempo_outro_e_publicar(studio):
     assert pub.itens[0]["tipo"] == "longo" and pub.itens[0]["titulo"] == "Teste"
     pub.jan.destroy()
     assert not erros, erros
+
+
+def test_publicar_episodio_com_os_shorts_serie_e_link(studio, monkeypatch):
+    """Publicar o episodio junto com os Shorts: os Shorts levam a marca do link do longo (o Claude troca); a linha
+    SERIE poe o "#3" no titulo e agenda no dia fixo; o Studio lembra a serie e troca a marca quando o link chega."""
+    from tkinter import messagebox
+
+    from nucleo.comum import LINK_DO_LONGO, ler_ajustes, salvar_ajustes
+    from publicacao import fila, series
+    from publicacao.horario import em_brasilia
+
+    st, registro, erros = studio
+    monkeypatch.setattr(messagebox, "askyesno", lambda t, m="", **k: (registro.append(f"pergunta: {t}"), True)[1])
+    pasta = PASTA_TRABALHO / "shorts" / "teste das telas"
+    (pasta / "episodio").mkdir(exist_ok=True)
+    (pasta / "episodio" / "Teste.mp4").write_bytes(b"x")
+    (pasta / "episodio" / "episodio.json").write_text(json.dumps({"arquivo": "Teste.mp4", "capitulos": []}))
+    st.atualizar()
+    jan = st.publicar_longo(st.projetos["teste das telas"])
+    try:
+        assert "pergunta: Publicar os Shorts junto?" in registro
+        assert [i["tipo"] for i in jan.itens] == ["longo", "short", "short"]
+        assert all(LINK_DO_LONGO in i["descricao"] for i in jan.itens[1:])
+        assert jan.atual["tipo"] == "longo" and jan.linha_serie.winfo_manager()
+        jan.jan.update_idletasks()
+        assert jan.jan.winfo_reqheight() <= 768 - 50  # com a linha SERIE ainda cabe num notebook
+        jan.serie_nome.set("Hytale")
+        jan.serie_numero.set(3)
+        jan.serie_dia.set("sexta")
+        jan.aplicar_serie()
+        longo = jan.itens[0]
+        assert longo["titulo"] == "Teste | Hytale #3" and jan.titulo.get() == "Teste | Hytale #3"
+        assert em_brasilia(longo["horario"]).weekday() == 4
+        jan.lista.selection_clear(0, "end")
+        jan.lista.selection_set(1)
+        jan.escolher()  # o Short: sem a linha SERIE e com o aviso do link
+        assert not jan.linha_serie.winfo_manager() and "entra sozinho" in jan.lbl_aviso.cget("text")
+        jan.confirmar()
+        for _ in range(100):  # espera montar os pacotes (em segundo plano)
+            st.raiz.update()
+            if not jan.enviando:
+                break
+            st.raiz.after(50)
+        itens = {i["tipo"] + str(i.get("n", "")): i for i in fila.itens()}
+        assert itens["short1"]["link_do_longo"] == itens["longo"]["id"]
+        assert series.da_serie("Hytale")["episodio"] == 3 and ler_ajustes()["ultima_serie"] == "Hytale"
+        # o "Claude" agendou o longo: a marca vira o link dele nos Shorts
+        (Path(itens["longo"]["pacote"]) / "resultado.json").write_text(
+            json.dumps({"status": "agendado", "link": "https://youtu.be/longo"})
+        )
+        st.pagina_publicacao.conferir()
+        assert "https://youtu.be/longo" in fila.pegar(itens["short1"]["id"])["descricao"]
+        assert not erros, erros
+    finally:
+        salvar_ajustes({"series": {}, "ultima_serie": ""})  # a serie do teste nao passa para os outros testes
 
 
 def test_cabe_numa_tela_de_1366x768(studio):

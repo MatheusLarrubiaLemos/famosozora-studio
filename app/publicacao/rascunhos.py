@@ -2,9 +2,11 @@
 # Os textos vem do que o Claude ja escreveu (publicacao.json dos Shorts, edicao.json do video longo);
 # o horario vem da fila (Shorts: 12:00 de Brasilia, um por dia, depois dos que ja estao agendados).
 # Tambem marca no projeto o que ja foi agendado (para a lista mostrar "Publicados 2/5").
+# Link do video longo no Short: se o longo ainda nao tem link, o Short leva a marca LINK_DO_LONGO; publicando os dois
+# juntos, o Claude troca a marca pelo link do longo no YouTube (e a fila troca no texto quando o link chega).
 from pathlib import Path
 
-from nucleo.comum import CANAL_URL, carregar_config, gravar_json, ler_ajustes, ler_json
+from nucleo.comum import CANAL_URL, LINK_DO_LONGO, carregar_config, gravar_json, ler_ajustes, ler_json
 from publicacao import fila
 from publicacao.horario import HORA_SHORTS, proximos_dias_livres
 from shorts.cortes import sem_nome_do_video
@@ -35,17 +37,28 @@ def shorts_prontos(info: dict) -> list:
     return prontos
 
 
-def rascunhos_de_shorts(info: dict, numeros: list, ocupados=None) -> list:
-    """Um rascunho (item da fila ainda nao gravado) para cada Short, com o proximo dia livre de cada um."""
-    pasta = info["pasta"]
+def link_dos_shorts(pasta: Path) -> str:
+    """O link que vai no {link} dos Shorts: o do video longo; se o episodio existe mas ainda nao foi publicado, a
+    marca LINK_DO_LONGO (vira o link dele quando os dois saem juntos); senao, o link do canal."""
     projeto = ler_json(pasta / "projeto.json", {}) or {}
-    link = projeto.get("link_video_completo") or CANAL_URL
+    if projeto.get("link_video_completo"):
+        return projeto["link_video_completo"]
+    if episodio_do_projeto(pasta) and not projeto.get("episodio_publicado"):
+        return LINK_DO_LONGO
+    return CANAL_URL
+
+
+def rascunhos_de_shorts(info: dict, numeros: list, ocupados=None, referencia=None) -> list:
+    """Um rascunho (item da fila ainda nao gravado) para cada Short, com o proximo dia livre de cada um.
+    referencia: o primeiro dia possivel (ex.: o horario do video longo, para os Shorts sairem depois dele)."""
+    pasta = info["pasta"]
+    link = link_dos_shorts(pasta)
     cfg = carregar_config()
     hora = str(cfg.get("publicar_shorts_hora") or HORA_SHORTS)
     shorts = {s["n"]: s for s in _pub(pasta).get("shorts", [])}
     escolhidos = [shorts[n] for n in numeros if n in shorts]
     ocupados = fila.horarios_de_shorts() if ocupados is None else list(ocupados)
-    horarios = proximos_dias_livres(ocupados, len(escolhidos), hora)
+    horarios = proximos_dias_livres(ocupados, len(escolhidos), hora, referencia)
     playlist = ler_ajustes().get("ultima_playlist_short", "")
     saida = []
     for s, quando in zip(escolhidos, horarios):
@@ -101,7 +114,47 @@ def rascunho_longo(info: dict) -> dict | None:
                 titulo_en=str(dados.get("titulo_en") or ""),
                 descricao_en=com_capitulos(dados.get("descricao_en"), "titulo_en", False) if dados.get("descricao_en") else "",
                 playlist=ler_ajustes().get("ultima_playlist_longo", ""))  # fmt: skip
+    projeto = ler_json(pasta / "projeto.json", {}) or {}
+    if dados.get("serie") or projeto.get("serie"):  # episodio de serie: numero, dia fixo e playlist da serie
+        from publicacao import series
+
+        series.aplicar(item, series.sugestao(projeto))
     return item
+
+
+def tem_marca(item: dict) -> bool:
+    return any(LINK_DO_LONGO in str(item.get(k) or "") for k in ("descricao", "descricao_en"))
+
+
+def trocar_marca(item: dict, link: str):
+    for k in ("descricao", "descricao_en"):
+        if item.get(k):
+            item[k] = str(item[k]).replace(LINK_DO_LONGO, link)
+
+
+def longo_junto(item: dict, itens: list) -> dict | None:
+    """O video longo do mesmo projeto que vai nesta mesma publicacao (ou None)."""
+    return next((i for i in itens if i.get("tipo") == "longo" and i.get("projeto") == item.get("projeto")), None)
+
+
+def ligar_links_dos_shorts(itens: list) -> list:
+    """No Confirmar: cada Short com a marca LINK_DO_LONGO fica ligado ao video longo do mesmo projeto que vai junto
+    (o Claude troca a marca pelo link dele). Sem o longo junto, a marca vira o link do longo (se ja tiver) ou o do
+    canal. Devolve os Shorts que ficaram ligados ao longo."""
+    from nucleo.comum import PASTA_SHORTS
+
+    ligados = []
+    for item in itens:
+        if item.get("tipo") != "short" or not tem_marca(item):
+            continue
+        longo = longo_junto(item, itens)
+        if longo:
+            item["link_do_longo"] = longo["id"]
+            ligados.append(item)
+        else:
+            projeto = ler_json(PASTA_SHORTS / item["projeto"] / "projeto.json", {}) or {}
+            trocar_marca(item, projeto.get("link_video_completo") or CANAL_URL)
+    return ligados
 
 
 def marcar_no_projeto(item: dict):
