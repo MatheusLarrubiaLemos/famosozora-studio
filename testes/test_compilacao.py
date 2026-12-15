@@ -15,6 +15,20 @@ from videos_longos import gerar_compilacao as gc
 from videos_longos import preparar_fontes as pf
 
 
+@pytest.fixture(autouse=True)
+def _sem_sobras():
+    """A pasta de trabalho dos testes e a mesma para todos: apaga os projetos que cada teste criou (os testes das
+    telas contam os projetos da lista)."""
+    import shutil
+
+    pasta = comum.PASTA_SHORTS
+    antes = {p.name for p in pasta.iterdir()} if pasta.is_dir() else set()
+    yield
+    for p in pasta.iterdir() if pasta.is_dir() else []:
+        if p.name not in antes:
+            shutil.rmtree(p, ignore_errors=True)
+
+
 def _live(nome: str, momentos: list, serie: str = "", ep=None, duracao: float = 3600.0, video: str = "",
           data: str = "") -> Path:  # fmt: skip
     pasta = comum.PASTA_SHORTS / nome
@@ -252,7 +266,7 @@ def test_capitulos_com_as_regras_do_youtube():
     caps, avisos = gc.capitulos(clipes, [3.0, 5.0, 30.0, 60.0, 95.0], total=100.0)
     assert [c[:2] for c in caps] == [(0.0, "A"), (60.0, "C")]
     assert len(avisos) == 3  # B perto do A, D perto do fim, menos de 3 capitulos
-    assert gc.assinatura({"clipes": [{"projeto": "a", "inicio": 1, "fim": 2}]}) != gc.assinatura({"clipes": []})
+    assert comp.assinatura({"clipes": [{"projeto": "a", "inicio": 1, "fim": 2}]}) != comp.assinatura({"clipes": []})
 
 
 # ------------------------------------------------------------------ de ponta a ponta (ffmpeg de verdade)
@@ -288,7 +302,7 @@ def test_gera_retrospectiva_de_lives_de_tamanhos_diferentes(monkeypatch):
     caps = json.loads(_probe(saida, "-show_chapters", "-of", "json"))["chapters"]
     assert [c["tags"]["title"] for c in caps] == ["Começo", "Meio"]
     ep = json.loads((pasta / "episodio" / "episodio.json").read_text(encoding="utf-8"))
-    assert ep["compilacao"] is True and ep["assinatura"] == gc.assinatura(comp.ler(pasta))
+    assert ep["compilacao"] is True and ep["assinatura"] == comp.assinatura(comp.ler(pasta))
     assert not (pasta / "episodio" / "_temp").exists()
     assert (pasta / "episodio" / "textos_episodio.txt").read_text(encoding="utf-8").count("Retro de teste")
 
@@ -316,3 +330,96 @@ def test_preparar_fontes_em_lote_segue_depois_de_um_erro(tmp_path, monkeypatch):
     pf.main()
     assert feitos == ["Lote #1"] and saiu == [1]
     assert comp.info_fonte(comum.PASTA_SHORTS / "Lote #2")["ep"] == 2  # anotado mesmo com o erro depois
+
+
+def test_lista_de_projetos_mostra_as_etapas_da_retrospectiva_e_esconde_as_fontes_baixadas():
+    """Fase 6: a retrospectiva segue montar -> revisar/gerar -> publicar (sem transcrever); mexer na lista depois de
+    gerar pede para gerar de novo; a live baixada so serve de fonte."""
+    from nucleo.projetos import info_projeto
+
+    a = _live("Etapas A", [(10, 70, 9, "a")], ep=1)
+    b = _live("Etapas B", [(10, 70, 8, "b")], ep=2)
+    pasta = comp.criar("Retro etapas", [a, b], 5)
+    i = info_projeto(pasta)
+    assert i["tipo"] == "compilacao" and i["proximo"] == "pronto" and i["proximo_longo"] == "retro_montar"
+    assert [c for c, _, feito in i["etapas_longo"] if feito] == []
+
+    comp.escolher(pasta, usar_claude=False)
+    i = info_projeto(pasta)
+    assert i["proximo_longo"] == "retro_revisar" and i["numeros_longo"]["clipes"] == 2
+
+    dados = comp.ler(pasta)
+    (pasta / "episodio").mkdir()
+    (pasta / "episodio" / "Retro.mp4").write_bytes(b"x")
+    gravar_json(pasta / "episodio" / "episodio.json",
+                {"arquivo": "Retro.mp4", "compilacao": True, "assinatura": comp.assinatura(dados)})  # fmt: skip
+    i = info_projeto(pasta)
+    assert i["proximo_longo"] == "publicar" and [c for c, _, f in i["etapas_longo"] if f] == ["montada", "gerada"]
+
+    comp.gravar(pasta, comp.tirar(dados, 0))  # mexeu na lista depois de gerar
+    i = info_projeto(pasta)
+    assert i["proximo_longo"] == "retro_revisar" and "gere de novo" in i["passo_longo"]
+
+    baixada = _live("Baixada #3", [(0, 30, 7, "c")])
+    projeto = json.loads((baixada / "projeto.json").read_text(encoding="utf-8"))
+    gravar_json(baixada / "projeto.json", {**projeto, "fonte_baixada": True})
+    (baixada / "transcricao.json").write_text("{}", encoding="utf-8")
+    i = info_projeto(baixada)
+    assert i["fonte_baixada"] and i["proximo"] == "pronto"
+
+
+def test_miniatura_de_um_momento_tem_arquivo_proprio(tmp_path):
+    from nucleo import miniatura
+
+    video = tmp_path / "v.mp4"
+    video.write_bytes(b"x")
+    todo = miniatura._arq_miniatura_video(video, 160, 90)
+    assert todo != miniatura._arq_miniatura_video(video, 160, 90, 12.0)
+    assert miniatura._arq_miniatura_video(video, 160, 90, 12.0) != miniatura._arq_miniatura_video(video, 160, 90, 40)
+
+
+def test_preparar_da_compilacao_prepara_so_o_que_falta_e_anota_os_baixados(tmp_path, monkeypatch):
+    """Fase 6 ("--preparar"): a live pronta nao e mexida; o video baixado vira projeto leve (com o numero escolhido
+    na tela, mesmo se ja foi preparado antes); a que da erro fica de fora e as outras seguem."""
+    pronta = _live("Prep pronta", [(0, 30, 9, "a")], ep=1)
+    normal = comum.PASTA_SHORTS / "Prep normal"  # live normal do Studio, sem os melhores momentos
+    normal.mkdir(parents=True)
+    gravar_json(normal / "projeto.json", {"video": str(tmp_path / "normal.mp4")})
+    baixado = tmp_path / "Prep baixada #7.mp4"
+    baixado.write_bytes(b"x")
+    pasta = comp.criar("Retro prep", [pronta, normal, comum.PASTA_SHORTS / "Prep baixada #7"], 10)
+    gravar_json(pasta / pf.ARQ_BAIXADOS, [{"video": str(baixado), "serie": "Prep", "ep": 3}])
+
+    feitos = []
+
+    def preparar_uma(p, video):
+        if p.name == "Prep normal":
+            raise RuntimeError("sem o video")
+        feitos.append((p.name, Path(video).name))
+        return []
+
+    monkeypatch.setattr(pf, "preparar_uma", preparar_uma)
+    assert pf.preparar_da_compilacao(pasta) == ["Prep normal"]
+    assert feitos == [("Prep baixada #7", "Prep baixada #7.mp4")]
+    info = comp.info_fonte(comum.PASTA_SHORTS / "Prep baixada #7")
+    assert info["ep"] == 3 and info["serie"] == "Prep"
+    assert json.loads((comum.PASTA_SHORTS / "Prep baixada #7" / "projeto.json").read_text("utf-8"))["fonte_baixada"]
+
+    # ja preparada antes: o numero trocado na tela vale do mesmo jeito
+    (comum.PASTA_SHORTS / "Prep baixada #7" / "analise").mkdir()
+    gravar_json(comum.PASTA_SHORTS / "Prep baixada #7" / "analise" / "melhores.json", {"momentos": []})
+    gravar_json(pasta / pf.ARQ_BAIXADOS, [{"video": str(baixado), "serie": "Prep", "ep": 5}])
+    feitos.clear()
+    pf.preparar_da_compilacao(pasta)
+    assert ("Prep baixada #7", "Prep baixada #7.mp4") not in feitos
+    assert comp.info_fonte(comum.PASTA_SHORTS / "Prep baixada #7")["ep"] == 5
+
+
+def test_video_baixado_que_ja_e_uma_live_do_studio_continua_nos_shorts(tmp_path):
+    video = tmp_path / "Live normal.mp4"
+    video.write_bytes(b"x")
+    pasta = comum.PASTA_SHORTS / "Live normal"
+    pasta.mkdir(parents=True)
+    gravar_json(pasta / "projeto.json", {"video": str(video.resolve()), "duracao": 10})
+    pf.anotar_fonte(pasta, {"video": str(video), "serie": "S", "ep": 2})
+    assert not json.loads((pasta / "projeto.json").read_text("utf-8")).get("fonte_baixada")

@@ -65,7 +65,7 @@ def gerar_miniatura(pasta: Path):
 # ------------------------------------------------------------------ miniatura de um video qualquer (1.13.0)
 # A faixa dos proximos 7 dias (Inicio) e a revisao antes de agendar mostram um quadro de cada Short. Fica guardado
 # em %LOCALAPPDATA%\FamosoZora Studio\temp\miniaturas, com um nome que muda quando o video muda.
-def _arq_miniatura_video(video: Path, largura: int, altura: int):
+def _arq_miniatura_video(video: Path, largura: int, altura: int, segundo: float | None = None):
     import hashlib
 
     from nucleo.comum import DADOS_APP
@@ -75,22 +75,24 @@ def _arq_miniatura_video(video: Path, largura: int, altura: int):
     except OSError:
         return None
     chave = f"{Path(video).resolve()}|{st.st_size}|{st.st_mtime_ns}|{largura}x{altura}"
+    if segundo is not None:  # um quadro de um momento (ex.: o clipe da retrospectiva), nao o do video
+        chave += f"|{float(segundo):.1f}"
     return DADOS_APP / "temp" / "miniaturas" / (hashlib.sha1(chave.encode("utf-8")).hexdigest()[:20] + ".png")
 
 
-def miniatura_do_video(video: Path, largura: int, altura: int):
-    """A miniatura deste video nesse tamanho, se ja foi feita (None se ainda nao)."""
-    arq = _arq_miniatura_video(video, largura, altura)
+def miniatura_do_video(video: Path, largura: int, altura: int, segundo: float | None = None):
+    """A miniatura deste video nesse tamanho (ou do quadro no 'segundo'), se ja foi feita (None se ainda nao)."""
+    arq = _arq_miniatura_video(video, largura, altura, segundo)
     return arq if arq and arq.exists() and arq.stat().st_size > 0 else None
 
 
 def gerar_miniatura_do_video(video: Path, largura: int, altura: int, segundo: float | None = None):
     """Faz a miniatura (um quadro a 1/3 do video, ou no segundo pedido). Devolve o arquivo ou None.
     Demora (ffmpeg): chamar fora da linha da tela."""
-    pronta = miniatura_do_video(video, largura, altura)
+    pronta = miniatura_do_video(video, largura, altura, segundo)
     if pronta:
         return pronta
-    arq = _arq_miniatura_video(video, largura, altura)
+    arq = _arq_miniatura_video(video, largura, altura, segundo)
     if arq is None:
         return None
     if segundo is None:

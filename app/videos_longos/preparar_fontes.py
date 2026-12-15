@@ -47,10 +47,12 @@ def pasta_da_fonte(video: Path) -> tuple:
 def anotar_fonte(pasta: Path, entrada: dict):
     """projeto.json da fonte baixada: o video, "fonte_baixada", a serie/numero conferidos e a data."""
     pasta.mkdir(parents=True, exist_ok=True)
+    novo = not (pasta / "projeto.json").exists()
     projeto = ler_json(pasta / "projeto.json", {}) or {}
     video = Path(entrada["video"])
     projeto["video"] = str(video.resolve())
-    projeto["fonte_baixada"] = True
+    if novo or projeto.get("fonte_baixada"):  # uma live normal do Studio (mesmo video) continua nos Shorts
+        projeto["fonte_baixada"] = True
     if entrada.get("serie") and entrada.get("ep"):
         projeto["serie"] = {"nome": str(entrada["serie"]).strip(), "episodio": int(entrada["ep"])}
     data = entrada.get("data") or data_do_nome(video.stem)
@@ -88,6 +90,43 @@ def preparar_uma(pasta: Path, video: Path) -> list:
     transcrever_se_falta(pasta, video)
     aviso = melhores_se_falta(pasta, video)
     return [aviso] if aviso else []
+
+
+ARQ_BAIXADOS = "fontes_baixadas.json"  # na pasta da retrospectiva: os videos baixados que ela usa (com o numero)
+
+
+def preparar_da_compilacao(pasta_comp: Path) -> list:
+    """Antes de montar a retrospectiva: prepara as lives dela que ainda nao tem os melhores momentos (os videos
+    baixados viram projeto leve na hora). Devolve os nomes que deram erro (ficam de fora)."""
+    from videos_longos import compilacao
+
+    com_erro = []
+    for e in ler_json(Path(pasta_comp) / ARQ_BAIXADOS, []) or []:  # os baixados: projeto leve com o numero de agora
+        if not (isinstance(e, dict) and e.get("video")):
+            continue
+        pasta, erro = pasta_da_fonte(Path(e["video"]))
+        if erro:
+            print(f"[ERRO] {Path(e['video']).name}: {erro}")
+            com_erro.append(pasta.name)
+        else:
+            anotar_fonte(pasta, e)
+    faltam = [
+        f for f in compilacao.fontes_do_projeto(pasta_comp) if not f["tem_melhores"] and f["nome"] not in com_erro
+    ]
+    for k, f in enumerate(faltam, 1):
+        print(f"\n[{k}/{len(faltam) + 1}] Preparando {f['nome']} (transcrever + melhores momentos)", flush=True)
+        try:
+            for a in preparar_uma(f["pasta"], f["video"]):
+                print(f"[AVISO] {f['nome']}: {a}")
+        except Exception as e:
+            from nucleo.registro import registrar
+
+            registrar(f"preparar fonte da retrospectiva: {f['nome']}", e)
+            print(f"[ERRO] {f['nome']}: {e}\n       Ela fica de fora; sigo com as outras.")
+            com_erro.append(f["nome"])
+    if faltam:
+        print(f"\n[{len(faltam) + 1}/{len(faltam) + 1}] Escolhendo os momentos", flush=True)
+    return com_erro
 
 
 def ler_argumentos(args: list) -> list:

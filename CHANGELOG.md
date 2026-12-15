@@ -127,7 +127,7 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
     `interface/janela_publicar.py`, `interface/pagina_publicacao.py`, `interface/pagina_inicio.py`,
     `interface/aba_videos_longos.py`, `nucleo/projetos.py`, `videos_longos/episodios.py`. Testes novos:
     `testes/test_publicar_episodios.py` e `test_publicar_live_separada_em_episodios` (tela).
-- **Retrospectivas, parte 1 de 2: o motor (ainda sem botão).** Uma retrospectiva junta os melhores momentos de
+- **Retrospectivas, parte 1 de 2: o motor.** Uma retrospectiva junta os melhores momentos de
   várias lives (uma série inteira, as lives que você escolher ou as de um período) num vídeo só.
   - **Não transcreve nem analisa de novo:** usa os melhores momentos que cada live já tem (a nota de 1 a 10 que o
     Claude deu no "Analisar a live"). O Claude olha só a **lista resumida** de todos os momentos (uma linha por
@@ -144,10 +144,32 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
     (como no "Melhores momentos"), há uma transição curta entre um clipe e outro, **nada escrito na tela** (o
     episódio de origem vai só nos capítulos), o outro no fim e os capítulos dentro do `.mp4`. Se o Studio fechar no
     meio, ele continua de onde parou.
-  - A tela (botão **Nova retrospectiva** e a revisão da lista) é a parte 2.
   - Arquivos novos: `videos_longos/compilacao.py` (fontes, escolha, `compilacao.json`), `videos_longos/preparar_fontes.py`
     (transcrever + melhores momentos em lote), `videos_longos/gerar_compilacao.py` (o vídeo). Teste novo:
     `testes/test_compilacao.py`.
+- **Retrospectivas, parte 2 de 2: a tela.** Agora dá para fazer uma retrospectiva pelo Studio.
+  - **Vídeos longos > Nova retrospectiva** (abre dentro do Studio, como o "Juntar vídeos"): dê um nome, escolha a
+    duração (20, 40 ou 60 min, ou escreva outra) e de onde vêm os momentos: **uma série**, **as lives que você
+    marcar**, **um período** (de/até) ou **vídeos baixados do YouTube** (vários arquivos ou uma pasta; o número do
+    episódio vem do nome e dá para trocar). A lista mostra o que já está pronto e o que o Studio vai preparar antes.
+    **Montar** prepara o que falta e pede ao Claude a lista de clipes, escondido (acompanhe em "Abertas agora").
+  - **Revisão da lista:** cada clipe com a miniatura do momento, o episódio, a nota e a duração; a **duração total**
+    fica sempre à vista. Dá para **assistir o clipe**, **arrastar pela alça ≡** (ou ↑ ↓) para mudar a ordem,
+    **tirar**, mexer no **começo e no fim (2 s por clique)** e, no botão direito, **trocar por um momento de
+    reserva**, dar ou tirar o **nome do capítulo**. Tudo é gravado na hora. **Gerar a retrospectiva** faz o vídeo.
+  - **Publicar:** a retrospectiva é um vídeo longo como os outros (botão laranja; título, descrição e tags já vêm do
+    Claude). Os Shorts continuam apontando para o episódio de onde vieram.
+  - Na aba Vídeos longos a retrospectiva tem a sua trilha (**Lista de clipes → Vídeo gerado → Agendado**). Se a lista
+    mudar depois de gerar, ela pede para gerar de novo. As lives baixadas aparecem só em Vídeos longos, como
+    **"Fonte de retrospectiva"** (não entram na aba Shorts nem nos cartões de transcrever do Início).
+  - O Studio não deixa montar ou gerar a mesma retrospectiva duas vezes ao mesmo tempo.
+  - O botão "Juntar vídeos (partes da live)" virou só **"Juntar vídeos"** (com o botão novo, a aba não cabia numa
+    tela de 1366x768).
+  - Arquivos novos: `interface/janela_nova_retrospectiva.py` e `interface/janela_retrospectiva.py`. Mudaram:
+    `interface/aba_videos_longos.py`, `aba_base.py`, `aba_shorts.py`, `pagina_inicio.py`, `tela_tarefa.py`,
+    `janela_principal.py`, `utilidades.py`, `nucleo/projetos.py`, `nucleo/etapas.py`, `nucleo/miniatura.py`,
+    `publicacao/rascunhos.py`, `videos_longos/compilacao.py` (`--preparar`), `videos_longos/preparar_fontes.py`
+    (`preparar_da_compilacao`). Testes novos em `testes/test_compilacao.py` e `testes/test_telas.py`.
 
 ### Só para quem mexe no código (o app não muda)
 - **Testes das telas não mexem mais no `app/padrao/config.json`.** No modo desenvolvedor, clicar numa caixa de marcar

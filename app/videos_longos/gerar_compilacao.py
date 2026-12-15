@@ -170,12 +170,6 @@ def capitulos(clipes: list, inicios: list, total: float) -> tuple:
     return out, avisos
 
 
-def assinatura(dados: dict) -> str:
-    """Muda quando os clipes mudam (a tela sabe se o video gerado ainda e o da lista)."""
-    chave = [(c["projeto"], c["inicio"], c["fim"]) for c in dados.get("clipes") or []]
-    return hashlib.md5(repr(chave).encode("utf-8")).hexdigest()[:12]
-
-
 # ------------------------------------------------------------------ render
 def tem_audio(video: Path) -> bool:
     return bool(outro_mod._ffprobe(Path(video), "-select_streams", "a", "-show_entries", "stream=index",
@@ -343,7 +337,7 @@ def gerar(pasta: Path) -> Path:
                                                   encoding="utf-8")  # fmt: skip
     gravar_json(pasta_ep / "episodio.json", {
         "arquivo": nome, "gerado_em": datetime.now().isoformat(timespec="seconds"), "duracao": round(total, 3),
-        "outro": arq.name if arq and info else "", "compilacao": True, "assinatura": assinatura(dados),
+        "outro": arq.name if arq and info else "", "compilacao": True, "assinatura": compilacao.assinatura(dados),
         "clipes": len(ctx["clipes"]), "largura": ctx["largura"], "altura": ctx["altura"],
         "capitulos": [{"inicio": round(t, 3), "titulo": a, "titulo_en": b} for t, a, b in caps]})  # fmt: skip
     ep.limpar_tudo(temp_raiz)

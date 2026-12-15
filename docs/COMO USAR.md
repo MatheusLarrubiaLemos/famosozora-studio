@@ -333,19 +333,37 @@ desfaz nenhum corte.
   junto, cada Short sai depois do episódio que tem o trecho dele e com o link desse episódio. Nas listas aparece
   "Ep 2 de 4" na frente do título.
 
-### Retrospectiva (melhores momentos de várias lives) — em construção
+### Retrospectiva (melhores momentos de várias lives)
 Junta os melhores momentos de **várias lives** (uma série inteira, as lives que você escolher ou as de um período)
-num vídeo só. O motor já existe; o botão **Nova retrospectiva** chega na próxima parte. Como vai funcionar:
+num vídeo só.
 - Cada live precisa dos **melhores momentos** (o "Analisar a live" já faz; as notas de 1 a 10 do Claude). A
-  retrospectiva não transcreve nem analisa de novo.
-- **Lives antigas** que não estão mais no PC: baixe pelo YouTube Studio > Baixar e coloque no Studio (vários de uma
-  vez ou uma pasta). Cada vídeo só é transcrito e ganha os melhores momentos (bem mais rápido que analisar). O
-  número do episódio vem do nome do arquivo ("GTA SA #12" = 12) e dá para corrigir antes de começar.
-- Você escolhe a duração (20, 40 ou 60 min). O Claude escolhe os momentos, em ordem cronológica, com pelo menos um de
-  cada live, e escreve título, descrição, tags e capítulos. Sem o Claude, vai pelas notas.
-- O vídeo sai em `episodio\` da retrospectiva, como um episódio: tudo no mesmo tamanho (barras pretas se uma live
-  for menor), sem os silêncios de dentro dos clipes, transição curta entre eles, sem nada escrito na tela, com o
-  outro no fim e os capítulos. Ajuste: `compilacao_transicao` (seção 11).
+  retrospectiva não transcreve nem analisa de novo; se faltar, o Studio prepara sozinho antes.
+- **Começar:** aba **Vídeos longos > Nova retrospectiva**. Dê um nome, escolha a duração (20, 40 ou 60 min, ou
+  escreva outra) e de onde vêm os momentos:
+  - **Uma série:** todas as lives da série, em ordem de episódio.
+  - **Lives que eu marcar:** marque na lista (Ctrl + clique para várias).
+  - **Um período:** de/até (AAAA-MM-DD) e clique em Procurar.
+  - **Vídeos baixados do YouTube** (lives antigas que não estão mais no PC; o Studio não baixa nada): baixe pelo
+    YouTube Studio > Baixar e clique em **Adicionar vídeos...** ou **Adicionar uma pasta...**. O número do episódio
+    vem do nome do arquivo ("GTA SA #12" = 12); para trocar, selecione o vídeo, escreva o número e clique em
+    **Trocar**. Cada vídeo só é transcrito e ganha os melhores momentos (bem mais rápido que analisar). Depois eles
+    aparecem em Vídeos longos como **"Fonte de retrospectiva"** (não vão para a aba Shorts).
+- **Montar:** o Studio prepara o que falta e o Claude escolhe os momentos, em ordem cronológica, com pelo menos um de
+  cada live, e escreve título, descrição, tags e capítulos. Sem o Claude, vai pelas notas. Acompanhe em "Abertas
+  agora"; no fim, clique em **Revisar a retrospectiva**.
+- **Revisar** (botão laranja da retrospectiva): a lista de clipes, com a miniatura, o episódio, a nota e a duração,
+  e a **duração total** em cima.
+  - **▶** assiste o clipe. **≡** (segure e arraste) ou **↑ ↓** mudam a ordem. **✕** tira o clipe (ele vira reserva).
+  - **−2 / +2** do **começo** e do **fim** mexem 2 segundos por clique.
+  - **Botão direito num clipe:** dar nome ao capítulo que começa nele (ou tirar), **trocar por** um momento de
+    reserva, assistir, tirar.
+  - Tudo é gravado na hora. **Montar de novo (Claude)** pede uma lista nova (a de agora é trocada).
+- **Gerar a retrospectiva:** o vídeo sai em `episodio\` da retrospectiva: tudo no mesmo tamanho (barras pretas se
+  uma live for menor), sem os silêncios de dentro dos clipes, transição curta entre eles, sem nada escrito na tela,
+  com o outro no fim e os capítulos. Se fechar no meio, gerar de novo continua de onde parou. Se mexer na lista
+  depois de gerar, a trilha pede para gerar de novo. Ajuste: `compilacao_transicao` (seção 11).
+- **Publicar:** como um episódio (botão laranja **Publicar**). O título, a descrição e as tags já vêm do Claude e dá
+  para mudar na revisão de agendar.
 
 ---
 

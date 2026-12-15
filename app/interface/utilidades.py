@@ -194,14 +194,14 @@ _IMAGENS_VIDEO = {}  # arquivo -> PhotoImage (o tkinter precisa guardar a refere
 _TENTADAS = set()  # miniaturas ja pedidas nesta vez que o Studio abriu
 
 
-def imagem_do_video(raiz, video, largura: int, altura: int, ao_ficar_pronta=None):
+def imagem_do_video(raiz, video, largura: int, altura: int, ao_ficar_pronta=None, segundo: float | None = None):
     """A miniatura do video (PhotoImage) se ja existe; se nao, faz em segundo plano e chama ao_ficar_pronta()
-    quando ficar pronta (na linha da tela). Devolve "" enquanto nao tem."""
+    quando ficar pronta (na linha da tela). Devolve "" enquanto nao tem. segundo = o quadro desse momento."""
     from nucleo.miniatura import gerar_miniatura_do_video, miniatura_do_video
 
     if not video:
         return ""
-    arq = miniatura_do_video(video, largura, altura)
+    arq = miniatura_do_video(video, largura, altura, segundo)
     if arq is not None:
         if str(arq) not in _IMAGENS_VIDEO:
             try:
@@ -209,14 +209,14 @@ def imagem_do_video(raiz, video, largura: int, altura: int, ao_ficar_pronta=None
             except tk.TclError:
                 return ""
         return _IMAGENS_VIDEO[str(arq)]
-    chave = (str(video), largura, altura)
+    chave = (str(video), largura, altura, segundo)
     if chave in _TENTADAS:  # ja esta sendo feita (ou nao deu certo): nao abre outro ffmpeg a cada redesenho
         return ""
     _TENTADAS.add(chave)
 
     def trabalho():
         with _VAGAS_MINI_VIDEO:
-            return gerar_miniatura_do_video(video, largura, altura)
+            return gerar_miniatura_do_video(video, largura, altura, segundo)
 
     def pronto(r):
         if isinstance(r, Path) and ao_ficar_pronta:

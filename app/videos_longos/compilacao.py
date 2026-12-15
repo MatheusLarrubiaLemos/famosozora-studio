@@ -11,7 +11,8 @@
 # "capitulo" (texto) num clipe = comeca um capitulo nele (assim o capitulo vai junto se o clipe mudar de lugar).
 # A geracao do video e o videos_longos/gerar_compilacao.py (processo separado).
 #
-# Uso: python -m videos_longos.compilacao <pasta da compilacao> [--sem-claude]
+# Uso: python -m videos_longos.compilacao <pasta da compilacao> [--sem-claude] [--preparar]
+#      --preparar: antes, transcreve e acha os melhores momentos das lives que ainda nao tem (preparar_fontes.py)
 import re
 import sys
 import threading
@@ -387,6 +388,15 @@ def montar(escolha: dict, alvo: float, origem: str) -> dict:
             "sobras": [_clipe({**s, "capitulo": ""}) for s in escolha["sobras"]]}  # fmt: skip
 
 
+def assinatura(dados: dict | None) -> str:
+    """Muda quando os clipes mudam: o episodio.json do video gerado guarda a dele (a tela sabe se o video gerado
+    ainda e o da lista ou se precisa gerar de novo)."""
+    import hashlib
+
+    chave = [(c["projeto"], c["inicio"], c["fim"]) for c in (dados or {}).get("clipes") or []]
+    return hashlib.md5(repr(chave).encode("utf-8")).hexdigest()[:12]
+
+
 def ler(pasta: Path) -> dict | None:
     dados = ler_json(Path(pasta) / ARQUIVO, None)
     if not isinstance(dados, dict) or not isinstance(dados.get("clipes"), list):
@@ -481,9 +491,14 @@ def escolher(pasta: Path, usar_claude: bool = True, cancelar=None, avisar=print,
 def main():
     args = sys.argv[1:]
     if not args:
-        print("Uso: python -m videos_longos.compilacao <pasta da compilacao> [--sem-claude]")
+        print("Uso: python -m videos_longos.compilacao <pasta da compilacao> [--sem-claude] [--preparar]")
         sys.exit(1)
-    dados = escolher(Path(args[0]), usar_claude="--sem-claude" not in args)
+    pasta = Path(args[0])
+    if "--preparar" in args:
+        from videos_longos.preparar_fontes import preparar_da_compilacao
+
+        preparar_da_compilacao(pasta)
+    dados = escolher(pasta, usar_claude="--sem-claude" not in args)
     print(f"\nPronto: {len(dados['clipes'])} clipes, {tempo_txt(duracao(dados['clipes']))} "
           f"(pedido: {tempo_txt(dados['alvo'])}), {len(dados['sobras'])} sobras para trocar.")  # fmt: skip
     for c in dados["clipes"]:

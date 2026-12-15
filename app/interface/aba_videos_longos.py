@@ -1,6 +1,8 @@
 # Aba "Videos longos / Lives": juntar as partes, transcrever a live e editar o video longo
 # (o Auto-Edit sugere o que sai, voce revisa e o Studio gera o episodio; a "Edicao do Claude" ficou no botao direito). Desde a 1.9.0: "Editar" abre o editor de
 # video do Studio (Auto-Edit: sugere sozinho o que cortar), e "Analisar os selecionados" analisa varias lives.
+# Fase 6 (retrospectivas): "Nova retrospectiva" no topo; o projeto da retrospectiva (tipo "compilacao") tem a sua
+# trilha (lista de clipes -> video gerado -> agendado) e o botao laranja abre a revisao da lista.
 from tkinter import messagebox
 
 from interface import tema
@@ -11,7 +13,10 @@ from nucleo.comum import ler_json
 from videos_longos.pedido_edicao import tem_edicao_do_claude
 
 STATUS = {"transcrever": "Falta transcrever", "editar": "Falta editar", "revisar": "Revisar e gerar",
-          "publicar": "Episódio pronto: publicar", "pronto": "✓ Publicado"}  # fmt: skip
+          "publicar": "Episódio pronto: publicar", "pronto": "✓ Publicado",
+          # retrospectiva (Fase 6) e live antiga baixada (so serve de fonte para as retrospectivas)
+          "retro_montar": "Retrospectiva: montando", "retro_revisar": "Retrospectiva: revisar e gerar",
+          "fonte": "Fonte de retrospectiva"}  # fmt: skip
 
 
 def texto_edicao(pasta) -> str:
@@ -31,16 +36,20 @@ class AbaVideosLongos(AbaProjetos):
               "editar": ("Editar (vídeo e cortes)", "editor"),
               "revisar": ("Editar (vídeo e cortes)", "editor"),
               "publicar": ("Publicar o episódio", "publicar"),
-              "pronto": ("Abrir a pasta do episódio", "abrir_pasta")}  # fmt: skip
+              "pronto": ("Abrir a pasta do episódio", "abrir_pasta"),
+              "retro_montar": ("Revisar a retrospectiva", "revisar_retrospectiva"),
+              "retro_revisar": ("Revisar e gerar a retrospectiva", "revisar_retrospectiva"),
+              "fonte": ("Nova retrospectiva", "nova_retrospectiva")}  # fmt: skip
 
     ETAPAS = "etapas_longo"
     # 1.13.0: clicar numa etapa da trilha faz a acao dela (no lugar dos botoes do "PASSO A PASSO")
     ACOES_ETAPAS = {"transcrito": "transcrever_selecionado", "analisado": "editor", "revisados": "editor",
                     "episodio": "editor", "agendado": "publicar",
-                    "aprovados": "editor", "gerados": "editor", "agendados": "publicar"}  # fmt: skip
+                    "aprovados": "editor", "gerados": "editor", "agendados": "publicar",
+                    "montada": "revisar_retrospectiva", "gerada": "revisar_retrospectiva"}  # fmt: skip
 
     def botoes_do_topo(self) -> list:
-        return [("Juntar vídeos (partes da live)", self.juntar)]
+        return [("Nova retrospectiva", self.nova_retrospectiva), ("Juntar vídeos", self.juntar)]
 
     def botoes_do_projeto(self) -> list:
         return [("▶ Assistir", self.assistir), ("Abrir pasta", self.abrir_pasta), ("Excluir...", self.excluir)]
@@ -49,6 +58,8 @@ class AbaVideosLongos(AbaProjetos):
         from nucleo.etapas import contagem_episodios
 
         num = i.get("numeros_longo") or {}
+        if num.get("compilacao"):
+            return {"montada": f"{num['clipes']} clipes"} if num.get("clipes") else {}
         out = {"revisados": f"{num['revisadas']}/{num['sugestoes']}"} if num.get("sugestoes") else {}
         episodios = num.get("episodios") or []
         if len(episodios) > 1:  # live separada em episodios: quantos de cada etapa
@@ -66,6 +77,13 @@ class AbaVideosLongos(AbaProjetos):
         rodar_script("nucleo.transcrever", "--analisar", *([video] if video else []))
 
     def itens_do_menu(self, i: dict) -> list:
+        if i.get("tipo") == "compilacao":
+            return [(tema.com_icone("editar", "Revisar a retrospectiva (lista de clipes)"), self.revisar_retrospectiva),
+                    (tema.com_icone("de_novo", "Montar de novo (Claude)"), self.montar_de_novo),
+                    (tema.com_icone("gerar", "Gerar a retrospectiva"), self.gerar_retrospectiva),
+                    (tema.com_icone("assistir", "Assistir a retrospectiva"), self.assistir),
+                    (tema.com_icone("agendar", "Publicar a retrospectiva"), self.publicar),
+                    None, (tema.com_icone("pasta", "Abrir a pasta"), self.abrir_pasta)]  # fmt: skip
         return [
             (tema.com_icone("transcrever", "Transcrever a live"), self.transcrever),
             (tema.com_icone("editor", "Editar (editor de vídeo + Auto-Edit)"), self.editor),
@@ -91,6 +109,10 @@ class AbaVideosLongos(AbaProjetos):
         return info.get("proximo_longo", "")
 
     def valores(self, i: dict) -> tuple:
+        if i.get("tipo") == "compilacao":
+            return ("retrospectiva", STATUS.get(i.get("proximo_longo", ""), ""))
+        if i.get("fonte_baixada"):
+            return ("baixada", STATUS.get(i.get("proximo_longo", ""), "Preparando"))
         quem = (i.get("numeros_longo") or {}).get("quem_editou") or texto_edicao(i["pasta"])
         return (quem, STATUS.get(i.get("proximo_longo", ""), ""))
 
@@ -102,6 +124,8 @@ class AbaVideosLongos(AbaProjetos):
         from publicacao.horario import texto_horario
 
         num = i.get("numeros_longo") or {}
+        if num.get("compilacao"):
+            return self.texto_retrospectiva(i, num)
         if not i.get("transcrito"):
             return i["passo_longo"]
         linhas = []
@@ -137,6 +161,63 @@ class AbaVideosLongos(AbaProjetos):
     def pasta_para_abrir(self, i: dict):
         return i["pasta"] / "episodio" if (i["pasta"] / "episodio").exists() else i["pasta"]
 
+    def texto_retrospectiva(self, i: dict, num: dict) -> str:
+        from datetime import datetime
+
+        from nucleo.comum import tempo_txt
+        from publicacao.horario import texto_horario
+
+        linhas = [f"Retrospectiva de {num['fontes']} live(s)"]
+        if num.get("clipes"):
+            linhas.append(f"{num['clipes']} clipes · {tempo_txt(num['duracao'])}"
+                          + (f" (pedido: {tempo_txt(num['alvo'])})" if num.get("alvo") else ""))  # fmt: skip
+        if num.get("titulo"):
+            linhas.append(f"Título: {num['titulo']}")
+        if num.get("agendado_para"):
+            linhas.append(f"Agendada para {texto_horario(num['agendado_para'])}")
+        elif num.get("gerado_em"):
+            linhas.append(f"Gerada em {datetime.fromtimestamp(num['gerado_em']):%d/%m às %H:%M}"
+                          + ("" if num.get("gerado_atual") else " (a lista mudou depois)"))  # fmt: skip
+        linhas.append(i["passo_longo"])
+        return "\n".join(linhas)
+
+    # ---------------------------------------------------------- retrospectiva (Fase 6)
+    def nova_retrospectiva(self):
+        from interface.janela_nova_retrospectiva import JanelaNovaRetrospectiva
+
+        return JanelaNovaRetrospectiva.abrir(self.studio)
+
+    def revisar_retrospectiva(self):
+        from interface.janela_retrospectiva import JanelaRetrospectiva
+
+        i = self.exigir()
+        if not i:
+            return None
+        if i.get("tipo") != "compilacao":
+            return self.nova_retrospectiva()
+        return JanelaRetrospectiva.abrir(self.studio, i["pasta"])
+
+    def montar_de_novo(self):
+        from interface.janela_retrospectiva import ja_rodando
+
+        i = self.exigir()
+        if i and ja_rodando(i["pasta"]):
+            messagebox.showinfo("Retrospectiva", "Esta retrospectiva já está sendo montada ou gerada (veja em "
+                                "\"Abertas agora\").")  # fmt: skip
+        elif i and messagebox.askyesno("Montar de novo", "O Claude escolhe os momentos de novo e a lista de agora é "
+                                     "trocada.\n\nMontar de novo?"):  # fmt: skip
+            rodar_script("videos_longos.compilacao", i["pasta"], "--preparar")
+
+    def gerar_retrospectiva(self):
+        from interface.janela_retrospectiva import ja_rodando
+
+        i = self.exigir()
+        if i and ja_rodando(i["pasta"]):
+            messagebox.showinfo("Retrospectiva", "Esta retrospectiva já está sendo montada ou gerada (veja em "
+                                "\"Abertas agora\").")  # fmt: skip
+        elif i:
+            rodar_script("videos_longos.gerar_compilacao", i["pasta"])
+
     # ---------------------------------------------------------- passos
     def juntar(self):
         """Abre a tela "Juntar vídeos" dentro do Studio (1.13.0). A janela antiga (juntar_videos_gui.ps1) continua no
@@ -166,6 +247,8 @@ class AbaVideosLongos(AbaProjetos):
         i = self.exigir()
         if not i:
             return
+        if i.get("tipo") == "compilacao":  # a retrospectiva nao tem live: a revisao dela e a lista de clipes
+            return self.revisar_retrospectiva()
         if not i["transcrito"] and not messagebox.askyesno(
             "Editar", "Essa live ainda não foi transcrita. Sem a transcrição, o Studio não sabe onde você fala e "
             "corta pior.\n\nAbrir o editor assim mesmo?"):  # fmt: skip

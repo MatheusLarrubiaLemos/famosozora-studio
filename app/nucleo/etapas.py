@@ -5,6 +5,7 @@
 #   Videos longos: Transcrito -> Analisado -> Cortes revisados -> Episodio gerado -> Agendado
 #   Live separada em varios episodios: ... -> Cortes revisados -> Episodios aprovados (2/4) -> Gerados (1/4)
 #                                          -> Agendados (0/4)
+#   Retrospectiva (compilacao de varias lives): Lista de clipes -> Video gerado -> Agendado
 import threading
 from pathlib import Path
 
@@ -14,6 +15,7 @@ ETAPAS_SHORTS = [("transcrito", "Transcrito"), ("cortes", "Cortes"), ("gerados",
                  ("revisados", "Revisados"), ("agendados", "Agendados")]  # fmt: skip
 ETAPAS_LONGO = [("transcrito", "Transcrito"), ("analisado", "Analisado"), ("revisados", "Cortes revisados"),
                 ("episodio", "Episódio gerado"), ("agendado", "Agendado")]  # fmt: skip
+ETAPAS_RETROSPECTIVA = [("montada", "Lista de clipes"), ("gerada", "Vídeo gerado"), ("agendado", "Agendado")]
 ETAPAS_LONGO_VARIOS = [("transcrito", "Transcrito"), ("analisado", "Analisado"), ("revisados", "Cortes revisados"),
                        ("aprovados", "Episódios aprovados"), ("gerados", "Gerados"),
                        ("agendados", "Agendados")]  # fmt: skip
@@ -228,3 +230,30 @@ def contagem_episodios(episodios: list) -> tuple:
 def etapa_atual(etapas: list) -> str | None:
     """O codigo da primeira etapa que falta (None = tudo feito)."""
     return next((c for c, _, feito in etapas if not feito), None)
+
+
+# ------------------------------------------------------------------ retrospectiva (compilacao)
+def numeros_compilacao(info: dict) -> dict:
+    """{clipes, duracao, alvo, fontes, gerado, gerado_atual, gerado_em, agendado_para} da retrospectiva.
+    gerado_atual = o video gerado e o da lista de agora (a lista nao mudou depois de gerar)."""
+    from videos_longos import compilacao
+
+    pasta = info["pasta"]
+    dados = lido(pasta / compilacao.ARQUIVO, ler_json, None)
+    clipes = dados.get("clipes") if isinstance(dados, dict) and isinstance(dados.get("clipes"), list) else []
+    ep = lido(pasta / "episodio" / "episodio.json", ler_json, {}) or {}
+    gerado = bool(ep.get("compilacao")) and (pasta / "episodio" / str(ep.get("arquivo") or "_")).exists()
+    projeto = info.get("projeto") or {}
+    publicado = projeto.get("episodio_publicado") if isinstance(projeto.get("episodio_publicado"), dict) else {}
+    return {"compilacao": True, "clipes": len(clipes), "duracao": compilacao.duracao(clipes),
+            "alvo": float(projeto.get("alvo") or 0), "fontes": len(projeto.get("fontes") or []), "gerado": gerado,
+            "gerado_atual": gerado and ep.get("assinatura") == compilacao.assinatura(dados),
+            "gerado_em": _episodio_gerado_em(pasta) if gerado else None, "agendado_para": publicado.get("horario"),
+            "titulo": str((dados or {}).get("titulo") or "")}  # fmt: skip
+
+
+def etapas_compilacao(info: dict, numeros: dict) -> list:
+    agendado = bool((info.get("projeto") or {}).get("episodio_publicado"))
+    feito = {"montada": numeros.get("clipes", 0) > 0 or agendado,
+             "gerada": bool(numeros.get("gerado_atual")) or agendado, "agendado": agendado}  # fmt: skip
+    return [(c, nome, feito[c]) for c, nome in ETAPAS_RETROSPECTIVA]

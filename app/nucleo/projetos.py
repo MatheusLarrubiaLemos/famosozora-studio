@@ -80,6 +80,40 @@ def _passo_de_varios_episodios(info: dict):
         info["passo_longo"] = f"Separada em {n} episódios: aprove e gere cada um no editor."
 
 
+def _passo_da_retrospectiva(info: dict):
+    """Retrospectiva (compilacao de varias lives): montar a lista -> revisar e gerar -> publicar. Nao transcreve."""
+    from nucleo import etapas
+
+    num = etapas.numeros_compilacao(info)
+    info["numeros_longo"] = num
+    info["etapas_longo"] = etapas.etapas_compilacao(info, num)
+    info["proximo"] = "pronto"  # nao aparece na aba Shorts
+    if info["projeto"].get("episodio_publicado"):
+        info["proximo_longo"] = "pronto"
+        info["passo_longo"] = "Retrospectiva publicada! Para liberar espaço: botão direito > Excluir."
+    elif num["gerado_atual"]:
+        info["proximo_longo"] = "publicar"
+        info["passo_longo"] = "Retrospectiva gerada! Publique (botão laranja)."
+    elif num["clipes"]:
+        info["proximo_longo"] = "retro_revisar"
+        info["passo_longo"] = ("A lista mudou depois de gerar: gere de novo." if num["gerado"] else
+                               "Revisar a lista de clipes e gerar a retrospectiva.")  # fmt: skip
+    else:
+        info["proximo_longo"] = "retro_montar"
+        info["passo_longo"] = "Montar a lista: o Studio prepara as lives e o Claude escolhe os momentos."
+
+
+def _passo_da_fonte_baixada(info: dict):
+    """Live antiga baixada do YouTube: so serve de fonte para as retrospectivas (fica fora da aba Shorts)."""
+    info["proximo"] = "pronto"
+    if not info["transcrito"]:
+        return  # ainda sendo preparada: "Transcrever" continua valendo
+    info["proximo_longo"] = "fonte"
+    tem = (info["pasta"] / "analise" / "melhores.json").exists()
+    info["passo_longo"] = ("Live baixada do YouTube: pronta para as retrospectivas." if tem else
+                           "Live baixada do YouTube: faltam os melhores momentos (a retrospectiva faz).")  # fmt: skip
+
+
 def proximo_shorts(info: dict, cortes_com_erro: bool) -> str:
     """Codigo do proximo passo dos Shorts (a tela usa para escolher o botao laranja)."""
     if not info["transcrito"]:
@@ -143,6 +177,8 @@ def info_projeto(p: Path, maximo=None, ativas: list | None = None, fila_itens: l
         "projeto": projeto,
         "episodio": estado_episodio(p),
         "limpo": bool(projeto.get("limpo_em")),
+        "tipo": str(projeto.get("tipo") or ""),  # "compilacao" = retrospectiva (varias lives num video)
+        "fonte_baixada": bool(projeto.get("fonte_baixada")),  # live antiga baixada: so fonte de retrospectiva
     }
     cortes_com_erro = (p / "cortes.json").exists() and cortes is None
     info["passo"] = _passo_shorts(info, cortes_com_erro)
@@ -161,6 +197,13 @@ def info_projeto(p: Path, maximo=None, ativas: list | None = None, fila_itens: l
     _passo_de_varios_episodios(info)
     info["etapas"] = etapas.etapas_shorts(info, info["numeros"])
     info["etapas_longo"] = etapas.etapas_longo(info, info["numeros_longo"])
+    if info["tipo"] == "compilacao":
+        try:
+            _passo_da_retrospectiva(info)
+        except Exception:
+            info["proximo_longo"], info["etapas_longo"] = "retro_montar", []
+    elif info["fonte_baixada"]:
+        _passo_da_fonte_baixada(info)
     return info
 
 

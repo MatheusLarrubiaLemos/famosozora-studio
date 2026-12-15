@@ -479,7 +479,8 @@ class Studio:
 
         if len(episodios_da_live(info["pasta"])) > 1:  # live separada em episodios: um rascunho por episodio
             return self._publicar_episodios(info, parent)
-        if pedir_textos and self._pedir_textos_do_episodio(info, parent):
+        retrospectiva = info.get("tipo") == "compilacao"  # os textos vem do compilacao.json (o Claude ja escreveu)
+        if pedir_textos and not retrospectiva and self._pedir_textos_do_episodio(info, parent):
             return None
         item = rascunho_longo(info)
         if not item:

@@ -178,7 +178,7 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   `episodios` (com `final` de cada um) quando há mais de um; `numeros_longo` junta `gerado` e `agendado`
   (`projeto.json` `episodios_publicados`, Fase 4); `etapas_longo` usa `ETAPAS_LONGO_VARIOS`; `contagem_episodios`.
   `projetos.estado_episodio` também olha `episodio\ep*\*.mp4`.
-- **Retrospectiva / compilação** (Fase 5, ainda sem tela): projeto `shorts\<nome>\` com `projeto.json`
+- **Retrospectiva / compilação** (Fase 5 = motor, Fase 6 = telas): projeto `shorts\<nome>\` com `projeto.json`
   `{"tipo": "compilacao", "nome", "fontes": [nomes de projeto, na ordem], "alvo" (s), "origem", "serie_das_fontes"}`
   (`compilacao.criar`, nunca escreve por cima: nome usado ganha " (2)"). `videos_longos/compilacao.py`: `info_fonte`
   (ep = `serie.episodio` ou `numero_do_nome` "#12"/"ep 12"/"parte 3"; data = `data` do projeto, do nome, da
@@ -204,6 +204,22 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   (clareando), `editar_episodio.juntar` + `metadados_capitulos`. Pedaço pronto = `.ok` com nome pelo hash do que ele
   tem (`nome_do_pedaco`): gerar de novo pula os prontos. Saída `episodio\<título>.mp4` + `episodio.json`
   (`compilacao: true`, `assinatura` dos clipes) + `textos_episodio.txt`; o anterior vai para `antigos\`.
+  **Telas (Fase 6):** `interface/janela_nova_retrospectiva.py` (tela interna; modos serie/lives/periodo/baixados;
+  `montar` = `compilacao.criar` + `fontes_baixadas.json` `[{video, serie, ep, data}]` na pasta da retrospectiva +
+  `rodar_script("videos_longos.compilacao", pasta, "--preparar")`). `--preparar` chama
+  `preparar_fontes.preparar_da_compilacao` (anota todos os baixados com o número de agora; `anotar_fonte` só marca
+  `fonte_baixada` em projeto novo ou que já era baixado; prepara só quem não tem `melhores.json`; erro numa = fica
+  de fora). `interface/janela_retrospectiva.py` (`JanelaRetrospectiva.abrir(studio, pasta)`, chave
+  `("retrospectiva", pasta)`): lista com rolagem, miniatura do meio do clipe (`imagem_do_video(..., segundo=)`; a
+  chave da miniatura inclui o segundo), ▶ (ffmpeg corta para `DADOS_APP\temp`, em segundo plano), ≡/↑↓, ±2 s,
+  ✕, botão direito (capítulo, trocar por sobra); cada mudança = `compilacao.gravar` na hora. `ja_rodando(pasta)`
+  impede montar/gerar duas vezes. `compilacao.assinatura` (md5 de projeto/início/fim) diz se o vídeo gerado é o da
+  lista de agora. Lista de projetos: `info["tipo"]`/`info["fonte_baixada"]`; `projetos._passo_da_retrospectiva`
+  (`proximo_longo` retro_montar → retro_revisar → publicar → pronto; `etapas.etapas_compilacao`:
+  montada/gerada/agendado; `numeros_compilacao`) e `_passo_da_fonte_baixada` (`proximo_longo` "fonte"). Abas:
+  `AbaProjetos.mostra(info)` filtra a lista (a aba Shorts esconde retrospectiva e baixada); o Início também não as
+  põe nos cartões de transcrever/Shorts. Publicar: `rascunho_longo` pega título/descrição/tags do `compilacao.json`
+  quando `episodio.json` tem `compilacao`; `publicar_longo` não pede os textos do episódio.
 
 ## Auto-Edit e editor de vídeo (desde a 1.9.0)
 - `app/autoedit/`: "Analisar a live" (`analisar.py`, processo escondido `python -m autoedit.analisar <pasta>`, progresso

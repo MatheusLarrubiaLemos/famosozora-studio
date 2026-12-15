@@ -149,6 +149,12 @@ def rascunho_longo(info: dict) -> dict | None:
         return None
     ep = ler_json(pasta / "episodio" / "episodio.json", {}) or {}
     dados = para_interno(ler_json(pasta / "edicao.json", {}) or {})
+    if ep.get("compilacao"):  # retrospectiva: os textos estao no compilacao.json (nao tem edicao.json)
+        from videos_longos import compilacao
+
+        comp = compilacao.ler(pasta) or {}
+        dados = {"titulo": comp.get("titulo") or pasta.name, "descricao": comp.get("descricao") or "",
+                 "tags": comp.get("tags") or []}  # fmt: skip
     item = _item_longo(pasta, arq, ep, dados, sugestao_longo(carregar_config()))
     lista = episodios_da_live(pasta)
     item["episodio"] = {"id": lista[0]["id"], "numero": 1, "total": 1}
