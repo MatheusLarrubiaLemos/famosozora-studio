@@ -499,9 +499,34 @@ class Studio:
             itens += rascunhos_de_shorts(info, prontos, referencia=item["horario"])
         return self.janela_publicar(itens, parent)
 
-    def _pedir_textos_do_episodio(self, info: dict, parent=None) -> bool:
-        """Se o episodio esta pronto mas o edicao.json nao tem titulo, pede os textos ao Claude e depois abre a tela
-        de publicar (dando certo ou nao). True = pediu (a tela de publicar abre quando o Claude terminar)."""
+    def publicar_todos_os_longos(self):
+        """Todos os episodios prontos de todos os projetos, um por dia, como o "Publicar todos os Shorts prontos"."""
+        return self.publicar_longos_de_varios(list(self.projetos.values()))
+
+    def publicar_longos_de_varios(self, projetos: list, parent=None):
+        """Os episodios prontos de varios projetos numa revisao so, um por dia (os projetos mais antigos primeiro).
+        Episodio ainda sem titulo (feito so no editor) fica de fora: publique ele sozinho, que o Claude escreve o
+        titulo, a descricao e as tags antes."""
+        from publicacao.rascunhos import episodio_pronto, rascunhos_de_longos
+
+        ordem = {nome: k for k, nome in enumerate(self.projetos)}
+        projetos = sorted(projetos, key=lambda i: ordem.get(i["nome"], -1), reverse=True)
+        prontos = [i for i in projetos if episodio_pronto(i)]
+        sem_titulo = [i for i in prontos if self._falta_titulo(i)]
+        itens = rascunhos_de_longos([i for i in prontos if i not in sem_titulo])
+        if sem_titulo:
+            nomes = ", ".join(f'"{i["nome"]}"' for i in sem_titulo[:3]) + (" ..." if len(sem_titulo) > 3 else "")
+            self.notificar(f"{len(sem_titulo)} episódio(s) ainda sem título ficaram de fora ({nomes}). Publique cada "
+                           "um sozinho (botão Publicar no projeto): o Claude escreve o título antes.", "aviso", 10)  # fmt: skip
+        if not itens:
+            if not sem_titulo:
+                self.notificar("Nenhum episódio pronto para publicar: gere o episódio antes, ou os prontos já foram "
+                               "publicados ou estão na fila (veja na tela Publicação).", "aviso", 6)  # fmt: skip
+            return None
+        return self.janela_publicar(itens, parent)
+
+    def _falta_titulo(self, info: dict) -> bool:
+        """O episodio esta pronto mas o edicao.json nao tem titulo, e o Claude do PC pode escrever os textos?"""
         from nucleo import claude_local
         from publicacao.rascunhos import episodio_do_projeto
         from videos_longos.pedido_edicao import para_interno
@@ -510,8 +535,14 @@ class Studio:
         dados = para_interno(ler_json(pasta / "edicao.json", {}) or {}) or {}
         if str(dados.get("titulo") or "").strip() or not episodio_do_projeto(pasta):
             return False
-        if not (pasta / "transcricao_para_claude.txt").exists() or not claude_local.disponivel():
+        return (pasta / "transcricao_para_claude.txt").exists() and claude_local.disponivel()
+
+    def _pedir_textos_do_episodio(self, info: dict, parent=None) -> bool:
+        """Se o episodio esta pronto mas o edicao.json nao tem titulo, pede os textos ao Claude e depois abre a tela
+        de publicar (dando certo ou nao). True = pediu (a tela de publicar abre quando o Claude terminar)."""
+        if not self._falta_titulo(info):
             return False
+        pasta = info["pasta"]
         from interface.janela_claude import JanelaClaude
         from videos_longos.edicao_com_claude import salvar_textos, textos_longo
 

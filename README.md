@@ -5,7 +5,7 @@ App para Windows que transforma as lives do canal [FamosoZora](https://www.youtu
 1. Transcreve o vídeo com o Whisper.
 2. O Claude (o Claude Code do seu PC) escolhe os cortes e edita o vídeo longo com um clique, seguindo as [diretrizes do canal](docs/DIRETRIZES%20DO%20CANAL.md).
 3. O app gera os Shorts (gancho, legenda colorida por pessoa, música, efeitos e final "Inscreva-se") e o episódio (sem gancho, com transições suaves e o outro no final).
-4. Você revisa e o Claude agenda no YouTube Studio pelo seu Chrome ([docs/PUBLICAR.md](docs/PUBLICAR.md)).
+4. Você revisa e o Claude agenda no YouTube Studio pelo seu Chrome, tanto os Shorts quanto os episódios (um por um ou todos os prontos de uma vez, um por dia) ([docs/PUBLICAR.md](docs/PUBLICAR.md)).
 
 ## Instalar (qualquer PC com Windows 10/11)
 

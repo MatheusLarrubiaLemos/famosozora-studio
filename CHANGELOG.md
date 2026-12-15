@@ -35,10 +35,21 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
   `[link do vídeo longo]` na descrição pelo link do episódio assim que agenda ele. Antes, quem publicava os Shorts
   antes do episódio ficava com o link do canal. O texto do TikTok e do Reels também recebe o link do episódio.
 
+- **Publicar vários episódios de uma vez, como os Shorts.** Antes o vídeo longo só era publicado um por um. Agora:
+  - tela **Publicação → "Publicar todos os episódios prontos"** (do lado do "Publicar todos os Shorts prontos");
+  - aba **Vídeos longos**, com várias lives selecionadas → botão direito → **Publicar os episódios dos N selecionados**.
+
+  Todos entram numa revisão só, **um episódio por dia** (18:00, a partir de amanhã e depois do último vídeo longo
+  que já está na fila). Episódio de série vai no dia fixo dela, e dois da mesma série ganham números seguidos
+  (#4, #5) em semanas seguidas. Episódio sem título (feito só no editor) fica de fora com um aviso: publicado
+  sozinho, o Claude escreve o título antes. O passo a passo ganhou a seção "Publicar vídeos longos" no
+  `docs/PUBLICAR.md`.
+
 ### Só para quem mexe no código (o app não muda)
 - **Testes das telas não mexem mais no `app/padrao/config.json`.** No modo desenvolvedor, clicar numa caixa de marcar
   das Configurações durante o teste gravava no arquivo do repositório; agora o teste usa uma pasta temporária.
-  Testes novos: `testes/test_serie_e_link.py` e `test_publicar_episodio_com_os_shorts_serie_e_link`.
+  Testes novos: `testes/test_serie_e_link.py`, `test_publicar_episodio_com_os_shorts_serie_e_link` e
+  `test_publicar_todos_os_episodios_prontos` (e `test_publicar_varios_episodios_um_por_dia`).
 - **`CLAUDE.md` mais leve.** Ele tinha 236 linhas, lidas inteiras pelo Claude em toda conversa. Agora tem ~90: as
   regras, o resumo do app, as regras do código que valem para tudo, os testes e as armadilhas. O mapa detalhado de
   cada parte foi para o **`docs/ARQUITETURA.md`** (novo), que o Claude lê só quando vai mexer naquela parte. Assim

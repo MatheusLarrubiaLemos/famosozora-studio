@@ -73,7 +73,8 @@ class AbaVideosLongos(AbaProjetos):
     def itens_do_menu_varios(self, selecionados: list) -> list:
         return [(tema.com_icone("claude", f"Analisar as {len(selecionados)} lives (Auto-Edit)"), lambda: self.analisar_varios(selecionados)),
                 (tema.com_icone("claude", f"Analisar as {len(selecionados)} sem o Claude (mais rápido)"),
-                 lambda: self.analisar_varios(selecionados, False))]  # fmt: skip
+                 lambda: self.analisar_varios(selecionados, False)),
+                (tema.com_icone("agendar", f"Publicar os episódios dos {len(selecionados)} selecionados"), self.publicar)]  # fmt: skip
 
     def acao_varios(self, selecionados: list):
         return (f"Analisar as {len(selecionados)} lives (Auto-Edit)", lambda: self.analisar_varios(selecionados))
@@ -182,6 +183,11 @@ class AbaVideosLongos(AbaProjetos):
         abrir(arq)
 
     def publicar(self):
+        """Publica o episodio deste projeto, depois de voce revisar. Com varias lives selecionadas, junta os
+        episodios prontos de todas numa revisao so, um por dia (do mesmo jeito que os Shorts)."""
+        sel = self.selecionados()
+        if len(sel) > 1:
+            return self.studio.publicar_longos_de_varios(sel)
         i = self.exigir()
         if i:
             self.studio.publicar_longo(i)

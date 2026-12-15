@@ -280,6 +280,8 @@ Trocar de versão é na hora (os cortes que você marcou à mão ficam; **Ctrl+Z
 ### Passo 4 — Publicar o episódio
 Botão **Publicar** (na revisão, no botão laranja ou no botão direito do projeto). Abre a mesma revisão dos Shorts, com a descrição **já com os capítulos**, as tags, a sugestão de horário (padrão: amanhã às 18:00, ajustável) e **Escolher thumb...** (senão vai um quadro do vídeo). Depois de agendado, o projeto mostra "✓ Publicado".
 
+**Vários de uma vez (como os Shorts):** selecione várias lives → botão direito → **Publicar os episódios dos N selecionados**, ou na tela **Publicação → Publicar todos os episódios prontos**. Sai **um episódio por dia** (18:00, depois do último vídeo longo da fila); episódio de série vai no dia fixo, com os números seguidos. Episódio ainda sem título fica de fora: publique ele sozinho, que o Claude escreve o título antes.
+
 Se o projeto tem Shorts prontos, o Studio pergunta se quer **publicar junto**: os Shorts entram na mesma revisão, um por dia **depois** do episódio, e cada um sai com o link do vídeo longo na descrição.
 
 **Episódio de série** (caixa "Episódio de série" no editor, ou um projeto que já tem série): a revisão tem a linha **SÉRIE** com o **nome**, o **episódio nº** e o **dia fixo** da semana. **Aplicar no título e na data** põe o número no fim do título ("A base gigante | Hytale #4", ou só "#4" se o título já fala o nome da série), agenda no próximo dia fixo (no horário que estiver na caixa) e usa a playlist da série. Ao confirmar, o Studio lembra a série: o próximo episódio já vem com o número seguinte, o dia fixo, o horário e a playlist. Para uma série nova, é só escrever o nome.

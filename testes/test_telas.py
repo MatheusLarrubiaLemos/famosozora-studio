@@ -653,6 +653,35 @@ def test_revisao_do_video_longo_linha_do_tempo_outro_e_publicar(studio):
     assert not erros, erros
 
 
+def test_publicar_todos_os_episodios_prontos(studio):
+    """Tela Publicacao: "Publicar todos os episodios prontos" (como o dos Shorts) e o botao direito com varias lives
+    selecionadas na aba Videos longos. Sem episodio gerado, so avisa."""
+    from tkinter import ttk
+
+    st, registro, erros = studio
+    st.mostrar("publicacao")
+    textos = [w.cget("text") for w in st.pagina_publicacao.winfo_children()[0].winfo_children()
+              if isinstance(w, ttk.Button)]  # fmt: skip
+    assert "Publicar todos os episódios prontos" in textos and "Publicar todos os Shorts prontos" in textos
+    assert st.publicar_todos_os_longos() is None  # nenhum episodio gerado ainda
+    pasta = PASTA_TRABALHO / "shorts" / "teste das telas"
+    (pasta / "episodio").mkdir(exist_ok=True)
+    (pasta / "episodio" / "Teste.mp4").write_bytes(b"x")
+    (pasta / "episodio" / "episodio.json").write_text(json.dumps({"arquivo": "Teste.mp4", "capitulos": []}))
+    edicao = json.loads((pasta / "edicao.json").read_text(encoding="utf-8")) if (pasta / "edicao.json").exists() else {}
+    (pasta / "edicao.json").write_text(json.dumps({**edicao, "titulo": "Episódio do teste"}), encoding="utf-8")
+    st.atualizar()
+    jan = st.publicar_todos_os_longos()
+    try:
+        assert [i["tipo"] for i in jan.itens] == ["longo"] and jan.itens[0]["titulo"] == "Episódio do teste"
+        aba = st.telas["longos"]
+        nomes = [t for t, _ in aba.itens_do_menu_varios([st.projetos["teste das telas"]] * 2)]
+        assert any("Publicar os episódios dos 2 selecionados" in t for t in nomes)
+        assert not erros, erros
+    finally:
+        jan.jan.destroy()
+
+
 def test_publicar_episodio_com_os_shorts_serie_e_link(studio, monkeypatch):
     """Publicar o episodio junto com os Shorts: os Shorts levam a marca do link do longo (o Claude troca); a linha
     SERIE poe o "#3" no titulo e agenda no dia fixo; o Studio lembra a serie e troca a marca quando o link chega."""

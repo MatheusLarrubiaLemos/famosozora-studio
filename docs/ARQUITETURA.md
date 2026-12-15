@@ -93,6 +93,12 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   1.11.2 era `_para_enviar`) e `pacotes\` (`pasta_pacotes`: um pacote por vídeo + `pedido_*.txt`). O Claude Code abre a
   pasta de enviar com `explorer.exe` (liberado por `--allowedTools "Bash(explorer.exe:*)"`, antes do `--add-dir`).
   Horários sempre de Brasília (`horario.py`): Shorts às 12:00, um por dia.
+- **Vários episódios de uma vez**: `rascunhos.rascunhos_de_longos` (usado por "Publicar todos os episódios prontos"
+  da tela Publicação e por "Publicar" com várias lives selecionadas) faz o mesmo que os Shorts: um episódio por dia
+  no `publicar_longo_hora`, a partir da sugestão de sempre e depois do último longo da fila (`fila.horarios_de_longos`).
+  Episódio de série vai no dia fixo, e dois da mesma série ganham números e semanas seguidos. Pronto =
+  `rascunhos.episodio_pronto` (gerado, sem `episodio_publicado`, fora da fila). Episódio sem título fica de fora
+  (publicado sozinho, o Claude escreve os textos antes: `janela_principal._falta_titulo`).
 - **Série** (`publicacao/series.py`): `ajustes.json` guarda `series` (`{nome: {episodio, dia, hora, playlist}}`, dia
   0 = segunda) e `ultima_serie`. `rascunho_longo` aplica a série quando o `edicao.json` tem `"serie": true` ou o
   `projeto.json` já tem `serie`: "#N" no título (`titulo_com_numero`), próximo dia fixo (`proximo_dia_fixo`) e a

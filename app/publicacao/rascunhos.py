@@ -122,6 +122,54 @@ def rascunho_longo(info: dict) -> dict | None:
     return item
 
 
+def episodio_pronto(info: dict) -> bool:
+    """O episodio (video longo) foi gerado, ainda nao foi publicado e nao esta na fila?"""
+    pasta = info["pasta"]
+    arq = episodio_do_projeto(pasta)
+    projeto = ler_json(pasta / "projeto.json", {}) or {}
+    return bool(arq) and not projeto.get("episodio_publicado") and not fila.na_fila(arq)
+
+
+def rascunhos_de_longos(infos: list, ocupados=None) -> list:
+    """Os episodios prontos de varios projetos numa revisao so, do mesmo jeito que os Shorts: um por dia, no horario
+    dos videos longos (config "publicar_longo_hora"), a partir da sugestao de sempre e depois do ultimo video longo
+    que ja esta na fila. Episodio de serie vai no dia fixo da serie, e dois episodios da mesma serie ganham numeros
+    seguidos (#4, #5) e semanas seguidas. infos: na ordem em que devem sair (o mais antigo primeiro)."""
+    from datetime import timedelta
+
+    from publicacao import series
+    from publicacao.horario import FOLGA_MINUTOS, em_brasilia, iso, proximo_dia_livre, sugestao_longo
+
+    cfg = carregar_config()
+    hora = str(cfg.get("publicar_longo_hora") or "18:00")
+    comeco = sugestao_longo(cfg) - timedelta(minutes=FOLGA_MINUTOS)  # o primeiro dia possivel: o da sugestao
+    ocupados = fila.horarios_de_longos() if ocupados is None else list(ocupados)
+    saida, ultimo_da_serie = [], {}  # nome da serie -> o item dela que ja entrou nesta revisao
+    for info in infos:
+        if not episodio_pronto(info):
+            continue
+        item = rascunho_longo(info)
+        if not item:
+            continue
+        serie = item.get("serie")
+        antes = ultimo_da_serie.get(serie["nome"]) if serie else None
+        if antes:  # segundo episodio da mesma serie nesta revisao: o numero seguinte, depois do anterior
+            projeto = ler_json(info["pasta"] / "projeto.json", {}) or {}
+            sug = {**series.sugestao(projeto), "nome": serie["nome"]}
+            sug["episodio"] = max(int(serie["episodio"]), int(antes["serie"]["episodio"]) + 1)
+            series.aplicar(item, sug, referencia=em_brasilia(antes["horario"]))
+            serie = item["serie"]
+        if not serie or serie.get("dia") is None:  # sem dia fixo: o proximo dia livre, como os Shorts
+            ref = comeco
+            if antes:
+                ref = max(comeco, em_brasilia(antes["horario"]))
+            item["horario"] = iso(proximo_dia_livre(ocupados + [i["horario"] for i in saida], hora, ref))
+        if serie:
+            ultimo_da_serie[serie["nome"]] = item
+        saida.append(item)
+    return saida
+
+
 def tem_marca(item: dict) -> bool:
     return any(LINK_DO_LONGO in str(item.get(k) or "") for k in ("descricao", "descricao_en"))
 

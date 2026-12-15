@@ -123,3 +123,41 @@ def test_legenda_do_tiktok_nunca_leva_a_marca():
     from redes_sociais import legenda
 
     assert LINK_DO_LONGO not in legenda.base({"titulo": "T", "descricao": f"Veja: {LINK_DO_LONGO}"})
+
+
+# ------------------------------------------------------------------ publicar varios episodios de uma vez
+def _episodio(nome: str, titulo: str, serie: bool = False):
+    info = _projeto(nome)
+    edicao = {"versao": 3, "remover": [], "titulo": titulo, "serie": serie}
+    (info["pasta"] / "edicao.json").write_text(json.dumps(edicao), encoding="utf-8")
+    return info
+
+
+def test_publicar_varios_episodios_um_por_dia(ajustes, monkeypatch, tmp_path):
+    """Como o "Publicar todos os Shorts prontos": um episodio por dia, depois do ultimo longo da fila; os da mesma
+    serie ganham numeros seguidos e semanas seguidas; o ja publicado ou sem episodio fica de fora."""
+    from publicacao import horario
+
+    monkeypatch.setattr(horario, "agora", lambda: QUARTA_10H)
+    monkeypatch.setattr(series, "agora", lambda: QUARTA_10H)
+    monkeypatch.setattr(fila, "PASTA_FILA", tmp_path / "fila")
+    monkeypatch.setattr(rascunhos, "carregar_config", lambda: {"publicar_longo_hora": "18:00"})
+    ajustes.update(series={"Hytale": {"episodio": 3, "dia": 4, "hora": "18:00", "playlist": "Hytale"}},
+                   ultima_serie="Hytale")  # fmt: skip
+    a, b = _episodio("ep a", "Sem série A"), _episodio("ep b", "Sem série B")
+    h1, h2 = _episodio("ep h1", "A base", serie=True), _episodio("ep h2", "O castelo", serie=True)
+    sem = _projeto("sem episodio", com_episodio=False)
+    ja = _episodio("ja saiu", "Já saiu")
+    (ja["pasta"] / "projeto.json").write_text(json.dumps({"episodio_publicado": {"horario": "x"}}), encoding="utf-8")
+    assert not rascunhos.episodio_pronto(sem) and not rascunhos.episodio_pronto(ja)
+    outro = fila.novo_item("longo", "outro", tmp_path / "outro.mp4", "Outro", datetime(2026, 12, 17, 18, 0,
+                                                                                        tzinfo=BRASILIA))  # fmt: skip
+    fila.adicionar([outro])  # ja tem um video longo na quinta: os sem serie vao para sexta e sabado
+    itens = rascunhos.rascunhos_de_longos([a, h1, sem, b, h2, ja])
+    assert [i["titulo"] for i in itens] == ["Sem série A", "A base | Hytale #4", "Sem série B", "O castelo | Hytale #5"]
+    quando = [i["horario"][:16] for i in itens]
+    assert quando[0] == "2026-12-18T18:00" and quando[2] == "2026-12-19T18:00"  # um por dia, depois da quinta
+    assert quando[1] == "2026-12-18T18:00" and quando[3] == "2026-12-25T18:00"  # serie: sextas seguidas
+    assert itens[3]["playlist"] == "Hytale"
+    fila.adicionar(itens)
+    assert rascunhos.rascunhos_de_longos([a, b]) == []  # ja estao na fila: nao entram de novo

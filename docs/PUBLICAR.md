@@ -36,6 +36,20 @@ O horário é automático: **12:00 (horário de Brasília)**, **um Short por dia
 
 > O Studio só conhece o que está na fila dele. Se você agendou algum Short **por fora** (direto no YouTube), ajuste a data na tela de revisão.
 
+## 2b. Publicar vídeos longos (episódios)
+
+Do mesmo jeito que os Shorts:
+
+- **Um episódio:** aba **Vídeos longos** → selecione a live → botão laranja **Publicar o episódio** (ou a etapa **Agendado** da trilha, ou botão direito → Publicar o episódio). Também na revisão da Edição do Claude.
+- **Os episódios de várias lives:** selecione várias na aba **Vídeos longos** (Ctrl + clique) → botão direito → **Publicar os episódios dos N selecionados**.
+- **Todos os episódios prontos:** tela **Publicação → "Publicar todos os episódios prontos"**.
+
+O horário é automático: **18:00 (horário de Brasília)**, a partir de **amanhã** (dá para mudar em `publicar_longo_hora` e `publicar_longo_daqui_a_dias` no `config.json`). Com vários, sai **um episódio por dia**, começando no dia **depois do último vídeo longo que já está na fila**.
+
+- **Episódio de série** vai no **dia fixo** da série. Dois episódios da mesma série na mesma revisão ganham **números seguidos** (#4, #5) e **semanas seguidas**.
+- **Episódio sem título** (feito só no editor, sem a Edição do Claude) fica de fora do "publicar vários": publique ele sozinho, que o Claude escreve o título, a descrição e as tags antes.
+- Publicando **um** episódio, o Studio pergunta se quer pôr os **Shorts prontos** do mesmo projeto junto (cada Short sai com o link do episódio na descrição).
+
 ## 3. A tela de revisão
 
 Antes de qualquer coisa ir para o YouTube, aparece a revisão com cada vídeo:

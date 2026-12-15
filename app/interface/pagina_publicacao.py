@@ -31,6 +31,8 @@ class PaginaPublicacao(tk.Frame):
         tema.rotulo(topo, "   a fila do YouTube", "secundario").pack(side="left", pady=(8, 0))
         ttk.Button(topo, text="Publicar todos os Shorts prontos", style="Passo.TButton",
                    command=studio.publicar_todos_os_shorts).pack(side="right")  # fmt: skip
+        ttk.Button(topo, text="Publicar todos os episódios prontos", style="Passo.TButton",
+                   command=studio.publicar_todos_os_longos).pack(side="right", padx=(0, 8))  # fmt: skip
         ttk.Button(topo, text="Limpar a lista", command=self.limpar_lista).pack(side="right", padx=8)
         self.btn_escondidos = ttk.Button(topo, text="Mostrar os escondidos", command=self.mostrar_escondidos)
         self.lbl_modo = tema.rotulo(self, "", "secundario")
@@ -57,8 +59,8 @@ class PaginaPublicacao(tk.Frame):
         self.tree.bind("<Control-A>", lambda e: (self.tree.selection_set(self.tree.get_children()), "break")[1])
         ligar_botao_direito(self.tree, self.menu_do_item)
         self.lbl_vazio = tk.Label(quadro, bg=tema.PAINEL, fg=tema.TEXTO_2, font=tema.F_GRANDE, justify="center",
-                                  text="Nada na fila ainda.\nRevise um Short e clique em Publicar, ou use "
-                                  '"Publicar todos os Shorts prontos".')  # fmt: skip
+                                  text="Nada na fila ainda.\nRevise um Short ou um episódio e clique em Publicar, ou "
+                                  'use "Publicar todos os Shorts prontos" / "Publicar todos os episódios prontos".')  # fmt: skip
         self.lbl_erro = tk.Label(self, text="", bg=tema.FUNDO, fg=tema.VERMELHO, font=tema.F_TEXTO, anchor="w",
                                  justify="left", wraplength=900)  # fmt: skip
         self.lbl_erro.pack(fill="x", padx=tema.ESPACO * 2, pady=(0, tema.ESPACO))

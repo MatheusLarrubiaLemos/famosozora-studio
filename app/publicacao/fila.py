@@ -150,6 +150,11 @@ def horarios_de_shorts() -> list:
     return [em_brasilia(i["horario"]) for i in itens() if i["tipo"] == "short" and i["status"] != "erro"]
 
 
+def horarios_de_longos() -> list:
+    """Horarios ja ocupados por videos longos (menos os que deram erro): um episodio por dia no "publicar todos"."""
+    return [em_brasilia(i["horario"]) for i in itens() if i["tipo"] == "longo" and i["status"] != "erro"]
+
+
 def na_fila(video: Path) -> dict | None:
     """O item ativo (ainda nao publicado) deste video, se tiver."""
     alvo = str(video)
