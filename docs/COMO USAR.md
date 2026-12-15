@@ -297,7 +297,7 @@ Se o projeto tem Shorts prontos, o Studio pergunta se quer **publicar junto**: o
 
 > **Quero mudar um trecho:** fale pro Claude (*"o trecho das 01:06:37 começa 5 s depois"*), ou mande manter na revisão. Depois gere de novo.
 
-### Uma live, vários episódios (em construção)
+### Uma live, vários episódios
 Uma live grande pode virar **vários episódios**. A live continua sendo editada uma vez só (os cortes valem para ela
 inteira); a divisão é só "o episódio 1 vai do começo até 1:42:00, o 2 de 1:42:00 até o fim...". Mudar a divisão não
 desfaz nenhum corte.
@@ -328,7 +328,10 @@ desfaz nenhum corte.
     divisa de um episódio já gerado mudar, ele fica como **"gerar de novo"**.
 - **Na aba Vídeos longos**, a live dividida mostra quantos episódios estão aprovados, gerados e agendados, e o
   cartão lista cada um.
-- **Ainda falta:** publicar cada episódio (um rascunho por episódio) vem na próxima etapa.
+- **Publicar:** o botão laranja (ou botão direito > Publicar o episódio) abre a revisão com **um rascunho para cada
+  episódio gerado** e ainda não publicado, um por dia (episódio de série: números seguidos). Se publicar os Shorts
+  junto, cada Short sai depois do episódio que tem o trecho dele e com o link desse episódio. Nas listas aparece
+  "Ep 2 de 4" na frente do título.
 
 ---
 

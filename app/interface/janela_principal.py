@@ -475,8 +475,10 @@ class Studio:
         feito so no editor, sem a "Edicao do Claude"), pede antes ao Claude do PC o titulo, a descricao e as tags."""
         from publicacao import fila
         from publicacao.horario import texto_horario
-        from publicacao.rascunhos import rascunho_longo, rascunhos_de_shorts, shorts_prontos
+        from publicacao.rascunhos import episodios_da_live, rascunho_longo, rascunhos_de_shorts, shorts_prontos
 
+        if len(episodios_da_live(info["pasta"])) > 1:  # live separada em episodios: um rascunho por episodio
+            return self._publicar_episodios(info, parent)
         if pedir_textos and self._pedir_textos_do_episodio(info, parent):
             return None
         item = rascunho_longo(info)
@@ -497,6 +499,30 @@ class Studio:
             parent=parent or self.raiz,
         ):
             itens += rascunhos_de_shorts(info, prontos, referencia=item["horario"])
+        return self.janela_publicar(itens, parent)
+
+    def _publicar_episodios(self, info: dict, parent=None):
+        """Live separada em varios episodios: a revisao com um rascunho para cada episodio gerado e ainda nao
+        publicado (um por dia, numeros de serie seguidos) e, se quiser, os Shorts prontos, cada um depois do
+        episodio que tem o trecho dele (e com o link DESSE episodio)."""
+        from publicacao.rascunhos import rascunhos_de_longos, rascunhos_de_shorts, shorts_prontos
+
+        itens, avisos = rascunhos_de_longos(info)
+        if not itens:
+            self.notificar(" ".join(avisos) or "Nenhum episódio esperando publicação: gere os episódios no editor "
+                           "(os já agendados estão na tela Publicação).", "aviso", 7)  # fmt: skip
+            return None
+        if avisos:
+            self.notificar(" ".join(avisos), "aviso", 7)
+        prontos = shorts_prontos(info)
+        if prontos and messagebox.askyesno(
+            "Publicar os Shorts junto?",
+            f"Este projeto tem {len(prontos)} Short(s) pronto(s).\n\nPublicar junto com os episódios? Cada Short "
+            "sai depois do episódio que tem o trecho dele, com o link desse episódio na descrição, um por dia.",
+            parent=parent or self.raiz,
+        ):
+            depois_de = {i["episodio"]["id"]: i["horario"] for i in itens}
+            itens += rascunhos_de_shorts(info, prontos, referencia=itens[0]["horario"], depois_de=depois_de)
         return self.janela_publicar(itens, parent)
 
     def _pedir_textos_do_episodio(self, info: dict, parent=None) -> bool:

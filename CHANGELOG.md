@@ -108,6 +108,25 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
     (`situacao_gerados`), `nucleo/etapas.py`, `nucleo/projetos.py`, `interface/aba_videos_longos.py`,
     `interface/tema.py` (cores da faixa). Testes novos: `testes/test_editor_episodios.py` e
     `test_editor_separa_em_episodios` (tela).
+- **Separador de episódios, parte 4 de 4: publicar cada episódio.**
+  - **Publicar** numa live separada abre a revisão com **um rascunho para cada episódio gerado** que ainda não foi
+    publicado: título, descrição, tags e capítulos de cada um (sem título próprio: "título da live (parte N)"),
+    **um por dia**, depois dos episódios desta live que já estão na fila. Episódio de série: os números saem
+    seguidos (#7, #8, #9).
+  - Episódio que mudou depois de gerado não entra: aparece o aviso "gere de novo antes de publicar".
+  - **Shorts junto:** cada Short sai **depois do episódio que tem o trecho dele** e leva o **link desse episódio**
+    (não o do episódio 1). Episódio já no ar: o link dele entra direto. Sem o episódio junto e sem link: o do canal.
+  - As listas mostram **"Ep 2 de 4"** na frente do título: a revisão, a tela Publicação, a semana do Início e o
+    pedido que vai para o Claude.
+  - O `projeto.json` guarda cada episódio publicado em `episodios_publicados` (`{id: {horario, link, numero,
+    total}}`). O campo antigo `episodio_publicado` (um episódio só) continua sendo lido e gravado.
+  - A trilha, o cartão e o Início contam os episódios: "2 de 4 episódios gerados, 1 agendados: publique os
+    prontos". O texto em inglês da live inteira não vai mais para cada episódio (só o do próprio episódio, se tiver).
+  - Arquivos: `publicacao/rascunhos.py` (`rascunhos_de_longos`, `publicados`, `episodio_do_short`), `publicacao/fila.py`
+    (`rotulo_episodio`, `titulo_na_lista`), `publicacao/pacote.py`, `interface/janela_principal.py`,
+    `interface/janela_publicar.py`, `interface/pagina_publicacao.py`, `interface/pagina_inicio.py`,
+    `interface/aba_videos_longos.py`, `nucleo/projetos.py`, `videos_longos/episodios.py`. Testes novos:
+    `testes/test_publicar_episodios.py` e `test_publicar_live_separada_em_episodios` (tela).
 
 ### Só para quem mexe no código (o app não muda)
 - **Testes das telas não mexem mais no `app/padrao/config.json`.** No modo desenvolvedor, clicar numa caixa de marcar

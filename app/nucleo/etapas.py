@@ -156,12 +156,6 @@ def _episodio_gerado_em(pasta: Path):
     return max(datas) if datas else None
 
 
-def _publicados(projeto: dict) -> set:
-    """Ids dos episodios ja agendados/publicados (projeto.json "episodios_publicados": {id: {...}})."""
-    pub = projeto.get("episodios_publicados")
-    return set(pub) if isinstance(pub, dict) else set()
-
-
 def numeros_longo(info: dict) -> dict:
     """{duracao, final, sugestoes, revisadas, outro, gerado_em, agendado_para, analisado} do video longo."""
     from videos_longos.outro import achar_outro
@@ -177,7 +171,9 @@ def numeros_longo(info: dict) -> dict:
             gerados = eps.situacao_gerados(pasta, episodios)
         except Exception:
             gerados = [eps.FALTA] * len(episodios)
-        no_ar = _publicados(info.get("projeto", {}))
+        from publicacao.rascunhos import publicados
+
+        no_ar = set(publicados(info.get("projeto", {}), episodios))
         for e, g in zip(episodios, gerados):
             e["gerado"], e["agendado"] = g, e["id"] in no_ar
     return {

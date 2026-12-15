@@ -92,7 +92,7 @@ class PaginaPublicacao(tk.Frame):
         no_ar = [i for i in itens if i["status"] == "publicado"][::-1]  # os mais recentes primeiro
         for i in ativos + no_ar:
             self.tree.insert("", "end", iid=i["id"], tags=(i["status"],), values=(
-                texto_horario(i["horario"]), "Short" if i["tipo"] == "short" else "Longo", i["titulo"],
+                texto_horario(i["horario"]), "Short" if i["tipo"] == "short" else "Longo", fila.titulo_na_lista(i),
                 TEXTO_STATUS.get(i["status"], i["status"]), i.get("link") or ""))  # fmt: skip
         manter = [i for i in sel if self.tree.exists(i)]
         if manter:

@@ -105,6 +105,16 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   (`link_do_longo` = id do longo) ou troca a marca pelo link do canal. `pacote.texto_pedido` põe o longo primeiro e
   manda o Claude trocar a marca pelo link dele; `fila.trocar_links_dos_shorts` (no `conferir`) troca no texto da fila
   quando o link chega (o texto do TikTok/Reels sai dali; `legenda.base` nunca deixa a marca passar).
+- **Live separada em episódios** (Fase 4): `rascunhos.rascunhos_de_longos(info)` → `(itens, avisos)`: um item por
+  episódio `GERADO` sem entrada em `publicados()` nem item ativo na fila (os `gerar_de_novo` viram aviso), um por dia
+  depois do último longo desta live na fila, série com `series.sugestao({"serie": {"nome"}})` (o próximo número) +
+  `len(itens)`. `item["episodio"] = {id, numero, total}` (o `rascunho_longo` de um só também põe, total 1);
+  `fila.rotulo_episodio`/`titulo_na_lista` = "Ep 2 de 4". `publicados(projeto, lista)` lê `episodios_publicados`
+  (ou o `episodio_publicado` antigo como o do 1º episódio); `marcar_no_projeto` grava os dois (o antigo só com
+  total 1; `link_video_completo` só do ep 1). Short: `episodio_do_short` (bisseção pelo `inicio` do corte n no
+  cortes.json), `link_dos_shorts(pasta, n)`, `item["episodio_do_longo"]`; `longo_junto` casa pelo id do episódio;
+  `rascunhos_de_shorts(..., depois_de={id: horario})`. `janela_principal._publicar_episodios` é o caminho do
+  "Publicar" quando `episodios_da_live` tem mais de um. `projetos._passo_de_varios_episodios` acerta o passo.
 
 ## Vídeo longo
 - **Aba Vídeos longos = 4 passos** (Juntar, Transcrever, Editar, Publicar). Juntar (1.13.0) = tela interna

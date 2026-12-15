@@ -78,6 +78,22 @@ def novo_item(tipo: str, projeto: str, video: Path, titulo: str, horario, **extr
     return item
 
 
+def rotulo_episodio(item: dict) -> str:
+    """"Ep 2 de 4" (video longo de uma live separada em varios episodios), ou ""."""
+    ep = item.get("episodio") if isinstance(item.get("episodio"), dict) else {}
+    try:
+        numero, total = int(ep.get("numero") or 0), int(ep.get("total") or 0)
+    except (TypeError, ValueError):
+        return ""
+    return f"Ep {numero} de {total}" if total > 1 and numero else ""
+
+
+def titulo_na_lista(item: dict) -> str:
+    """O titulo como aparece nas listas: com "Ep 2 de 4 · " na frente quando e um episodio de varios."""
+    rotulo = rotulo_episodio(item)
+    return f"{rotulo} · {item.get('titulo', '')}" if rotulo else str(item.get("titulo", ""))
+
+
 def adicionar(novos: list) -> list:
     dados = ler()
     dados["itens"].extend(novos)

@@ -2,7 +2,7 @@
 # A live e editada uma vez so (os cortes do editor / Auto-Edit / Claude valem para a live inteira); a divisao em
 # episodios e so uma lista de intervalos da live original, no campo "episodios" do edicao.json:
 #   "episodios": [{"id", "inicio", "fim", "titulo", "descricao", "tags", "capitulos": [{"tempo", "titulo"}],
-#                  "motivo", "origem": "claude|sinais|manual", "aprovado"}]
+#                  "motivo", "origem": "claude|sinais|manual", "aprovado", ("titulo_en", "descricao_en")}]
 # Tempos sempre no tempo da LIVE ORIGINAL (como os trechos). Os intervalos cobrem a live inteira, sem buraco nem
 # sobreposicao (normalizar() conserta sozinho). Sem o campo (ou com um episodio so) = um episodio, como sempre foi.
 # Cada episodio = os trechos que ficam dentro do intervalo dele (pedido_edicao.montar_plano(..., intervalo=)).
@@ -63,10 +63,14 @@ def _limpo(ep: dict, inicio: float, fim: float, ids: set) -> dict:
     if isinstance(tags, str):
         tags = [t.strip() for t in tags.split(",")]
     origem = ep.get("origem") if ep.get("origem") in ORIGENS else "manual"
-    return {"id": eid, "inicio": round(inicio, 3), "fim": round(fim, 3), "titulo": str(ep.get("titulo") or "").strip(),
+    limpo = {"id": eid, "inicio": round(inicio, 3), "fim": round(fim, 3), "titulo": str(ep.get("titulo") or "").strip(),
             "descricao": str(ep.get("descricao") or "").strip(), "tags": [str(t) for t in tags if str(t).strip()],
             "capitulos": _capitulos(ep.get("capitulos"), inicio, fim), "motivo": str(ep.get("motivo") or "").strip(),
             "origem": origem, "aprovado": bool(ep.get("aprovado"))}  # fmt: skip
+    for campo in ("titulo_en", "descricao_en"):  # ingles (se o canal usa): so quando o episodio tem o dele
+        if str(ep.get(campo) or "").strip():
+            limpo[campo] = str(ep[campo]).strip()
+    return limpo
 
 
 def normalizar(brutos, duracao: float) -> list:
@@ -279,6 +283,9 @@ def dados_do_episodio(dados: dict, lista: list, k: int) -> dict:
             d[campo] = ep[campo]
     if len(lista) > 1 and ep.get("titulo"):
         d.pop("opcoes_titulo", None)  # as opcoes eram da live inteira
+    if len(lista) > 1:  # o ingles da live inteira nao serve para um pedaco dela: so o do proprio episodio
+        for campo in ("titulo_en", "descricao_en"):
+            d[campo] = str(ep.get(campo) or "")
     d["capitulos"] = capitulos_do_episodio(dados, ep)
     return d
 

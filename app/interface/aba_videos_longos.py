@@ -209,11 +209,6 @@ class AbaVideosLongos(AbaProjetos):
 
     def publicar(self):
         i = self.exigir()
-        if i and len((i.get("numeros_longo") or {}).get("episodios") or []) > 1:
-            messagebox.showinfo("Publicar", "Essa live foi separada em vários episódios. Publicar cada episódio "
-                                "chega na próxima atualização do Studio; por enquanto, gere e confira cada um no "
-                                "editor.")  # fmt: skip
-            return
         if i:
             self.studio.publicar_longo(i)
 

@@ -59,6 +59,27 @@ def _passo_longo(info: dict) -> str:
     return "Episódio gerado! Publique (botão laranja) e confira o outro no final."
 
 
+def _passo_de_varios_episodios(info: dict):
+    """Live separada em varios episodios: o passo conta os episodios (gerados, agendados) em vez de um so."""
+    from nucleo.etapas import contagem_episodios
+    from videos_longos.episodios import GERADO
+
+    lista = (info.get("numeros_longo") or {}).get("episodios") or []
+    if len(lista) <= 1 or not info["transcrito"]:
+        return
+    n = len(lista)
+    _, gerados, agendados = contagem_episodios(lista)
+    if agendados >= n:
+        info["proximo_longo"] = "pronto"
+        info["passo_longo"] = f"Os {n} episódios foram agendados! Para liberar espaço: botão direito > Excluir."
+    elif any(e.get("gerado") == GERADO and not e.get("agendado") for e in lista):
+        info["proximo_longo"] = "publicar"
+        info["passo_longo"] = f"{gerados} de {n} episódios gerados, {agendados} agendados: publique os prontos."
+    else:
+        info["proximo_longo"] = "revisar"
+        info["passo_longo"] = f"Separada em {n} episódios: aprove e gere cada um no editor."
+
+
 def proximo_shorts(info: dict, cortes_com_erro: bool) -> str:
     """Codigo do proximo passo dos Shorts (a tela usa para escolher o botao laranja)."""
     if not info["transcrito"]:
@@ -137,6 +158,7 @@ def info_projeto(p: Path, maximo=None, ativas: list | None = None, fila_itens: l
         info["numeros_longo"] = etapas.numeros_longo(info)
     except Exception:
         info["numeros"], info["numeros_longo"] = {}, {}
+    _passo_de_varios_episodios(info)
     info["etapas"] = etapas.etapas_shorts(info, info["numeros"])
     info["etapas_longo"] = etapas.etapas_longo(info, info["numeros_longo"])
     return info

@@ -272,7 +272,7 @@ class PaginaInicio(tk.Frame):
             q.create_text(w / 2, y + MINI_A / 2 - 4, text="sem Short", fill=tema.AMARELO, font=tema.F_TEXTO_NEGRITO)
             y += MINI_A + 6
         for e in dia["longos"][:1]:
-            q.create_text(8, y, text="Episódio: " + _curto(e.get("titulo", ""), 30), anchor="nw",
+            q.create_text(8, y, text="Episódio: " + _curto(_titulo_na_lista(e), 30), anchor="nw",
                           fill=tema.LARANJA_TEXTO, font=tema.F_PEQUENA, width=w - 14)  # fmt: skip
 
     # ---------------------------------------------------------- preencher
@@ -295,7 +295,12 @@ class PaginaInicio(tk.Frame):
 
         textos_l = {"revisar": "revisar e gerar o episódio", "publicar": "publicar o episódio"}
         longos = [i for i in projetos.values() if i.get("proximo_longo") in textos_l]
-        self._cartao("longos", [(i["nome"], textos_l[i["proximo_longo"]],
+        def texto_longo(i):  # live separada em varios episodios: "publicar os episódios"
+            varios = len((i.get("numeros_longo") or {}).get("episodios") or []) > 1
+            return textos_l[i["proximo_longo"]].replace("o episódio", "os episódios") if varios else \
+                textos_l[i["proximo_longo"]]
+
+        self._cartao("longos", [(i["nome"], texto_longo(i),
                                  lambda n=i["nome"]: self.studio.mostrar("longos", n)) for i in longos],
                      "Nenhum vídeo longo esperando revisão ou publicação.")  # fmt: skip
 
@@ -425,3 +430,10 @@ def _hora(horario) -> str:
 def _curto(texto: str, n: int) -> str:
     texto = " ".join(str(texto or "").split())
     return texto if len(texto) <= n else texto[: n - 1].rstrip() + "…"
+
+
+def _titulo_na_lista(item: dict) -> str:
+    """O titulo do episodio com "Ep 2 de 4 · " na frente (live separada em varios episodios)."""
+    from publicacao import fila
+
+    return fila.titulo_na_lista(item)

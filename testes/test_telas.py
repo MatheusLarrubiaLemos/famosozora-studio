@@ -709,6 +709,47 @@ def test_publicar_episodio_com_os_shorts_serie_e_link(studio, monkeypatch):
         salvar_ajustes({"series": {}, "ultima_serie": ""})  # a serie do teste nao passa para os outros testes
 
 
+def test_publicar_live_separada_em_episodios(studio, monkeypatch):
+    """Live separada em 2 episodios, os dois gerados: "Publicar" abre a revisao com um rascunho por episodio ("Ep 1 de
+    2", "Ep 2 de 2", um por dia) e os Shorts depois do episodio de cada um; a tela Publicacao mostra o "Ep 2 de 2"."""
+    from tkinter import messagebox
+
+    from publicacao import fila
+
+    st, registro, erros = studio
+    monkeypatch.setattr(messagebox, "askyesno", lambda t, m="", **k: (registro.append(f"pergunta: {t}"), True)[1])
+    pasta = PASTA_TRABALHO / "shorts" / "teste das telas"
+    edicao = json.loads((pasta / "edicao.json").read_text(encoding="utf-8"))
+    edicao["episodios"] = [{"inicio": 0, "id": "aaaa", "titulo": "Parte boa"}, {"inicio": 15, "id": "bbbb"}]
+    (pasta / "edicao.json").write_text(json.dumps(edicao), encoding="utf-8")
+    for k, (eid, a, b) in enumerate((("aaaa", 0, 15), ("bbbb", 15, 600)), 1):
+        ep = pasta / "episodio" / f"ep{k}"
+        ep.mkdir(parents=True)
+        (ep / f"E{k}.mp4").write_bytes(b"x")
+        (ep / "episodio.json").write_text(json.dumps({"arquivo": f"E{k}.mp4", "id": eid, "inicio": a, "fim": b,
+                                                      "capitulos": []}))  # fmt: skip
+    st.atualizar()
+    assert st.projetos["teste das telas"]["proximo_longo"] == "publicar"
+    jan = st.publicar_longo(st.projetos["teste das telas"])
+    assert [(i["tipo"], fila.rotulo_episodio(i)) for i in jan.itens] == [
+        ("longo", "Ep 1 de 2"), ("longo", "Ep 2 de 2"), ("short", ""), ("short", "")]  # fmt: skip
+    assert jan.itens[0]["titulo"] == "Parte boa" and jan.itens[1]["titulo"] == "Teste (parte 2)"
+    assert jan.lista.get(1).endswith("Ep 2 de 2 · Teste (parte 2)")
+    # o Short 2 (aos 20 s) e do episodio 2: sai depois dele e leva o link dele
+    assert jan.itens[3]["episodio_do_longo"] == "bbbb" and jan.itens[3]["horario"] > jan.itens[1]["horario"]
+    jan.confirmar()
+    for _ in range(100):  # espera montar os pacotes (em segundo plano)
+        st.raiz.update()
+        if not jan.enviando:
+            break
+        st.raiz.after(50)
+    st.mostrar("publicacao")
+    st.raiz.update()
+    titulos = [st.pagina_publicacao.tree.item(i, "values")[2] for i in st.pagina_publicacao.tree.get_children()]
+    assert "Ep 2 de 2 · Teste (parte 2)" in titulos
+    assert not erros, erros
+
+
 def test_cabe_numa_tela_de_1366x768(studio):
     """Cada tela e cada janela cabem num notebook de 1366x768 (descontando ~50 px da barra de tarefas)."""
     from interface.editor_legendas import EditorLegendas

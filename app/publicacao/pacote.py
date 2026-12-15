@@ -20,6 +20,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from nucleo.comum import CANAL_URL, LINK_DO_LONGO, PASTA_PUBLICAR, com_ingles, nome_seguro
+from publicacao import fila
 from publicacao.horario import agora, em_brasilia, texto_horario
 
 LIMITE_TITULO = 100  # o YouTube nao aceita titulo maior que isso
@@ -184,7 +185,8 @@ def texto_pedido(itens: list) -> str:
         pacote = Path(item["pacote"])
         partes += [
             "",
-            f"===== VÍDEO {k} de {len(itens)}: {'SHORT' if item['tipo'] == 'short' else 'VÍDEO LONGO'} =====",
+            f"===== VÍDEO {k} de {len(itens)}: {'SHORT' if item['tipo'] == 'short' else 'VÍDEO LONGO'}"
+            + (f" ({fila.rotulo_episodio(item)} da mesma live)" if fila.rotulo_episodio(item) else "") + " =====",
             f"Pasta do pacote: {pacote}",
             f"Arquivo (o rascunho no YouTube tem este nome, sem o .mp4): {nome_para_enviar(item)}",
             f"Agendar para: {texto_horario(item['horario'], com_ano=True)} (Brasília)",
@@ -352,8 +354,6 @@ def mandar_pacotes_para_lixeira(pares: list) -> list:
 
 def marcar_pacotes_limpos(ids: list):
     """Anota na fila que o pacote desses itens foi para a Lixeira (o menu deixa de oferecer "Abrir o pacote")."""
-    from publicacao import fila
-
     quando = datetime.now().isoformat(timespec="seconds")
     for id_ in ids:
         fila.atualizar(id_, pacote="", video_pacote="", pacote_limpo_em=quando)
