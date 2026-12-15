@@ -228,6 +228,8 @@ def carregar_config() -> dict:
         "episodio_partes_simultaneas": 2,  # trechos do episodio montados ao mesmo tempo (1 = um de cada vez)
         "autoedit_versao_padrao": "padrao",  # versao que o editor abre depois da analise (padrao, enxuto, melhores...)
         "episodio_pedaco_max_s": 300,  # trecho longo vira pedacos de ate 5 min (continua de onde parou); 0 = desliga
+        # separador de episodios: episodio mais curto que isso (min, depois dos cortes) ganha um aviso (nao e regra)
+        "episodios_duracao_min_min": 10,
         # Claude (pedidos sem janela)
         "claude_pedidos_simultaneos": 2,  # partes de uma live longa pedidas ao mesmo tempo (1 = uma de cada vez)
         # publicacao (YouTube, pelo Claude no seu computador)

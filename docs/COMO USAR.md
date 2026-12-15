@@ -307,8 +307,15 @@ desfaz nenhum corte.
 - **Gerar** gera todos, um de cada vez. Dá para gerar de novo só um episódio: o vídeo antigo dele vai para
   `antigos\` e os outros ficam como estão. Se o Studio fechar no meio, ele continua o episódio que estava fazendo.
 - Live que não foi dividida: tudo igual a antes, em `episodio\`.
-- **Por enquanto não tem botão:** a parte de baixo (o motor) já está pronta; o botão **Separar em episódios** no
-  editor, com a sugestão do Claude e a lista para assistir, aprovar, juntar e dividir, vem nas próximas etapas.
+- **Onde dividir:** o Claude lê a transcrição do que ficou depois dos cortes e os melhores momentos e divide pelo
+  **contexto** (missão terminou, pausa e volta, trocou de jogo...), com título, descrição, tags, capítulos e o motivo
+  de cada divisão. Não existe duração certa; só um aviso se um episódio ficar com menos de 10 min editados
+  (`episodios_duracao_min_min`, seção 11). Sem o Claude, o Studio só sugere lugares (cortes e silêncios grandes)
+  para você aceitar; ele nunca divide sozinho.
+- **Por enquanto não tem botão:** o botão **Separar em episódios** no editor e a lista para assistir, aprovar,
+  juntar e dividir vêm na próxima etapa. Para testar já, no modo desenvolvedor, dentro da pasta `app`:
+  `python -m videos_longos.dividir_com_claude "<pasta do projeto>"` (grava a sugestão no `edicao.json`, nada
+  aprovado) ou com `--sinais` no fim (só mostra as sugestões sem o Claude).
 
 ---
 
@@ -480,6 +487,7 @@ Abra em *Configurações → Configurações avançadas (config.json)* (Bloco de
 | `episodio_partes_simultaneas` | Quantos trechos do episódio são montados ao mesmo tempo (`1` = um de cada vez; com placa de vídeo antiga ou PC fraco, use `1`) | `2` |
 | `autoedit_versao_padrao` | Versão da edição com que o editor abre depois de analisar: `padrao`, `enxuto`, `bem_enxuto`, `melhores` ou `resumao` (dá para escolher em Configurações → Cortes automáticos) | `padrao` |
 | `episodio_pedaco_max_s` | Trechos longos do episódio são montados em pedaços de até tantos segundos. Cada pedaço pronto fica guardado: se o Studio fechar no meio, ele continua do último pedaço (`0` = trechos inteiros) | `300` |
+| `episodios_duracao_min_min` | Live separada em vários episódios: episódio com menos que tantos **minutos** (depois dos cortes) ganha um aviso e a sugestão de juntar com o vizinho. É só aviso, não regra; não existe máximo (`0` = sem aviso) | `10` |
 
 ---
 

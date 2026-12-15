@@ -59,6 +59,30 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
     `videos_longos/pedido_edicao.py` (`montar_plano(..., intervalo=)` e `restringir`: o plano de um episódio só),
     `videos_longos/editar_episodio.py` (`--episodio K`), `videos_longos/retomar.py`, `interface/janela_principal.py`,
     `interface/tela_tarefa.py`, `publicacao/rascunhos.py`. Testes novos: `testes/test_episodios.py`.
+- **Separador de episódios, parte 2 de 4: o Claude sugere onde dividir (ainda sem botão).**
+  - O Studio manda para o Claude a transcrição **só do que fica** depois dos cortes (com os tempos da live, uma marca
+    a cada 15 min do vídeo editado e um aviso onde saiu muita coisa), a duração final prevista e os **melhores
+    momentos** da análise. O Claude divide **pelo contexto** (missão terminou, mudou de objetivo, pausa e volta,
+    trocou de jogo, chegou alguém; uma segunda apresentação no meio da live é um ótimo lugar) e escreve, para cada
+    episódio, o título, a descrição, as tags, os capítulos e o **motivo** da divisão. Cada episódio tem que começar
+    de um jeito que faça sentido sozinho e terminar num desfecho.
+  - **Sem duração certa:** quem manda é o contexto. Só um aviso quando um episódio fica curto demais (menos de 10 min
+    de vídeo editado), com a sugestão de juntar com o vizinho. Dá para mudar o limite em
+    `episodios_duracao_min_min` no `config.json` (`0` desliga o aviso).
+  - Live grande vai em partes (ao mesmo tempo, como na Edição do Claude) e, no fim, um pedido só com os textos de todos
+    os episódios, para o Claude ver a série inteira junta.
+  - Cada divisão do Claude "gruda" num corte que já sai (a emenda fica invisível) ou numa pausa entre falas.
+    Nenhum episódio vem aprovado: você confere tudo antes.
+  - **Sem o Claude:** o Studio só **sugere** lugares para dividir (os cortes e os silêncios maiores, no ponto exato da
+    troca de cena se tiver uma perto), sem dividir nada sozinho.
+  - Lives que já foram editadas: a sugestão parte dos cortes que já estão lá. Se o som do jogo ainda não foi medido
+    (ele é medido no Gerar), o Studio avisa que as durações são aproximadas.
+  - A cópia de segurança fica em `edicao.antes_de_dividir.json` (a `edicao_anterior.json` da Edição do Claude não é
+    mexida).
+  - Enquanto o botão não chega, dá para testar pelo comando
+    `python -m videos_longos.dividir_com_claude "<pasta do projeto>"` (com `--sinais`, só as sugestões sem o Claude).
+  - Arquivos: `videos_longos/dividir_com_claude.py` (novo), `videos_longos/episodios.py` (avisos de episódio curto),
+    `nucleo/comum.py` (ajuste novo). Testes novos: `testes/test_dividir_com_claude.py`.
 
 ### Só para quem mexe no código (o app não muda)
 - **Testes das telas não mexem mais no `app/padrao/config.json`.** No modo desenvolvedor, clicar numa caixa de marcar

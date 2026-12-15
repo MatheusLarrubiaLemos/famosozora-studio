@@ -294,3 +294,33 @@ def pasta_temp(pasta_projeto: Path, k: int, total: int) -> Path:
     """Temporarios (para continuar de onde parou) do episodio k: episodio\\_temp\\episodio ou episodio\\_temp\\epK."""
     raiz = Path(pasta_projeto) / "episodio" / "_temp"
     return raiz / ("episodio" if total <= 1 else f"ep{k}")
+
+
+# ================================================================== avisos
+def duracao_minima(cfg: dict | None) -> float:
+    """Episodio mais curto que isso (s, depois dos cortes) ganha aviso ("episodios_duracao_min_min" no config.json,
+    padrao 10 min). E so aviso: quem decide e o contexto."""
+    try:
+        return max(0.0, float((cfg or {}).get("episodios_duracao_min_min", 10) or 0)) * 60
+    except (TypeError, ValueError):
+        return 600.0
+
+
+def curtos(duracoes: list, minimo: float) -> list:
+    """Posicoes (0 = o primeiro) dos episodios mais curtos que 'minimo' segundos. Com um episodio so, nenhum."""
+    if len(duracoes) <= 1 or minimo <= 0:
+        return []
+    return [k for k, d in enumerate(duracoes) if d < minimo]
+
+
+def avisos(lista: list, duracoes: list, cfg: dict | None) -> list:
+    """Frases de aviso da divisao (episodio curto demais -> sugestao de juntar com o vizinho)."""
+    from nucleo.comum import tempo_txt
+
+    minimo = duracao_minima(cfg)
+    out = []
+    for k in curtos(duracoes, minimo):
+        vizinho = "o próximo" if k + 1 < len(lista) else "o anterior"
+        out.append(f"O episódio {k + 1} ficou com só {tempo_txt(duracoes[k])} (menos de {int(minimo // 60)} min): "
+                   f"que tal juntar com {vizinho}?")  # fmt: skip
+    return out

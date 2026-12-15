@@ -139,6 +139,19 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   sem trecho nenhum = erro claro. `PREFIXO` ("[k/n] Episódio k") vai na frente do andamento (a tela Tarefa usa o
   primeiro `[k/n]`; os pedaços vão entre parênteses). `episodios` está em `CAMPOS_AUTOEDIT` (a Edição do Claude
   de novo não apaga a divisão).
+- **Onde dividir** (`videos_longos/dividir_com_claude.py`, Fase 2): `plano_da_live(pasta)` = plano com os cortes de
+  agora (usa o `atividade.json` se já medido; nunca mede). `transcricao_do_que_fica` = falas do que fica + marcas
+  `[=== HH:MM:SS do vídeo editado ===]` a cada 15 min + `[... saiu X ...]` nos cortes ≥ 60 s (as marcas começam com
+  `[` e não têm hífen por causa do `claude_local.dividir_transcricao` / `intervalo_da_parte`). `momentos_que_ficam`
+  (melhores.json, até 300). `sugerir_com_claude(pasta, nome, cfg, cancelar, progresso, avisar)` (mesma assinatura do
+  `editar_longo`, para a `JanelaClaude`): partes via `pedir_partes` (`"continua": true` = o 1º item da parte segue o
+  episódio anterior; `juntar_partes`), live em partes = pedido final só dos textos (`pedido_textos`,
+  `validador_textos`). `finalizar` gruda cada divisa (`episodios.grudar`), capítulos em segundos, `origem` claude,
+  nada aprovado. `sugestoes_pelos_sinais` = cortes ≥ 60 s e silêncios ≥ 45 s no que fica, os mais fortes primeiro,
+  nunca a menos de `duracao_minima` (editado) de outra/das pontas, troca de cena (`analise\imagem.json`) a até 10 s
+  vira o ponto; devolve sugestões, não divide. `salvar_divisao` grava `episodios` (cópia em `edicao.antes_de_dividir.json`).
+  Avisos: `episodios.duracao_minima/curtos/avisos` (`episodios_duracao_min_min`, padrão 10). Comando sozinho:
+  `python -m videos_longos.dividir_com_claude <pasta> [--sinais]`.
 
 ## Auto-Edit e editor de vídeo (desde a 1.9.0)
 - `app/autoedit/`: "Analisar a live" (`analisar.py`, processo escondido `python -m autoedit.analisar <pasta>`, progresso
