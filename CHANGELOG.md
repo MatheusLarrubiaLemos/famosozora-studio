@@ -8,7 +8,7 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
-## [Próxima versão] - em andamento
+## [1.14.0] - 2026-12-15
 
 ### Mudanças
 - **Título e descrição só em português (tradução em inglês desligada).** Até agora o Studio pedia ao Claude um
