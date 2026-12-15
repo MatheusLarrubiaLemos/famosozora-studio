@@ -24,7 +24,8 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   `_gerando_NN.mp4` temporário), `legendas\NN_original.json` / `NN_editada.json` (com o trecho; as de outro trecho
   vão para `legendas\antigas`), `edicao_shorts\NN_sugestao.json` / `NN_edicao.json`, `falantes.json` (voz → pessoa
   por Short, com o trecho), `retranscricao_cache.json`, `falantes_cache.json`, `edicao.json` (vídeo longo,
-  versão 2), `episodio\` (episódio, `episodio.json`, `textos_episodio.txt`, `_temp\`), `miniatura.png`.
+  versão 3), `episodio\` (episódio, `episodio.json`, `textos_episodio.txt`, `_temp\`; live separada em episódios:
+  `episodio\epK\` com os mesmos arquivos e `_temp\epK\`), `miniatura.png`.
 - Todo JSON é gravado com `gravar_json` (arquivo `.gravando` + troca: nunca fica pela metade). Nada de mídia é
   apagado de vez: vai para a Lixeira (`nucleo/limpeza.py`, que tenta de novo se o Windows estiver segurando o arquivo).
 
@@ -119,6 +120,25 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   som do jogo (`atividade.json`, medido no "Gerar") e o que o Claude marcou em `manter` no `edicao.json`.
   `plano["secas"]` = emendas de pausa (corte seco, sem fade de vídeo). `"cortar_pausas": false` no `edicao.json`
   desliga só naquele vídeo.
+- **Separador de episódios** (`videos_longos/episodios.py`, Fase 1 de 4 da próxima versão; ainda sem tela): campo
+  `episodios` no `edicao.json` = `[{id, inicio, fim, titulo, descricao, tags, capitulos [{tempo, titulo}], motivo,
+  origem claude|sinais|manual, aprovado}]`, tempos da LIVE ORIGINAL. `normalizar()` conserta (ordem, 1º em 0, sem
+  buraco/sobreposição, último no fim da live, divisas < 1 s viram uma); sem o campo (ou 1 só) = um episódio, tudo como
+  antes. A live é editada UMA vez: `montar_plano(..., intervalo=(a, b))` monta o plano inteiro e chama `restringir()`
+  (apara os trechos na divisa, no mesmo quadro: nada some nem repete; remapeia `secas` e `velocidades`). Funções:
+  `dividir`/`juntar`/`mover_divisa` (capítulos vão junto, `aprovado` volta a False), `grudar` (divisa vai para dentro
+  de um corte a até 30 s, senão para a pausa entre palavras; bisseção), `tempo_final`/`duracoes_finais` (bisseção nos
+  trechos do plano), `dados_do_episodio` (textos e capítulos do episódio; o que faltar vem da live, título +
+  "(parte N)"). `editar_episodio --episodio K[,M]`: `do_episodio(ctx, k)` → `episodio\epK\` (mp4 + `episodio.json`
+  com `episodio`, `total_episodios`, `id`, `inicio`, `fim`, `trechos` + `textos_episodio.txt`), outro em todo
+  episódio, o vídeo anterior da pasta vai para `antigos\`; sem `--episodio` numa live dividida = todos, um de cada vez.
+  Temporários em `_temp\epK\` (só esse sai no fim). `_aproveitar_pedacos`: com plano diferente, os pedaços prontos
+  iguais (mesma parte, vídeo, codificador e som; nunca o último com outro) são renomeados e não refeitos.
+  `retomar.argumentos(pasta)` = `["--episodio", "K"]` para o "Continuar" do Início. Gerar uma live dividida manda o
+  episódio único antigo (`episodio\*.mp4` + `episodio.json`) para `antigos\` (`guardar_episodio_unico`); episódio
+  sem trecho nenhum = erro claro. `PREFIXO` ("[k/n] Episódio k") vai na frente do andamento (a tela Tarefa usa o
+  primeiro `[k/n]`; os pedaços vão entre parênteses). `episodios` está em `CAMPOS_AUTOEDIT` (a Edição do Claude
+  de novo não apaga a divisão).
 
 ## Auto-Edit e editor de vídeo (desde a 1.9.0)
 - `app/autoedit/`: "Analisar a live" (`analisar.py`, processo escondido `python -m autoedit.analisar <pasta>`, progresso

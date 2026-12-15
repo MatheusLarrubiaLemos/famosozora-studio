@@ -405,10 +405,19 @@ class TelaTarefa:
 
         if "videos_longos.editar_episodio" not in self.cmd:
             return None
-        args = self.cmd[self.cmd.index("videos_longos.editar_episodio") + 1 :]
-        if not args or any(a.startswith("--") for a in args[1:]):
+        args = [str(a) for a in self.cmd[self.cmd.index("videos_longos.editar_episodio") + 1 :]]
+        if not args:
             return None
-        return episodio_do_projeto(Path(args[0]))
+        if "--episodio" in args:  # live separada em episodios: o primeiro que esta tarefa gerou (episodio\epK)
+            k = args.index("--episodio")
+            numero = (args[k + 1] if k + 1 < len(args) else "").split(",")[0]
+            if not numero.isdigit() or any(a.startswith("--") for a in args[1:k] + args[k + 2 :]):
+                return None
+            return episodio_do_projeto(Path(args[0]) / "episodio" / f"ep{numero}", direto=True)
+        if any(a.startswith("--") for a in args[1:]):
+            return None  # previa ou emenda
+        # live separada em episodios e gerada inteira: o primeiro episodio
+        return episodio_do_projeto(Path(args[0])) or episodio_do_projeto(Path(args[0]) / "episodio" / "ep1", True)
 
     def parar(self):
         """Encerra a tarefa E os programas que ela abriu (o ffmpeg do episodio, por exemplo). So o terminate()

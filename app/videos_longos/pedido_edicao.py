@@ -5,6 +5,7 @@
 #    "titulo_en"}], "titulo", "descricao", "tags", ...                      <- o que o Claude escreve
 #    "tipo": "longo", "video_original", "predefinicao": {"nome", "versao"}, "introducao": {"inicio", "fim"},
 #    "serie": bool, "trechos": [...], "marcadores": [...], "historico_versao_app"}  <- Auto-Edit e editor
+#    "episodios": [{"id", "inicio", "fim", "titulo", ...}]  <- separador de episodios (videos_longos/episodios.py)
 # Arquivos antigos sao convertidos sozinhos, com copia: versao 1 ("cortes", "abertura") e versao 2 (sem os campos
 # do Auto-Edit) -> edicao.bak.json (ou edicao.v2.bak.json, se a de antes ja existir).
 # Dentro do programa a lista do Claude que sai continua se chamando "cortes".
@@ -214,8 +215,9 @@ def tem_edicao_do_claude(dados) -> bool:
     return bool(d and (d.get("cortes") or d.get("capitulos") or str(d.get("titulo") or "").strip()))
 
 
+# campos que a "Edicao do Claude" de novo NAO apaga (o separador de episodios tambem: a divisao continua)
 CAMPOS_AUTOEDIT = ("tipo", "video_original", "predefinicao", "introducao", "serie", "trechos", "marcadores",
-                   "historico_versao_app")  # fmt: skip
+                   "historico_versao_app", "episodios")  # fmt: skip
 
 
 def campos_novos(dados: dict) -> dict:
@@ -444,6 +446,10 @@ def normalizar(dados, duracao: float):
     out.update(_normalizar_autoedit(dados, duracao))
     caps = out["capitulos"] = _normalizar_capitulos(dados, duracao, dur_txt, erros)
 
+    if "episodios" in dados:
+        from videos_longos import episodios
+
+        out["episodios"] = episodios.normalizar(dados.get("episodios"), duracao)
     if not str(dados.get("titulo", "")).strip():
         avisos.append("O edicao.json não tem título.")
     if not caps:
@@ -531,10 +537,13 @@ def _q(t: float, fps: Fraction) -> int:
     return int(round(Fraction(t).limit_denominator(100000) * fps))
 
 
-def montar_plano(dados: dict, duracao: float, fps: Fraction, palavras=None, cfg=None, so_ativos=True, acao=None):
+def montar_plano(dados: dict, duracao: float, fps: Fraction, palavras=None, cfg=None, so_ativos=True, acao=None,
+                 intervalo=None):  # fmt: skip
     """Calcula o que fica e o que sai, ja com as bordas no silencio e alinhadas aos quadros.
     Alem dos cortes do Claude, corta sozinho as pausas sem fala (videos_longos/pausas.py). acao = [(a, b)] dos
     momentos de acao do jogo (que nunca saem); None = sem medir o som do jogo.
+    intervalo = (a, b) no tempo da live: o plano so de UM episodio (a live inteira e editada do mesmo jeito; depois
+    fica so o que cai dentro do intervalo). None = a live inteira.
     Retorna dict com:
       cortes  : [{n, inicio, fim, ini_aj, fim_aj, dur, motivo, ativo}]  (n = posicao no edicao.json)
       trechos : [(quadro_inicial, n_quadros)]  -> o que fica, em ordem
@@ -628,7 +637,7 @@ def montar_plano(dados: dict, duracao: float, fps: Fraction, palavras=None, cfg=
     quadros = sum(Fraction(n) / Fraction(velocidades.get(k, 1)).limit_denominator(100) for k, (_, n) in
                   enumerate(trechos)) + (abertura[1] if abertura else 0)  # fmt: skip
     auto = [r for r in resolvidos if r[2] == "cortar"]
-    return {
+    plano = {
         "cortes": cortes,
         "trechos": trechos,
         "secas": secas,
@@ -641,6 +650,36 @@ def montar_plano(dados: dict, duracao: float, fps: Fraction, palavras=None, cfg=
         "dur_original": duracao,
         "dur_final": float(quadros / fps),
     }
+    return restringir(plano, intervalo) if intervalo else plano
+
+
+def restringir(plano: dict, intervalo) -> dict:
+    """O plano so com o que cai dentro de intervalo = (a, b) (tempo da live original): um episodio de uma live
+    dividida. Trecho que passa da divisa e aparado nela (o mesmo quadro: nada se perde nem se repete entre dois
+    episodios); sobra menor que TRECHO_MINIMO na ponta e descartada. Uma passada so pelos trechos."""
+    fps = plano["fps"]
+    qa, qb = max(0, _q(intervalo[0], fps)), _q(intervalo[1], fps)
+    secas, velocidades = plano.get("secas") or set(), plano.get("velocidades") or {}
+    novos, novas_secas, novas_vel = [], set(), {}
+    for k, (q, n) in enumerate(plano["trechos"]):
+        a, b = max(q, qa), min(q + n, qb)
+        if b <= a:
+            continue
+        if k in secas and a == q:
+            novas_secas.add(len(novos))
+        if k in velocidades:
+            novas_vel[len(novos)] = velocidades[k]
+        novos.append((a, b - a))
+    if len(novos) > 1:  # sobra minuscula na ponta (a divisa caiu logo antes do fim / depois do comeco de um trecho)
+        guardar = [k for k, (_, n) in enumerate(novos) if n >= TRECHO_MINIMO * fps or 0 < k < len(novos) - 1]
+        if guardar and len(guardar) < len(novos):
+            mapa = {velho: novo for novo, velho in enumerate(guardar)}
+            novos = [novos[k] for k in guardar]
+            novas_secas = {mapa[k] for k in novas_secas if k in mapa}
+            novas_vel = {mapa[k]: v for k, v in novas_vel.items() if k in mapa}
+    quadros = sum(Fraction(n) / Fraction(novas_vel.get(k, 1)).limit_denominator(100) for k, (_, n) in enumerate(novos))
+    return {**plano, "trechos": novos, "secas": novas_secas, "velocidades": novas_vel, "abertura": None,
+            "intervalo": (float(intervalo[0]), float(intervalo[1])), "dur_final": float(quadros / fps)}  # fmt: skip
 
 
 # ================================================================== Auto-Edit (desde a 1.9.0)

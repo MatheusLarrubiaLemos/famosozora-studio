@@ -35,6 +35,31 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
   `[link do vídeo longo]` na descrição pelo link do episódio assim que agenda ele. Antes, quem publicava os Shorts
   antes do episódio ficava com o link do canal. O texto do TikTok e do Reels também recebe o link do episódio.
 
+- **Separador de episódios, parte 1 de 4: o motor (ainda sem botão).** Uma live grande às vezes rende vários
+  episódios. A ideia: a live continua sendo editada **uma vez só** (os cortes do editor, do Auto-Edit e do Claude
+  valem para a live inteira) e a divisão em episódios é só uma lista de "do minuto X ao minuto Y" da live, guardada
+  no `edicao.json` (campo novo `episodios`). Assim, mudar onde um episódio termina **não desfaz nenhum corte**.
+  - Cada episódio sai na sua pasta, `episodio\ep1\`, `episodio\ep2\`... com o vídeo, o `episodio.json` e o
+    `textos_episodio.txt` (título, descrição, tags e capítulos **dele**). Todos ganham o outro no fim. Nada é
+    colocado no começo dos episódios seguintes: cada um começa direto no ponto da divisão.
+  - O Studio gera um episódio de cada vez e dá para gerar **só um** (por exemplo, depois de mudar o título dele):
+    o vídeo antigo daquele episódio vai para `antigos\` e os outros ficam como estavam.
+  - **Continuar de onde parou** funciona por episódio (cada um tem os seus pedaços em `episodio\_temp\epK\`). Ao
+    abrir, o Studio continua o episódio certo. Se o plano mudou depois que o app fechou no meio, os pedaços que não
+    mudaram são aproveitados em vez de feitos de novo.
+  - Ao gerar uma live dividida, o episódio único que tinha sido gerado antes (da live inteira) vai para
+    `episodio\antigos\`, para o Publicar não pegar o vídeo velho. Episódio que ficou vazio (tudo dele foi cortado)
+    dá um aviso claro. A barra da tarefa mostra "Episódio 2 de 4" e anda do começo ao fim de todos.
+  - Pedir de novo a "Edição do Claude" não apaga a divisão.
+  - Live sem divisão (todas, por enquanto): **nada muda**, continua tudo em `episodio\` como sempre.
+  - Ainda não tem tela: o botão "Separar em episódios" (com a sugestão do Claude) e a lista para assistir, aprovar,
+    juntar e dividir chegam nas próximas partes.
+  - Arquivos: `videos_longos/episodios.py` (novo: ler, consertar, dividir, juntar e mover a divisa; achar um bom
+    ponto para dividir, dentro de um corte ou numa pausa entre palavras; duração final de cada episódio),
+    `videos_longos/pedido_edicao.py` (`montar_plano(..., intervalo=)` e `restringir`: o plano de um episódio só),
+    `videos_longos/editar_episodio.py` (`--episodio K`), `videos_longos/retomar.py`, `interface/janela_principal.py`,
+    `interface/tela_tarefa.py`, `publicacao/rascunhos.py`. Testes novos: `testes/test_episodios.py`.
+
 ### Só para quem mexe no código (o app não muda)
 - **Testes das telas não mexem mais no `app/padrao/config.json`.** No modo desenvolvedor, clicar numa caixa de marcar
   das Configurações durante o teste gravava no arquivo do repositório; agora o teste usa uma pasta temporária.

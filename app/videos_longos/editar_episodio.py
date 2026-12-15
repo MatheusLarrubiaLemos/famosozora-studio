@@ -8,7 +8,12 @@
 # 1 = um de cada vez): cada um e independente, e um ffmpeg sozinho nao usa o PC inteiro.
 # O video original so e LIDO.
 #
-# Uso: editar_episodio.py <pasta do projeto>                -> episodio completo
+# Live separada em varios episodios ("episodios" no edicao.json, videos_longos/episodios.py): cada episodio vira
+# episodio\epK\ (mp4 + episodio.json + textos_episodio.txt), um de cada vez, cada um com o outro no fim e os
+# temporarios proprios em episodio\_temp\epK\. Com um episodio so, tudo fica em episodio\ como sempre.
+#
+# Uso: editar_episodio.py <pasta do projeto>                -> episodio completo (ou todos, se a live foi dividida)
+#      editar_episodio.py <pasta do projeto> --episodio K    -> so o episodio K (1 = o primeiro; "2,3" = varios)
 #      editar_episodio.py <pasta do projeto> --previa [seg]  -> so os primeiros ~10 min + estimativa
 #      editar_episodio.py <pasta do projeto> --emenda N      -> 5 s antes + 5 s depois do corte N
 import os
@@ -22,8 +27,9 @@ from datetime import datetime
 from pathlib import Path
 
 from nucleo import comum
-from nucleo.comum import carregar_config, gravar_json, nome_seguro, pausar_e_sair, rodar, tempo_txt
+from nucleo.comum import carregar_config, gravar_json, mover_para_antigos, nome_seguro, pausar_e_sair, rodar, tempo_txt
 from nucleo.video import achar_programa, dimensoes_video, nvenc_funciona
+from videos_longos import episodios as episodios_mod
 from videos_longos import outro as outro_mod
 from videos_longos import pausas
 from videos_longos.pedido_edicao import (
@@ -35,6 +41,7 @@ from videos_longos.pedido_edicao import (
     ler_edicao,
     metadados_capitulos,
     montar_plano,
+    restringir,
     textos_episodio,
 )
 
@@ -42,6 +49,7 @@ CFG = carregar_config()
 FADE_AUDIO = 0.015  # fade em cada emenda (tira o estalo)
 PEDACO_MAX_S = 300.0  # trechos longos viram pedacos de ate 5 min (para continuar de onde parou se o app fechar)
 TAXA_AUDIO = 48000
+PREFIXO = ""  # live separada em varios episodios: "[2/4] Episódio 2" na frente do andamento (a tela Tarefa le o [k/n])
 
 
 # ================================================================== codificador
@@ -104,8 +112,11 @@ class Progresso:
             dec = agora - self.inicio
             vel = pronto / dec if dec > 0 else 0
             falta = (self.total - pronto) / vel if vel > 0 else 0
+            rotulo = self.rotulo
+            if PREFIXO:  # o [k/n] da linha passa a ser o do episodio; o dos pedacos vai entre parenteses
+                rotulo = f"{PREFIXO} (pedaço {self.rotulo.strip('[] ')})" if self.rotulo.strip() else PREFIXO
             print(
-                f"\r {self.rotulo} {pronto / self.total * 100:5.1f}%  |  {tempo_txt(pronto)} de {tempo_txt(self.total)}"
+                f"\r {rotulo} {pronto / self.total * 100:5.1f}%  |  {tempo_txt(pronto)} de {tempo_txt(self.total)}"
                 f"  |  {vel:4.1f}x  |  falta ~{tempo_txt(falta)}   ",
                 end="",
                 flush=True,
@@ -471,9 +482,10 @@ def limpar_tudo(temp_raiz: Path):
 
 
 def ler_argumentos(args):
-    """Devolve (pasta, modo, valor). modo = 'episodio', 'previa' (valor = segundos) ou 'emenda' (valor = corte)."""
+    """Devolve (pasta, modo, valor). modo = 'episodio' (valor = [K, ...] dos episodios pedidos, ou None = todos),
+    'previa' (valor = segundos) ou 'emenda' (valor = corte)."""
     if not args:
-        print("Uso: editar_episodio <pasta do projeto> [--previa] [--emenda N]")
+        print("Uso: editar_episodio <pasta do projeto> [--episodio K] [--previa] [--emenda N]")
         pausar_e_sair(1)
     pasta = Path(args[0])
     if "--previa" in args:
@@ -482,6 +494,14 @@ def ler_argumentos(args):
         return pasta, "previa", float(args[i + 1]) if tem_valor else 600.0
     if "--emenda" in args:
         return pasta, "emenda", int(args[args.index("--emenda") + 1])
+    if "--episodio" in args:
+        i = args.index("--episodio")
+        valor = args[i + 1] if i + 1 < len(args) else ""
+        numeros = [int(x) for x in str(valor).replace(" ", "").split(",") if x.isdigit() and int(x) > 0]
+        if not numeros:
+            print(f"[ERRO] --episodio precisa do número do episódio (1 = o primeiro), não {valor!r}.")
+            pausar_e_sair(1)
+        return pasta, "episodio", numeros
     return pasta, "episodio", None
 
 
@@ -544,7 +564,10 @@ def preparar(pasta: Path, modo: str) -> dict:
     nome_cod = (
         "PLACA DE VIDEO (NVENC)" if cod == "nvenc" else f"PROCESSADOR (x264 {CFG.get('episodio_preset', 'veryfast')})"
     )
+    lista = episodios_mod.da_edicao(dados, dur)
     return {
+        "episodios": lista,
+        "episodio": None,  # numero (1 = o primeiro) quando a live foi dividida; ver do_episodio()
         "pasta": pasta,
         "video": video,
         "dur": dur,
@@ -560,6 +583,27 @@ def preparar(pasta: Path, modo: str) -> dict:
         "outro": outro,
         "dur_outro": dur_outro,
     }
+
+
+def do_episodio(ctx: dict, k: int) -> dict:
+    """O contexto do episodio k (1 = o primeiro) de uma live dividida: o plano so com o intervalo dele, os textos e
+    capitulos dele, a pasta episodio\\epK e os temporarios episodio\\_temp\\epK. Os cortes sao os da live inteira."""
+    lista = ctx["episodios"]
+    ep = lista[k - 1]
+    total = len(lista)
+    plano = restringir(ctx["plano"], (ep["inicio"], ep["fim"]))
+    if not plano["trechos"]:
+        print(f"\n[ERRO] O episódio {k} ficou vazio: tudo entre {tempo_txt(ep['inicio'])} e {tempo_txt(ep['fim'])} da "
+              "live foi cortado. Junte ele com o episódio do lado (ou mude a divisa) e gere de novo.")  # fmt: skip
+        pausar_e_sair(1)
+    dur_outro = ctx["dur_outro"]
+    if ctx.get("outro"):  # a transicao do outro nunca passa da metade do episodio
+        d = min(float(CFG.get("outro_transicao", outro_mod.TRANSICAO)), plano["dur_final"] / 2,
+                ctx["outro"][1]["duracao"] / 2)  # fmt: skip
+        dur_outro = ctx["outro"][1]["duracao"] - d
+    return {**ctx, "plano": plano, "dados": episodios_mod.dados_do_episodio(ctx["dados"], lista, k - 1),
+            "episodio": k, "dur_outro": dur_outro, "pasta_ep": episodios_mod.pasta_saida(ctx["pasta"], k, total),
+            "temp": episodios_mod.pasta_temp(ctx["pasta"], k, total)}  # fmt: skip
 
 
 def modo_emenda(ctx: dict, numero: int):
@@ -620,10 +664,15 @@ def renderizar_partes(ctx: dict, limite: float | None):
     print(f" Saída:      {ctx['pasta_ep']}")
     print("=" * 64 + "\n")
 
-    # episodio inteiro: se o app fechou no meio com ESTE mesmo plano, continua de onde parou
+    # episodio inteiro: se o app fechou no meio com ESTE mesmo plano, continua de onde parou; com um plano
+    # diferente (mudou um corte ou a divisa do episodio), os pedacos que nao mudaram sao aproveitados
     retomar = limite is None and _mesmo_plano(temp, partes, ctx)
     if not retomar:
-        limpar_temp(temp)
+        aproveitados = _aproveitar_pedacos(temp, partes, ctx) if limite is None else set()
+        if aproveitados:
+            print(f"Aproveitando {len(aproveitados)} pedaço(s) que já estavam prontos e não mudaram.")
+        else:
+            limpar_temp(temp)
     temp.mkdir(parents=True, exist_ok=True)
     if limite is None:
         gravar_json(temp / "plano.json", _assinatura_plano(partes, ctx))
@@ -650,6 +699,52 @@ def _mesmo_plano(temp: Path, partes, ctx: dict) -> bool:
     return (temp / "plano.json").exists() and comum.ler_json(temp / "plano.json") == _assinatura_plano(partes, ctx)
 
 
+def _aproveitar_pedacos(temp: Path, partes, ctx: dict) -> set:
+    """O plano mudou desde a ultima vez (o app fechou no meio e depois mudou um corte ou a divisa do episodio): os
+    pedacos prontos que continuam IGUAIS (mesmo comeco, tamanho, transicoes e velocidade; mesmo video, codificador e
+    som) ganham o numero novo e nao sao refeitos. O ultimo pedaco com o outro nunca e aproveitado. Devolve os numeros
+    (1 = o primeiro) dos pedacos aproveitados; o resto do temporario vai embora (feitas.json ja fica certo)."""
+    antigo = comum.ler_json(temp / "plano.json", None)
+    novo = _assinatura_plano(partes, ctx)
+    if not isinstance(antigo, dict) or not antigo.get("partes"):
+        return set()
+    if any(antigo.get(c) != novo[c] for c in ("video", "codificador", "fade_audio")):
+        return set()
+    feitas = comum.ler_json(temp / "feitas.json", []) or []
+    velhas = antigo["partes"]
+    prontas = {}
+    for k in feitas:
+        k = int(k)
+        if not 1 <= k <= len(velhas) or (antigo.get("outro") and k == len(velhas)):
+            continue
+        base = temp / f"parte_{k:04d}"
+        if base.with_suffix(".mp4").exists() and base.with_suffix(".wav").exists():
+            prontas[tuple(velhas[k - 1])] = base
+    ultimo_com_outro = len(novo["partes"]) if ctx.get("outro") else 0
+    pares = []
+    for k, p in enumerate(novo["partes"], 1):
+        base = prontas.pop(tuple(p), None)
+        if base is not None and k != ultimo_com_outro:
+            pares.append((base, k))
+    if not pares:
+        return set()
+    guarda = temp.parent / f"{temp.name}_aproveitar"
+    if guarda.exists():
+        shutil.rmtree(guarda, ignore_errors=True)
+    guarda.mkdir(parents=True)
+    for base, k in pares:
+        for ext in (".mp4", ".wav"):
+            base.with_suffix(ext).replace(guarda / f"parte_{k:04d}{ext}")
+    limpar_temp(temp)
+    temp.mkdir(parents=True, exist_ok=True)
+    for arq in guarda.iterdir():
+        arq.replace(temp / arq.name)
+    guarda.rmdir()
+    feitas_novas = sorted(k for _, k in pares)
+    gravar_json(temp / "feitas.json", feitas_novas)
+    return set(feitas_novas)
+
+
 def modo_previa(ctx: dict, limite: float):
     """Renderiza so o comeco do episodio e estima o tempo do episodio inteiro."""
     bases, prog = renderizar_partes(ctx, limite)
@@ -671,9 +766,19 @@ def modo_previa(ctx: dict, limite: float):
 
 def modo_episodio(ctx: dict):
     """Renderiza o episodio inteiro, grava os capitulos no .mp4 e escreve o textos_episodio.txt."""
+    global PREFIXO
+    k = ctx.get("episodio")
+    PREFIXO = f"[{k}/{len(ctx['episodios'])}] Episódio {k}" if k else ""
+    if k:
+        ep = ctx["episodios"][k - 1]
+        print("\n" + "#" * 64)
+        print(f" EPISÓDIO {k} DE {len(ctx['episodios'])}: {tempo_txt(ep['inicio'])} → {tempo_txt(ep['fim'])} da live"
+              + (f"  ·  {ep['titulo']}" if ep.get("titulo") else ""))  # fmt: skip
+        print("#" * 64)
     bases, prog = renderizar_partes(ctx, None)
     vel = prog.velocidade()
     pasta, dados, plano, pasta_ep, dur = ctx["pasta"], ctx["dados"], ctx["plano"], ctx["pasta_ep"], ctx["dur"]
+    pasta_ep.mkdir(parents=True, exist_ok=True)
 
     dur_total = plano["dur_final"] + (ctx["dur_outro"] if ctx.get("outro") else 0.0)
     caps, avisos_caps = capitulos_editados(dados, plano, dur_total)
@@ -685,6 +790,10 @@ def modo_episodio(ctx: dict):
         print("[ERRO] não consegui juntar o episódio. Os temporários ficaram em", ctx["temp"])
         pausar_e_sair(1)
     destino = pasta_ep / nome
+    if k:  # episodio de live dividida: o que foi gerado antes nesta pasta vai para antigos\ (nada e apagado)
+        velhos = [a for a in pasta_ep.glob("*.mp4") if a != temp_saida]
+        if velhos:
+            mover_para_antigos(pasta_ep, velhos + [pasta_ep / "textos_episodio.txt", pasta_ep / "episodio.json"])
     temp_saida.replace(destino)
     (pasta_ep / "textos_episodio.txt").write_text(
         textos_episodio(dados, caps, avisos_caps, nome, dur_total, pasta.name), encoding="utf-8"
@@ -698,9 +807,17 @@ def modo_episodio(ctx: dict):
             "outro": ctx["outro"][0].name if ctx.get("outro") else "",
             "duracao_original": round(dur, 3),
             "capitulos": [{"inicio": round(t, 3), "titulo": a, "titulo_en": b} for t, a, b in caps],
+            **_dados_do_intervalo(ctx),
         },
     )
-    limpar_tudo(ctx["temp_raiz"])
+    if k:  # os outros episodios podem estar pela metade: so o temporario deste sai
+        limpar_temp(ctx["temp"])
+        try:
+            ctx["temp_raiz"].rmdir()  # so se ficou vazio
+        except OSError:
+            pass
+    else:
+        limpar_tudo(ctx["temp_raiz"])
     decorrido = time.time() - prog.inicio
     print("\n" + "=" * 64)
     print(f" PRONTO em {tempo_txt(decorrido)}!  ({vel:.1f}x o tempo real)")
@@ -715,6 +832,43 @@ def modo_episodio(ctx: dict):
     print("=" * 64)
 
 
+def _dados_do_intervalo(ctx: dict) -> dict:
+    """O que vai no episodio.json para saber depois de qual pedaco da live ele saiu (e se a divisao mudou)."""
+    k = ctx.get("episodio")
+    if not k:
+        return {}
+    ep = ctx["episodios"][k - 1]
+    return {"episodio": k, "total_episodios": len(ctx["episodios"]), "id": ep["id"], "inicio": ep["inicio"],
+            "fim": ep["fim"], "trechos": [[int(q), int(n)] for q, n in ctx["plano"]["trechos"]]}  # fmt: skip
+
+
+def guardar_episodio_unico(pasta: Path):
+    """A live foi separada em episodios: o episodio unico gerado antes (episodio\\*.mp4 + episodio.json) vai para
+    episodio\\antigos\\ (nada e apagado). Senao o Publicar e o "Assistir" continuariam achando o video velho."""
+    pasta_ep = Path(pasta) / "episodio"
+    velhos = [a for a in pasta_ep.glob("*.mp4") if not a.name.startswith("_")]
+    if velhos or (pasta_ep / "episodio.json").exists():
+        destino = mover_para_antigos(pasta_ep, velhos + [pasta_ep / "episodio.json", pasta_ep / "textos_episodio.txt"])
+        print(f"O episódio único gerado antes (da live inteira) foi para {destino}.")
+
+
+def episodios_pedidos(ctx: dict, valor) -> list:
+    """Numeros (1 = o primeiro) dos episodios a gerar; [] = a live nao foi dividida (episodio\\ como sempre)."""
+    total = len(ctx["episodios"])
+    if total <= 1:
+        if valor and any(k != 1 for k in valor):
+            print("[ERRO] Esta live não foi separada em episódios: só existe o episódio 1.")
+            pausar_e_sair(1)
+        return []
+    if not valor:
+        return list(range(1, total + 1))
+    fora = [k for k in valor if k > total]
+    if fora:
+        print(f"[ERRO] Esta live tem {total} episódios; não existe o episódio {fora[0]}.")
+        pausar_e_sair(1)
+    return list(dict.fromkeys(valor))
+
+
 def main():
     pasta, modo, valor = ler_argumentos(sys.argv[1:])
     ctx = preparar(pasta, modo)
@@ -723,7 +877,15 @@ def main():
     elif modo == "previa":
         modo_previa(ctx, valor)
     else:
-        modo_episodio(ctx)
+        pedidos = episodios_pedidos(ctx, valor)
+        if not pedidos:  # um episodio so: em episodio\\ como sempre (com os textos dele, se a lista tiver)
+            modo_episodio({**ctx, "dados": episodios_mod.dados_do_episodio(ctx["dados"], ctx["episodios"], 0)})
+            return
+        guardar_episodio_unico(ctx["pasta"])
+        if len(pedidos) > 1:
+            print(f"Gerando {len(pedidos)} episódios, um de cada vez: " + ", ".join(map(str, pedidos)))
+        for k in pedidos:
+            modo_episodio(do_episodio(ctx, k))
 
 
 if __name__ == "__main__":

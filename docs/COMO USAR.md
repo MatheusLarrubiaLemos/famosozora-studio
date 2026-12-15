@@ -297,6 +297,19 @@ Se o projeto tem Shorts prontos, o Studio pergunta se quer **publicar junto**: o
 
 > **Quero mudar um trecho:** fale pro Claude (*"o trecho das 01:06:37 começa 5 s depois"*), ou mande manter na revisão. Depois gere de novo.
 
+### Uma live, vários episódios (em construção)
+Uma live grande pode virar **vários episódios**. A live continua sendo editada uma vez só (os cortes valem para ela
+inteira); a divisão é só "o episódio 1 vai do começo até 1:42:00, o 2 de 1:42:00 até o fim...". Mudar a divisão não
+desfaz nenhum corte.
+- Cada episódio sai em `episodio\ep1\`, `episodio\ep2\`..., com o vídeo, o `textos_episodio.txt` (título,
+  descrição, tags e capítulos dele) e o outro no fim. O episódio começa direto no ponto da divisão (nada é colocado
+  no começo).
+- **Gerar** gera todos, um de cada vez. Dá para gerar de novo só um episódio: o vídeo antigo dele vai para
+  `antigos\` e os outros ficam como estão. Se o Studio fechar no meio, ele continua o episódio que estava fazendo.
+- Live que não foi dividida: tudo igual a antes, em `episodio\`.
+- **Por enquanto não tem botão:** a parte de baixo (o motor) já está pronta; o botão **Separar em episódios** no
+  editor, com a sugestão do Claude e a lista para assistir, aprovar, juntar e dividir, vem nas próximas etapas.
+
 ---
 
 ## 5. O outro (final padrão dos vídeos longos)
@@ -493,6 +506,7 @@ Abra em *Configurações → Configurações avançadas (config.json)* (Bloco de
       ├─ edicao_shorts\        ← música e efeitos de cada Short; NN_autoedit.json = cortes de dentro do Short (Ajustar corte)
       ├─ prontos\              ← Shorts + textos_para_postar.txt
       └─ episodio\             ← episódio editado + textos_episodio.txt
+         └─ ep1\, ep2\...      ← só quando a live foi separada em vários episódios (um por pasta)
 ```
 
 **Configurações, pessoas, músicas e efeitos:** vêm junto com o programa (o vocabulário, as correções, o cadastro de pessoas, a marcação da câmera, as trilhas e os efeitos do canal). O que você mudar pelas *Configurações* fica neste PC, em `%LOCALAPPDATA%\FamosoZora Studio\configuracoes`, `\musicas` e `\efeitos`, e vale junto com o que veio no programa. Até a 1.2.0 elas ficavam na pasta de trabalho; na primeira abertura da 1.3.0 o Studio copia sozinho.

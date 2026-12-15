@@ -74,9 +74,10 @@ def rascunhos_de_shorts(info: dict, numeros: list, ocupados=None, referencia=Non
     return saida
 
 
-def episodio_do_projeto(pasta: Path):
-    """O arquivo do episodio gerado (video longo), ou None."""
-    ep = pasta / "episodio"
+def episodio_do_projeto(pasta: Path, direto: bool = False):
+    """O arquivo do episodio gerado (video longo), ou None. direto=True: 'pasta' ja e a pasta do episodio (a
+    episodio\\epK de uma live separada em varios episodios)."""
+    ep = pasta if direto else pasta / "episodio"
     nome = (ler_json(ep / "episodio.json", {}) or {}).get("arquivo")
     arq = ep / nome if nome else None
     return arq if arq and arq.is_file() else None

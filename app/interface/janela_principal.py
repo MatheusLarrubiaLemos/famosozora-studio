@@ -674,7 +674,8 @@ class Studio:
                           "texto": f"Episódio pela metade: “{nome}” ({prontos} de {total} pedaço(s) prontos)",
                           "botoes": [("Descartar", lambda m=marca: self.nao_retomar_episodio(m)),
                                      ("Continuar", lambda i=i: rodar_script("videos_longos.editar_episodio",
-                                                                            i["pasta"]))]})  # fmt: skip
+                                                                            i["pasta"],
+                                                                            *retomar.argumentos(i["pasta"])))]})  # fmt: skip
         return itens
 
     def continuar_lote(self, sim: bool):
@@ -723,7 +724,7 @@ class Studio:
             prontos, total = metade
             if messagebox.askyesno("Episódio pela metade", f'O episódio de "{nome}" parou no meio ({prontos} de '
                                    f"{total} pedaço(s) prontos).\n\nContinuar de onde parou?", parent=self.raiz):  # fmt: skip
-                rodar_script("videos_longos.editar_episodio", i["pasta"])
+                rodar_script("videos_longos.editar_episodio", i["pasta"], *retomar.argumentos(i["pasta"]))
                 return  # um episodio por vez (pesa no PC); os outros sao perguntados na proxima vez
             salvar_ajustes({"episodios_nao_retomar": sorted(ja_respondidos | {marca})[-20:]})
 
