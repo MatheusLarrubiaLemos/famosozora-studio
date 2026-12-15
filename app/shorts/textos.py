@@ -4,7 +4,7 @@
 from datetime import datetime
 from pathlib import Path
 
-from nucleo.comum import CANAL_URL, gravar_json, ler_json
+from nucleo.comum import CANAL_URL, com_ingles, gravar_json, ler_json
 
 
 def textos_do_corte(c: dict) -> dict:
@@ -53,6 +53,7 @@ def salvar_publicacao(pasta: Path, saida: Path, itens, projeto: dict):
     )
 
     link = projeto.get("link_video_completo") or CANAL_URL
+    ingles = com_ingles()
     with open(saida / "textos_para_postar.txt", "w", encoding="utf-8") as f:
         f.write(f"TEXTOS PARA POSTAR - {pasta.name}\n(link do video completo: {link})\n\n")
         for s in shorts:
@@ -62,7 +63,7 @@ def salvar_publicacao(pasta: Path, saida: Path, itens, projeto: dict):
             f.write(f"[YOUTUBE] Descricao:\n{preencher(t['youtube']['descricao'], link)}\n\n")
             if t["youtube"]["tags"]:
                 f.write(f"[YOUTUBE] Tags:\n{', '.join(t['youtube']['tags'])}\n\n")
-            if t["youtube"].get("titulo_en"):
+            if ingles and t["youtube"].get("titulo_en"):
                 f.write(f"[YOUTUBE - INGLES] Titulo:\n{t['youtube']['titulo_en']}\n\n")
-            if t["youtube"].get("descricao_en"):
+            if ingles and t["youtube"].get("descricao_en"):
                 f.write(f"[YOUTUBE - INGLES] Descricao:\n{preencher(t['youtube']['descricao_en'], link)}\n\n")

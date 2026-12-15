@@ -144,6 +144,9 @@ def mover_para_antigos(pasta: Path, arquivos) -> Path:
 EXTENSOES_VIDEO = {".mp4", ".mov", ".mkv", ".m4v", ".avi", ".ts", ".flv"}
 EXTENSOES_AUDIO = {".mp3", ".m4a", ".wav", ".ogg", ".aac", ".flac"}
 CANAL_URL = "https://www.youtube.com/@famosozora"
+# Marca na descricao do Short quando o video longo dele ainda nao tem link: se o longo vai na mesma publicacao, o Claude
+# troca pelo link dele; senao o Studio troca pelo link do canal (publicacao/rascunhos.ligar_links_dos_shorts).
+LINK_DO_LONGO = "[link do vídeo longo]"
 
 PAUSAR = "--pausar" in sys.argv
 if PAUSAR:
@@ -233,6 +236,9 @@ def carregar_config() -> dict:
         "publicar_longo_hora": "18:00",  # sugestao para o video longo (voce pode mudar na hora de publicar)
         "publicar_longo_daqui_a_dias": 1,
         "publicar_limpar_pacotes_dias": 7,  # pacote de video no ar ha X dias vai para a Lixeira (0 = nunca)
+        # True = o Claude escreve tambem titulo/descricao em ingles e poe como traducao em "Idiomas" do YouTube.
+        # Desligado por padrao: com a traducao, quem usa o YouTube em ingles ve o canal todo em ingles.
+        "traducao_ingles": False,
         # redes sociais (1.12.0): aba "Reels e TikTok" (app/redes_sociais/). false = a aba some e nada disso roda
         "redes_sociais_ativo": True,
         "redes_sociais_redes": ["tiktok", "instagram"],  # onde o botao "Postar" posta
@@ -252,6 +258,12 @@ def carregar_config() -> dict:
             except Exception as e:
                 print(f"[AVISO] {arq} com erro ({e}). Usando valores padrao.")
     return padrao
+
+
+def com_ingles(cfg: dict | None = None) -> bool:
+    """True = o Studio pede e publica tambem o titulo e a descricao em ingles (traducao em "Idiomas" do YouTube).
+    Ajuste "traducao_ingles" do config.json (ou a caixa em Configuracoes > Claude). Padrao: desligado."""
+    return bool((cfg if cfg is not None else carregar_config()).get("traducao_ingles", False))
 
 
 def _sem_repetir(*arquivos: Path) -> list:

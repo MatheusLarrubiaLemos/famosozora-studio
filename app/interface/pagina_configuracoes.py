@@ -143,6 +143,13 @@ class PaginaConfiguracoes(tk.Frame):
         self.lbl_claude = tk.Label(s, text="", bg=tema.PAINEL, fg=tema.TEXTO_2, font=tema.F_PEQUENA, justify="left",
                                    anchor="w", wraplength=440)  # fmt: skip
         self.lbl_claude.pack(fill="x", pady=(6, 4))
+        # traducao em ingles (desligada por padrao): com ela, quem usa o YouTube em ingles ve o canal em ingles
+        from nucleo.comum import com_ingles
+
+        self.traducao_ingles = tk.BooleanVar(value=com_ingles())
+        ttk.Checkbutton(s, text="Pôr título e descrição em inglês como tradução no YouTube",
+                        variable=self.traducao_ingles, style="Cartao.TCheckbutton",
+                        command=self.mudou_traducao_ingles).pack(anchor="w", pady=(4, 4))  # fmt: skip
         self.botao(s, "Testar: achar o Claude neste computador", self.testar_claude)
         self.botao(s, "Abrir a pasta dos pacotes de postagem", self.abrir_pasta_publicar)
         estilo = ttk.Style(self)
@@ -154,6 +161,12 @@ class PaginaConfiguracoes(tk.Frame):
         self.lbl_claude.config(text="")
         if hasattr(self.studio, "pagina_publicacao"):
             self.studio.pagina_publicacao.atualizar_lista()
+
+    def mudou_traducao_ingles(self):
+        """Liga ou desliga a traducao em ingles (config.json "traducao_ingles"). Vale para os proximos pedidos."""
+        from nucleo.comum import salvar_config
+
+        salvar_config({"traducao_ingles": bool(self.traducao_ingles.get())})
 
     def testar_claude(self):
         """Procura o Claude Code e o app do Claude, sem travar a tela, e diz o que achou em portugues."""

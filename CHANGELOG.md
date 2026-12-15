@@ -10,7 +10,35 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
 
 ## [Próxima versão] - em andamento
 
+### Mudanças
+- **Título e descrição só em português (tradução em inglês desligada).** Até agora o Studio pedia ao Claude um
+  título e uma descrição em inglês e mandava pôr como tradução em **Idiomas** no YouTube. Por isso quem usa o
+  YouTube em inglês via o canal todo em inglês (o original sempre esteve em português). Agora a tradução vem
+  **desligada**: nenhum pedido ao Claude pede inglês, o pedido de publicar manda **não** adicionar tradução, e os
+  textos para postar (`textos_para_postar.txt`, `textos_episodio.txt`, `dados.txt`) ficam só em português.
+  Para ligar de novo: **Configurações > Claude > "Pôr título e descrição em inglês como tradução no YouTube"**
+  (ou `"traducao_ingles": true` no `config.json`).
+- **Idioma do vídeo marcado como Português (Brasil).** O pedido de publicar agora manda o Claude escolher
+  Português (Brasil) em "Idioma do vídeo" e em "Idioma do título e da descrição", em "Mostrar mais", para todo
+  Short e vídeo longo. Assim o YouTube sabe que o original é em português.
+- Os vídeos que já estão no ar continuam com a tradução em inglês: para tirar, abra o vídeo no YouTube Studio >
+  **Idiomas** e apague a tradução em inglês.
+
+### Novidades
+- **Série completa: número do episódio e dia fixo.** A revisão do vídeo longo ganhou a linha **SÉRIE** (nome,
+  episódio nº e dia fixo da semana). **Aplicar no título e na data** põe o número no fim do título
+  ("A base gigante | Hytale #4"), agenda no próximo dia fixo e usa a playlist da série. O Studio lembra cada série:
+  o próximo episódio já vem com o número seguinte, o dia, o horário e a playlist. Vale para episódio marcado como
+  "Episódio de série" no editor (ou que já tem série).
+- **O Short sai com o link do vídeo longo.** Ao publicar o episódio, o Studio pergunta se quer publicar os Shorts
+  prontos junto. Se sim, eles entram na mesma revisão (um por dia, depois do episódio) e o Claude troca
+  `[link do vídeo longo]` na descrição pelo link do episódio assim que agenda ele. Antes, quem publicava os Shorts
+  antes do episódio ficava com o link do canal. O texto do TikTok e do Reels também recebe o link do episódio.
+
 ### Só para quem mexe no código (o app não muda)
+- **Testes das telas não mexem mais no `app/padrao/config.json`.** No modo desenvolvedor, clicar numa caixa de marcar
+  das Configurações durante o teste gravava no arquivo do repositório; agora o teste usa uma pasta temporária.
+  Testes novos: `testes/test_serie_e_link.py` e `test_publicar_episodio_com_os_shorts_serie_e_link`.
 - **`CLAUDE.md` mais leve.** Ele tinha 236 linhas, lidas inteiras pelo Claude em toda conversa. Agora tem ~90: as
   regras, o resumo do app, as regras do código que valem para tudo, os testes e as armadilhas. O mapa detalhado de
   cada parte foi para o **`docs/ARQUITETURA.md`** (novo), que o Claude lê só quando vai mexer naquela parte. Assim

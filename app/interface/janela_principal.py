@@ -475,7 +475,7 @@ class Studio:
         feito so no editor, sem a "Edicao do Claude"), pede antes ao Claude do PC o titulo, a descricao e as tags."""
         from publicacao import fila
         from publicacao.horario import texto_horario
-        from publicacao.rascunhos import rascunho_longo
+        from publicacao.rascunhos import rascunho_longo, rascunhos_de_shorts, shorts_prontos
 
         if pedir_textos and self._pedir_textos_do_episodio(info, parent):
             return None
@@ -488,7 +488,16 @@ class Studio:
             self.mostrar("publicacao")
             self.notificar(f"Esse episódio já está na fila ({ja['status']}, {texto_horario(ja['horario'])}).", "aviso")
             return None
-        return self.janela_publicar([item], parent)
+        itens = [item]
+        prontos = shorts_prontos(info)
+        if prontos and messagebox.askyesno(
+            "Publicar os Shorts junto?",
+            f"Este projeto tem {len(prontos)} Short(s) pronto(s).\n\nPublicar junto com o episódio? Assim cada Short "
+            "sai com o link do vídeo longo na descrição, um por dia, depois do episódio.",
+            parent=parent or self.raiz,
+        ):
+            itens += rascunhos_de_shorts(info, prontos, referencia=item["horario"])
+        return self.janela_publicar(itens, parent)
 
     def _pedir_textos_do_episodio(self, info: dict, parent=None) -> bool:
         """Se o episodio esta pronto mas o edicao.json nao tem titulo, pede os textos ao Claude e depois abre a tela

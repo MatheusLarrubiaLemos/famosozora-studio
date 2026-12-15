@@ -5,6 +5,9 @@
 # Desde a 1.13.0: a miniatura do video (um quadro dele) ao lado do titulo, com o botao "Assistir"; o dia e a hora de
 # cada video na lista da esquerda (o titulo grande demais fica vermelho la tambem); o contador do titulo fica em
 # destaque quando passa de 100 letras (o limite do YouTube).
+# Video longo de serie: a linha SERIE (nome, numero do episodio e dia fixo da semana); "Aplicar" poe o "#N" no titulo,
+# agenda no proximo dia fixo e usa a playlist da serie (publicacao/series.py). Short com o video longo junto: o aviso
+# diz que o link do longo entra sozinho na descricao.
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
@@ -13,9 +16,10 @@ from interface import tema
 from interface.telas import nova_janela
 from interface.utilidades import abrir, em_segundo_plano, imagem_do_video
 from nucleo.comum import salvar_ajustes
-from publicacao import claude_pc, fila
+from publicacao import claude_pc, fila, series
 from publicacao.horario import agora, iso, ler_caixa, para_caixa, texto_horario
 from publicacao.pacote import LIMITE_TITULO, problemas_do_item
+from publicacao.rascunhos import ligar_links_dos_shorts, longo_junto, tem_marca
 
 MINI_SHORT = (90, 160)  # a miniatura do Short (em pe)
 MINI_LONGO = (192, 108)  # a do video longo (deitada)
@@ -133,6 +137,25 @@ class JanelaPublicar:
         self.playlist = ttk.Entry(dir_)
         self.playlist.pack(fill="x")
 
+        self.linha_serie = tk.Frame(f, bg=tema.FUNDO)  # so no video longo
+        tema.rotulo(self.linha_serie, "SÉRIE  (opcional: o próximo episódio já vem com o número e o dia certos)",
+                    "secao").pack(fill="x", pady=(10, 2))  # fmt: skip
+        linha = tk.Frame(self.linha_serie, bg=tema.FUNDO)
+        linha.pack(fill="x")
+        tema.rotulo(linha, "Nome", "secundario").pack(side="left")
+        self.serie_nome = ttk.Combobox(linha, width=22)
+        self.serie_nome.pack(side="left", padx=(6, 12))
+        self.serie_nome.bind("<<ComboboxSelected>>", lambda e: self.escolheu_serie())
+        tema.rotulo(linha, "Episódio nº", "secundario").pack(side="left")
+        self.serie_numero = ttk.Spinbox(linha, from_=1, to=9999, width=6)
+        self.serie_numero.pack(side="left", padx=(6, 12))
+        tema.rotulo(linha, "Dia fixo", "secundario").pack(side="left")
+        self.serie_dia = ttk.Combobox(linha, width=14, state="readonly",
+                                      values=(series.SEM_DIA,) + series.NOMES_DOS_DIAS)  # fmt: skip
+        self.serie_dia.pack(side="left", padx=(6, 12))
+        ttk.Button(linha, text="Aplicar no título e na data", style="Extra.TButton",
+                   command=self.aplicar_serie).pack(side="left")  # fmt: skip
+
         self.linha_thumb = tk.Frame(f, bg=tema.FUNDO)
         self.linha_thumb.pack(fill="x", pady=(10, 0))
         self.lbl_thumb = tema.rotulo(self.linha_thumb, "", "secundario")
@@ -170,6 +193,7 @@ class JanelaPublicar:
             caixa.insert(0, valor)
         self.descricao.delete("1.0", "end")
         self.descricao.insert("1.0", it.get("descricao") or "")
+        self.mostrar_serie()
         if it["tipo"] == "short":
             self.lbl_thumb.config(text="Thumb: o YouTube não deixa trocar a thumb de Short pelo computador "
                                   "(fica um quadro do vídeo).")  # fmt: skip
@@ -180,6 +204,77 @@ class JanelaPublicar:
         self.contar()
         self.mostrar_dia()
         self.mostrar_miniatura()
+        self.mostrar_aviso()
+
+    # ---------------------------------------------------------- serie e link do video longo
+    def mostrar_serie(self):
+        it = self.atual
+        self.descricao.configure(height=9 if it["tipo"] == "short" else 7)  # a linha SERIE ocupa o resto
+        if it["tipo"] != "longo":
+            self.linha_serie.pack_forget()
+            return
+        if not self.linha_serie.winfo_manager():
+            self.linha_serie.pack(fill="x", before=self.linha_thumb)
+        serie = it.get("serie") or {}
+        self.serie_nome.configure(values=sorted(series.todas()))
+        self.serie_nome.set(serie.get("nome", ""))
+        self.serie_numero.set(serie.get("episodio", "") or "")
+        self.serie_dia.set(series.nome_do_dia(serie.get("dia")))
+
+    def escolheu_serie(self):
+        """Escolheu uma serie que o Studio ja conhece: preenche o proximo numero e o dia fixo dela."""
+        conhecida = series.da_serie(self.serie_nome.get())
+        if conhecida:
+            self.serie_numero.set(int(conhecida.get("episodio") or 0) + 1)
+            self.serie_dia.set(series.nome_do_dia(conhecida.get("dia")))
+
+    def serie_das_caixas(self) -> dict | None:
+        """A serie que esta nas caixas: {} sem nome; None se o numero do episodio estiver errado."""
+        nome = " ".join(self.serie_nome.get().split())
+        if not nome:
+            return {}
+        try:
+            numero = int(self.serie_numero.get())
+        except ValueError:
+            return None
+        if numero < 1:
+            return None
+        return {"nome": nome, "episodio": numero, "dia": series.dia_do_nome(self.serie_dia.get())}
+
+    def aplicar_serie(self):
+        it = self.atual
+        if it is None or it["tipo"] != "longo" or not self.guardar():
+            return
+        serie = self.serie_das_caixas()
+        if serie is None:
+            messagebox.showinfo("Série", "O número do episódio precisa ser 1, 2, 3...", parent=self.jan)
+            return
+        if serie:
+            serie["playlist"] = series.da_serie(serie["nome"]).get("playlist", "")
+        series.aplicar(it, serie)
+        self.atual = None  # mostra de novo o item (titulo, data e playlist mudaram)
+        self.preencher_lista()
+        self.lista.selection_clear(0, "end")
+        self.lista.selection_set(self.itens.index(it))
+        self.escolher()
+
+    def mostrar_aviso(self):
+        it = self.atual
+        avisos = []
+        if it["tipo"] == "short" and tem_marca(it):
+            longo = longo_junto(it, self.itens)
+            if longo:
+                avisos.append("O link do vídeo longo entra sozinho na descrição: o Claude troca "
+                              "[link do vídeo longo] pelo link dele quando agendar.")  # fmt: skip
+                if it["horario"] < longo["horario"]:
+                    avisos.append("Este Short sai antes do vídeo longo: o link só abre quando o longo ficar público.")
+            else:
+                avisos.append("O vídeo longo deste projeto ainda não tem link, então o Short vai com o link do canal. "
+                              "Para ir com o link do longo, publique o episódio junto (Publicar o episódio).")  # fmt: skip
+        serie = it.get("serie") if it["tipo"] == "longo" else None
+        if serie and f"#{serie.get('episodio')}" not in it["titulo"]:
+            avisos.append(f"Clique em 'Aplicar no título e na data' para pôr o #{serie.get('episodio')} no título.")
+        self.lbl_aviso.config(text="\n".join(avisos))
 
     def contar(self):
         n = len(self.titulo.get())
@@ -242,6 +337,15 @@ class JanelaPublicar:
         except ValueError as e:
             messagebox.showinfo("Data e hora", str(e), parent=self.jan)
             return False
+        if it["tipo"] == "longo":
+            serie = self.serie_das_caixas()
+            if serie is None:
+                messagebox.showinfo("Série", "O número do episódio precisa ser 1, 2, 3...", parent=self.jan)
+                return False
+            if serie:
+                it["serie"] = serie
+            else:
+                it.pop("serie", None)
         it.update(titulo=" ".join(self.titulo.get().split()), horario=iso(quando),
                   descricao=self.descricao.get("1.0", "end-1c").strip(), playlist=self.playlist.get().strip(),
                   tags=[t.strip().lstrip("#") for t in self.tags.get().split(",") if t.strip()])  # fmt: skip
@@ -273,9 +377,11 @@ class JanelaPublicar:
         if erros:
             messagebox.showinfo("Antes de publicar, arrume:", "\n".join(f"• {e}" for e in erros[:12]), parent=self.jan)
             return
-        for it in self.itens:  # lembra a ultima playlist usada (de Short e de video longo)
+        for it in self.itens:  # lembra a ultima playlist usada (de Short e de video longo) e a serie
             if it.get("playlist"):
                 salvar_ajustes({f"ultima_playlist_{it['tipo']}": it["playlist"]})
+            series.lembrar(it)
+        ligar_links_dos_shorts(self.itens)  # Short + video longo juntos: o Claude poe o link do longo no Short
         self.enviando = True
         self.btn_ok.config(state="disabled", text="Preparando...")
         self.progresso.pack(side="left")

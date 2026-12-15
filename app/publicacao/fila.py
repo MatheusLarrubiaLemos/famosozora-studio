@@ -12,12 +12,13 @@ import uuid
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from nucleo.comum import PASTA_FILA, gravar_json, ler_json
+from nucleo.comum import CANAL_URL, LINK_DO_LONGO, PASTA_FILA, gravar_json, ler_json
 from publicacao.horario import agora, em_brasilia, iso
 
 VERSAO = 1
 STATUS = ("na fila", "enviando", "agendado", "publicado", "erro")
 ATIVOS = ("na fila", "enviando", "agendado")  # ainda nao estao no ar
+TEXTOS = ("descricao", "descricao_en")  # onde pode estar a marca do link do video longo
 SEM_RESPOSTA_HORAS = 12  # "enviando" ha mais tempo que isso, sem resposta do Claude, vira erro
 
 
@@ -203,6 +204,30 @@ def conferir(referencia: datetime | None = None) -> list:
         if item["status"] != antes:
             item["atualizado_em"] = datetime.now().isoformat(timespec="seconds")
             mudados.append((dict(item), antes))
-    if mudados:
+    trocou = trocar_links_dos_shorts(dados["itens"])
+    if mudados or trocou:
         gravar(dados)
     return mudados
+
+
+def trocar_links_dos_shorts(lista: list) -> int:
+    """Shorts que foram junto com o video longo (marca LINK_DO_LONGO na descricao): quando o link do longo chega, a
+    marca vira o link dele aqui tambem (o texto do TikTok e do Reels sai daqui). Se o longo deu erro ou saiu da
+    fila, vira o link do canal (foi o que o Claude usou no YouTube). Devolve quantos trocou."""
+    por_id = {i["id"]: i for i in lista}
+    n = 0
+    for item in lista:
+        if item.get("tipo") != "short" or not any(LINK_DO_LONGO in str(item.get(k) or "") for k in TEXTOS):
+            continue
+        longo = por_id.get(item.get("link_do_longo"))
+        if longo and longo.get("link"):
+            link = longo["link"]
+        elif not longo or longo["status"] == "erro":
+            link = CANAL_URL
+        else:
+            continue  # o longo ainda esta indo: espera o link dele
+        for k in TEXTOS:
+            if item.get(k):
+                item[k] = str(item[k]).replace(LINK_DO_LONGO, link)
+        n += 1
+    return n
