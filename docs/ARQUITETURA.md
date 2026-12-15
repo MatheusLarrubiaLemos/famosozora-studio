@@ -264,6 +264,29 @@ Atualize este arquivo quando mudar algo importante na estrutura.
 - Build: `montar_app.ps1` copia `autoedit` e `editor` e baixa o `libmpv-2.dll` (shinchiro, `mpv-dev-x86_64-*.7z`);
   se falhar, só avisa.
 
+## Espaço em disco (limite e "Liberar espaço")
+- `nucleo/espaco.py` (sem tela, testado em `testes/test_espaco.py`): categorias de cada projeto (`copia_leve` =
+  `analise\proxy.mp4` + `miniaturas\` + `mosaicos\` = `limpeza.copia_leve`; `episodio`/`shorts` =
+  `limpeza.gerados` de `episodio\`/`prontos\`; `original` = `limpeza.video_original`; `resto`). Tamanhos com
+  `limpeza.tamanho_dos_itens` (hard link conta uma vez), guardados num cache pela data das subpastas (`SUBPASTAS`,
+  só `stat`) por no máximo 10 min. `ultimo_uso` = data de `projeto.json`, `cortes.json`, `edicao.json`, `prontos`,
+  `episodio`. `situacao()` usa a fila (`ATIVOS` = pendente) e, com a aba Reels e TikTok ligada, o
+  `redes_sociais.json` (Short esperando as redes dentro da janela de dias não conta como publicado).
+  `retrato(pastas, rodando=...)` junta tudo (roda em segundo plano); `sugerir()` = uma passada do mais antigo para o
+  mais novo (cópia leve, episódio publicado, Shorts publicados) + uma passada só das lives de projeto todo publicado;
+  pula projeto com pendente na fila ou tarefa rodando; para quando basta.
+- Ajustes: `limite_espaco_gb` (150) e `espaco_livre_minimo_gb` (50), 0 = desligado (`espaco.limites`).
+- `Studio.conferir_espaco()` (janela_principal): 9 s depois de abrir, quando termina uma tarefa de `tela_tarefa.PESADAS`,
+  quando o lote termina e quando a análise do editor termina. Guarda `studio.espaco`; alerta = item `espaco` no
+  "Continuar" (Depois = `ajustes.json["espaco_depois"]`, `espaco.dispensado`: volta com +10% de uso) e `notificar`
+  uma vez por abertura. `Studio.projetos_rodando()` = pastas nos comandos das tarefas, do lote e com análise rodando.
+- Tela `interface/janela_espaco.py` (`Studio.liberar_espaco(projeto)`, abre uma vez só, chave `"espaco"`): marca a
+  `sugestao`; confirmar roda `janela_espaco.mandar()` em segundo plano (`limpeza.mandar_para_lixeira` /
+  `excluir_projeto`, + `pacotes_dos_videos` dos vídeos levados); `marcar_pacotes_limpos` na linha da tela.
+- A cópia leve some → o editor refaz sozinho: `autoedit/proxy.falta_copia_leve` (analisada, sem proxy ou miniaturas)
+  → `JanelaEditor.refazer_copia_leve` roda `python -m autoedit.proxy <pasta>` (só proxy + miniaturas). O Excluir
+  "Só o episódio" também leva a cópia leve (`limpeza.itens_para_excluir`).
+
 ## Reels e TikTok (1.12.0)
 - Aba `interface/pagina_redes_sociais.py` (+ tela "Contas do robô") e pasta `app/redes_sociais/`. Ganchos no resto do
   código marcados `# redes sociais (1.12.0)` (janela_principal, tela_tarefa, comum, requirements, montar_app, test_telas).

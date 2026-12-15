@@ -182,6 +182,10 @@ def studio(monkeypatch, tmp_path):
     import interface.marcar_camera
 
     monkeypatch.setattr(interface.marcar_camera, "abrir_no_studio", fazer("abre marcar câmera"))
+    from nucleo import espaco
+
+    # o disco do PC de teste nao entra na conta: sem isso o aviso "pouco espaco livre" podia aparecer nas outras telas
+    monkeypatch.setattr(espaco, "livre_no_disco", lambda pasta=None: 10**15)
     st = interface.janela_principal.Studio()
     st.sem_miniaturas = True
     # area de transferencia so do teste (a de verdade nao e lida nem trocada)
@@ -505,6 +509,80 @@ def test_excluir_varios_projetos_pelo_botao_direito(studio, monkeypatch):
     assert jan.modos[0] == "episodio"
     jan.jan.destroy()
     shutil.rmtree(copia, ignore_errors=True)
+    assert not erros, erros
+
+
+def test_liberar_espaco_aviso_tela_e_lixeira(studio, monkeypatch):
+    """Espaco em disco: passou do limite = item no "Continuar" do Inicio; a tela "Liberar espaco" abre com a
+    sugestao marcada, marcar/desmarcar muda o total e confirmar manda para a Lixeira (trocada por uma funcao que so
+    anota). "Depois" esconde o aviso. Tambem abre pelas Configuracoes e pelo botao direito da lista."""
+    from interface.menus import todos_os_itens
+    from nucleo import comum, espaco, limpeza
+
+    st, registro, erros = studio
+    p = PASTA_TRABALHO / "shorts" / "teste das telas"
+    (p / "analise").mkdir(exist_ok=True)
+    (p / "analise" / "proxy.mp4").write_bytes(b"x" * 5000)  # a copia leve do editor
+    (p / "analise" / "som.json").write_text("{}", encoding="utf-8")
+    lixeira = []
+    monkeypatch.setattr(limpeza, "mandar_para_lixeira", lambda c: (registro.append("manda para a Lixeira"),
+                                                                    lixeira.extend(c), True)[2])  # fmt: skip
+    monkeypatch.setattr(espaco, "limites", lambda cfg=None: (1000, 0))  # limite bem pequeno: passou
+    comum.salvar_ajustes({"espaco_depois": None})
+    espaco.limpar_cache()
+    st.atualizar()
+    st.espaco = None
+    st.conferir_espaco()
+    assert _esperar(st, lambda: st.espaco is not None)
+    assert st.espaco["passou"]
+    assert st.espaco_avisado  # o aviso foi para o sino (uma vez por abertura)
+    st.mostrar("inicio")
+    inicio = st.pagina_inicio
+    inicio.atualizar_continuar()
+    item = next(i for i in inicio.itens_continuar if i["chave"] == "espaco")
+    assert "limite" in item["texto"] and "livres" in item["texto"]
+    assert [b for b, _ in item["botoes"]] == ["Depois", "Liberar espaço"]
+
+    jan = item["botoes"][-1][1]()
+    assert _esperar(st, lambda: jan.retrato is not None)
+    assert st.liberar_espaco() is jan  # abre uma vez so
+    ch = str(p)
+    assert jan.marcados[(ch, "copia_leve")].get()  # sugerida: o editor refaz sozinho
+    assert not jan.marcados[(ch, "shorts")].get()  # os Shorts nao foram publicados: nao vem marcado
+    antes = jan.liberado()
+    assert antes == 5000 and "Vai liberar" in jan.lbl_total.cget("text")
+    jan.marcados[(ch, "shorts")].set(True)
+    jan.atualizar_total()
+    assert jan.liberado() == antes + 2  # os 2 Shorts de 1 byte
+    jan.marcados[(ch, "shorts")].set(False)
+    jan.atualizar_total()
+    assert jan.liberado() == antes
+    jan.confirmar()
+    assert _esperar(st, lambda: lixeira and not jan.trabalhando)
+    assert [f.name for f in lixeira] == ["proxy.mp4"]
+    jan.fechar()
+
+    # "Depois": o item some ate o uso crescer mais 10%
+    item = next(i for i in st.itens_para_continuar() if i["chave"] == "espaco")
+    item["botoes"][0][1]()
+    assert not [i for i in st.itens_para_continuar() if i["chave"] == "espaco"]
+    comum.salvar_ajustes({"espaco_depois": None})
+
+    # pelas Configuracoes e pelo botao direito da lista de projetos
+    st.mostrar("configuracoes")
+    st.raiz.update()
+    assert _esperar(st, lambda: "Usando" in st.telas["configuracoes"].lbl_espaco.cget("text"))
+    st.mostrar("shorts")
+    aba = st.aba_shorts
+    aba.tree.selection_set("teste das telas")
+    st.raiz.update()
+    evento = type("E", (), {"y": aba.tree.bbox("teste das telas")[1] + 5})()
+    rotulo, k, menu = next(x for x in todos_os_itens(aba.menu_do_projeto(evento)) if "Liberar espaço" in x[0])
+    menu.invoke(k)
+    jan = st.liberar_espaco()
+    assert jan.projeto_inicial == "teste das telas"
+    assert _esperar(st, lambda: jan.retrato is not None)
+    jan.fechar()
     assert not erros, erros
 
 

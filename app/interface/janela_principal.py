@@ -140,6 +140,11 @@ class Studio:
         self.lote_avisado = False
         self.item_atualizacao = None  # 1.13.0: versao nova vira um item do "Continuar" do Inicio (texto, comando)
         self.atualizacao_dispensada = None
+        # espaco em disco (nucleo/espaco.py): passou do limite ou pouco espaco livre = item no "Continuar"
+        self.espaco = None  # o ultimo retrato do espaco (conferir_espaco)
+        self.espaco_avisado = False  # o aviso no sino sai uma vez por abertura
+        self._conferindo_espaco = False
+        self._depois_espaco = []
         self.atualizar()
         self.mostrar(ler_ajustes().get("ultima_tela") or "inicio")
         self.raiz.protocol("WM_DELETE_WINDOW", self.fechar)
@@ -148,6 +153,7 @@ class Studio:
         # 1.13.0: lote parado e episodio pela metade NAO perguntam mais sozinhos ao abrir: viram itens do
         # "Continuar" no topo do Inicio (itens_para_continuar)
         self.raiz.after(8000, self.limpar_pacotes_antigos)
+        self.raiz.after(9000, self.conferir_espaco)
         # o modo desenvolvedor confere o GitHub antes de abrir (sincronizar_antes_de_abrir)
         if APP_INSTALADO and ler_ajustes().get("verificar_atualizacoes", True):
             self.raiz.after(2500, self.verificar_atualizacao)
@@ -582,6 +588,79 @@ class Studio:
 
         em_segundo_plano(self.raiz, lambda: pacote.mandar_pacotes_para_lixeira(pares), pronto)
 
+    # ---------------------------------------------------------- espaco em disco
+    def projetos_rodando(self) -> set:
+        """Pastas de projeto com tarefa rodando agora (Tarefa, lote, analise da live): nunca vao para a Lixeira."""
+        from autoedit import analisar
+        from interface import tela_tarefa
+        from nucleo import espaco
+
+        textos = " ".join(" ".join(map(str, t.cmd)) for t in tela_tarefa.rodando())
+        if self.lote_rodando():
+            textos += " " + " ".join(str(v.get("pasta")) for v in self.lote_atual.retrato().get("videos", []))
+        pastas = [i["pasta"] for i in self.projetos.values()]
+        rodando = espaco.pastas_rodando(pastas, textos)
+        return rodando | {str(p) for p in pastas if analisar.andamento(p)}
+
+    def conferir_espaco(self, depois=None):
+        """Mede o espaco em segundo plano (nunca varre pasta na linha da tela). Ao abrir o Studio e quando uma
+        tarefa pesada termina. Passou do limite ou pouco espaco livre: item no "Continuar" do Inicio e, uma vez por
+        abertura, um aviso no sino. depois(retrato) e chamado na tela quando terminar."""
+        from nucleo import espaco
+
+        if depois:
+            self._depois_espaco.append(depois)
+        if self._conferindo_espaco:
+            return  # ja esta medindo: quem pediu recebe o resultado da medida que esta rodando
+        self._conferindo_espaco = True
+        pastas = [i["pasta"] for i in self.projetos.values()]
+        try:
+            rodando = self.projetos_rodando()
+        except Exception as e:
+            registrar("espaço: tarefas rodando", e)
+            rodando = set()
+
+        def pronto(r):
+            self._conferindo_espaco = False
+            if isinstance(r, Exception):
+                self._depois_espaco = []
+                registrar("espaço: não consegui medir", r)
+                return
+            self.espaco = r
+            if r["alerta"] and not self.espaco_avisado and not self.espaco_dispensado():
+                self.espaco_avisado = True
+                self.notificar(espaco.texto_do_aviso(r) + ". Veja no Início: \"Liberar espaço\".", "aviso", 8)
+            inicio = self.telas.get("inicio")
+            if inicio is not None and hasattr(inicio, "atualizar_continuar"):
+                inicio.atualizar_continuar()
+            chamar, self._depois_espaco = self._depois_espaco, []
+            for funcao in chamar:
+                try:
+                    funcao(r)
+                except Exception as e:
+                    registrar("espaço: depois de medir", e)
+
+        em_segundo_plano(self.raiz, lambda: espaco.retrato(pastas, rodando=rodando), pronto)
+
+    def espaco_dispensado(self) -> bool:
+        from nucleo import espaco
+
+        return self.espaco is not None and espaco.dispensado(self.espaco, ler_ajustes().get("espaco_depois"))
+
+    def espaco_depois(self):
+        """ "Depois" do aviso de espaco: esconde ate o uso crescer mais 10% (anotado no ajustes.json)."""
+        if self.espaco:
+            salvar_ajustes({"espaco_depois": {"uso": self.espaco["total"], "livre": self.espaco["livre"]}})
+
+    def liberar_espaco(self, projeto: str | None = None):
+        """Abre a tela "Liberar espaco" (uma so). projeto = nome do projeto para mostrar primeiro (botao direito)."""
+        from interface.janela_espaco import JanelaEspaco
+
+        aberta = janela_ja_aberta("espaco")
+        if aberta is not None:
+            return aberta
+        return lembrar_janela("espaco", JanelaEspaco(self, projeto))
+
     def aviso_da_fila(self, arquivos: list) -> str:
         """Aviso (em texto) se algum destes arquivos esta na fila de publicacao e ainda nao saiu."""
         from publicacao import fila
@@ -664,6 +743,7 @@ class Studio:
         lote = rodar.retrato()
         if not self.lote_avisado and lote.get("situacao") == "terminado":
             self.lote_avisado = True
+            self.conferir_espaco()
             erros = any(v.get("etapa") == "erro" for v in lote["videos"])
             self.notificar(texto_notificacao(lote) + "\nNada foi publicado: revise antes de publicar.",
                            "aviso" if erros else "ok", 10)  # fmt: skip
@@ -676,6 +756,12 @@ class Studio:
         from videos_longos import retomar
 
         itens = []
+        r = getattr(self, "espaco", None)
+        if r and r["alerta"] and not self.espaco_dispensado():
+            from nucleo.espaco import texto_do_aviso
+
+            itens.append({"chave": "espaco", "texto": texto_do_aviso(r),
+                          "botoes": [("Depois", self.espaco_depois), ("Liberar espaço", self.liberar_espaco)]})  # fmt: skip
         if self.item_atualizacao and self.atualizacao_dispensada != self.item_atualizacao[0]:
             texto, comando = self.item_atualizacao
             itens.append({"chave": "atualizacao", "texto": texto,

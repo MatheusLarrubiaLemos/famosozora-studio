@@ -478,6 +478,10 @@ class JanelaEditor(EpisodiosDoEditor):
             # analisada = a analise rodou (som e imagem medidos) ou ja tem trechos. So a "predefinicao" nao conta:
             # o editor grava ela ao salvar, mesmo sem analisar (o aviso "ainda nao foi analisada" sumia)
             r["analisado"] = bool(dados.get("trechos") or (sinais.get("som") and sinais.get("imagem")))
+            from autoedit.proxy import falta_copia_leve
+
+            # a copia leve (versao leve + miniaturas) foi para a Lixeira ("Liberar espaco"): o editor refaz sozinho
+            r["refazer_copia_leve"] = falta_copia_leve(self.pasta, video)
             r["inicio"], r["fim"], r["limites"] = 0.0, dur, None
         else:
             corte = arquivos.corte_do_short(self.pasta, self.n)
@@ -596,6 +600,10 @@ class JanelaEditor(EpisodiosDoEditor):
             if not r.get("analisado"):
                 avisos.append("Esta live ainda não foi analisada: o Studio está analisando agora para sugerir os "
                               "cortes (silêncio, sem jogo, sem ação). As sugestões aparecem aqui quando terminar.")  # fmt: skip
+            elif r.get("refazer_copia_leve"):
+                avisos.append("A versão leve do vídeo e as miniaturas foram para a Lixeira (para liberar espaço): o "
+                              "editor está refazendo as duas agora. Enquanto isso ele usa o original (pode pular mais "
+                              "devagar).")  # fmt: skip
             elif not r.get("proxy"):
                 avisos.append("A versão leve do vídeo ainda não existe: o editor usa o original (pode pular mais "
                               "devagar). \"Analisar\" cria a versão leve.")  # fmt: skip
@@ -619,6 +627,8 @@ class JanelaEditor(EpisodiosDoEditor):
             self.jan.after(500, self._analise_automatica)
         elif self.tipo == "longo":
             self._atualizar_versoes()
+            if r.get("refazer_copia_leve"):
+                self.jan.after(500, self.refazer_copia_leve)
 
     # ================================================================ miniaturas (timeline e player sem mpv)
     def _folha(self, nome: str):
@@ -1267,6 +1277,49 @@ class JanelaEditor(EpisodiosDoEditor):
                               "aqui quando terminar.", "info", 8)  # fmt: skip
         self.analisar(perguntar=False)
 
+    def refazer_copia_leve(self):
+        """A versao leve e as miniaturas sumiram (foram para a Lixeira em "Liberar espaco"): refaz so as duas, em
+        segundo plano, sem mexer na analise nem na edicao. Quando termina, o player passa para a versao leve."""
+        from autoedit import analisar
+
+        if not self._viva() or self._processo_cancelar is not None or analisar.andamento(self.pasta):
+            return
+        cancelar = threading.Event()
+        self._processo_cancelar = cancelar
+        self.barra.pack(side="left", padx=6)
+        self.btn_cancelar.pack(side="left")
+        self.btn_analisar.state(["disabled"])
+        progresso = {"texto": "Refazendo a versão leve...", "pct": 0.0, "avisos": [], "inicio": time.monotonic()}
+
+        def trabalho():
+            from shorts.lote import rodar_processo
+
+            return rodar_processo(["autoedit.proxy", str(self.pasta)], cancelar,
+                                  lambda linha: ler_linha_de_analise(linha, progresso))  # fmt: skip
+
+        def mostrar():
+            if self._processo_cancelar is cancelar and self._viva():
+                self._mostrar_progresso_analise(progresso)
+                self.jan.after(300, mostrar)
+
+        def terminou(r):
+            self._processo_cancelar = None
+            if not self._viva():
+                return
+            self.barra.pack_forget()
+            self.btn_cancelar.pack_forget()
+            self.btn_analisar.state(["!disabled"])
+            if isinstance(r, Exception) or r[0] != 0:
+                if not isinstance(r, Exception):
+                    registrar("editor: não consegui refazer a versão leve\n" + "\n".join(r[1][-15:]))
+                self.lbl_status.configure(text="Não consegui refazer a versão leve: o editor continua com o original.")
+                return
+            self.lbl_status.configure(text="Versão leve e miniaturas refeitas.")
+            em_segundo_plano(self.studio.raiz, self._carregar, self._recarregar_midia)
+
+        mostrar()
+        em_segundo_plano(self.studio.raiz, trabalho, terminou)
+
     def _acompanhar_analise(self):
         """A analise desta live ja esta rodando em outro processo: mostra o andamento e, quando acabar, carrega as
         sugestoes. Nao comeca outra igual."""
@@ -1378,6 +1431,8 @@ class JanelaEditor(EpisodiosDoEditor):
         self.estado._mudou()
         self.studio.notificar("Análise pronta: escolha a versão (Padrão, Enxuto, Melhores momentos...) e revise as "
                               "sugestões (N = próxima, Enter = aceitar).", "ok", 8)  # fmt: skip
+        if hasattr(self.studio, "conferir_espaco"):
+            self.studio.conferir_espaco()  # a analise cria a versao leve (alguns GB): confere o limite de espaco
         em_segundo_plano(self.studio.raiz, self._carregar, self._recarregar_midia)
         self._atualizar_versoes()
 

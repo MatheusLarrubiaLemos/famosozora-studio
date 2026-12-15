@@ -231,6 +231,29 @@ def test_editor_analisa_sozinho_ou_acompanha_a_analise_que_ja_roda(studio):  # n
     assert not erros, erros
 
 
+def test_editor_refaz_a_copia_leve_que_foi_para_a_lixeira(studio):  # noqa: F811
+    """Live ja analisada, mas a versao leve e as miniaturas foram para a Lixeira ("Liberar espaco"): o editor refaz
+    as duas sozinho (python -m autoedit.proxy), sem analisar tudo de novo."""
+    st, registro, erros = studio
+    pasta = st.aba_longos.projetos["teste das telas"]["pasta"]
+    edicao = json.loads((pasta / "edicao.json").read_text(encoding="utf-8"))
+    edicao["trechos"] = [{"inicio": 50, "fim": 80, "acao": "cortar", "motivo": "silencio", "origem": "auto",
+                          "confianca": "alta"}]  # fmt: skip
+    (pasta / "edicao.json").write_text(json.dumps(edicao), encoding="utf-8")
+    shutil.rmtree(pasta / "analise", ignore_errors=True)
+    (pasta / "analise").mkdir()
+    (pasta / "analise" / "som.json").write_text("{}", encoding="utf-8")  # a analise existe; a copia leve nao
+    ed = _abrir_longo(st)
+    assert "refazendo" in ed.lbl_aviso.cget("text")
+    assert _esperar(st, lambda: any(r.startswith("analisa a live: autoedit.proxy") for r in registro), 5)
+    assert not any(r.startswith("analisa a live: autoedit.analisar") for r in registro)  # nao analisa tudo de novo
+    assert _esperar(st, lambda: ed._processo_cancelar is None, 5)
+    ed.fechar()
+    st.raiz.update()
+    shutil.rmtree(pasta / "analise", ignore_errors=True)
+    assert not erros, erros
+
+
 def test_aceitar_todas_mostra_como_ficou_e_cortar_mais(studio, monkeypatch):  # noqa: F811
     """Aceitou as sugestoes: a linha do tempo ja mostra o video cortado ("como ficou") e o video toca pulando os
     cortes. "Cortar mais" traz uma rodada nova, mais rigida, so no que ficou."""

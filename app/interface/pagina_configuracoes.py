@@ -90,6 +90,7 @@ class PaginaConfiguracoes(tk.Frame):
         self.botao(s, "Músicas de fundo (por clima)", lambda: st.abrir_pasta_segura(PASTA_MUSICAS))
         self.botao(s, "Efeitos sonoros", lambda: st.abrir_pasta_segura(PASTA_EFEITOS))
 
+        self.montar_espaco(self.col_dir)
         self.montar_claude(self.col_dir)
 
         s = self.secao(self.col_dir, "Atualizações", f"Você está na versão {VERSAO}.")
@@ -111,6 +112,63 @@ class PaginaConfiguracoes(tk.Frame):
             self.botao(s, "Atualizar dependências (modo desenvolvedor)", st.instalar)
         ttk.Style(self).configure("Cartao.TCheckbutton", background=tema.PAINEL, foreground=tema.TEXTO)
         ttk.Style(self).map("Cartao.TCheckbutton", background=[("active", tema.PAINEL)])
+
+    def montar_espaco(self, coluna):
+        """Limite de espaco do Studio (projetos + lives originais) e espaco livre minimo no disco (nucleo/espaco.py).
+        Passou de um deles: o Inicio avisa e a tela "Liberar espaco" mostra o que mandar para a Lixeira."""
+        from nucleo import espaco
+        from nucleo.comum import carregar_config
+
+        s = self.secao(coluna, "Espaço em disco", "Uma live de 9 h vira uns 12 GB de projeto, além da própria live. "
+                       "Passou do limite (ou o disco ficou com pouco espaço livre), o Studio avisa no Início e mostra "
+                       "os arquivos mais antigos para mandar para a Lixeira. 0 = desligado.")  # fmt: skip
+        cfg = carregar_config()
+        self.campos_espaco = {}
+        for chave, texto, padrao in (("limite_espaco_gb", "Limite do Studio (GB)", espaco.LIMITE_PADRAO_GB),
+                                     ("espaco_livre_minimo_gb", "Avisar com menos de (GB livres no disco)",
+                                      espaco.LIVRE_MINIMO_PADRAO_GB)):  # fmt: skip
+            linha = tema.quadro(s, fundo=tema.PAINEL)
+            linha.pack(fill="x", pady=2)
+            tema.rotulo(linha, texto, "texto", fundo=tema.PAINEL).pack(side="left")
+            var = tk.StringVar(value=str(cfg.get(chave, padrao)))
+            ttk.Entry(linha, textvariable=var, width=7, justify="right").pack(side="right")
+            var.trace_add("write", lambda *_a, c=chave, v=var: self.mudou_espaco(c, v))
+            self.campos_espaco[chave] = var
+        self.lbl_espaco = tk.Label(s, text="Medindo...", bg=tema.PAINEL, fg=tema.TEXTO_2, font=tema.F_PEQUENA,
+                                   justify="left", anchor="w", wraplength=440)  # fmt: skip
+        self.lbl_espaco.pack(fill="x", pady=(6, 4))
+        self.botao(s, "Liberar espaço...", self.studio.liberar_espaco)
+        self.bind("<Map>", lambda e: self.atualizar_espaco() if e.widget is self else None, add="+")
+
+    def mudou_espaco(self, chave: str, var: tk.StringVar):
+        """Grava o numero no config.json assim que ele e valido (vazio ou letra: espera)."""
+        from nucleo.comum import salvar_config
+
+        texto = var.get().strip().replace(",", ".")
+        try:
+            valor = float(texto)
+        except ValueError:
+            return
+        if valor < 0:
+            return
+        salvar_config({chave: int(valor) if valor == int(valor) else valor})
+
+    def atualizar_espaco(self):
+        """'Usando 132 GB · disco com 41 GB livres' (o Studio mede em segundo plano)."""
+        from nucleo.espaco import gb_txt
+
+        def mostrar(r):
+            try:
+                cor = tema.AMARELO if r["alerta"] else tema.TEXTO_2
+                self.lbl_espaco.config(text=f"Usando {gb_txt(r['total'])} · disco com {gb_txt(r['livre'])} livres",
+                                       fg=cor)  # fmt: skip
+            except tk.TclError:
+                pass
+
+        if getattr(self.studio, "espaco", None):
+            mostrar(self.studio.espaco)
+        if hasattr(self.studio, "conferir_espaco"):
+            self.studio.conferir_espaco(depois=mostrar)
 
     def marcar_camera(self):
         from interface.marcar_camera import abrir_no_studio

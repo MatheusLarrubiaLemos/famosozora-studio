@@ -37,6 +37,9 @@ GERUNDIO = {"Transcrever": "Transcrevendo", "Gerar Shorts": "Gerando os Shorts",
             "Ativar a placa de vídeo": "Ativando a placa de vídeo", "Juntar vídeos": "Juntando os vídeos",
             "Analisar a live": "Analisando a live", "Montar a retrospectiva": "Montando a retrospectiva",
             "Gerar a retrospectiva": "Gerando a retrospectiva", "Preparar as lives": "Preparando as lives"}  # fmt: skip
+# tarefas que enchem o disco: quando terminam, o Studio confere o limite de espaco (nucleo/espaco.py)
+PESADAS = ("nucleo.transcrever", "shorts.gerar_shorts", "videos_longos.editar_episodio", "autoedit.analisar",
+           "videos_longos.juntar", "videos_longos.gerar_compilacao", "videos_longos.compilacao")  # fmt: skip
 FECHAR_SOZINHA_MS = 10 * 60 * 1000  # a tarefa que deu certo sai de "Abertas agora" depois de 10 min
 
 
@@ -316,6 +319,8 @@ class TelaTarefa:
             self.studio.pedir_atualizacao()
         except Exception:
             pass
+        if any(m in self.cmd for m in PESADAS) and hasattr(self.studio, "conferir_espaco"):
+            self.studio.conferir_espaco()  # o disco pode ter enchido: confere o limite de espaco (em segundo plano)
 
     def _botao_fim(self, texto, comando, principal=False):
         ttk.Button(self.botoes_fim, text=texto, style="Passo.TButton" if principal else "Extra.TButton",
