@@ -54,6 +54,10 @@ TL_MARCADOR = "#C9A6F2"  # marcadores (Short, capitulo, nota, troca de musica, e
 TL_SEM_COR = "#888888"  # sugestao de motivo desconhecido
 TL_FALA = "#3E4A5C"  # fala da legenda (Short)
 TL_MUSICA = "#2E5E3E"  # trecho com musica (Short)
+# faixa de episodios (uma live, varios episodios): cada episodio com uma cor, em rodizio; letra = TEXTO
+TL_EPISODIOS = ["#3B4F6B", "#5A4370", "#3F5F55", "#6B5236"]
+TL_EPISODIO_DIVISA = "#F2E6C9"  # a divisa entre dois episodios (arrastavel)
+TL_EPISODIO_SUGERIDA = AMARELO  # lugar bom para dividir (sem o Claude), so de dica
 # cor de cada motivo de corte sugerido pelo Auto-Edit
 TL_SUGESTAO = {"silencio": "#D9534F", "sem_jogo": "#8A8A8A", "sem_acao": "#9B6BD6", "papo_fora": "#E0B050",
                "duvida": "#E0B050", "fora_melhores": "#5B6E86", "manual": LARANJA}  # fmt: skip
@@ -145,6 +149,7 @@ PARES_DE_CONTRASTE = (
        (TEXTO_ESCURO, VERDE), (TEXTO_ESCURO, AMARELO), (BRANCO, VERMELHO_FUNDO), (BRANCO, VERMELHO_FUNDO_HOVER),
        (TERMINAL_TEXTO, TERMINAL_FUNDO), (TEXTO, AZUL_FUNDO), (TL_INTRO_TEXTO, TL_INTRO), (TL_MARCADOR, CAMPO),
        (AZUL, FUNDO), (AZUL, PAINEL), (TEXTO, TL_FALA), (TEXTO, TL_MUSICA)]
+    + [(TEXTO, cor) for cor in TL_EPISODIOS]
 )  # fmt: skip
 
 

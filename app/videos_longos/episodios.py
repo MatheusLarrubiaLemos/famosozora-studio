@@ -324,3 +324,33 @@ def avisos(lista: list, duracoes: list, cfg: dict | None) -> list:
         out.append(f"O episódio {k + 1} ficou com só {tempo_txt(duracoes[k])} (menos de {int(minimo // 60)} min): "
                    f"que tal juntar com {vizinho}?")  # fmt: skip
     return out
+
+
+# ================================================================== o que ja foi gerado
+GERADO, GERAR_DE_NOVO, FALTA = "gerado", "gerar_de_novo", "falta"
+
+
+def _mp4s(pasta: Path) -> list:
+    return [f for f in pasta.glob("*.mp4") if not f.name.startswith("_")] if pasta.is_dir() else []
+
+
+def situacao_gerados(pasta_projeto: Path, lista: list) -> list:
+    """Para cada episodio: GERADO (o .mp4 existe e foi feito com esta divisao), GERAR_DE_NOVO (existe, mas a divisa
+    mudou depois) ou FALTA. Com um episodio so, vale o episodio\\ de sempre. Le so os episodio.json (pequenos)."""
+    from nucleo.comum import ler_json
+
+    total = max(1, len(lista))
+    out = []
+    for k, ep in enumerate(lista or [{}], 1):
+        pasta = pasta_saida(pasta_projeto, k, total)
+        if not _mp4s(pasta):
+            out.append(FALTA)
+            continue
+        if total <= 1:
+            out.append(GERADO)
+            continue
+        info = ler_json(pasta / "episodio.json", {}) or {}
+        igual = (str(info.get("id")) == str(ep.get("id")) and abs(float(info.get("inicio", -1)) - ep["inicio"]) < 0.01
+                 and abs(float(info.get("fim", -1)) - ep["fim"]) < 0.01)  # fmt: skip
+        out.append(GERADO if igual else GERAR_DE_NOVO)
+    return out

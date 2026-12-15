@@ -83,6 +83,31 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
     `python -m videos_longos.dividir_com_claude "<pasta do projeto>"` (com `--sinais`, só as sugestões sem o Claude).
   - Arquivos: `videos_longos/dividir_com_claude.py` (novo), `videos_longos/episodios.py` (avisos de episódio curto),
     `nucleo/comum.py` (ajuste novo). Testes novos: `testes/test_dividir_com_claude.py`.
+- **Separador de episódios, parte 3 de 4: os botões no editor e na aba Vídeos longos.**
+  - **Editor:** a coluna da direita ganhou duas abas, **Cortes** (o que já existia; a "Versão da edição" foi para
+    dentro dela) e **Episódios**. Na aba Episódios: **Separar em episódios** (pede a divisão ao Claude; sem o Claude
+    no PC, os lugares bons para dividir aparecem em amarelo na linha do tempo), a lista com a **duração final** de
+    cada episódio (já sem o que sai), o **título** (dá para editar), o **motivo** que o Claude deu, **▶ Assistir este
+    episódio** (toca como vai ficar, só aquele pedaço, e para no fim), **Aprovar**, **Juntar com o próximo**,
+    **Dividir aqui** (no ponto onde o vídeo está), **Pedir de novo ao Claude**, **Gerar os aprovados** e **Gerar só
+    este**.
+  - **Linha do tempo:** faixa nova embaixo de todas, com "Ep 1", "Ep 2"... em cores diferentes (✓ = aprovado). A
+    divisa entre dois episódios **dá para arrastar** e gruda na borda dos cortes (com Alt, não gruda), nos três modos
+    (Tudo, Editado e Só os cortes). Clicar num episódio escolhe ele na lista. O botão direito tem as mesmas ações.
+  - Tudo entra no **Ctrl+Z** e é salvo sozinho no `edicao.json`, como os cortes.
+  - **Gerar os aprovados** gera, um de cada vez e num processo só, os aprovados que ainda não foram gerados ou que
+    mudaram. Mudou a divisa de um episódio já gerado: ele aparece como **"gerar de novo"** (o vídeo antigo vai para
+    `antigos\` quando gerar). Live com um episódio só: tudo igual a antes ("Gerar o episódio").
+  - Aviso de episódio curto (menos de 10 min editados) na própria aba, com a sugestão de juntar.
+  - **Aba Vídeos longos:** live separada em vários episódios mostra a trilha
+    `Transcrito → Analisado → Cortes revisados → Episódios aprovados (2/4) → Gerados (1/4) → Agendados (0/4)` e o
+    cartão lista cada episódio (duração, título, aprovado, gerado). Com um episódio só, igual a hoje.
+    "Assistir" abre o primeiro episódio já gerado; "Publicar" avisa que publicar cada episódio vem na próxima etapa.
+  - Arquivos: `editor/painel_episodios.py` (novo: a aba Episódios), `editor/estado.py` (a divisão no "cérebro" do
+    editor), `editor/timeline.py` (faixa de episódios), `editor/janela_editor.py`, `videos_longos/episodios.py`
+    (`situacao_gerados`), `nucleo/etapas.py`, `nucleo/projetos.py`, `interface/aba_videos_longos.py`,
+    `interface/tema.py` (cores da faixa). Testes novos: `testes/test_editor_episodios.py` e
+    `test_editor_separa_em_episodios` (tela).
 
 ### Só para quem mexe no código (o app não muda)
 - **Testes das telas não mexem mais no `app/padrao/config.json`.** No modo desenvolvedor, clicar numa caixa de marcar

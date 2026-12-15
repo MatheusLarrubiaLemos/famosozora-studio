@@ -16,6 +16,7 @@ from autoedit import trechos as tr
 from editor import arquivos
 from editor import player as player_mod
 from editor.estado import VELOCIDADES, EstadoEditor, proxima_velocidade
+from editor.painel_episodios import EpisodiosDoEditor, quando_pronto
 from editor.timeline import CORES, Timeline
 from interface import tema
 from interface.dica import dica
@@ -45,23 +46,6 @@ NOMES_FILTRO = [("todos", "Todas"), ("silencio", "Silêncio"), ("sem_jogo", "Sem
 CHAVE_DICA = "editor_dica_vista"
 
 
-def quando_pronto(funcao):
-    """Botao apertado enquanto o editor ainda esta abrindo: so avisa (em vez de dar erro)."""
-
-    def rodar(self, *a, **k):
-        if self.estado is None or self.timeline is None:
-            try:
-                self.lbl_status.configure(text="Ainda abrindo o vídeo... espere um instante.")
-            except tk.TclError:
-                pass
-            return None
-        return funcao(self, *a, **k)
-
-    rodar.__name__ = funcao.__name__
-    rodar.__doc__ = funcao.__doc__
-    return rodar
-
-
 SEGUNDOS_ANOTAR_DEMORA = 40  # abrir o editor demorou isso: anota no studio.log onde parou
 
 
@@ -76,7 +60,7 @@ def pilha_da_linha(ident) -> str:
     return "".join(traceback.format_stack(quadro, limit=15)).rstrip()
 
 
-class JanelaEditor:
+class JanelaEditor(EpisodiosDoEditor):
     @classmethod
     def abrir_longo(cls, studio, info: dict):
         chave = ("editor", "longo", str(info["pasta"]))
@@ -253,8 +237,9 @@ class JanelaEditor:
         self.lbl_predef.pack(side="left", padx=10)
         if self.tipo == "longo":
             dica(self.lbl_predef, DICA_ESTILO_TV)  # era um aviso amarelo fixo; agora aparece ao passar o mouse
-            self._b(topo, "Gerar o episódio", self.exportar, "Gera o episódio a partir do vídeo ORIGINAL, com os "
-                    "cortes e o outro no final", principal=True).pack(side="right")  # fmt: skip
+            self.btn_exportar = self._b(topo, "Gerar o episódio", self.exportar, "Gera o episódio a partir do vídeo "
+                                        "ORIGINAL, com os cortes e o outro no final", principal=True)  # fmt: skip
+            self.btn_exportar.pack(side="right")
         else:
             self._b(topo, "Renderizar este Short", self.exportar, "Gera o Short com os cortes", principal=True).pack(
                 side="right")
@@ -320,9 +305,22 @@ class JanelaEditor:
         meio.add(centro, stretch="always", minsize=480)
 
         direita = tk.Frame(meio, bg=tema.FUNDO)
-        if self.tipo == "longo":  # versoes da edicao (Padrao, Enxuto, Melhores momentos...), com a duracao de cada uma
-            linha_versao = tk.Frame(direita, bg=tema.FUNDO)
-            linha_versao.pack(fill="x", pady=(0, 6))
+        cortes = direita
+        if self.tipo == "longo":
+            dica(ttk.Checkbutton(direita, text="Episódio de série", variable=self.serie, command=self._mudou,
+                                 style="Editor.TCheckbutton"), "Marque se for episódio de série: o editor avisa se "
+                 "faltar a introdução").pack(anchor="w", pady=(0, 4))  # fmt: skip
+            # duas abas: os cortes e os episodios (uma live pode virar varios episodios)
+            self.abas_direita = ttk.Notebook(direita)
+            self.abas_direita.pack(fill="both", expand=True)
+            cortes = tk.Frame(self.abas_direita, bg=tema.FUNDO)
+            self.aba_episodios = tk.Frame(self.abas_direita, bg=tema.FUNDO)
+            self.abas_direita.add(cortes, text="Cortes")
+            self.abas_direita.add(self.aba_episodios, text="Episódios")
+            self._montar_episodios(self.aba_episodios)
+            # versoes da edicao (Padrao, Enxuto, Melhores momentos...), com a duracao de cada uma
+            linha_versao = tk.Frame(cortes, bg=tema.FUNDO)
+            linha_versao.pack(fill="x", pady=(6, 6))
             tk.Label(linha_versao, text="Versão da edição:", bg=tema.FUNDO, fg=tema.TEXTO, font=tema.F_TEXTO_NEGRITO
                      ).pack(side="left")  # fmt: skip
             self.combo_versao = ttk.Combobox(linha_versao, state="disabled", width=34, font=tema.F_PEQUENA,
@@ -331,14 +329,11 @@ class JanelaEditor:
             self.combo_versao.bind("<<ComboboxSelected>>", lambda e: self._escolheu_versao())
             dica(self.combo_versao, "Cada versão corta de um jeito; a duração de cada uma aparece aqui. Trocar é na "
                  "hora (os cortes que você marcou à mão ficam).").pack(side="left", padx=6)  # fmt: skip
-            dica(ttk.Checkbutton(direita, text="Episódio de série", variable=self.serie, command=self._mudou,
-                                 style="Editor.TCheckbutton"), "Marque se for episódio de série: o editor avisa se "
-                 "faltar a introdução").pack(anchor="w", pady=(0, 6))  # fmt: skip
-        tk.Label(direita, text="Sugestões de corte", bg=tema.FUNDO, fg=tema.TEXTO, font=tema.F_TEXTO_NEGRITO).pack(
+        tk.Label(cortes, text="Sugestões de corte", bg=tema.FUNDO, fg=tema.TEXTO, font=tema.F_TEXTO_NEGRITO).pack(
             anchor="w")
-        tk.Label(direita, text="clique numa para ir até ela · N = próxima · Enter = aceitar · Backspace = recusar",
+        tk.Label(cortes, text="clique numa para ir até ela · N = próxima · Enter = aceitar · Backspace = recusar",
                  bg=tema.FUNDO, fg=tema.TEXTO_2, font=tema.F_PEQUENA, anchor="w").pack(fill="x")  # fmt: skip
-        linha_filtro = tk.Frame(direita, bg=tema.FUNDO)
+        linha_filtro = tk.Frame(cortes, bg=tema.FUNDO)
         linha_filtro.pack(fill="x", pady=2)
         self.combo_filtro = ttk.Combobox(linha_filtro, state="readonly", width=16, font=tema.F_PEQUENA,
                                          values=[t for _, t in NOMES_FILTRO])  # fmt: skip
@@ -347,7 +342,7 @@ class JanelaEditor:
         dica(self.combo_filtro, "Mostrar só um tipo de sugestão").pack(side="left")
         self._b(linha_filtro, "Aceitar todas deste tipo", self.aceitar_tipo,
                 "Aceita todas as sugestões deste tipo que você ainda não revisou").pack(side="left", padx=6)  # fmt: skip
-        quadro_lista = tk.Frame(direita, bg=tema.FUNDO)
+        quadro_lista = tk.Frame(cortes, bg=tema.FUNDO)
         quadro_lista.pack(fill="both", expand=True)
         self.lista = ttk.Treeview(quadro_lista, columns=("tempo", "dur", "motivo", "conf", "estado"), show="headings",
                                   selectmode="browse", height=12, style="Editor.Treeview")  # fmt: skip
@@ -360,17 +355,17 @@ class JanelaEditor:
         self.lista.pack(side="left", fill="both", expand=True)
         barra.pack(side="right", fill="y")
         self.lista.bind("<<TreeviewSelect>>", self._clicou_lista)
-        botoes = tk.Frame(direita, bg=tema.FUNDO)
+        botoes = tk.Frame(cortes, bg=tema.FUNDO)
         botoes.pack(fill="x", pady=4)
         self._b(botoes, "✔ Aceitar", self.aceitar, "Aceitar: esse pedaço sai (Enter)").pack(side="left")
         self._b(botoes, "✖ Recusar", self.recusar, "Recusar: esse pedaço fica (Backspace)").pack(side="left", padx=4)
         self._b(botoes, "◀", lambda: self.ir_sugestao(True), "Sugestão anterior (B)", width=2).pack(side="left")
         self._b(botoes, "▶", lambda: self.ir_sugestao(False), "Próxima sugestão (N)", width=2).pack(side="left", padx=2)
-        self.btn_reanalisar = self._b(direita, "Refazer as sugestões com a predefinição atual", self.reanalisar,
+        self.btn_reanalisar = self._b(cortes, "Refazer as sugestões com a predefinição atual", self.reanalisar,
                                       "Usa as regras de Configurações → Cortes automáticos. Os seus cortes ficam.")
         self.btn_reanalisar.pack(fill="x", pady=(2, 0))
         self.rodada = 1  # "Cortar mais": cada clique e uma rodada nova, mais rigida, so no que ficou
-        self.btn_cortar_mais = self._b(direita, "✂ Cortar mais (nova rodada só no que ficou)", self.cortar_mais,
+        self.btn_cortar_mais = self._b(cortes, "✂ Cortar mais (nova rodada só no que ficou)", self.cortar_mais,
                                        "Ainda ficou longo? Sugere mais cortes, com regras mais rígidas, só nas partes "
                                        "que ficam. Você revisa e aceita como as outras.")  # fmt: skip
         self.btn_cortar_mais.pack(fill="x", pady=(2, 0))
@@ -554,7 +549,8 @@ class JanelaEditor:
             self.serie.set(bool(dados.get("serie")))
             self.estado = EstadoEditor("longo", self.duracao, self.regras, dados.get("trechos") or [],
                                        dados.get("marcadores") or [], dados.get("introducao"), palavras=r["palavras"],
-                                       trocas=trocas, protegidos_extra=arquivos.protegidos_do_claude(dados))  # fmt: skip
+                                       trocas=trocas, protegidos_extra=arquivos.protegidos_do_claude(dados),
+                                       episodios=dados.get("episodios") or [])  # fmt: skip
             self.estado.versao = dados.get("versao_edicao")
         else:
             salvo = r.get("salvo")
@@ -566,6 +562,7 @@ class JanelaEditor:
         self.timeline = Timeline(self.quadro_timeline, self.estado, self.pular, self.selecionar, self.menu_trecho,
                                  self._mudou, baixa=baixa)  # fmt: skip
         self.timeline.pack(fill="x")
+        self.timeline.ao_episodio = self.escolher_episodio
         if self.embutido:
             self._ligar_atalhos(self.timeline)
             for w in (self.tela_video, self.canvas_mini):
@@ -745,6 +742,10 @@ class JanelaEditor:
             acao = self.estado.acao_em(t)
             if acao and acao[0] == "cortar":
                 alvo = acao[2][1]
+                if self._parar_em is not None and alvo >= self._parar_em:  # o episodio acaba dentro deste corte
+                    self.player.pausar()
+                    self._parar_em = None
+                    return t
                 if lim and alvo >= lim[1]:  # Short: o corte vai ate o fim do Short -> acabou
                     self.player.pausar()
                     return t
@@ -1143,6 +1144,7 @@ class JanelaEditor:
                 itens.append(("Marcar I–O como introdução do episódio", self.marcar_introducao))
             if e.introducao:
                 itens.append(("Tirar a marca de introdução", lambda: (e.definir_introducao(None), self._mudou())))
+            itens += [None] + self.itens_de_episodio(t) + [None]
         itens.append((tema.com_icone("nota", "Nota aqui"), lambda: self.adicionar_marcador("nota", t)))
         return itens
 
@@ -1241,6 +1243,7 @@ class JanelaEditor:
         dica = self.estado.dica_de_regra()
         self.lbl_relatorio.configure(text=texto + (f"   ·   💡 {dica}" if dica else ""))
         self._preencher_lista()
+        self.atualizar_episodios()
         self.timeline.desenhar()
         self._mostrar_tempo(self.tempo())
 
@@ -1445,19 +1448,10 @@ class JanelaEditor:
             rodar_script("shorts.gerar_shorts", self.pasta, "--so", self.n)
             self.studio.notificar(f"Renderizando o Short {self.n} com os cortes de dentro dele.", "ok")
             return
-        from videos_longos import outro as outro_mod
-
-        arq, info, texto, _ = outro_mod.situacao(True)
-        if not arq and not messagebox.askyesno("Gerar o episódio", f"{texto}\n\nGerar sem o outro?", parent=self.jan):
+        if self.estado.varios_episodios():  # a live foi separada em episodios: gera os aprovados
+            self.gerar_aprovados()
             return
-        if self.serie.get() and not self.estado.introducao and not messagebox.askyesno(
-                "Gerar o episódio", "É episódio de série e não tem introdução marcada.\n\nGerar assim mesmo?",
-                parent=self.jan):  # fmt: skip
-            return
-        if not self.estado.trechos and not messagebox.askyesno(
-                "Gerar o episódio", "Esta live ainda não foi analisada e não tem nenhum corte marcado.\n\n"
-                "Sem a análise, só saem as pausas sem fala. Para o Studio sugerir os cortes (partes paradas, papo fora "
-                "do jogo...), clique em \"Analisar a live\" antes.\n\nGerar assim mesmo?", parent=self.jan):  # fmt: skip
+        if not self._pode_gerar("Gerar o episódio"):
             return
         rodar_script("videos_longos.editar_episodio", self.pasta)
         self.studio.notificar("Gerando o episódio a partir do vídeo ORIGINAL (andamento em \"Abertas agora\").", "ok")

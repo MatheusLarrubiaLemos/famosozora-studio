@@ -1,10 +1,14 @@
 # O "cerebro" do editor de video (sem tela): os trechos, os marcadores, a introducao, a selecao, o ponto de
 # entrada/saida (I/O), o ima nas palavras e trocas de cena, e o desfazer/refazer sem limite.
 # A tela (janela_editor.py) so chama estas funcoes e redesenha. Assim da para testar tudo sem abrir janela.
+# Video longo: tambem a divisao da live em episodios (faixa "Ep 1, Ep 2..." da timeline; videos_longos/episodios.py
+# faz as contas), que entra no mesmo desfazer/refazer.
 import copy
+from bisect import bisect_right
 
 from autoedit import decidir_cortes
 from autoedit import trechos as tr
+from videos_longos import episodios as eps
 
 VELOCIDADES = (0.5, 1.0, 1.5, 2.0, 3.0, 4.0)
 
@@ -12,7 +16,7 @@ VELOCIDADES = (0.5, 1.0, 1.5, 2.0, 3.0, 4.0)
 class EstadoEditor:
     def __init__(self, tipo: str, duracao: float, regras: dict, trechos=(), marcadores=(), introducao=None,
                  inicio: float = 0.0, fim: float | None = None, palavras=(), trocas=(), protegidos_extra=(),
-                 limites=None):  # fmt: skip
+                 limites=None, episodios=()):  # fmt: skip
         self.tipo = tipo  # "longo" ou "short"
         self.duracao = float(duracao)
         self.inicio = float(inicio)  # janela visivel (Short: o corte com folga de 10 s)
@@ -25,6 +29,10 @@ class EstadoEditor:
         self.marcadores = [dict(m) for m in marcadores]
         self.introducao = dict(introducao) if introducao else None
         self.limites = tuple(limites) if limites else None  # Short: (comeco, fim) do corte, arrastaveis
+        # longo: a live separada em episodios ([] = um episodio so, a live inteira); ver lista_episodios()
+        self.episodios = eps.normalizar(list(episodios or []), self.duracao) if tipo == "longo" else []
+        self.episodio_sel = None  # posicao do episodio escolhido no painel (0 = o primeiro)
+        self.divisas_sugeridas = []  # sem o Claude: lugares bons para dividir ({"tempo", "motivo"}), so de dica
         self.selecionado = None  # posicao em self.trechos
         self.versao = None  # longo: a versao da edicao escolhida (padrao, enxuto, melhores...; autoedit/versoes.py)
         self.marca_in = self.marca_out = None
@@ -34,13 +42,16 @@ class EstadoEditor:
     # ---------------------------------------------------------- desfazer / refazer
     def _foto(self) -> dict:
         return {"trechos": self.trechos, "marcadores": self.marcadores, "introducao": self.introducao,
-                "limites": self.limites}  # fmt: skip
+                "limites": self.limites, "episodios": self.episodios}  # fmt: skip
 
     def _voltar(self, foto):
         self.limites = foto.get("limites")
         self.trechos = copy.deepcopy(foto["trechos"])
         self.marcadores = copy.deepcopy(foto["marcadores"])
         self.introducao = copy.deepcopy(foto["introducao"])
+        self.episodios = copy.deepcopy(foto.get("episodios") or [])
+        if self.episodio_sel is not None and self.episodio_sel >= len(self.lista_episodios()):
+            self.episodio_sel = None
         self.selecionado = None
         self.mudou_desde_salvar = True
 
@@ -321,12 +332,92 @@ class EstadoEditor:
         self.selecionado = None
         self._mudou()
 
+    # ---------------------------------------------------------- episodios (uma live, varios episodios)
+    def lista_episodios(self) -> list:
+        """Os episodios, sempre pelo menos um (sem divisao = a live inteira)."""
+        return self.episodios or eps.da_edicao({}, self.duracao)
+
+    def varios_episodios(self) -> bool:
+        return len(self.episodios) > 1
+
+    def episodio_em(self, t: float) -> int:
+        """Posicao (0 = o primeiro) do episodio que contem o instante t (bissecao)."""
+        inicios = [e["inicio"] for e in self.lista_episodios()]
+        return max(0, bisect_right(inicios, float(t)) - 1)
+
+    def duracoes_episodios(self) -> list:
+        """Quanto cada episodio fica depois dos cortes (a mesma conta do "Editado" da timeline)."""
+        mapa = self.mapa()
+        return [round(max(0.0, mapa.final(e["fim"]) - mapa.final(e["inicio"])), 3) for e in self.lista_episodios()]
+
+    def grudar_divisa(self, t: float, alcance: float = 0.4) -> float:
+        """Arrastando a divisa: gruda na borda de um corte (ou na palavra / troca de cena) mais perto, como as
+        bordas dos cortes. Dentro de um corte ja e um lugar bom (a emenda some): fica onde esta."""
+        perto = [x for a, b, acao, _ in self.resolvidos() if acao == "cortar" for x in (a, b) if abs(x - t) <= alcance]
+        if perto:
+            return min(perto, key=lambda x: abs(x - t))
+        return self.ima(t, min(alcance, 2.0))
+
+    def mover_divisa(self, k: int, t: float, com_ima: bool = True, alcance: float = 0.4):
+        """Arrastar a divisa entre o episodio k e o k+1 (o desfazer entra no fim do arrasto)."""
+        if not 0 <= k < len(self.episodios) - 1:
+            return
+        t = self.grudar_divisa(t, alcance) if com_ima else float(t)
+        try:
+            self.episodios = eps.mover_divisa(self.episodios, k, round(t, 3), self.duracao)
+        except ValueError:
+            pass
+
+    def dividir_episodio(self, t: float) -> str | None:
+        """"Dividir aqui": separa o episodio que contem t em dois. Devolve o erro (texto) ou None."""
+        k = self.episodio_em(t)
+        try:
+            self.episodios = eps.dividir(self.lista_episodios(), k, round(self.ima(t), 3), self.duracao)
+        except ValueError as erro:
+            return str(erro)
+        self.episodio_sel = k + 1
+        self._mudou()
+        return None
+
+    def juntar_episodio(self, k: int) -> str | None:
+        """"Juntar com o proximo". Devolve o erro (texto) ou None."""
+        try:
+            lista = eps.juntar(self.lista_episodios(), k, self.duracao)
+        except ValueError as erro:
+            return str(erro)
+        self.episodios = lista
+        self.episodio_sel = min(k, len(self.lista_episodios()) - 1)
+        self._mudou()
+        return None
+
+    def _mudar_episodio(self, k: int, **campos):
+        lista = self.lista_episodios()
+        if not 0 <= k < len(lista) or all(lista[k].get(c) == v for c, v in campos.items()):
+            return
+        self.episodios = [dict(e) for e in lista]  # sem divisao: o "episodio unico" passa a existir na lista
+        self.episodios[k].update(campos)
+        self._mudou()
+
+    def aprovar_episodio(self, k: int, aprovado: bool = True):
+        self._mudar_episodio(k, aprovado=bool(aprovado))
+
+    def renomear_episodio(self, k: int, titulo: str):
+        self._mudar_episodio(k, titulo=str(titulo).strip())
+
+    def trocar_episodios(self, lista: list):
+        """A divisao que o Claude sugeriu (ou outra lista inteira) entra no lugar da atual. Da para desfazer."""
+        self.episodios = eps.normalizar(list(lista or []), self.duracao)
+        self.episodio_sel = 0 if self.episodios else None
+        self._mudou()
+
     # ---------------------------------------------------------- arquivo
     def para_dict(self) -> dict:
         d = {"trechos": copy.deepcopy(self.trechos), "marcadores": copy.deepcopy(self.marcadores),
              "introducao": copy.deepcopy(self.introducao), "limites": self.limites}  # fmt: skip
         if self.versao:
             d["versao_edicao"] = self.versao
+        if self.tipo == "longo":
+            d["episodios"] = copy.deepcopy(self.episodios)
         return d
 
 

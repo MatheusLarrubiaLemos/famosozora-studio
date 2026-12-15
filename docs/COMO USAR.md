@@ -312,10 +312,23 @@ desfaz nenhum corte.
   de cada divisão. Não existe duração certa; só um aviso se um episódio ficar com menos de 10 min editados
   (`episodios_duracao_min_min`, seção 11). Sem o Claude, o Studio só sugere lugares (cortes e silêncios grandes)
   para você aceitar; ele nunca divide sozinho.
-- **Por enquanto não tem botão:** o botão **Separar em episódios** no editor e a lista para assistir, aprovar,
-  juntar e dividir vêm na próxima etapa. Para testar já, no modo desenvolvedor, dentro da pasta `app`:
-  `python -m videos_longos.dividir_com_claude "<pasta do projeto>"` (grava a sugestão no `edicao.json`, nada
-  aprovado) ou com `--sinais` no fim (só mostra as sugestões sem o Claude).
+- **No editor** (Editar a live), coluna da direita, aba **Episódios**:
+  - **Separar em episódios**: o Claude sugere a divisão (nada vem aprovado). Sem o Claude no PC, os lugares bons
+    para dividir aparecem como triângulos amarelos na última faixa da linha do tempo.
+  - A lista mostra cada episódio com a **duração final** (já sem o que sai), o título (clique no episódio e escreva
+    em **Título**) e, embaixo, o motivo que o Claude deu para dividir ali.
+  - **▶ Assistir este episódio** toca o episódio como vai ficar, só ele. **Aprovar** quando estiver bom.
+  - **Juntar com o próximo** e **Dividir aqui** (no ponto onde o vídeo está). Também pelo botão direito na linha do
+    tempo.
+  - Na **última faixa da linha do tempo** ("Ep 1", "Ep 2"...), **arraste a divisa** para ajustar onde um acaba e o
+    outro começa: ela gruda na borda dos cortes (segure Alt para não grudar). Mudar a divisa tira a aprovação dos
+    dois lados.
+  - Errou? **Ctrl+Z**, como nos cortes.
+  - **Gerar os aprovados** gera os aprovados que faltam, um de cada vez. **Gerar só este** gera o escolhido. Se a
+    divisa de um episódio já gerado mudar, ele fica como **"gerar de novo"**.
+- **Na aba Vídeos longos**, a live dividida mostra quantos episódios estão aprovados, gerados e agendados, e o
+  cartão lista cada um.
+- **Ainda falta:** publicar cada episódio (um rascunho por episódio) vem na próxima etapa.
 
 ---
 

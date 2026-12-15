@@ -418,3 +418,91 @@ def test_editor_1_13_0_ver_lista_recolhe_e_barra_de_cima(studio):  # noqa: F811
     ed.fechar()
     st.raiz.update()
     assert not erros, erros
+
+
+def test_editor_separa_em_episodios(studio, monkeypatch):  # noqa: F811
+    """Fase 3 do separador de episodios: aba Episodios do editor, faixa "Ep 1, Ep 2" na timeline (divisa
+    arrastavel), Dividir aqui, Juntar, Aprovar, titulo, Ctrl+Z, o Claude sugerindo a divisao, gerar os aprovados e a
+    trilha da aba Videos longos."""
+    from tkinter import messagebox
+
+    import editor.painel_episodios as painel
+    from nucleo import claude_local
+    from videos_longos import dividir_com_claude
+
+    st, registro, erros = studio
+    pasta = st.aba_longos.projetos["teste das telas"]["pasta"]
+    ed = _abrir_longo(st)
+    e = ed.estado
+    assert "episodios" in ed.timeline.y  # a faixa de episodios so existe no video longo
+    assert len(ed.lista_eps.get_children()) == 1 and "A live inteira é um episódio" in ed.lbl_eps.cget("text")
+    # Dividir aqui (no ponto atual) e pelo botao direito
+    ed.pular(200)
+    ed.dividir_aqui()
+    itens = {i[0]: i[1] for i in ed.itens_do_menu(400.0, None) if i}
+    itens["Dividir em episódios aqui"]()
+    assert [round(x["inicio"]) for x in e.episodios] == [0, 200, 400]
+    assert len(ed.lista_eps.get_children()) == 3 and ed.btn_exportar.cget("text") == "Gerar os episódios aprovados"
+    # redesenhar a lista nao pode fazer o video pular sozinho para o comeco do episodio
+    ed.pular(123)
+    e.episodio_sel = None
+    ed._mudou()
+    st.raiz.update()
+    assert abs(ed.tempo() - 123) < 0.5
+    # clicar na faixa de episodios escolhe o episodio (e abre a aba Episodios)
+    y = sum(ed.timeline.y["episodios"]) / 2
+    ed.timeline.update()
+    ed.timeline._clique(type("E", (), {"x": ed.timeline.x_de(500), "y": y})())
+    assert e.episodio_sel == 2 and ed.lista_eps.selection() == ("2",)
+    # arrastar a divisa (entre o 2 e o 3) e soltar: entra no Ctrl+Z
+    x = ed.timeline.x_de(400)
+    ed.timeline._clique(type("E", (), {"x": x, "y": y})())
+    assert ed.timeline._arrasto == ("divisa", 1)
+    ed.timeline._arrastar(type("E", (), {"x": ed.timeline.x_de(450), "y": y, "state": 0x0008})())
+    ed.timeline._soltar(None)
+    assert round(e.episodios[2]["inicio"]) == 450
+    _tecla(ed, "<Control-z>")
+    assert round(e.episodios[2]["inicio"]) == 400
+    # titulo, aprovar e juntar
+    ed.escolher_episodio(0)
+    ed.var_titulo_ep.set("O começo")
+    ed._guardar_titulo_ep()
+    ed.aprovar_episodio()
+    assert e.episodios[0]["titulo"] == "O começo" and e.episodios[0]["aprovado"]
+    assert ed.btn_aprovar_ep.cget("text") == "Desaprovar"
+    ed.juntar_episodio(1)
+    assert len(e.episodios) == 2
+    # salva sozinho no edicao.json
+    assert _esperar(st, lambda: len(json.loads((pasta / "edicao.json").read_text(encoding="utf-8")).get("episodios")
+                                    or []) == 2, 4)  # fmt: skip
+    # gerar os aprovados: so o 1 esta aprovado
+    pedidos = []
+    monkeypatch.setattr(painel, "rodar_script", lambda *a: pedidos.append(a[2:]))
+    monkeypatch.setattr(messagebox, "askyesno", lambda *a, **k: True)
+    ed.exportar()
+    assert pedidos == [("--episodio", "1")]
+    ed.gerar_este(1)
+    assert pedidos[-1] == ("--episodio", "2")
+    # sem o Claude no PC: os lugares bons para dividir aparecem na faixa
+    monkeypatch.setattr(claude_local, "disponivel", lambda: False)
+    monkeypatch.setattr(dividir_com_claude, "sugestoes_pelos_sinais", lambda p, c: [{"tempo": 300.0, "motivo": "x"}])
+    ed.separar_episodios()
+    assert _esperar(st, lambda: e.divisas_sugeridas, 5)
+    # com o Claude: a divisao dele entra no lugar (e volta com Ctrl+Z)
+    monkeypatch.setattr(claude_local, "disponivel", lambda: True)
+    monkeypatch.setattr(dividir_com_claude, "sugerir_com_claude", lambda *a, **k: (
+        [{"inicio": 0, "titulo": "A", "origem": "claude"}, {"inicio": 250, "titulo": "B", "motivo": "voltou da pausa",
+                                                           "origem": "claude"}], ["aviso de teste"]))  # fmt: skip
+    ed.separar_episodios()
+    assert _esperar(st, lambda: [x["titulo"] for x in e.episodios] == ["A", "B"], 10)
+    assert "aviso de teste" in ed.lbl_aviso.cget("text")
+    ed.escolher_episodio(1)
+    assert "voltou da pausa" in ed.lbl_motivo_ep.cget("text")
+    ed.salvar()
+    # a aba Videos longos mostra a trilha com os episodios
+    st.atualizar()
+    st.raiz.update()
+    assert _esperar(st, lambda: st.aba_longos.trilha.situacao("aprovados") is not None, 6)
+    ed.fechar()
+    st.raiz.update()
+    assert not erros, erros

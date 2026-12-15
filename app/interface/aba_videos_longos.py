@@ -36,7 +36,8 @@ class AbaVideosLongos(AbaProjetos):
     ETAPAS = "etapas_longo"
     # 1.13.0: clicar numa etapa da trilha faz a acao dela (no lugar dos botoes do "PASSO A PASSO")
     ACOES_ETAPAS = {"transcrito": "transcrever_selecionado", "analisado": "editor", "revisados": "editor",
-                    "episodio": "editor", "agendado": "publicar"}  # fmt: skip
+                    "episodio": "editor", "agendado": "publicar",
+                    "aprovados": "editor", "gerados": "editor", "agendados": "publicar"}  # fmt: skip
 
     def botoes_do_topo(self) -> list:
         return [("Juntar vídeos (partes da live)", self.juntar)]
@@ -45,8 +46,16 @@ class AbaVideosLongos(AbaProjetos):
         return [("▶ Assistir", self.assistir), ("Abrir pasta", self.abrir_pasta), ("Excluir...", self.excluir)]
 
     def detalhes_etapas(self, i: dict) -> dict:
+        from nucleo.etapas import contagem_episodios
+
         num = i.get("numeros_longo") or {}
-        return {"revisados": f"{num['revisadas']}/{num['sugestoes']}"} if num.get("sugestoes") else {}
+        out = {"revisados": f"{num['revisadas']}/{num['sugestoes']}"} if num.get("sugestoes") else {}
+        episodios = num.get("episodios") or []
+        if len(episodios) > 1:  # live separada em episodios: quantos de cada etapa
+            n = len(episodios)
+            aprovados, gerados, agendados = contagem_episodios(episodios)
+            out.update(aprovados=f"{aprovados}/{n}", gerados=f"{gerados}/{n}", agendados=f"{agendados}/{n}")
+        return out
 
     def transcrever_selecionado(self):
         """Transcreve de novo a live selecionada (e ja analisa)."""
@@ -105,7 +114,21 @@ class AbaVideosLongos(AbaProjetos):
         elif not num.get("analisado"):
             linhas.append("Ainda sem análise: o editor analisa sozinho ao abrir")
         linhas.append("Outro no final: encontrado" if num.get("outro") else "Outro no final: não encontrado (pasta outro)")
-        if num.get("agendado_para"):
+        episodios = num.get("episodios") or []
+        if len(episodios) > 1:  # a live virou varios episodios: um por linha
+            from videos_longos.episodios import GERADO, GERAR_DE_NOVO
+
+            linhas.append(f"Separada em {len(episodios)} episódios:")
+            for k, e in enumerate(episodios, 1):
+                titulo = e.get("titulo") or "(sem título)"
+                titulo = titulo if len(titulo) <= 30 else titulo[:29] + "…"
+                partes = [f"Ep {k}", tempo_txt(e.get("final") or 0), titulo]
+                partes.append("aprovado" if e.get("aprovado") else "falta aprovar")
+                partes += {GERADO: ["gerado"], GERAR_DE_NOVO: ["gerar de novo"]}.get(e.get("gerado"), [])
+                if e.get("agendado"):
+                    partes.append("agendado")
+                linhas.append("   " + " · ".join(partes))
+        elif num.get("agendado_para"):
             linhas.append(f"Agendado para {texto_horario(num['agendado_para'])}")
         elif num.get("gerado_em"):
             linhas.append(f"Episódio gerado em {datetime.fromtimestamp(num['gerado_em']):%d/%m às %H:%M}")
@@ -176,6 +199,9 @@ class AbaVideosLongos(AbaProjetos):
         if not i:
             return
         arq = episodio_do_projeto(i["pasta"])
+        if not arq:  # live separada em episodios: o primeiro que ja foi gerado
+            pastas = sorted((i["pasta"] / "episodio").glob("ep*"), key=lambda p: (len(p.name), p.name))
+            arq = next((a for a in (episodio_do_projeto(p, direto=True) for p in pastas) if a), None)
         if not arq:
             messagebox.showinfo("Assistir", "Esse vídeo ainda não tem episódio gerado. Gere o episódio antes.")
             return
@@ -183,6 +209,11 @@ class AbaVideosLongos(AbaProjetos):
 
     def publicar(self):
         i = self.exigir()
+        if i and len((i.get("numeros_longo") or {}).get("episodios") or []) > 1:
+            messagebox.showinfo("Publicar", "Essa live foi separada em vários episódios. Publicar cada episódio "
+                                "chega na próxima atualização do Studio; por enquanto, gere e confira cada um no "
+                                "editor.")  # fmt: skip
+            return
         if i:
             self.studio.publicar_longo(i)
 

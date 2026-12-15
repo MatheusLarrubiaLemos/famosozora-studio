@@ -1,7 +1,8 @@
 # Timeline do editor (um Canvas do Tkinter), com as faixas, de cima para baixo:
 #   regua de tempo | miniaturas | onda de som | SUGESTOES (vermelho = silencio, cinza = sem jogo, roxo = sem acao,
 #   amarelo = duvida/papo fora; laranja = corte seu) | RESULTADO (verde = fica, riscado = sai, azul = acelera)
-#   | marcadores (⭐ Short, 📑 capitulo, 📝 nota)
+#   | marcadores (⭐ Short, 📑 capitulo, 📝 nota) | EPISODIOS (so no video longo: "Ep 1", "Ep 2"... com a divisa
+#   arrastavel, que gruda na borda dos cortes como as bordas dos trechos; amarelo = lugar bom para dividir)
 # Ctrl + roda do mouse = zoom; roda sozinha = anda para os lados; clicar = pular para o ponto; clicar num trecho =
 # selecionar; arrastar a borda de um trecho = ajustar (com ima; segurando Alt, sem ima).
 # "Como ficou" (desde a 1.11.0): a linha do tempo mostra o video JA CORTADO: as partes que saem somem e a regua
@@ -24,7 +25,10 @@ class Timeline(tk.Canvas):
         """baixa=True: faixas mais finas (tela pequena, com o editor encaixado na janela de legendas)."""
         self.y = {}
         y = 0
-        for nome, h in ALTURAS_BAIXAS if baixa else ALTURAS:
+        alturas = list(ALTURAS_BAIXAS if baixa else ALTURAS)
+        if getattr(estado, "tipo", "") == "longo":
+            alturas.append(("episodios", 14 if baixa else 18))
+        for nome, h in alturas:
             self.y[nome] = (y, y + h)
             y += h + 2
         super().__init__(pai, height=y, bg=tema.CAMPO, highlightthickness=0, cursor="hand2")
@@ -32,6 +36,7 @@ class Timeline(tk.Canvas):
         self.faixas_extra = []  # faixas a mais (ex.: LEGENDA e MUSICA no Short): definir_extras()
         self.estado = estado
         self.ao_pular, self.ao_selecionar, self.ao_menu, self.ao_mudar = ao_pular, ao_selecionar, ao_menu, ao_mudar
+        self.ao_episodio = None  # f(k): clicou no episodio k da faixa de episodios (o editor escolhe ele no painel)
         self.ini = estado.inicio
         self.pps = 0.0  # pixels por segundo (0 = ajustar para caber tudo)
         self.onda = b""
@@ -151,6 +156,8 @@ class Timeline(tk.Canvas):
         self._sugestoes()
         self._resultado(w)
         self._marcadores()
+        if "episodios" in self.y:
+            self._episodios(w)
         for f in self.faixas_extra:
             y0, y1 = self.y["extra:" + f["nome"]]
             self.create_rectangle(0, y0, self.largura(), y1, fill=tema.FUNDO, outline="")
@@ -279,6 +286,48 @@ class Timeline(tk.Canvas):
             self.create_text(x, y0 + 1, text=ICONES.get(m["tipo"], "•"), anchor="n", fill=tema.TL_MARCADOR,
                              font=tema.F_PEQUENA)  # fmt: skip
 
+    def _episodios(self, w):
+        """A faixa de episodios: um bloco colorido por episodio e a divisa entre eles."""
+        y0, y1 = self.y["episodios"]
+        lista = self.estado.lista_episodios()
+        if len(lista) <= 1:
+            self.create_text(4, y0 + 1, text="Episódios: a live inteira é um episódio (botão direito > Dividir aqui)",
+                             anchor="nw", fill=tema.TEXTO_2, font=tema.F_PEQUENA)  # fmt: skip
+        else:
+            a, b = self.visivel()
+            sel = self.estado.episodio_sel
+            for k, ep in enumerate(lista):
+                if ep["fim"] < a or ep["inicio"] > b:
+                    continue
+                x0, x1 = max(-2, self.x_de(ep["inicio"])), min(w + 2, self.x_de(ep["fim"]))
+                self.create_rectangle(x0, y0, x1, y1, fill=tema.TL_EPISODIOS[k % len(tema.TL_EPISODIOS)],
+                                      outline=tema.TEXTO if k == sel else "", width=2)  # fmt: skip
+                if x1 - x0 > 40:
+                    nome = f"Ep {k + 1}" + (" ✓" if ep.get("aprovado") else "")
+                    self.create_text(max(0, x0) + 4, (y0 + y1) / 2, text=nome, anchor="w", fill=tema.TEXTO,
+                                     font=tema.F_PEQUENA_NEGRITO)  # fmt: skip
+            for ep in lista[1:]:
+                x = self.x_de(ep["inicio"])
+                if -PEGA <= x <= w + PEGA:
+                    self.create_line(x, 0, x, self.fundo(), fill=tema.TL_EPISODIO_DIVISA, dash=(4, 3))
+                    self.create_line(x, y0, x, y1, fill=tema.TL_EPISODIO_DIVISA, width=3)
+        for s in self.estado.divisas_sugeridas:
+            x = self.x_de(s["tempo"])
+            if 0 <= x <= w:
+                self.create_polygon(x - 5, y0, x + 5, y0, x, y0 + 7, fill=tema.TL_EPISODIO_SUGERIDA, outline="")
+
+    def _divisa_perto(self, x: float):
+        """Posicao k da divisa (entre o episodio k e o k+1) que esta perto do mouse, ou None."""
+        if "episodios" not in self.y:
+            return None
+        for k, ep in enumerate(self.estado.lista_episodios()[1:]):
+            if abs(self.x_de(ep["inicio"]) - x) <= PEGA:
+                return k
+        return None
+
+    def _na_faixa_episodios(self, y: float) -> bool:
+        return "episodios" in self.y and self.y["episodios"][0] <= y <= self.y["episodios"][1]
+
     def _marcas_io(self):
         for t, nome in ((self.estado.marca_in, "I"), (self.estado.marca_out, "O")):
             if t is not None:
@@ -313,6 +362,9 @@ class Timeline(tk.Canvas):
         return None
 
     def _passar(self, e):
+        if self._na_faixa_episodios(e.y):
+            self.configure(cursor="sb_h_double_arrow" if self._divisa_perto(e.x) is not None else "hand2")
+            return
         na_faixa = self.y["sugestoes"][0] <= e.y <= self.y["resultado"][1] or getattr(self.estado, "limites", None)
         self.configure(cursor="sb_h_double_arrow" if na_faixa and self._borda_perto(e.x) else "hand2")
 
@@ -324,6 +376,16 @@ class Timeline(tk.Canvas):
             if y0 <= e.y <= y1 and f.get("clique"):
                 f["clique"](self.t_de(e.x))
                 return
+        if self._na_faixa_episodios(e.y):
+            k = self._divisa_perto(e.x)
+            if k is not None:
+                self._arrasto = ("divisa", k)
+                return
+            t = self.t_de(e.x)
+            if self.ao_episodio:
+                self.ao_episodio(self.estado.episodio_em(t))
+            self.ao_pular(t)
+            return
         borda = self._borda_perto(e.x) if (y_sug[0] <= e.y <= self.y["resultado"][1]
                                            or getattr(self.estado, "limites", None)) else None  # fmt: skip
         if borda:
@@ -341,7 +403,9 @@ class Timeline(tk.Canvas):
             return
         sem_ima = bool(e.state & 0x20000) or bool(e.state & 0x0008)  # Alt (Windows / Linux)
         k, lado = self._arrasto
-        if k == "limite":
+        if k == "divisa":  # o alcance do ima acompanha o zoom (uns 8 pixels)
+            self.estado.mover_divisa(lado, self.t_de(e.x), com_ima=not sem_ima, alcance=max(0.4, 8 / self.pps))
+        elif k == "limite":
             self.estado.mover_limite(lado, self.t_de(e.x), com_ima=not sem_ima)
         else:
             self.estado.mover_borda(k, lado, self.t_de(e.x), com_ima=not sem_ima)
@@ -356,6 +420,8 @@ class Timeline(tk.Canvas):
 
     def _menu(self, e):
         t = self.t_de(e.x)
+        if self._na_faixa_episodios(e.y) and self.ao_episodio:
+            self.ao_episodio(self.estado.episodio_em(t))
         k = self.estado.trecho_em(t)
         if k is not None:
             self.ao_selecionar(k)

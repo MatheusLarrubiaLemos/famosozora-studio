@@ -152,6 +152,22 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   vira o ponto; devolve sugestões, não divide. `salvar_divisao` grava `episodios` (cópia em `edicao.antes_de_dividir.json`).
   Avisos: `episodios.duracao_minima/curtos/avisos` (`episodios_duracao_min_min`, padrão 10). Comando sozinho:
   `python -m videos_longos.dividir_com_claude <pasta> [--sinais]`.
+- **Episódios na tela** (Fase 3): `editor/estado.py` guarda `episodios` (lista normalizada; `[]` = um só,
+  `lista_episodios()` devolve sempre pelo menos um) na foto do desfazer; `dividir_episodio`, `juntar_episodio`,
+  `mover_divisa` (sem histórico; o passo entra no `fim_do_arrasto`), `grudar_divisa` (borda de corte resolvido,
+  senão o ímã de palavra/troca), `aprovar_episodio`, `renomear_episodio`, `trocar_episodios` (a divisão do Claude),
+  `duracoes_episodios` (pelo `mapa()` do editor: a mesma conta do "Editado"), `divisas_sugeridas` (sinais, só dica,
+  fora do desfazer). `para_dict()` grava `episodios` no longo. `editor/timeline.py`: faixa `episodios` (só longo)
+  depois de `marcadores`; arrasto `("divisa", k)`, alcance do ímã ~8 px; `ao_episodio(k)` ao clicar.
+  `editor/painel_episodios.py` (`EpisodiosDoEditor`, mixin da `JanelaEditor`): aba Episódios do `Notebook` da
+  direita, `atualizar_episodios()` (chamado no `atualizar_tudo`), o título digitado é do episódio pelo `id`
+  (`_titulo_ep_id`), Claude via `JanelaClaude` + `sugerir_com_claude` (salva antes; fechou o editor = `salvar_divisao`),
+  gerar = `rodar_script("videos_longos.editar_episodio", pasta, "--episodio", "1,3")`; o "Gerar" de cima vira "Gerar
+  os episódios aprovados" com mais de um. `episodios.situacao_gerados(pasta, lista)` = gerado / gerar_de_novo
+  (o `episodio.json` de `epK` tem outro `id`/`inicio`/`fim`) / falta. `nucleo/etapas.py`: `_resumo_edicao` traz
+  `episodios` (com `final` de cada um) quando há mais de um; `numeros_longo` junta `gerado` e `agendado`
+  (`projeto.json` `episodios_publicados`, Fase 4); `etapas_longo` usa `ETAPAS_LONGO_VARIOS`; `contagem_episodios`.
+  `projetos.estado_episodio` também olha `episodio\ep*\*.mp4`.
 
 ## Auto-Edit e editor de vídeo (desde a 1.9.0)
 - `app/autoedit/`: "Analisar a live" (`analisar.py`, processo escondido `python -m autoedit.analisar <pasta>`, progresso

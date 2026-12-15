@@ -20,9 +20,9 @@ IGNORAR = {"ferramentas", "musicas", "__pycache__"}  # pastas antigas que nao sa
 
 
 def estado_episodio(p: Path) -> str:
-    """'-' sem edicao.json, 'revisar' com edicao.json e sem episodio, 'ok' com o episodio gerado."""
-    ep = p / "episodio"
-    if ep.exists() and any(not f.name.startswith("_") for f in ep.glob("*.mp4")):
+    """'-' sem edicao.json, 'revisar' com edicao.json e sem episodio, 'ok' com o episodio (ou algum deles) gerado."""
+    ep = p / "episodio"  # live separada em episodios: os .mp4 ficam em episodio\ep1\, ep2\...
+    if ep.exists() and any(not f.name.startswith("_") for f in list(ep.glob("*.mp4")) + list(ep.glob("ep*/*.mp4"))):
         return "ok"
     return "revisar" if (p / "edicao.json").exists() else "-"
 

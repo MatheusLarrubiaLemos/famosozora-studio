@@ -60,6 +60,7 @@ def studio(monkeypatch, tmp_path):
     from tkinter import colorchooser, filedialog, messagebox, simpledialog
 
     import editor.janela_editor
+    import editor.painel_episodios
     import interface.aba_base
     import interface.aba_shorts
     import interface.aba_videos_longos
@@ -106,7 +107,7 @@ def studio(monkeypatch, tmp_path):
     monkeypatch.setenv("FAMOSOZORA_SEM_MPV", "1")  # o editor de video abre sem o player (so as miniaturas)
     for modulo in (interface.aba_shorts, interface.aba_videos_longos, interface.janela_edicao,
                    interface.editor_legendas, interface.janela_principal, interface.utilidades,
-                   editor.janela_editor, interface.pagina_redes_sociais,
+                   editor.janela_editor, editor.painel_episodios, interface.pagina_redes_sociais,
                    interface.janela_juntar):  # fmt: skip  (redes sociais 1.12.0: nunca abre navegador)
         if hasattr(modulo, "rodar_script"):
             monkeypatch.setattr(modulo, "rodar_script", fazer("roda"))
