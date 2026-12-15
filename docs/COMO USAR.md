@@ -316,7 +316,7 @@ Se o projeto tem Shorts prontos, o Studio pergunta se quer **publicar junto**: o
 | Opção | O que vai para a Lixeira |
 |---|---|
 | **Só os Shorts gerados** (tela Shorts) | os `.mp4` dos Shorts, as versões antigas e os temporários. Ficam a transcrição, os cortes e as edições (dá para gerar de novo). |
-| **Só o episódio gerado** (tela Vídeos longos) | o `.mp4` do episódio e as versões antigas. Ficam a transcrição e a edição. |
+| **Só o episódio gerado (e a cópia leve do editor)** (tela Vídeos longos) | o `.mp4` do episódio, as versões antigas e a cópia leve do editor (`analise\proxy.mp4`, miniaturas e mosaicos; o editor refaz sozinho quando você abrir a live). Ficam a transcrição, a análise e a edição. |
 | **Projeto inteiro** | a pasta do projeto toda. O vídeo original fica. |
 | **Projeto + vídeo original** | a pasta e o vídeo original (aviso em **vermelho** e uma segunda confirmação). |
 
@@ -324,6 +324,34 @@ Se o projeto tem Shorts prontos, o Studio pergunta se quer **publicar junto**: o
 - Avisa se algum vídeo ainda está na **fila de publicação** e não saiu.
 - **Sempre vai para a Lixeira do Windows**, nunca é apagado de vez. Para desfazer: abra a Lixeira, botão direito no arquivo → **Restaurar**.
 - No **Início**, botão direito num vídeo da pasta `videos` que ainda não virou projeto: Transcrever · Mostrar na pasta · Excluir vídeo.
+
+### Limite de espaço e "Liberar espaço"
+
+Uma live de 9 h vira uns **12 GB de projeto** além da própria live (20–30 GB): cópia leve do editor (4–6 GB),
+episódio (6–8 GB) e Shorts (~1 GB). Gerar o episódio ocupa mais 6–8 GB enquanto roda. Por isso o Studio tem um
+**limite** (Configurações → **Espaço em disco**):
+
+- **Limite do Studio** (padrão **150 GB**): projetos + lives originais dos projetos.
+- **Avisar com menos de X GB livres** (padrão **50 GB**): o disco da pasta de trabalho.
+- `0` desliga cada um. A tela mostra o uso de agora ("Usando 132 GB · disco com 41 GB livres").
+
+Passou de um deles (o Studio confere ao abrir e quando termina de transcrever, gerar Shorts, gerar o episódio ou
+analisar a live): aparece no **Início**, em **Continuar**, "Studio usando 162 GB (limite 150 GB) · disco com 38 GB
+livres" com **Depois** (esconde até o uso crescer mais 10%) e **Liberar espaço**.
+
+A tela **Liberar espaço** (também em Configurações → Espaço em disco e no botão direito da lista de projetos):
+
+- Mostra os projetos do **mais antigo para o mais novo** (último uso), a situação (publicado / agendado / não
+  publicado) e caixinhas com o tamanho de cada parte: **Cópia leve do editor · Episódio · Shorts · Vídeo original ·
+  Projeto inteiro**.
+- Já vem marcado o que o Studio sugere, até ficar abaixo do limite: primeiro a cópia leve do editor (ele refaz
+  sozinho) e o episódio e os Shorts **já publicados**, do mais antigo para o mais novo; por último a live original,
+  só de projeto todo publicado.
+- **Nunca** vem marcado o que está na fila de publicação (agendado, enviando) e ainda não saiu, nem projeto com
+  tarefa rodando (esse fica travado).
+- Embaixo: "Vai liberar 48 GB → fica 114 GB de 150 GB" (muda ao marcar). **Mandar para a Lixeira** leva junto os
+  pacotes de publicação (pasta `publicar`) dos vídeos que já estão no ar.
+- **O espaço só volta quando você esvaziar a Lixeira do Windows.**
 
 ---
 
@@ -454,6 +482,8 @@ Abra em *Configurações → Configurações avançadas (config.json)* (Bloco de
 | `publicar_longo_hora` / `publicar_longo_daqui_a_dias` | Sugestão de horário para o vídeo longo | `18:00` / `1` |
 | `traducao_ingles` | `true` = o Claude escreve também título e descrição em inglês e põe como tradução em **Idiomas** no YouTube (quem usa o YouTube em inglês vê o vídeo em inglês). Também em Configurações > Claude | `false` |
 | `publicar_limpar_pacotes_dias` | Quantos dias depois de o vídeo entrar no ar o pacote de publicação (pasta `publicar`) vai sozinho para a Lixeira (`0` = nunca) | `7` |
+| `limite_espaco_gb` | Limite de espaço do Studio (projetos + lives originais), em GB. Passou: aviso no Início e a tela **Liberar espaço** (seção 6). Também em Configurações → Espaço em disco (`0` = sem limite) | `150` |
+| `espaco_livre_minimo_gb` | Disco da pasta de trabalho com menos que isso (GB livres) = aviso. Gerar o episódio de uma live de 9 h precisa de uns 50 GB livres (`0` = não avisar) | `50` |
 | `redes_sociais_ativo` | Aba **Reels e TikTok** (1.12.0): `false` = a aba some e nada do robô roda | `true` |
 | `redes_sociais_redes` | Onde o botão Postar posta | `["tiktok", "instagram"]` |
 | `redes_sociais_navegador` | Navegador do robô: `auto` (Chrome se tiver, senão Edge), `chrome` ou `msedge` | `auto` |

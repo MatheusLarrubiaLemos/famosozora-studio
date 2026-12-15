@@ -389,7 +389,8 @@ class AbaProjetos(tk.Frame):
     def menu_do_projeto(self, evento):
         linha = self.tree.identify_row(evento.y)
         if not linha:
-            return montar_menu(self, [("+  Adicionar vídeo...", self.studio.adicionar_video)])
+            return montar_menu(self, [("+  Adicionar vídeo...", self.studio.adicionar_video),
+                                      (tema.com_icone("limpar", "Liberar espaço..."), self.studio.liberar_espaco)])  # fmt: skip
         if linha not in self.tree.selection():
             self.tree.selection_set(linha)
         self.tree.update_idletasks()
@@ -397,7 +398,9 @@ class AbaProjetos(tk.Frame):
         if len(sel) > 1:
             return montar_menu(self, self.itens_do_menu_varios(sel)
                                + [(tema.com_icone("excluir", f"Excluir {len(sel)} projetos..."), self.excluir, "Delete")])  # fmt: skip
-        return montar_menu(self, self.itens_do_menu(sel[0]) + [None, (tema.com_icone("excluir", "Excluir..."), self.excluir, "Delete")])
+        return montar_menu(self, self.itens_do_menu(sel[0]) + [
+            None, (tema.com_icone("limpar", "Liberar espaço..."), lambda: self.studio.liberar_espaco(sel[0]["nome"])),
+            (tema.com_icone("excluir", "Excluir..."), self.excluir, "Delete")])  # fmt: skip
 
     def itens_do_menu_varios(self, selecionados: list) -> list:
         """Itens do botao direito com varios projetos selecionados (antes do Excluir; cada tela define os seus)."""

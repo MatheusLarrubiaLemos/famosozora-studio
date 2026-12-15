@@ -36,18 +36,30 @@ def midia_do_projeto(pasta: Path) -> list:
 # o que cada opcao da janela "Excluir" manda para a Lixeira
 MODOS = {
     "shorts": "Só os Shorts gerados",
-    "episodio": "Só o episódio gerado",
+    "episodio": "Só o episódio gerado (e a cópia leve do editor)",
     "projeto": "Projeto inteiro",
     "tudo": "Projeto + vídeo original",
 }
 
 
-def _gerados(base: Path) -> list:
+def gerados(base: Path) -> list:
     """Videos gerados de uma pasta (prontos ou episodio), as versoes antigas e os temporarios."""
     if not base.exists():
         return []
     return [f for f in base.iterdir()
             if (f.is_dir() and f.name in ("antigos", "_temp")) or (f.is_file() and f.suffix.lower() in EXTENSOES_VIDEO)]  # fmt: skip
+
+
+# A "copia leve" do editor (Auto-Edit) em <projeto>\analise\: a versao leve da live (proxy.mp4), as miniaturas da
+# timeline e os mosaicos que o Claude olhou. Da para mandar para a Lixeira: o editor refaz a versao leve e as
+# miniaturas sozinho quando abre (autoedit/proxy.py, "python -m autoedit.proxy"); os mosaicos so servem durante a
+# analise. Os .json da analise (som, imagem, cenas, fala...) NUNCA vao: sem eles seria preciso analisar tudo de novo.
+COPIA_LEVE = ("proxy.mp4", "proxy.gerando.mp4", "miniaturas", "mosaicos")
+
+
+def copia_leve(pasta: Path) -> list:
+    """O que existe da copia leve do editor neste projeto."""
+    return [f for f in (pasta / "analise" / nome for nome in COPIA_LEVE) if f.exists()]
 
 
 def video_original(pasta: Path):
@@ -60,9 +72,9 @@ def video_original(pasta: Path):
 def itens_para_excluir(pasta: Path, modo: str) -> list:
     """Arquivos e pastas que a opcao 'modo' manda para a Lixeira."""
     if modo == "shorts":
-        return _gerados(pasta / "prontos")
-    if modo == "episodio":
-        return _gerados(pasta / "episodio")
+        return gerados(pasta / "prontos")
+    if modo == "episodio":  # o episodio leva junto a copia leve do editor (o editor refaz sozinho)
+        return gerados(pasta / "episodio") + copia_leve(pasta)
     if modo == "projeto":
         return [pasta] if pasta.exists() else []
     if modo == "tudo":
