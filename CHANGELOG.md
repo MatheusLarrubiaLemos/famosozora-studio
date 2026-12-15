@@ -36,6 +36,10 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
   antes do episódio ficava com o link do canal. O texto do TikTok e do Reels também recebe o link do episódio.
 
 ### Só para quem mexe no código (o app não muda)
+- **Fluxograma do app em PDF** (`docs/FLUXOGRAMA.pdf`, novo): o desenho do caminho da live até o Short e o
+  episódio no ar, com um código para cada passo (E1–E2 entrada, S1–S3 Shorts, L1–L3 vídeo longo, P1–P2 publicação)
+  e um cartão por passo: o botão no app, quem faz, o que acontece, o que grava e a etapa na trilha. Serve para
+  conversar sobre o app sem confundir os passos ("o S2 travou").
 - **Testes das telas não mexem mais no `app/padrao/config.json`.** No modo desenvolvedor, clicar numa caixa de marcar
   das Configurações durante o teste gravava no arquivo do repositório; agora o teste usa uma pasta temporária.
   Testes novos: `testes/test_serie_e_link.py` e `test_publicar_episodio_com_os_shorts_serie_e_link`.
