@@ -34,8 +34,31 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
   prontos junto. Se sim, eles entram na mesma revisão (um por dia, depois do episódio) e o Claude troca
   `[link do vídeo longo]` na descrição pelo link do episódio assim que agenda ele. Antes, quem publicava os Shorts
   antes do episódio ficava com o link do canal. O texto do TikTok e do Reels também recebe o link do episódio.
+- **Limite de espaço e tela "Liberar espaço".** Uma live de 9 h vira uns 12 GB de projeto além da própria live
+  (cópia leve do editor, episódio e Shorts), e nada avisava quando o disco estava enchendo: você só descobria quando
+  faltava espaço. Agora o Studio tem um **limite** (padrão **150 GB**: projetos + lives originais) e um **mínimo de
+  espaço livre no disco** (padrão **50 GB**, o que gerar o episódio de uma live de 9 h precisa). Ele confere ao abrir
+  e quando termina de transcrever, gerar Shorts, gerar o episódio ou analisar a live. Passou: aparece no **Início**,
+  em "Continuar", "Studio usando 162 GB (limite 150 GB) · disco com 38 GB livres" com **Depois** (esconde até o uso
+  crescer mais 10%) e **Liberar espaço**, e um aviso no sino.
+- **Tela "Liberar espaço"** (pelo aviso, por **Configurações → Espaço em disco** e pelo botão direito da lista de
+  projetos): os projetos do mais antigo para o mais novo, com o último uso, a situação (publicado / agendado / não
+  publicado) e caixinhas com o tamanho de cada parte (cópia leve do editor, episódio, Shorts, vídeo original,
+  projeto inteiro). Já vem marcado o que o Studio sugere: primeiro a cópia leve e o que já foi publicado, e só por
+  último a live original de projeto todo publicado. O que está na fila de publicação e ainda não saiu nunca vem
+  marcado, e projeto com tarefa rodando fica travado. Tudo vai para a **Lixeira** (com os pacotes de publicação dos
+  vídeos que já estão no ar); o espaço só volta quando você esvaziar a Lixeira do Windows.
+- **Configurações → Espaço em disco:** os dois números (0 desliga) e o uso de agora ("Usando 132 GB · disco com
+  41 GB livres"). No `config.json`: `limite_espaco_gb` e `espaco_livre_minimo_gb`.
+- **O editor refaz a cópia leve sozinho.** A versão leve da live (`analise\proxy.mp4`) e as miniaturas da timeline
+  podem ir para a Lixeira: quando você abre a live no editor, ele refaz as duas em segundo plano (sem mexer na análise
+  nem na edição). Por isso o **Excluir → "Só o episódio gerado"** agora leva junto a cópia leve do editor (está
+  escrito na opção): uns 4–6 GB a mais liberados por live.
 
 ### Só para quem mexe no código (o app não muda)
+- **Espaço em disco:** `app/nucleo/espaco.py` (a conta, sem tela), `app/interface/janela_espaco.py` (a tela) e
+  `python -m autoedit.proxy <pasta>` (refaz só a cópia leve). Testes novos: `testes/test_espaco.py` e
+  `test_liberar_espaco_aviso_tela_e_lixeira` (telas). Detalhes em `docs/ARQUITETURA.md`, "Espaço em disco".
 - **Testes das telas não mexem mais no `app/padrao/config.json`.** No modo desenvolvedor, clicar numa caixa de marcar
   das Configurações durante o teste gravava no arquivo do repositório; agora o teste usa uma pasta temporária.
   Testes novos: `testes/test_serie_e_link.py` e `test_publicar_episodio_com_os_shorts_serie_e_link`.

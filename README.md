@@ -88,6 +88,8 @@ testes/                 testes automáticos (pytest)
 | Janelas que abrem uma vez só (clicar de novo traz a aberta para a frente) | `app/interface/utilidades.py` (`janela_ja_aberta` e `lembrar_janela`) |
 | Como o app procura versão nova (GitHub e git) | `app/nucleo/atualizacao.py` |
 | O que cada opção de Excluir manda para a Lixeira | `app/nucleo/limpeza.py` |
+| O limite de espaço, a conta de cada projeto e o que sugerir mandar para a Lixeira | `app/nucleo/espaco.py` |
+| A tela "Liberar espaço" | `app/interface/janela_espaco.py` |
 | As miniaturas dos cartões | `app/nucleo/miniatura.py` |
 | O editor de legendas (tela de revisão) | `app/interface/editor_legendas.py` |
 | Como a legenda editada é guardada e dividida em linhas | `app/shorts/revisao.py` |

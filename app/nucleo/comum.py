@@ -236,6 +236,10 @@ def carregar_config() -> dict:
         "publicar_longo_hora": "18:00",  # sugestao para o video longo (voce pode mudar na hora de publicar)
         "publicar_longo_daqui_a_dias": 1,
         "publicar_limpar_pacotes_dias": 7,  # pacote de video no ar ha X dias vai para a Lixeira (0 = nunca)
+        # espaco em disco (nucleo/espaco.py): passou do limite ou o disco ficou com pouco espaco livre = aviso no
+        # Inicio e a tela "Liberar espaco". Limite = projetos + lives originais dos projetos. 0 = desligado.
+        "limite_espaco_gb": 150,
+        "espaco_livre_minimo_gb": 50,  # gerar o episodio de uma live de 9 h precisa de uns 50 GB livres
         # True = o Claude escreve tambem titulo/descricao em ingles e poe como traducao em "Idiomas" do YouTube.
         # Desligado por padrao: com a traducao, quem usa o YouTube em ingles ve o canal todo em ingles.
         "traducao_ingles": False,

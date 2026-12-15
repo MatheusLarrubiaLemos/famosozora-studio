@@ -2,11 +2,14 @@
 # instantaneo), audio AAC. Placa NVIDIA = NVENC; sem placa = x264 "veryfast". O original so e usado para exportar.
 # Junto, as MINIATURAS da timeline: uma a cada 5 s, em folhas de 10x10 (analise\miniaturas\folha_001.jpg...).
 # Tudo fica em <projeto>\analise\. Se o video original mudar, refaz.
+# A tela "Liberar espaco" pode mandar a versao leve e as miniaturas para a Lixeira (a "copia leve do editor"): o
+# editor refaz as duas sozinho quando abre a live (python -m autoedit.proxy <pasta do projeto>).
 import subprocess
+import sys
 from pathlib import Path
 
 from autoedit.base import SEM_JANELA, Cancelado, assinatura, progresso
-from nucleo.comum import carregar_config, gravar_json, ler_json
+from nucleo.comum import carregar_config, gravar_json, ler_json, rodar
 from nucleo.video import achar_programa, nvenc_funciona
 
 VERSAO = 1
@@ -141,3 +144,38 @@ def onde_esta_miniatura(info: dict, t: float):
         f, k = len(info["folhas"]) - 1, por_folha * len(info["folhas"]) - 1
     resto = k % por_folha
     return info["folhas"][f], (resto % info["colunas"]) * info["largura"], (resto // info["colunas"]) * info["altura"]
+
+
+def falta_copia_leve(pasta_projeto: Path, video: Path) -> bool:
+    """A live ja foi analisada, mas a versao leve ou as miniaturas sumiram (foram para a Lixeira)?"""
+    pa = Path(pasta_projeto) / "analise"
+    if not (pa / "som.json").exists() or not Path(video).exists():
+        return False  # sem analise: o "Analisar" faz tudo
+    info = ler_json(pasta_miniaturas(pa) / "miniaturas.json", {}) or {}
+    return not proxy_pronto(pa, video) or info.get("versao") != VERSAO_MINI or not info.get("folhas")
+
+
+def refazer_copia_leve(pasta_projeto: Path, cancelar=None):
+    """Refaz so a versao leve e as miniaturas (a analise, os cortes e a edicao ficam como estao)."""
+    from videos_longos.pedido_edicao import info_video
+
+    pasta_projeto = Path(pasta_projeto)
+    video, dur = info_video(pasta_projeto)
+    if not video.exists():
+        raise RuntimeError(f"Não achei o vídeo original: {video}. Ele foi movido ou renomeado?")
+    pa = pasta_projeto / "analise"
+    pa.mkdir(parents=True, exist_ok=True)
+    px = gerar_proxy(video, pa, dur, cancelar, (1, 2))
+    gerar_miniaturas(px, video, pa, dur, cancelar, (2, 2))
+
+
+def main():
+    if len(sys.argv) < 2:
+        print("Uso: python -m autoedit.proxy <pasta do projeto>")
+        sys.exit(1)
+    refazer_copia_leve(Path(sys.argv[1]))
+    print("Pronto: a cópia leve do editor foi refeita.")
+
+
+if __name__ == "__main__":
+    rodar(main)

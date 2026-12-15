@@ -1,7 +1,7 @@
 # Janela "Excluir": confirma antes de mandar projetos (um ou varios) para a Lixeira do Windows.
-# Opcoes: so os Shorts (ou so o episodio, na tela de videos longos), o projeto inteiro, ou o projeto junto com
-# o video original (aviso em vermelho). Mostra quanto espaco vai liberar e avisa se algum item ainda esta na
-# fila de publicacao. Nada e apagado de vez: tudo vai para a Lixeira.
+# Opcoes: so os Shorts (ou so o episodio + a copia leve do editor, na tela de videos longos), o projeto inteiro, ou
+# o projeto junto com o video original (aviso em vermelho). Mostra quanto espaco vai liberar e avisa se algum item
+# ainda esta na fila de publicacao. Nada e apagado de vez: tudo vai para a Lixeira.
 # Leva junto os pacotes de publicacao (pasta publicar\) dos videos daqui que JA estao no ar: o video do pacote e
 # uma ligacao do mesmo arquivo, entao sem eles o espaco nao era liberado.
 import tkinter as tk
@@ -48,7 +48,8 @@ class JanelaExcluir:
         self.modo = tk.StringVar(value=self.modos[0])
         explicacoes = {
             "shorts": "mantém a transcrição, os cortes e as edições (dá para gerar de novo)",
-            "episodio": "mantém a transcrição e a edição do Claude (dá para gerar de novo)",
+            "episodio": "mantém a transcrição e a edição (dá para gerar de novo). Leva junto a cópia leve do editor "
+                        "(versão leve e miniaturas da análise): o editor refaz sozinho quando você abrir.",
             "projeto": "Shorts, episódio, transcrição, cortes e edições. O vídeo original fica.",
             "tudo": "",
         }
