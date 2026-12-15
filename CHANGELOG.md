@@ -127,6 +127,27 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
     `interface/janela_publicar.py`, `interface/pagina_publicacao.py`, `interface/pagina_inicio.py`,
     `interface/aba_videos_longos.py`, `nucleo/projetos.py`, `videos_longos/episodios.py`. Testes novos:
     `testes/test_publicar_episodios.py` e `test_publicar_live_separada_em_episodios` (tela).
+- **Retrospectivas, parte 1 de 2: o motor (ainda sem botão).** Uma retrospectiva junta os melhores momentos de
+  várias lives (uma série inteira, as lives que você escolher ou as de um período) num vídeo só.
+  - **Não transcreve nem analisa de novo:** usa os melhores momentos que cada live já tem (a nota de 1 a 10 que o
+    Claude deu no "Analisar a live"). O Claude olha só a **lista resumida** de todos os momentos (uma linha por
+    momento: episódio, tempo, duração, nota, título), escolhe pela duração que você pedir (20, 40 ou 60 min), em
+    ordem cronológica, e escreve título, descrição, tags e capítulos (por episódio ou por tema).
+  - **Sem o Claude:** escolhe pelas notas. Nos dois jeitos, toda live entra com pelo menos um momento (se couber) e
+    nenhuma passa de ~35% do vídeo, para não ficar tudo de uma live só. O que não entrou fica guardado como
+    **sobra**, para trocar depois.
+  - **Lives antigas baixadas do YouTube** (o Studio não baixa nada): cada vídeo vira uma fonte leve, que só é
+    transcrita e ganha os melhores momentos (sem versão leve, imagem, miniaturas nem cenas), em lote. O número do
+    episódio vem do nome do arquivo ("GTA SA #12" = 12). Um erro num vídeo não para os outros.
+  - **O vídeo:** cada clipe é cortado da live original dele e convertido para o mesmo tamanho e FPS (lives de
+    resoluções diferentes ganham barras pretas, sem esticar). Os silêncios mortos de dentro de cada clipe saem
+    (como no "Melhores momentos"), há uma transição curta entre um clipe e outro, **nada escrito na tela** (o
+    episódio de origem vai só nos capítulos), o outro no fim e os capítulos dentro do `.mp4`. Se o Studio fechar no
+    meio, ele continua de onde parou.
+  - A tela (botão **Nova retrospectiva** e a revisão da lista) é a parte 2.
+  - Arquivos novos: `videos_longos/compilacao.py` (fontes, escolha, `compilacao.json`), `videos_longos/preparar_fontes.py`
+    (transcrever + melhores momentos em lote), `videos_longos/gerar_compilacao.py` (o vídeo). Teste novo:
+    `testes/test_compilacao.py`.
 
 ### Só para quem mexe no código (o app não muda)
 - **Testes das telas não mexem mais no `app/padrao/config.json`.** No modo desenvolvedor, clicar numa caixa de marcar

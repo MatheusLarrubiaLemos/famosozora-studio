@@ -178,6 +178,32 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   `episodios` (com `final` de cada um) quando há mais de um; `numeros_longo` junta `gerado` e `agendado`
   (`projeto.json` `episodios_publicados`, Fase 4); `etapas_longo` usa `ETAPAS_LONGO_VARIOS`; `contagem_episodios`.
   `projetos.estado_episodio` também olha `episodio\ep*\*.mp4`.
+- **Retrospectiva / compilação** (Fase 5, ainda sem tela): projeto `shorts\<nome>\` com `projeto.json`
+  `{"tipo": "compilacao", "nome", "fontes": [nomes de projeto, na ordem], "alvo" (s), "origem", "serie_das_fontes"}`
+  (`compilacao.criar`, nunca escreve por cima: nome usado ganha " (2)"). `videos_longos/compilacao.py`: `info_fonte`
+  (ep = `serie.episodio` ou `numero_do_nome` "#12"/"ep 12"/"parte 3"; data = `data` do projeto, do nome, da
+  publicação ou do arquivo), `da_serie` / `do_periodo` / `todas_as_lives` (compilações ficam de fora),
+  `fontes_do_projeto` (sem número = posição), `faltam_melhores`. `momentos(fontes)` = os `analise\melhores.json` com
+  a folga (2 s / 1,5 s) e id `M1..` (o Claude responde por id). `escolher_pelas_notas` = cota (o melhor que cabe de
+  cada live) + notas até o alvo, teto 35% por live (com 3+), clipe ≤ 40% do alvo, sem sobrepor na mesma live (só
+  compara com os da mesma fonte). Claude: `pedido` + `lista_resumida` (corta as notas baixas acima de 150 mil
+  letras) + `validador` (ids, repetidos, soma entre 60% e 140% do alvo, capítulos com id escolhido) + `da_resposta`
+  (ordem cronológica; o 1º clipe sempre começa capítulo). `escolher(pasta, usar_claude, cancelar, avisar, pedir)`
+  grava `compilacao.json` `{versao, alvo, origem claude|notas, titulo, descricao, tags, clipes, sobras}`; clipe =
+  `{projeto, video, inicio, fim, nota, titulo, ep, capitulo}` (`capitulo` = texto: começa um capítulo nele, vai junto
+  se o clipe mudar de lugar). Para a tela: `tirar` (capítulo passa para o próximo), `mover`, `ajustar` (±s, mínimo
+  2 s), `trocar_por_sobra` (sempre devolvem cópia). `python -m videos_longos.compilacao <pasta> [--sem-claude]`.
+  `videos_longos/preparar_fontes.py` (processo): `<lista.json>` `[{video, serie, ep, data}]` (vídeos baixados →
+  projeto leve com `projeto.json` `fonte_baixada: true`, `serie`, `data`; mesmo nome de outro vídeo = erro) ou
+  `--projetos <pastas>`; faz só `transcrever_audio`/`gravar_arquivos` (se falta) + `melhores_momentos.classificar`;
+  erro numa live não para as outras. `sugerir_lista(videos, serie)` / `videos_da_pasta` para a tela.
+  `videos_longos/gerar_compilacao.py` (processo): `formato` (maior altura ≤ 1080 em 16:9; FPS com mais tempo de
+  clipe, ≤ 60), `Silencios` (por live, calculado uma vez: cortes do Padrão `analisar.sugerir` se analisada, senão
+  `pausas.pausas_para_cortar`; bisseção por clipe), `plano` (pedaços; transição `compilacao_transicao` só na troca de
+  clipe), cada pedaço com scale+pad+fps (`comando`, áudio PCM; sem áudio = `anullsrc`), outro como mais um pedaço
+  (clareando), `editar_episodio.juntar` + `metadados_capitulos`. Pedaço pronto = `.ok` com nome pelo hash do que ele
+  tem (`nome_do_pedaco`): gerar de novo pula os prontos. Saída `episodio\<título>.mp4` + `episodio.json`
+  (`compilacao: true`, `assinatura` dos clipes) + `textos_episodio.txt`; o anterior vai para `antigos\`.
 
 ## Auto-Edit e editor de vídeo (desde a 1.9.0)
 - `app/autoedit/`: "Analisar a live" (`analisar.py`, processo escondido `python -m autoedit.analisar <pasta>`, progresso

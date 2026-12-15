@@ -1,0 +1,143 @@
+# Prepara as lives que vao servir de FONTE para uma retrospectiva (videos_longos/compilacao.py), em lote e em
+# segundo plano (processo separado). Cada live so precisa de duas coisas: a transcricao e os melhores momentos
+# (analise\melhores.json). Proxy, imagem, miniaturas e cenas NAO sao feitos (e bem mais rapido que "Analisar a live").
+#   - Videos BAIXADOS do YouTube (as lives antigas que nao estao mais no PC; o Studio nao baixa nada da internet):
+#     cada um vira um projeto leve em shorts\<nome do arquivo>\ com projeto.json "fonte_baixada": true e a serie /
+#     o numero do episodio que voce conferiu na lista (o numero vem do nome do arquivo: "GTA SA #12" = 12).
+#   - Lives que ainda estao no PC: so faz o que falta (transcrever, se nao tiver; os melhores momentos).
+# Um erro numa live nao para as outras.
+#
+# Uso: python -m videos_longos.preparar_fontes <lista.json>        [{"video": ..., "serie": ..., "ep": 12}, ...]
+#      python -m videos_longos.preparar_fontes --projetos <pasta> [<pasta> ...]
+import sys
+import threading
+from pathlib import Path
+
+from nucleo.comum import EXTENSOES_VIDEO, PASTA_SHORTS, gravar_json, ler_json, nome_seguro, pausar_e_sair, rodar
+from videos_longos.compilacao import data_do_nome, numero_do_nome
+
+
+def videos_da_pasta(pasta: Path) -> list:
+    """Os videos de uma pasta (sem entrar nas subpastas), em ordem de nome."""
+    pasta = Path(pasta)
+    if not pasta.is_dir():
+        return []
+    return sorted((f for f in pasta.iterdir() if f.is_file() and f.suffix.lower() in EXTENSOES_VIDEO),
+                  key=lambda f: f.name.lower())  # fmt: skip
+
+
+def sugerir_lista(videos: list, serie: str = "") -> list:
+    """A lista que a tela mostra para voce conferir antes de comecar: [{video, serie, ep, data}], o numero do
+    episodio tirado do nome do arquivo (None = nao achou; voce completa). Em ordem de episodio."""
+    out = [{"video": str(v), "serie": str(serie or "").strip(), "ep": numero_do_nome(Path(v).stem),
+            "data": data_do_nome(Path(v).stem)} for v in videos]  # fmt: skip
+    return sorted(out, key=lambda e: (e["ep"] is None, e["ep"] or 0, Path(e["video"]).name.lower()))
+
+
+def pasta_da_fonte(video: Path) -> tuple:
+    """(pasta do projeto, erro). Erro = ja existe um projeto com esse nome feito de OUTRO video."""
+    pasta = PASTA_SHORTS / nome_seguro(Path(video).stem)
+    anterior = (ler_json(pasta / "projeto.json", {}) or {}).get("video")
+    if anterior and Path(anterior).resolve() != Path(video).resolve():
+        return pasta, (f"já existe um projeto '{pasta.name}' feito de outro vídeo ({anterior}). "
+                       "Renomeie o arquivo baixado e tente de novo.")  # fmt: skip
+    return pasta, ""
+
+
+def anotar_fonte(pasta: Path, entrada: dict):
+    """projeto.json da fonte baixada: o video, "fonte_baixada", a serie/numero conferidos e a data."""
+    pasta.mkdir(parents=True, exist_ok=True)
+    projeto = ler_json(pasta / "projeto.json", {}) or {}
+    video = Path(entrada["video"])
+    projeto["video"] = str(video.resolve())
+    projeto["fonte_baixada"] = True
+    if entrada.get("serie") and entrada.get("ep"):
+        projeto["serie"] = {"nome": str(entrada["serie"]).strip(), "episodio": int(entrada["ep"])}
+    data = entrada.get("data") or data_do_nome(video.stem)
+    if data:
+        projeto["data"] = str(data)[:10]
+    gravar_json(pasta / "projeto.json", projeto)
+
+
+def transcrever_se_falta(pasta: Path, video: Path):
+    if (pasta / "transcricao.json").exists():
+        print("Transcrição: já tinha.")
+        return
+    from nucleo import transcrever
+    from nucleo.video import duracao_video
+
+    total = duracao_video(video)
+    dados = transcrever.transcrever_audio(video, total)
+    transcrever.gravar_arquivos(pasta, video, total, dados)
+
+
+def melhores_se_falta(pasta: Path, video: Path) -> str:
+    """Os melhores momentos (cache: se ja tem, nao pede de novo). Devolve o aviso (vazio = tudo certo)."""
+    from autoedit import melhores_momentos
+    from autoedit.base import pasta_analise
+
+    r = melhores_momentos.classificar(video, pasta, pasta_analise(pasta), threading.Event(), print)
+    print(f"Melhores momentos: {len(r.get('momentos') or [])}.")
+    return str(r.get("aviso") or "")
+
+
+def preparar_uma(pasta: Path, video: Path) -> list:
+    """Transcreve (se falta) e escolhe os melhores momentos. Devolve os avisos."""
+    if not video.exists():
+        raise RuntimeError(f"não achei o vídeo: {video}")
+    transcrever_se_falta(pasta, video)
+    aviso = melhores_se_falta(pasta, video)
+    return [aviso] if aviso else []
+
+
+def ler_argumentos(args: list) -> list:
+    """[(pasta, video, entrada ou None)] do que preparar."""
+    if not args:
+        print("Uso: preparar_fontes <lista.json>  |  preparar_fontes --projetos <pasta> [<pasta> ...]")
+        pausar_e_sair(1)
+    if args[0] == "--projetos":
+        out = []
+        for p in args[1:]:
+            video = Path(str((ler_json(Path(p) / "projeto.json", {}) or {}).get("video") or ""))
+            out.append((Path(p), video, None))
+        return out
+    entradas = ler_json(Path(args[0]), []) or []
+    out = []
+    for e in entradas:
+        if isinstance(e, dict) and e.get("video"):
+            pasta, _ = pasta_da_fonte(Path(e["video"]))
+            out.append((pasta, Path(e["video"]), e))
+    return out
+
+
+def main():
+    itens = ler_argumentos(sys.argv[1:])
+    n, com_erro, avisos = len(itens), [], []
+    for k, (pasta, video, entrada) in enumerate(itens, 1):
+        print(f"\n[{k}/{n}] {video.name or pasta.name}", flush=True)
+        try:
+            if entrada is not None:
+                _, erro = pasta_da_fonte(video)
+                if erro:
+                    raise RuntimeError(erro)
+                anotar_fonte(pasta, entrada)
+            avisos += [f"{pasta.name}: {a}" for a in preparar_uma(pasta, video)]
+        except Exception as e:
+            from nucleo.registro import registrar
+
+            registrar(f"preparar fonte: {pasta.name}", e)
+            print(f"[ERRO] {pasta.name}: {e}\n       Sigo para a próxima.")
+            com_erro.append(pasta.name)
+    print("\n" + "=" * 60)
+    print(f" {n - len(com_erro)} de {n} live(s) prontas para a retrospectiva.")
+    for a in avisos:
+        print(f" [AVISO] {a}")
+    for nome in com_erro:
+        print(f" [ERRO] {nome}")
+    print("=" * 60)
+    if com_erro:
+        pausar_e_sair(1)
+
+
+if __name__ == "__main__":
+    rodar(main)

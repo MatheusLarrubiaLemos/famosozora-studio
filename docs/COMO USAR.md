@@ -333,6 +333,20 @@ desfaz nenhum corte.
   junto, cada Short sai depois do episódio que tem o trecho dele e com o link desse episódio. Nas listas aparece
   "Ep 2 de 4" na frente do título.
 
+### Retrospectiva (melhores momentos de várias lives) — em construção
+Junta os melhores momentos de **várias lives** (uma série inteira, as lives que você escolher ou as de um período)
+num vídeo só. O motor já existe; o botão **Nova retrospectiva** chega na próxima parte. Como vai funcionar:
+- Cada live precisa dos **melhores momentos** (o "Analisar a live" já faz; as notas de 1 a 10 do Claude). A
+  retrospectiva não transcreve nem analisa de novo.
+- **Lives antigas** que não estão mais no PC: baixe pelo YouTube Studio > Baixar e coloque no Studio (vários de uma
+  vez ou uma pasta). Cada vídeo só é transcrito e ganha os melhores momentos (bem mais rápido que analisar). O
+  número do episódio vem do nome do arquivo ("GTA SA #12" = 12) e dá para corrigir antes de começar.
+- Você escolhe a duração (20, 40 ou 60 min). O Claude escolhe os momentos, em ordem cronológica, com pelo menos um de
+  cada live, e escreve título, descrição, tags e capítulos. Sem o Claude, vai pelas notas.
+- O vídeo sai em `episodio\` da retrospectiva, como um episódio: tudo no mesmo tamanho (barras pretas se uma live
+  for menor), sem os silêncios de dentro dos clipes, transição curta entre eles, sem nada escrito na tela, com o
+  outro no fim e os capítulos. Ajuste: `compilacao_transicao` (seção 11).
+
 ---
 
 ## 5. O outro (final padrão dos vídeos longos)
@@ -504,6 +518,7 @@ Abra em *Configurações → Configurações avançadas (config.json)* (Bloco de
 | `autoedit_versao_padrao` | Versão da edição com que o editor abre depois de analisar: `padrao`, `enxuto`, `bem_enxuto`, `melhores` ou `resumao` (dá para escolher em Configurações → Cortes automáticos) | `padrao` |
 | `episodio_pedaco_max_s` | Trechos longos do episódio são montados em pedaços de até tantos segundos. Cada pedaço pronto fica guardado: se o Studio fechar no meio, ele continua do último pedaço (`0` = trechos inteiros) | `300` |
 | `episodios_duracao_min_min` | Live separada em vários episódios: episódio com menos que tantos **minutos** (depois dos cortes) ganha um aviso e a sugestão de juntar com o vizinho. É só aviso, não regra; não existe máximo (`0` = sem aviso) | `10` |
+| `compilacao_transicao` | Retrospectiva: segundos de escurecer/clarear entre um clipe e outro (`0` = corte seco) | `0.5` |
 
 ---
 

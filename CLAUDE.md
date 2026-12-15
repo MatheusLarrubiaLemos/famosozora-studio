@@ -83,6 +83,6 @@ Use o comando **`/lancar-versao`** (`.claude/skills/lancar-versao/SKILL.md`): el
 - **Design (1.13.0)**: tema, trilha de etapas, andamento das tarefas, avisos.
 - **Shorts (detalhes)**: `gerar_shorts`, legendas, vozes, música, tamanho máximo, lote.
 - **Claude no PC**: `claude_local`, publicação (rascunhos, fila, pacote, `claude_pc`).
-- **Vídeo longo**: juntar, `edicao.json`, `editar_episodio`, cortes de pausa.
+- **Vídeo longo**: juntar, `edicao.json`, `editar_episodio`, cortes de pausa, episódios, retrospectivas (compilação).
 - **Auto-Edit e editor de vídeo**: análise, versões, desempenho, `edicao.json` v3, editor e player.
 - **Reels e TikTok (1.12.0)**: estado, robô, "nunca postar duas vezes", seletores.
