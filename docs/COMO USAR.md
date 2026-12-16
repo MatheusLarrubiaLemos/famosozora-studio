@@ -297,6 +297,74 @@ Se o projeto tem Shorts prontos, o Studio pergunta se quer **publicar junto**: o
 
 > **Quero mudar um trecho:** fale pro Claude (*"o trecho das 01:06:37 começa 5 s depois"*), ou mande manter na revisão. Depois gere de novo.
 
+### Uma live, vários episódios
+Uma live grande pode virar **vários episódios**. A live continua sendo editada uma vez só (os cortes valem para ela
+inteira); a divisão é só "o episódio 1 vai do começo até 1:42:00, o 2 de 1:42:00 até o fim...". Mudar a divisão não
+desfaz nenhum corte.
+- Cada episódio sai em `episodio\ep1\`, `episodio\ep2\`..., com o vídeo, o `textos_episodio.txt` (título,
+  descrição, tags e capítulos dele) e o outro no fim. O episódio começa direto no ponto da divisão (nada é colocado
+  no começo).
+- **Gerar** gera todos, um de cada vez. Dá para gerar de novo só um episódio: o vídeo antigo dele vai para
+  `antigos\` e os outros ficam como estão. Se o Studio fechar no meio, ele continua o episódio que estava fazendo.
+- Live que não foi dividida: tudo igual a antes, em `episodio\`.
+- **Onde dividir:** o Claude lê a transcrição do que ficou depois dos cortes e os melhores momentos e divide pelo
+  **contexto** (missão terminou, pausa e volta, trocou de jogo...), com título, descrição, tags, capítulos e o motivo
+  de cada divisão. Não existe duração certa; só um aviso se um episódio ficar com menos de 10 min editados
+  (`episodios_duracao_min_min`, seção 11). Sem o Claude, o Studio só sugere lugares (cortes e silêncios grandes)
+  para você aceitar; ele nunca divide sozinho.
+- **No editor** (Editar a live), coluna da direita, aba **Episódios**:
+  - **Separar em episódios**: o Claude sugere a divisão (nada vem aprovado). Sem o Claude no PC, os lugares bons
+    para dividir aparecem como triângulos amarelos na última faixa da linha do tempo.
+  - A lista mostra cada episódio com a **duração final** (já sem o que sai), o título (clique no episódio e escreva
+    em **Título**) e, embaixo, o motivo que o Claude deu para dividir ali.
+  - **▶ Assistir este episódio** toca o episódio como vai ficar, só ele. **Aprovar** quando estiver bom.
+  - **Juntar com o próximo** e **Dividir aqui** (no ponto onde o vídeo está). Também pelo botão direito na linha do
+    tempo.
+  - Na **última faixa da linha do tempo** ("Ep 1", "Ep 2"...), **arraste a divisa** para ajustar onde um acaba e o
+    outro começa: ela gruda na borda dos cortes (segure Alt para não grudar). Mudar a divisa tira a aprovação dos
+    dois lados.
+  - Errou? **Ctrl+Z**, como nos cortes.
+  - **Gerar os aprovados** gera os aprovados que faltam, um de cada vez. **Gerar só este** gera o escolhido. Se a
+    divisa de um episódio já gerado mudar, ele fica como **"gerar de novo"**.
+- **Na aba Vídeos longos**, a live dividida mostra quantos episódios estão aprovados, gerados e agendados, e o
+  cartão lista cada um.
+- **Publicar:** o botão laranja (ou botão direito > Publicar o episódio) abre a revisão com **um rascunho para cada
+  episódio gerado** e ainda não publicado, um por dia (episódio de série: números seguidos). Se publicar os Shorts
+  junto, cada Short sai depois do episódio que tem o trecho dele e com o link desse episódio. Nas listas aparece
+  "Ep 2 de 4" na frente do título.
+
+### Retrospectiva (melhores momentos de várias lives)
+Junta os melhores momentos de **várias lives** (uma série inteira, as lives que você escolher ou as de um período)
+num vídeo só.
+- Cada live precisa dos **melhores momentos** (o "Analisar a live" já faz; as notas de 1 a 10 do Claude). A
+  retrospectiva não transcreve nem analisa de novo; se faltar, o Studio prepara sozinho antes.
+- **Começar:** aba **Vídeos longos > Nova retrospectiva**. Dê um nome, escolha a duração (20, 40 ou 60 min, ou
+  escreva outra) e de onde vêm os momentos:
+  - **Uma série:** todas as lives da série, em ordem de episódio.
+  - **Lives que eu marcar:** marque na lista (Ctrl + clique para várias).
+  - **Um período:** de/até (AAAA-MM-DD) e clique em Procurar.
+  - **Vídeos baixados do YouTube** (lives antigas que não estão mais no PC; o Studio não baixa nada): baixe pelo
+    YouTube Studio > Baixar e clique em **Adicionar vídeos...** ou **Adicionar uma pasta...**. O número do episódio
+    vem do nome do arquivo ("GTA SA #12" = 12); para trocar, selecione o vídeo, escreva o número e clique em
+    **Trocar**. Cada vídeo só é transcrito e ganha os melhores momentos (bem mais rápido que analisar). Depois eles
+    aparecem em Vídeos longos como **"Fonte de retrospectiva"** (não vão para a aba Shorts).
+- **Montar:** o Studio prepara o que falta e o Claude escolhe os momentos, em ordem cronológica, com pelo menos um de
+  cada live, e escreve título, descrição, tags e capítulos. Sem o Claude, vai pelas notas. Acompanhe em "Abertas
+  agora"; no fim, clique em **Revisar a retrospectiva**.
+- **Revisar** (botão laranja da retrospectiva): a lista de clipes, com a miniatura, o episódio, a nota e a duração,
+  e a **duração total** em cima.
+  - **▶** assiste o clipe. **≡** (segure e arraste) ou **↑ ↓** mudam a ordem. **✕** tira o clipe (ele vira reserva).
+  - **−2 / +2** do **começo** e do **fim** mexem 2 segundos por clique.
+  - **Botão direito num clipe:** dar nome ao capítulo que começa nele (ou tirar), **trocar por** um momento de
+    reserva, assistir, tirar.
+  - Tudo é gravado na hora. **Montar de novo (Claude)** pede uma lista nova (a de agora é trocada).
+- **Gerar a retrospectiva:** o vídeo sai em `episodio\` da retrospectiva: tudo no mesmo tamanho (barras pretas se
+  uma live for menor), sem os silêncios de dentro dos clipes, transição curta entre eles, sem nada escrito na tela,
+  com o outro no fim e os capítulos. Se fechar no meio, gerar de novo continua de onde parou. Se mexer na lista
+  depois de gerar, a trilha pede para gerar de novo. Ajuste: `compilacao_transicao` (seção 11).
+- **Publicar:** como um episódio (botão laranja **Publicar**). O título, a descrição e as tags já vêm do Claude e dá
+  para mudar na revisão de agendar.
+
 ---
 
 ## 5. O outro (final padrão dos vídeos longos)
@@ -497,6 +565,8 @@ Abra em *Configurações → Configurações avançadas (config.json)* (Bloco de
 | `episodio_partes_simultaneas` | Quantos trechos do episódio são montados ao mesmo tempo (`1` = um de cada vez; com placa de vídeo antiga ou PC fraco, use `1`) | `2` |
 | `autoedit_versao_padrao` | Versão da edição com que o editor abre depois de analisar: `padrao`, `enxuto`, `bem_enxuto`, `melhores` ou `resumao` (dá para escolher em Configurações → Cortes automáticos) | `padrao` |
 | `episodio_pedaco_max_s` | Trechos longos do episódio são montados em pedaços de até tantos segundos. Cada pedaço pronto fica guardado: se o Studio fechar no meio, ele continua do último pedaço (`0` = trechos inteiros) | `300` |
+| `episodios_duracao_min_min` | Live separada em vários episódios: episódio com menos que tantos **minutos** (depois dos cortes) ganha um aviso e a sugestão de juntar com o vizinho. É só aviso, não regra; não existe máximo (`0` = sem aviso) | `10` |
+| `compilacao_transicao` | Retrospectiva: segundos de escurecer/clarear entre um clipe e outro (`0` = corte seco) | `0.5` |
 
 ---
 
@@ -523,6 +593,7 @@ Abra em *Configurações → Configurações avançadas (config.json)* (Bloco de
       ├─ edicao_shorts\        ← música e efeitos de cada Short; NN_autoedit.json = cortes de dentro do Short (Ajustar corte)
       ├─ prontos\              ← Shorts + textos_para_postar.txt
       └─ episodio\             ← episódio editado + textos_episodio.txt
+         └─ ep1\, ep2\...      ← só quando a live foi separada em vários episódios (um por pasta)
 ```
 
 **Configurações, pessoas, músicas e efeitos:** vêm junto com o programa (o vocabulário, as correções, o cadastro de pessoas, a marcação da câmera, as trilhas e os efeitos do canal). O que você mudar pelas *Configurações* fica neste PC, em `%LOCALAPPDATA%\FamosoZora Studio\configuracoes`, `\musicas` e `\efeitos`, e vale junto com o que veio no programa. Até a 1.2.0 elas ficavam na pasta de trabalho; na primeira abertura da 1.3.0 o Studio copia sozinho.

@@ -272,13 +272,16 @@ class PaginaInicio(tk.Frame):
             q.create_text(w / 2, y + MINI_A / 2 - 4, text="sem Short", fill=tema.AMARELO, font=tema.F_TEXTO_NEGRITO)
             y += MINI_A + 6
         for e in dia["longos"][:1]:
-            q.create_text(8, y, text="Episódio: " + _curto(e.get("titulo", ""), 30), anchor="nw",
+            q.create_text(8, y, text="Episódio: " + _curto(_titulo_na_lista(e), 30), anchor="nw",
                           fill=tema.LARANJA_TEXTO, font=tema.F_PEQUENA, width=w - 14)  # fmt: skip
 
     # ---------------------------------------------------------- preencher
     def preencher(self, projetos: dict):
         soltos = videos_sem_projeto()
-        sem_transcricao = [i for i in projetos.values() if not i["transcrito"]]
+        # a retrospectiva nao se transcreve; a live baixada e preparada pela retrospectiva (nem entra nos Shorts)
+        projetos_live = {n: i for n, i in projetos.items() if i.get("tipo") != "compilacao"
+                         and not i.get("fonte_baixada")}  # fmt: skip
+        sem_transcricao = [i for i in projetos_live.values() if not i["transcrito"]]
         itens_t = [(f"{v.name}", "videos de", lambda v=v: self.studio.criar_projetos([v]),
                     [(tema.com_icone("transcrever", "Transcrever"), lambda v=v: self.studio.criar_projetos([v])),
                      (tema.com_icone("pasta", "Mostrar na pasta"), lambda v=v: mostrar_na_pasta(v)), None,
@@ -289,13 +292,21 @@ class PaginaInicio(tk.Frame):
                      "Adicionar live.", "transcrever")  # fmt: skip
 
         textos = {"cortes": "escolher os cortes", "gerar": "gerar os Shorts", "revisar": "revisar os Shorts"}
-        shorts = [i for i in projetos.values() if i["transcrito"] and i.get("proximo") in textos]
+        shorts = [i for i in projetos_live.values() if i["transcrito"] and i.get("proximo") in textos]
         self._cartao("shorts", [(i["nome"], textos[i["proximo"]], lambda n=i["nome"]: self.studio.mostrar("shorts", n))
                                 for i in shorts], "Nenhum Short pendente.")  # fmt: skip
 
-        textos_l = {"revisar": "revisar e gerar o episódio", "publicar": "publicar o episódio"}
+        textos_l = {"revisar": "revisar e gerar o episódio", "publicar": "publicar o episódio",
+                    "retro_revisar": "revisar e gerar a retrospectiva"}  # fmt: skip
         longos = [i for i in projetos.values() if i.get("proximo_longo") in textos_l]
-        self._cartao("longos", [(i["nome"], textos_l[i["proximo_longo"]],
+        def texto_longo(i):  # live separada em varios episodios: "publicar os episódios"
+            if i.get("tipo") == "compilacao" and i["proximo_longo"] == "publicar":
+                return "publicar a retrospectiva"
+            varios = len((i.get("numeros_longo") or {}).get("episodios") or []) > 1
+            return textos_l[i["proximo_longo"]].replace("o episódio", "os episódios") if varios else \
+                textos_l[i["proximo_longo"]]
+
+        self._cartao("longos", [(i["nome"], texto_longo(i),
                                  lambda n=i["nome"]: self.studio.mostrar("longos", n)) for i in longos],
                      "Nenhum vídeo longo esperando revisão ou publicação.")  # fmt: skip
 
@@ -425,3 +436,10 @@ def _hora(horario) -> str:
 def _curto(texto: str, n: int) -> str:
     texto = " ".join(str(texto or "").split())
     return texto if len(texto) <= n else texto[: n - 1].rstrip() + "…"
+
+
+def _titulo_na_lista(item: dict) -> str:
+    """O titulo do episodio com "Ep 2 de 4 · " na frente (live separada em varios episodios)."""
+    from publicacao import fila
+
+    return fila.titulo_na_lista(item)

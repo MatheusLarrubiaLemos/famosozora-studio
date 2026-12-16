@@ -60,14 +60,17 @@ def studio(monkeypatch, tmp_path):
     from tkinter import colorchooser, filedialog, messagebox, simpledialog
 
     import editor.janela_editor
+    import editor.painel_episodios
     import interface.aba_base
     import interface.aba_shorts
     import interface.aba_videos_longos
     import interface.editor_legendas
     import interface.janela_edicao
     import interface.janela_juntar
+    import interface.janela_nova_retrospectiva
     import interface.janela_principal
     import interface.janela_publicar
+    import interface.janela_retrospectiva
     import interface.pagina_redes_sociais  # redes sociais (1.12.0)
     import interface.utilidades
     from shorts import pessoas
@@ -106,12 +109,14 @@ def studio(monkeypatch, tmp_path):
     monkeypatch.setenv("FAMOSOZORA_SEM_MPV", "1")  # o editor de video abre sem o player (so as miniaturas)
     for modulo in (interface.aba_shorts, interface.aba_videos_longos, interface.janela_edicao,
                    interface.editor_legendas, interface.janela_principal, interface.utilidades,
-                   editor.janela_editor, interface.pagina_redes_sociais,
-                   interface.janela_juntar):  # fmt: skip  (redes sociais 1.12.0: nunca abre navegador)
+                   editor.janela_editor, editor.painel_episodios, interface.pagina_redes_sociais,
+                   interface.janela_juntar, interface.janela_nova_retrospectiva,
+                   interface.janela_retrospectiva):  # fmt: skip  (redes sociais 1.12.0: nunca abre navegador)
         if hasattr(modulo, "rodar_script"):
             monkeypatch.setattr(modulo, "rodar_script", fazer("roda"))
     for modulo in (interface.aba_base, interface.janela_edicao, interface.editor_legendas, interface.janela_principal,
-                   interface.janela_publicar, interface.pagina_redes_sociais):  # fmt: skip
+                   interface.janela_publicar, interface.pagina_redes_sociais,
+                   interface.janela_retrospectiva):  # fmt: skip
         for nome in ("abrir", "abrir_texto", "mostrar_na_pasta"):
             if hasattr(modulo, nome):
                 monkeypatch.setattr(modulo, nome, fazer(f"abre ({nome})"))
@@ -786,7 +791,185 @@ def test_publicar_episodio_com_os_shorts_serie_e_link(studio, monkeypatch):
         salvar_ajustes({"series": {}, "ultima_serie": ""})  # a serie do teste nao passa para os outros testes
 
 
-def test_cabe_numa_tela_de_1366x768(studio):
+def test_publicar_live_separada_em_episodios(studio, monkeypatch):
+    """Live separada em 2 episodios, os dois gerados: "Publicar" abre a revisao com um rascunho por episodio ("Ep 1 de
+    2", "Ep 2 de 2", um por dia) e os Shorts depois do episodio de cada um; a tela Publicacao mostra o "Ep 2 de 2"."""
+    from tkinter import messagebox
+
+    from publicacao import fila
+
+    st, registro, erros = studio
+    monkeypatch.setattr(messagebox, "askyesno", lambda t, m="", **k: (registro.append(f"pergunta: {t}"), True)[1])
+    pasta = PASTA_TRABALHO / "shorts" / "teste das telas"
+    edicao = json.loads((pasta / "edicao.json").read_text(encoding="utf-8"))
+    edicao["episodios"] = [{"inicio": 0, "id": "aaaa", "titulo": "Parte boa"}, {"inicio": 15, "id": "bbbb"}]
+    (pasta / "edicao.json").write_text(json.dumps(edicao), encoding="utf-8")
+    for k, (eid, a, b) in enumerate((("aaaa", 0, 15), ("bbbb", 15, 600)), 1):
+        ep = pasta / "episodio" / f"ep{k}"
+        ep.mkdir(parents=True)
+        (ep / f"E{k}.mp4").write_bytes(b"x")
+        (ep / "episodio.json").write_text(json.dumps({"arquivo": f"E{k}.mp4", "id": eid, "inicio": a, "fim": b,
+                                                      "capitulos": []}))  # fmt: skip
+    st.atualizar()
+    assert st.projetos["teste das telas"]["proximo_longo"] == "publicar"
+    jan = st.publicar_longo(st.projetos["teste das telas"])
+    assert [(i["tipo"], fila.rotulo_episodio(i)) for i in jan.itens] == [
+        ("longo", "Ep 1 de 2"), ("longo", "Ep 2 de 2"), ("short", ""), ("short", "")]  # fmt: skip
+    assert jan.itens[0]["titulo"] == "Parte boa" and jan.itens[1]["titulo"] == "Teste (parte 2)"
+    assert jan.lista.get(1).endswith("Ep 2 de 2 · Teste (parte 2)")
+    # o Short 2 (aos 20 s) e do episodio 2: sai depois dele e leva o link dele
+    assert jan.itens[3]["episodio_do_longo"] == "bbbb" and jan.itens[3]["horario"] > jan.itens[1]["horario"]
+    jan.confirmar()
+    for _ in range(100):  # espera montar os pacotes (em segundo plano)
+        st.raiz.update()
+        if not jan.enviando:
+            break
+        st.raiz.after(50)
+    st.mostrar("publicacao")
+    st.raiz.update()
+    titulos = [st.pagina_publicacao.tree.item(i, "values")[2] for i in st.pagina_publicacao.tree.get_children()]
+    assert "Ep 2 de 2 · Teste (parte 2)" in titulos
+    assert not erros, erros
+
+
+@pytest.fixture
+def sem_sobras(studio):
+    """Apaga, no fim do teste, os projetos que ele criou: os testes seguintes contam os projetos da lista."""
+    pasta = PASTA_TRABALHO / "shorts"
+    antes = {p.name for p in pasta.iterdir()} if pasta.is_dir() else set()
+    yield
+    for p in pasta.iterdir():
+        if p.name not in antes:
+            shutil.rmtree(p, ignore_errors=True)
+    studio[0].atualizar()
+
+
+def _live_da_serie(nome: str, serie: str, ep: int) -> Path:
+    """Live falsa de uma serie, com os melhores momentos ja escolhidos (fonte de retrospectiva)."""
+    p = PASTA_TRABALHO / "shorts" / nome
+    shutil.rmtree(p, ignore_errors=True)
+    (p / "analise").mkdir(parents=True)
+    video = p / "live.mp4"
+    video.write_bytes(b"x")
+    (p / "projeto.json").write_text(json.dumps({"video": str(video), "duracao": 3600, "serie": {"nome": serie,
+                                                "episodio": ep}}), encoding="utf-8")  # fmt: skip
+    (p / "analise" / "melhores.json").write_text(json.dumps({"momentos": [
+        {"inicio": 60, "fim": 120, "nota": 9, "titulo": f"momento {ep}"},
+        {"inicio": 300, "fim": 330, "nota": 6, "titulo": f"outro {ep}"}]}), encoding="utf-8")  # fmt: skip
+    return p
+
+
+def test_nova_retrospectiva_de_uma_serie_e_de_videos_baixados(studio, sem_sobras, monkeypatch, tmp_path):
+    """Fase 6: "Nova retrospectiva" acha as lives da serie (em ordem de episodio), cria o projeto da retrospectiva e
+    roda a montagem escondida; com videos baixados, o numero vem do nome do arquivo e da para trocar."""
+    from tkinter import filedialog
+
+    from videos_longos import compilacao
+
+    st, registro, erros = studio
+    _live_da_serie("Serie retro ep2", "Serie Retro", 2)
+    _live_da_serie("Serie retro ep1", "Serie Retro", 1)
+    st.atualizar()
+    st.mostrar("longos")
+    jan = st.aba_longos.nova_retrospectiva()
+    assert _esperar(st, lambda: "Serie Retro" in jan.series())
+    jan.serie.set("Serie Retro")
+    jan.atualizar_lista()
+    assert [f["nome"] for f in jan.fontes] == ["Serie retro ep1", "Serie retro ep2"]
+    assert "2 pronta(s)" in jan.lbl_resumo.cget("text")
+    jan.duracao.set("20")
+    jan.nome.insert(0, "Retro da serie")
+    jan.montar()
+    pasta = PASTA_TRABALHO / "shorts" / "Retro da serie"
+    assert compilacao.e_compilacao(pasta) and compilacao.alvo_do_projeto(pasta) == 1200
+    assert [f["nome"] for f in compilacao.fontes_do_projeto(pasta)] == ["Serie retro ep1", "Serie retro ep2"]
+    assert any(r.startswith("roda") for r in registro)
+
+    baixados = [tmp_path / "Velha #12.mp4", tmp_path / "Velha #3.mp4", tmp_path / "Velha sem numero.mp4"]
+    for v in baixados:
+        v.write_bytes(b"x")
+    monkeypatch.setattr(filedialog, "askopenfilenames", lambda *a, **k: tuple(map(str, baixados)))
+    jan = st.aba_longos.nova_retrospectiva()
+    jan.modo.set("baixados")
+    jan.trocou_modo()
+    jan.serie_baixados.insert(0, "Velha")
+    jan.escolher_videos()
+    assert [e["ep"] for e in jan.baixados] == [3, 12, None]
+    jan.lista.selection_set("2")
+    jan.numero.insert(0, "20")
+    jan.trocar_numero()
+    assert [e["ep"] for e in jan.baixados] == [3, 12, 20]
+    jan.montar()
+    pasta = PASTA_TRABALHO / "shorts" / "Retrospectiva Velha"
+    assert compilacao.e_compilacao(pasta)
+    entradas = json.loads((pasta / "fontes_baixadas.json").read_text(encoding="utf-8"))
+    assert [(e["ep"], e["serie"]) for e in entradas] == [(3, "Velha"), (12, "Velha"), (20, "Velha")]
+    assert not erros, erros
+
+
+def test_revisar_gerar_e_publicar_retrospectiva(studio, sem_sobras):
+    """Fase 6: a revisao da lista (mover, mexer no comeco, tirar, trocar por sobra, capitulo), o Gerar e o Publicar
+    (os textos vem do compilacao.json, sem pedir ao Claude). A retrospectiva nao aparece na aba Shorts."""
+    from interface.janela_retrospectiva import JanelaRetrospectiva
+    from videos_longos import compilacao
+
+    st, registro, erros = studio
+    a = _live_da_serie("Revisao ep1", "Revisao", 1)
+    b = _live_da_serie("Revisao ep2", "Revisao", 2)
+    shutil.rmtree(PASTA_TRABALHO / "shorts" / "Retro revisao", ignore_errors=True)
+    pasta = compilacao.criar("Retro revisao", [a, b], 10)
+    compilacao.escolher(pasta, usar_claude=False)
+    dados = compilacao.ler(pasta)
+    assert len(dados["clipes"]) == 4 and not dados["sobras"]
+    dados["sobras"] = [dict(dados["clipes"][-1], inicio=900.0, fim=960.0, titulo="reserva", capitulo="")]
+    dados["titulo"] = "As melhores da Revisao"
+    dados["tags"] = ["revisao", "melhores"]
+    compilacao.gravar(pasta, dados)
+    st.atualizar()
+    info = st.projetos["Retro revisao"]
+    assert info["proximo_longo"] == "retro_revisar" and info["etapas_longo"][0][2]
+    st.mostrar("longos")
+    aba = st.aba_longos
+    aba.tree.selection_set("Retro revisao")
+    st.raiz.update()
+    assert aba.btn_principal.cget("text") == "Revisar e gerar a retrospectiva"
+    assert "4 clipes" in aba.lbl_passo.cget("text")
+    assert "Retro revisao" not in st.aba_shorts.tree.get_children()
+    aba.acao_principal()
+    jan = JanelaRetrospectiva.abrir(st, pasta)
+    assert len(jan.linhas) == 4 and "4 clipes de 2 live(s)" in jan.lbl_total.cget("text")
+    primeiro = jan.dados["clipes"][0]
+    jan.ajustar(0, -2.0, 0)
+    assert jan.dados["clipes"][0]["inicio"] == primeiro["inicio"] - 2.0
+    jan.mover(0, 3)
+    assert jan.dados["clipes"][3]["titulo"] == primeiro["titulo"]
+    jan.capitulo(1, "Meio da série")
+    itens = [i for i in jan.itens_do_menu(0) if i and i[0].endswith("reserva")]
+    itens[0][1]()  # troca o clipe 1 pela sobra
+    assert jan.dados["clipes"][0]["titulo"] == "reserva"
+    jan.tirar(2)
+    salvo = compilacao.ler(pasta)
+    assert len(salvo["clipes"]) == 3 and salvo["clipes"][1]["capitulo"] == "Meio da série"
+    assert len(jan.linhas) == 3
+    jan.gerar()
+    assert any("roda" in r for r in registro)
+    # finge que gerou: o video da lista de agora
+    ep = pasta / "episodio"
+    ep.mkdir(exist_ok=True)
+    (ep / "Retro.mp4").write_bytes(b"x")
+    (ep / "episodio.json").write_text(json.dumps({"arquivo": "Retro.mp4", "compilacao": True, "capitulos": [],
+                                                  "assinatura": compilacao.assinatura(salvo)}), encoding="utf-8")  # fmt: skip
+    st.atualizar()
+    assert st.projetos["Retro revisao"]["proximo_longo"] == "publicar"
+    antes = len(registro)
+    janela = st.publicar_longo(st.projetos["Retro revisao"])
+    assert janela.itens[0]["titulo"] == "As melhores da Revisao"
+    assert janela.itens[0]["tags"] == ["revisao", "melhores"]
+    assert not any("Claude" in r for r in registro[antes:])  # nao pediu os textos ao Claude
+    assert not erros, erros
+
+
+def test_cabe_numa_tela_de_1366x768(studio, sem_sobras):
     """Cada tela e cada janela cabem num notebook de 1366x768 (descontando ~50 px da barra de tarefas)."""
     from interface.editor_legendas import EditorLegendas
     from interface.janela_edicao import JanelaEdicao
@@ -803,6 +986,15 @@ def test_cabe_numa_tela_de_1366x768(studio):
     st.aba_shorts.tree.selection_set("teste das telas")
     info = st.aba_shorts.selecionado()
     janelas = [EditorLegendas(st, info).jan, JanelaEdicao(st, info).jan, st.publicar_shorts(info).jan]
+    from interface.janela_nova_retrospectiva import JanelaNovaRetrospectiva  # retrospectivas (Fase 6)
+    from interface.janela_retrospectiva import JanelaRetrospectiva
+    from videos_longos import compilacao
+
+    fontes = [_live_da_serie(f"Tamanho ep{k}", "Tamanho", k) for k in (1, 2)]
+    shutil.rmtree(PASTA_TRABALHO / "shorts" / "Retro tamanho", ignore_errors=True)
+    retro = compilacao.criar("Retro tamanho", fontes, 10)
+    compilacao.escolher(retro, usar_claude=False)
+    janelas += [JanelaNovaRetrospectiva(st).jan, JanelaRetrospectiva(st, retro).jan]
     for jan in janelas:
         jan.update_idletasks()
         assert jan.winfo_reqheight() <= limite_altura, (jan.title(), jan.winfo_reqheight())
@@ -1357,6 +1549,8 @@ def test_episodio_pela_metade_pergunta_ao_abrir_e_ao_fechar(studio, monkeypatch)
     respostas.append(True)
     st.fechar()
     assert destruiu and _esperar(st, lambda: t.proc.poll() is not None, 10)
+    # espera a tela da tarefa ver o fim (senao o aviso "deu erro" cai no meio do teste seguinte)
+    assert _esperar(st, lambda: "deu erro" in t.lbl.cget("text"), 10)  # (t.fim chega antes do aviso)
     assert not erros, erros
 
 

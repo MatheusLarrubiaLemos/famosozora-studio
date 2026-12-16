@@ -8,7 +8,7 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
-## [Próxima versão] - em andamento
+## [1.14.0] - 2026-12-16
 
 ### Mudanças
 - **Título e descrição só em português (tradução em inglês desligada).** Até agora o Studio pedia ao Claude um
@@ -54,6 +54,142 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
   podem ir para a Lixeira: quando você abre a live no editor, ele refaz as duas em segundo plano (sem mexer na análise
   nem na edição). Por isso o **Excluir → "Só o episódio gerado"** agora leva junto a cópia leve do editor (está
   escrito na opção): uns 4–6 GB a mais liberados por live.
+
+- **Separador de episódios, parte 1 de 4: o motor (ainda sem botão).** Uma live grande às vezes rende vários
+  episódios. A ideia: a live continua sendo editada **uma vez só** (os cortes do editor, do Auto-Edit e do Claude
+  valem para a live inteira) e a divisão em episódios é só uma lista de "do minuto X ao minuto Y" da live, guardada
+  no `edicao.json` (campo novo `episodios`). Assim, mudar onde um episódio termina **não desfaz nenhum corte**.
+  - Cada episódio sai na sua pasta, `episodio\ep1\`, `episodio\ep2\`... com o vídeo, o `episodio.json` e o
+    `textos_episodio.txt` (título, descrição, tags e capítulos **dele**). Todos ganham o outro no fim. Nada é
+    colocado no começo dos episódios seguintes: cada um começa direto no ponto da divisão.
+  - O Studio gera um episódio de cada vez e dá para gerar **só um** (por exemplo, depois de mudar o título dele):
+    o vídeo antigo daquele episódio vai para `antigos\` e os outros ficam como estavam.
+  - **Continuar de onde parou** funciona por episódio (cada um tem os seus pedaços em `episodio\_temp\epK\`). Ao
+    abrir, o Studio continua o episódio certo. Se o plano mudou depois que o app fechou no meio, os pedaços que não
+    mudaram são aproveitados em vez de feitos de novo.
+  - Ao gerar uma live dividida, o episódio único que tinha sido gerado antes (da live inteira) vai para
+    `episodio\antigos\`, para o Publicar não pegar o vídeo velho. Episódio que ficou vazio (tudo dele foi cortado)
+    dá um aviso claro. A barra da tarefa mostra "Episódio 2 de 4" e anda do começo ao fim de todos.
+  - Pedir de novo a "Edição do Claude" não apaga a divisão.
+  - Live sem divisão (todas, por enquanto): **nada muda**, continua tudo em `episodio\` como sempre.
+  - Ainda não tem tela: o botão "Separar em episódios" (com a sugestão do Claude) e a lista para assistir, aprovar,
+    juntar e dividir chegam nas próximas partes.
+  - Arquivos: `videos_longos/episodios.py` (novo: ler, consertar, dividir, juntar e mover a divisa; achar um bom
+    ponto para dividir, dentro de um corte ou numa pausa entre palavras; duração final de cada episódio),
+    `videos_longos/pedido_edicao.py` (`montar_plano(..., intervalo=)` e `restringir`: o plano de um episódio só),
+    `videos_longos/editar_episodio.py` (`--episodio K`), `videos_longos/retomar.py`, `interface/janela_principal.py`,
+    `interface/tela_tarefa.py`, `publicacao/rascunhos.py`. Testes novos: `testes/test_episodios.py`.
+- **Separador de episódios, parte 2 de 4: o Claude sugere onde dividir (ainda sem botão).**
+  - O Studio manda para o Claude a transcrição **só do que fica** depois dos cortes (com os tempos da live, uma marca
+    a cada 15 min do vídeo editado e um aviso onde saiu muita coisa), a duração final prevista e os **melhores
+    momentos** da análise. O Claude divide **pelo contexto** (missão terminou, mudou de objetivo, pausa e volta,
+    trocou de jogo, chegou alguém; uma segunda apresentação no meio da live é um ótimo lugar) e escreve, para cada
+    episódio, o título, a descrição, as tags, os capítulos e o **motivo** da divisão. Cada episódio tem que começar
+    de um jeito que faça sentido sozinho e terminar num desfecho.
+  - **Sem duração certa:** quem manda é o contexto. Só um aviso quando um episódio fica curto demais (menos de 10 min
+    de vídeo editado), com a sugestão de juntar com o vizinho. Dá para mudar o limite em
+    `episodios_duracao_min_min` no `config.json` (`0` desliga o aviso).
+  - Live grande vai em partes (ao mesmo tempo, como na Edição do Claude) e, no fim, um pedido só com os textos de todos
+    os episódios, para o Claude ver a série inteira junta.
+  - Cada divisão do Claude "gruda" num corte que já sai (a emenda fica invisível) ou numa pausa entre falas.
+    Nenhum episódio vem aprovado: você confere tudo antes.
+  - **Sem o Claude:** o Studio só **sugere** lugares para dividir (os cortes e os silêncios maiores, no ponto exato da
+    troca de cena se tiver uma perto), sem dividir nada sozinho.
+  - Lives que já foram editadas: a sugestão parte dos cortes que já estão lá. Se o som do jogo ainda não foi medido
+    (ele é medido no Gerar), o Studio avisa que as durações são aproximadas.
+  - A cópia de segurança fica em `edicao.antes_de_dividir.json` (a `edicao_anterior.json` da Edição do Claude não é
+    mexida).
+  - Enquanto o botão não chega, dá para testar pelo comando
+    `python -m videos_longos.dividir_com_claude "<pasta do projeto>"` (com `--sinais`, só as sugestões sem o Claude).
+  - Arquivos: `videos_longos/dividir_com_claude.py` (novo), `videos_longos/episodios.py` (avisos de episódio curto),
+    `nucleo/comum.py` (ajuste novo). Testes novos: `testes/test_dividir_com_claude.py`.
+- **Separador de episódios, parte 3 de 4: os botões no editor e na aba Vídeos longos.**
+  - **Editor:** a coluna da direita ganhou duas abas, **Cortes** (o que já existia; a "Versão da edição" foi para
+    dentro dela) e **Episódios**. Na aba Episódios: **Separar em episódios** (pede a divisão ao Claude; sem o Claude
+    no PC, os lugares bons para dividir aparecem em amarelo na linha do tempo), a lista com a **duração final** de
+    cada episódio (já sem o que sai), o **título** (dá para editar), o **motivo** que o Claude deu, **▶ Assistir este
+    episódio** (toca como vai ficar, só aquele pedaço, e para no fim), **Aprovar**, **Juntar com o próximo**,
+    **Dividir aqui** (no ponto onde o vídeo está), **Pedir de novo ao Claude**, **Gerar os aprovados** e **Gerar só
+    este**.
+  - **Linha do tempo:** faixa nova embaixo de todas, com "Ep 1", "Ep 2"... em cores diferentes (✓ = aprovado). A
+    divisa entre dois episódios **dá para arrastar** e gruda na borda dos cortes (com Alt, não gruda), nos três modos
+    (Tudo, Editado e Só os cortes). Clicar num episódio escolhe ele na lista. O botão direito tem as mesmas ações.
+  - Tudo entra no **Ctrl+Z** e é salvo sozinho no `edicao.json`, como os cortes.
+  - **Gerar os aprovados** gera, um de cada vez e num processo só, os aprovados que ainda não foram gerados ou que
+    mudaram. Mudou a divisa de um episódio já gerado: ele aparece como **"gerar de novo"** (o vídeo antigo vai para
+    `antigos\` quando gerar). Live com um episódio só: tudo igual a antes ("Gerar o episódio").
+  - Aviso de episódio curto (menos de 10 min editados) na própria aba, com a sugestão de juntar.
+  - **Aba Vídeos longos:** live separada em vários episódios mostra a trilha
+    `Transcrito → Analisado → Cortes revisados → Episódios aprovados (2/4) → Gerados (1/4) → Agendados (0/4)` e o
+    cartão lista cada episódio (duração, título, aprovado, gerado). Com um episódio só, igual a hoje.
+    "Assistir" abre o primeiro episódio já gerado; "Publicar" avisa que publicar cada episódio vem na próxima etapa.
+  - Arquivos: `editor/painel_episodios.py` (novo: a aba Episódios), `editor/estado.py` (a divisão no "cérebro" do
+    editor), `editor/timeline.py` (faixa de episódios), `editor/janela_editor.py`, `videos_longos/episodios.py`
+    (`situacao_gerados`), `nucleo/etapas.py`, `nucleo/projetos.py`, `interface/aba_videos_longos.py`,
+    `interface/tema.py` (cores da faixa). Testes novos: `testes/test_editor_episodios.py` e
+    `test_editor_separa_em_episodios` (tela).
+- **Separador de episódios, parte 4 de 4: publicar cada episódio.**
+  - **Publicar** numa live separada abre a revisão com **um rascunho para cada episódio gerado** que ainda não foi
+    publicado: título, descrição, tags e capítulos de cada um (sem título próprio: "título da live (parte N)"),
+    **um por dia**, depois dos episódios desta live que já estão na fila. Episódio de série: os números saem
+    seguidos (#7, #8, #9).
+  - Episódio que mudou depois de gerado não entra: aparece o aviso "gere de novo antes de publicar".
+  - **Shorts junto:** cada Short sai **depois do episódio que tem o trecho dele** e leva o **link desse episódio**
+    (não o do episódio 1). Episódio já no ar: o link dele entra direto. Sem o episódio junto e sem link: o do canal.
+  - As listas mostram **"Ep 2 de 4"** na frente do título: a revisão, a tela Publicação, a semana do Início e o
+    pedido que vai para o Claude.
+  - O `projeto.json` guarda cada episódio publicado em `episodios_publicados` (`{id: {horario, link, numero,
+    total}}`). O campo antigo `episodio_publicado` (um episódio só) continua sendo lido e gravado.
+  - A trilha, o cartão e o Início contam os episódios: "2 de 4 episódios gerados, 1 agendados: publique os
+    prontos". O texto em inglês da live inteira não vai mais para cada episódio (só o do próprio episódio, se tiver).
+  - Arquivos: `publicacao/rascunhos.py` (`rascunhos_de_longos`, `publicados`, `episodio_do_short`), `publicacao/fila.py`
+    (`rotulo_episodio`, `titulo_na_lista`), `publicacao/pacote.py`, `interface/janela_principal.py`,
+    `interface/janela_publicar.py`, `interface/pagina_publicacao.py`, `interface/pagina_inicio.py`,
+    `interface/aba_videos_longos.py`, `nucleo/projetos.py`, `videos_longos/episodios.py`. Testes novos:
+    `testes/test_publicar_episodios.py` e `test_publicar_live_separada_em_episodios` (tela).
+- **Retrospectivas, parte 1 de 2: o motor.** Uma retrospectiva junta os melhores momentos de
+  várias lives (uma série inteira, as lives que você escolher ou as de um período) num vídeo só.
+  - **Não transcreve nem analisa de novo:** usa os melhores momentos que cada live já tem (a nota de 1 a 10 que o
+    Claude deu no "Analisar a live"). O Claude olha só a **lista resumida** de todos os momentos (uma linha por
+    momento: episódio, tempo, duração, nota, título), escolhe pela duração que você pedir (20, 40 ou 60 min), em
+    ordem cronológica, e escreve título, descrição, tags e capítulos (por episódio ou por tema).
+  - **Sem o Claude:** escolhe pelas notas. Nos dois jeitos, toda live entra com pelo menos um momento (se couber) e
+    nenhuma passa de ~35% do vídeo, para não ficar tudo de uma live só. O que não entrou fica guardado como
+    **sobra**, para trocar depois.
+  - **Lives antigas baixadas do YouTube** (o Studio não baixa nada): cada vídeo vira uma fonte leve, que só é
+    transcrita e ganha os melhores momentos (sem versão leve, imagem, miniaturas nem cenas), em lote. O número do
+    episódio vem do nome do arquivo ("GTA SA #12" = 12). Um erro num vídeo não para os outros.
+  - **O vídeo:** cada clipe é cortado da live original dele e convertido para o mesmo tamanho e FPS (lives de
+    resoluções diferentes ganham barras pretas, sem esticar). Os silêncios mortos de dentro de cada clipe saem
+    (como no "Melhores momentos"), há uma transição curta entre um clipe e outro, **nada escrito na tela** (o
+    episódio de origem vai só nos capítulos), o outro no fim e os capítulos dentro do `.mp4`. Se o Studio fechar no
+    meio, ele continua de onde parou.
+  - Arquivos novos: `videos_longos/compilacao.py` (fontes, escolha, `compilacao.json`), `videos_longos/preparar_fontes.py`
+    (transcrever + melhores momentos em lote), `videos_longos/gerar_compilacao.py` (o vídeo). Teste novo:
+    `testes/test_compilacao.py`.
+- **Retrospectivas, parte 2 de 2: a tela.** Agora dá para fazer uma retrospectiva pelo Studio.
+  - **Vídeos longos > Nova retrospectiva** (abre dentro do Studio, como o "Juntar vídeos"): dê um nome, escolha a
+    duração (20, 40 ou 60 min, ou escreva outra) e de onde vêm os momentos: **uma série**, **as lives que você
+    marcar**, **um período** (de/até) ou **vídeos baixados do YouTube** (vários arquivos ou uma pasta; o número do
+    episódio vem do nome e dá para trocar). A lista mostra o que já está pronto e o que o Studio vai preparar antes.
+    **Montar** prepara o que falta e pede ao Claude a lista de clipes, escondido (acompanhe em "Abertas agora").
+  - **Revisão da lista:** cada clipe com a miniatura do momento, o episódio, a nota e a duração; a **duração total**
+    fica sempre à vista. Dá para **assistir o clipe**, **arrastar pela alça ≡** (ou ↑ ↓) para mudar a ordem,
+    **tirar**, mexer no **começo e no fim (2 s por clique)** e, no botão direito, **trocar por um momento de
+    reserva**, dar ou tirar o **nome do capítulo**. Tudo é gravado na hora. **Gerar a retrospectiva** faz o vídeo.
+  - **Publicar:** a retrospectiva é um vídeo longo como os outros (botão laranja; título, descrição e tags já vêm do
+    Claude). Os Shorts continuam apontando para o episódio de onde vieram.
+  - Na aba Vídeos longos a retrospectiva tem a sua trilha (**Lista de clipes → Vídeo gerado → Agendado**). Se a lista
+    mudar depois de gerar, ela pede para gerar de novo. As lives baixadas aparecem só em Vídeos longos, como
+    **"Fonte de retrospectiva"** (não entram na aba Shorts nem nos cartões de transcrever do Início).
+  - O Studio não deixa montar ou gerar a mesma retrospectiva duas vezes ao mesmo tempo.
+  - O botão "Juntar vídeos (partes da live)" virou só **"Juntar vídeos"** (com o botão novo, a aba não cabia numa
+    tela de 1366x768).
+  - Arquivos novos: `interface/janela_nova_retrospectiva.py` e `interface/janela_retrospectiva.py`. Mudaram:
+    `interface/aba_videos_longos.py`, `aba_base.py`, `aba_shorts.py`, `pagina_inicio.py`, `tela_tarefa.py`,
+    `janela_principal.py`, `utilidades.py`, `nucleo/projetos.py`, `nucleo/etapas.py`, `nucleo/miniatura.py`,
+    `publicacao/rascunhos.py`, `videos_longos/compilacao.py` (`--preparar`), `videos_longos/preparar_fontes.py`
+    (`preparar_da_compilacao`). Testes novos em `testes/test_compilacao.py` e `testes/test_telas.py`.
 
 ### Só para quem mexe no código (o app não muda)
 - **Espaço em disco:** `app/nucleo/espaco.py` (a conta, sem tela), `app/interface/janela_espaco.py` (a tela) e

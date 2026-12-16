@@ -24,7 +24,8 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   `_gerando_NN.mp4` temporário), `legendas\NN_original.json` / `NN_editada.json` (com o trecho; as de outro trecho
   vão para `legendas\antigas`), `edicao_shorts\NN_sugestao.json` / `NN_edicao.json`, `falantes.json` (voz → pessoa
   por Short, com o trecho), `retranscricao_cache.json`, `falantes_cache.json`, `edicao.json` (vídeo longo,
-  versão 2), `episodio\` (episódio, `episodio.json`, `textos_episodio.txt`, `_temp\`), `miniatura.png`.
+  versão 3), `episodio\` (episódio, `episodio.json`, `textos_episodio.txt`, `_temp\`; live separada em episódios:
+  `episodio\epK\` com os mesmos arquivos e `_temp\epK\`), `miniatura.png`.
 - Todo JSON é gravado com `gravar_json` (arquivo `.gravando` + troca: nunca fica pela metade). Nada de mídia é
   apagado de vez: vai para a Lixeira (`nucleo/limpeza.py`, que tenta de novo se o Windows estiver segurando o arquivo).
 
@@ -104,6 +105,16 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   (`link_do_longo` = id do longo) ou troca a marca pelo link do canal. `pacote.texto_pedido` põe o longo primeiro e
   manda o Claude trocar a marca pelo link dele; `fila.trocar_links_dos_shorts` (no `conferir`) troca no texto da fila
   quando o link chega (o texto do TikTok/Reels sai dali; `legenda.base` nunca deixa a marca passar).
+- **Live separada em episódios** (Fase 4): `rascunhos.rascunhos_de_longos(info)` → `(itens, avisos)`: um item por
+  episódio `GERADO` sem entrada em `publicados()` nem item ativo na fila (os `gerar_de_novo` viram aviso), um por dia
+  depois do último longo desta live na fila, série com `series.sugestao({"serie": {"nome"}})` (o próximo número) +
+  `len(itens)`. `item["episodio"] = {id, numero, total}` (o `rascunho_longo` de um só também põe, total 1);
+  `fila.rotulo_episodio`/`titulo_na_lista` = "Ep 2 de 4". `publicados(projeto, lista)` lê `episodios_publicados`
+  (ou o `episodio_publicado` antigo como o do 1º episódio); `marcar_no_projeto` grava os dois (o antigo só com
+  total 1; `link_video_completo` só do ep 1). Short: `episodio_do_short` (bisseção pelo `inicio` do corte n no
+  cortes.json), `link_dos_shorts(pasta, n)`, `item["episodio_do_longo"]`; `longo_junto` casa pelo id do episódio;
+  `rascunhos_de_shorts(..., depois_de={id: horario})`. `janela_principal._publicar_episodios` é o caminho do
+  "Publicar" quando `episodios_da_live` tem mais de um. `projetos._passo_de_varios_episodios` acerta o passo.
 
 ## Vídeo longo
 - **Aba Vídeos longos = 4 passos** (Juntar, Transcrever, Editar, Publicar). Juntar (1.13.0) = tela interna
@@ -119,6 +130,96 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   som do jogo (`atividade.json`, medido no "Gerar") e o que o Claude marcou em `manter` no `edicao.json`.
   `plano["secas"]` = emendas de pausa (corte seco, sem fade de vídeo). `"cortar_pausas": false` no `edicao.json`
   desliga só naquele vídeo.
+- **Separador de episódios** (`videos_longos/episodios.py`, Fase 1 de 4 da próxima versão; ainda sem tela): campo
+  `episodios` no `edicao.json` = `[{id, inicio, fim, titulo, descricao, tags, capitulos [{tempo, titulo}], motivo,
+  origem claude|sinais|manual, aprovado}]`, tempos da LIVE ORIGINAL. `normalizar()` conserta (ordem, 1º em 0, sem
+  buraco/sobreposição, último no fim da live, divisas < 1 s viram uma); sem o campo (ou 1 só) = um episódio, tudo como
+  antes. A live é editada UMA vez: `montar_plano(..., intervalo=(a, b))` monta o plano inteiro e chama `restringir()`
+  (apara os trechos na divisa, no mesmo quadro: nada some nem repete; remapeia `secas` e `velocidades`). Funções:
+  `dividir`/`juntar`/`mover_divisa` (capítulos vão junto, `aprovado` volta a False), `grudar` (divisa vai para dentro
+  de um corte a até 30 s, senão para a pausa entre palavras; bisseção), `tempo_final`/`duracoes_finais` (bisseção nos
+  trechos do plano), `dados_do_episodio` (textos e capítulos do episódio; o que faltar vem da live, título +
+  "(parte N)"). `editar_episodio --episodio K[,M]`: `do_episodio(ctx, k)` → `episodio\epK\` (mp4 + `episodio.json`
+  com `episodio`, `total_episodios`, `id`, `inicio`, `fim`, `trechos` + `textos_episodio.txt`), outro em todo
+  episódio, o vídeo anterior da pasta vai para `antigos\`; sem `--episodio` numa live dividida = todos, um de cada vez.
+  Temporários em `_temp\epK\` (só esse sai no fim). `_aproveitar_pedacos`: com plano diferente, os pedaços prontos
+  iguais (mesma parte, vídeo, codificador e som; nunca o último com outro) são renomeados e não refeitos.
+  `retomar.argumentos(pasta)` = `["--episodio", "K"]` para o "Continuar" do Início. Gerar uma live dividida manda o
+  episódio único antigo (`episodio\*.mp4` + `episodio.json`) para `antigos\` (`guardar_episodio_unico`); episódio
+  sem trecho nenhum = erro claro. `PREFIXO` ("[k/n] Episódio k") vai na frente do andamento (a tela Tarefa usa o
+  primeiro `[k/n]`; os pedaços vão entre parênteses). `episodios` está em `CAMPOS_AUTOEDIT` (a Edição do Claude
+  de novo não apaga a divisão).
+- **Onde dividir** (`videos_longos/dividir_com_claude.py`, Fase 2): `plano_da_live(pasta)` = plano com os cortes de
+  agora (usa o `atividade.json` se já medido; nunca mede). `transcricao_do_que_fica` = falas do que fica + marcas
+  `[=== HH:MM:SS do vídeo editado ===]` a cada 15 min + `[... saiu X ...]` nos cortes ≥ 60 s (as marcas começam com
+  `[` e não têm hífen por causa do `claude_local.dividir_transcricao` / `intervalo_da_parte`). `momentos_que_ficam`
+  (melhores.json, até 300). `sugerir_com_claude(pasta, nome, cfg, cancelar, progresso, avisar)` (mesma assinatura do
+  `editar_longo`, para a `JanelaClaude`): partes via `pedir_partes` (`"continua": true` = o 1º item da parte segue o
+  episódio anterior; `juntar_partes`), live em partes = pedido final só dos textos (`pedido_textos`,
+  `validador_textos`). `finalizar` gruda cada divisa (`episodios.grudar`), capítulos em segundos, `origem` claude,
+  nada aprovado. `sugestoes_pelos_sinais` = cortes ≥ 60 s e silêncios ≥ 45 s no que fica, os mais fortes primeiro,
+  nunca a menos de `duracao_minima` (editado) de outra/das pontas, troca de cena (`analise\imagem.json`) a até 10 s
+  vira o ponto; devolve sugestões, não divide. `salvar_divisao` grava `episodios` (cópia em `edicao.antes_de_dividir.json`).
+  Avisos: `episodios.duracao_minima/curtos/avisos` (`episodios_duracao_min_min`, padrão 10). Comando sozinho:
+  `python -m videos_longos.dividir_com_claude <pasta> [--sinais]`.
+- **Episódios na tela** (Fase 3): `editor/estado.py` guarda `episodios` (lista normalizada; `[]` = um só,
+  `lista_episodios()` devolve sempre pelo menos um) na foto do desfazer; `dividir_episodio`, `juntar_episodio`,
+  `mover_divisa` (sem histórico; o passo entra no `fim_do_arrasto`), `grudar_divisa` (borda de corte resolvido,
+  senão o ímã de palavra/troca), `aprovar_episodio`, `renomear_episodio`, `trocar_episodios` (a divisão do Claude),
+  `duracoes_episodios` (pelo `mapa()` do editor: a mesma conta do "Editado"), `divisas_sugeridas` (sinais, só dica,
+  fora do desfazer). `para_dict()` grava `episodios` no longo. `editor/timeline.py`: faixa `episodios` (só longo)
+  depois de `marcadores`; arrasto `("divisa", k)`, alcance do ímã ~8 px; `ao_episodio(k)` ao clicar.
+  `editor/painel_episodios.py` (`EpisodiosDoEditor`, mixin da `JanelaEditor`): aba Episódios do `Notebook` da
+  direita, `atualizar_episodios()` (chamado no `atualizar_tudo`), o título digitado é do episódio pelo `id`
+  (`_titulo_ep_id`), Claude via `JanelaClaude` + `sugerir_com_claude` (salva antes; fechou o editor = `salvar_divisao`),
+  gerar = `rodar_script("videos_longos.editar_episodio", pasta, "--episodio", "1,3")`; o "Gerar" de cima vira "Gerar
+  os episódios aprovados" com mais de um. `episodios.situacao_gerados(pasta, lista)` = gerado / gerar_de_novo
+  (o `episodio.json` de `epK` tem outro `id`/`inicio`/`fim`) / falta. `nucleo/etapas.py`: `_resumo_edicao` traz
+  `episodios` (com `final` de cada um) quando há mais de um; `numeros_longo` junta `gerado` e `agendado`
+  (`projeto.json` `episodios_publicados`, Fase 4); `etapas_longo` usa `ETAPAS_LONGO_VARIOS`; `contagem_episodios`.
+  `projetos.estado_episodio` também olha `episodio\ep*\*.mp4`.
+- **Retrospectiva / compilação** (Fase 5 = motor, Fase 6 = telas): projeto `shorts\<nome>\` com `projeto.json`
+  `{"tipo": "compilacao", "nome", "fontes": [nomes de projeto, na ordem], "alvo" (s), "origem", "serie_das_fontes"}`
+  (`compilacao.criar`, nunca escreve por cima: nome usado ganha " (2)"). `videos_longos/compilacao.py`: `info_fonte`
+  (ep = `serie.episodio` ou `numero_do_nome` "#12"/"ep 12"/"parte 3"; data = `data` do projeto, do nome, da
+  publicação ou do arquivo), `da_serie` / `do_periodo` / `todas_as_lives` (compilações ficam de fora),
+  `fontes_do_projeto` (sem número = posição), `faltam_melhores`. `momentos(fontes)` = os `analise\melhores.json` com
+  a folga (2 s / 1,5 s) e id `M1..` (o Claude responde por id). `escolher_pelas_notas` = cota (o melhor que cabe de
+  cada live) + notas até o alvo, teto 35% por live (com 3+), clipe ≤ 40% do alvo, sem sobrepor na mesma live (só
+  compara com os da mesma fonte). Claude: `pedido` + `lista_resumida` (corta as notas baixas acima de 150 mil
+  letras) + `validador` (ids, repetidos, soma entre 60% e 140% do alvo, capítulos com id escolhido) + `da_resposta`
+  (ordem cronológica; o 1º clipe sempre começa capítulo). `escolher(pasta, usar_claude, cancelar, avisar, pedir)`
+  grava `compilacao.json` `{versao, alvo, origem claude|notas, titulo, descricao, tags, clipes, sobras}`; clipe =
+  `{projeto, video, inicio, fim, nota, titulo, ep, capitulo}` (`capitulo` = texto: começa um capítulo nele, vai junto
+  se o clipe mudar de lugar). Para a tela: `tirar` (capítulo passa para o próximo), `mover`, `ajustar` (±s, mínimo
+  2 s), `trocar_por_sobra` (sempre devolvem cópia). `python -m videos_longos.compilacao <pasta> [--sem-claude]`.
+  `videos_longos/preparar_fontes.py` (processo): `<lista.json>` `[{video, serie, ep, data}]` (vídeos baixados →
+  projeto leve com `projeto.json` `fonte_baixada: true`, `serie`, `data`; mesmo nome de outro vídeo = erro) ou
+  `--projetos <pastas>`; faz só `transcrever_audio`/`gravar_arquivos` (se falta) + `melhores_momentos.classificar`;
+  erro numa live não para as outras. `sugerir_lista(videos, serie)` / `videos_da_pasta` para a tela.
+  `videos_longos/gerar_compilacao.py` (processo): `formato` (maior altura ≤ 1080 em 16:9; FPS com mais tempo de
+  clipe, ≤ 60), `Silencios` (por live, calculado uma vez: cortes do Padrão `analisar.sugerir` se analisada, senão
+  `pausas.pausas_para_cortar`; bisseção por clipe), `plano` (pedaços; transição `compilacao_transicao` só na troca de
+  clipe), cada pedaço com scale+pad+fps (`comando`, áudio PCM; sem áudio = `anullsrc`), outro como mais um pedaço
+  (clareando), `editar_episodio.juntar` + `metadados_capitulos`. Pedaço pronto = `.ok` com nome pelo hash do que ele
+  tem (`nome_do_pedaco`): gerar de novo pula os prontos. Saída `episodio\<título>.mp4` + `episodio.json`
+  (`compilacao: true`, `assinatura` dos clipes) + `textos_episodio.txt`; o anterior vai para `antigos\`.
+  **Telas (Fase 6):** `interface/janela_nova_retrospectiva.py` (tela interna; modos serie/lives/periodo/baixados;
+  `montar` = `compilacao.criar` + `fontes_baixadas.json` `[{video, serie, ep, data}]` na pasta da retrospectiva +
+  `rodar_script("videos_longos.compilacao", pasta, "--preparar")`). `--preparar` chama
+  `preparar_fontes.preparar_da_compilacao` (anota todos os baixados com o número de agora; `anotar_fonte` só marca
+  `fonte_baixada` em projeto novo ou que já era baixado; prepara só quem não tem `melhores.json`; erro numa = fica
+  de fora). `interface/janela_retrospectiva.py` (`JanelaRetrospectiva.abrir(studio, pasta)`, chave
+  `("retrospectiva", pasta)`): lista com rolagem, miniatura do meio do clipe (`imagem_do_video(..., segundo=)`; a
+  chave da miniatura inclui o segundo), ▶ (ffmpeg corta para `DADOS_APP\temp`, em segundo plano), ≡/↑↓, ±2 s,
+  ✕, botão direito (capítulo, trocar por sobra); cada mudança = `compilacao.gravar` na hora. `ja_rodando(pasta)`
+  impede montar/gerar duas vezes. `compilacao.assinatura` (md5 de projeto/início/fim) diz se o vídeo gerado é o da
+  lista de agora. Lista de projetos: `info["tipo"]`/`info["fonte_baixada"]`; `projetos._passo_da_retrospectiva`
+  (`proximo_longo` retro_montar → retro_revisar → publicar → pronto; `etapas.etapas_compilacao`:
+  montada/gerada/agendado; `numeros_compilacao`) e `_passo_da_fonte_baixada` (`proximo_longo` "fonte"). Abas:
+  `AbaProjetos.mostra(info)` filtra a lista (a aba Shorts esconde retrospectiva e baixada); o Início também não as
+  põe nos cartões de transcrever/Shorts. Publicar: `rascunho_longo` pega título/descrição/tags do `compilacao.json`
+  quando `episodio.json` tem `compilacao`; `publicar_longo` não pede os textos do episódio.
 
 ## Auto-Edit e editor de vídeo (desde a 1.9.0)
 - `app/autoedit/`: "Analisar a live" (`analisar.py`, processo escondido `python -m autoedit.analisar <pasta>`, progresso

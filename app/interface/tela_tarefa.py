@@ -29,13 +29,17 @@ NOMES = {"nucleo.transcrever": "Transcrever", "shorts.gerar_shorts": "Gerar Shor
          "videos_longos.juntar": "Juntar vídeos"}  # fmt: skip
 # redes sociais (1.12.0): nomes das tarefas do robo em "Abertas agora"
 NOMES.update({"redes_sociais.postar": "Postar no TikTok e Reels", "redes_sociais.conectar": "Robô: conectar conta"})
+# retrospectivas (Fase 6)
+NOMES.update({"videos_longos.compilacao": "Montar a retrospectiva", "videos_longos.gerar_compilacao": "Gerar a retrospectiva",
+              "videos_longos.preparar_fontes": "Preparar as lives"})  # fmt: skip
 # o que aparece grande em cima enquanto roda ("Transcrevendo — parte 2 de 3")
 GERUNDIO = {"Transcrever": "Transcrevendo", "Gerar Shorts": "Gerando os Shorts", "Gerar o episódio": "Gerando o episódio",
             "Ativar a placa de vídeo": "Ativando a placa de vídeo", "Juntar vídeos": "Juntando os vídeos",
-            "Analisar a live": "Analisando a live"}  # fmt: skip
+            "Analisar a live": "Analisando a live", "Montar a retrospectiva": "Montando a retrospectiva",
+            "Gerar a retrospectiva": "Gerando a retrospectiva", "Preparar as lives": "Preparando as lives"}  # fmt: skip
 # tarefas que enchem o disco: quando terminam, o Studio confere o limite de espaco (nucleo/espaco.py)
 PESADAS = ("nucleo.transcrever", "shorts.gerar_shorts", "videos_longos.editar_episodio", "autoedit.analisar",
-           "videos_longos.juntar")  # fmt: skip
+           "videos_longos.juntar", "videos_longos.gerar_compilacao", "videos_longos.compilacao")  # fmt: skip
 FECHAR_SOZINHA_MS = 10 * 60 * 1000  # a tarefa que deu certo sai de "Abertas agora" depois de 10 min
 
 
@@ -352,6 +356,18 @@ class TelaTarefa:
             else:
                 acoes.append(("Revisar os Shorts", lambda: self._revisar_shorts(pasta)))
             acoes.append(("Abrir a pasta", lambda: abrir(pasta / "prontos" if (pasta / "prontos").exists() else pasta)))
+        elif modulo == "videos_longos.compilacao" and arqs:
+            pasta = Path(arqs[0])
+            acoes.append(("Revisar a retrospectiva", lambda: self._revisar_retrospectiva(pasta)))
+        elif modulo == "videos_longos.gerar_compilacao" and arqs:
+            from publicacao.rascunhos import episodio_do_projeto
+
+            pasta = Path(arqs[0])
+            arq = episodio_do_projeto(pasta)
+            if arq:
+                acoes.append(("▶ Assistir a retrospectiva", lambda: abrir(arq)))
+            acoes.append(("Abrir a pasta", lambda: abrir(pasta / "episodio" if (pasta / "episodio").exists()
+                                                         else pasta)))  # fmt: skip
         elif modulo == "videos_longos.juntar" and arqs:
             saida = Path(arqs[0])
             acoes.append(("Transcrever e analisar agora", lambda: self._transcrever_juntado(saida)))
@@ -376,6 +392,11 @@ class TelaTarefa:
         from interface.utilidades import rodar_script
 
         rodar_script("nucleo.transcrever", "--analisar", saida)
+
+    def _revisar_retrospectiva(self, pasta):
+        from interface.janela_retrospectiva import JanelaRetrospectiva
+
+        JanelaRetrospectiva.abrir(self.studio, pasta)
 
     def _revisar_shorts(self, pasta):
         from interface.editor_legendas import EditorLegendas
@@ -410,10 +431,19 @@ class TelaTarefa:
 
         if "videos_longos.editar_episodio" not in self.cmd:
             return None
-        args = self.cmd[self.cmd.index("videos_longos.editar_episodio") + 1 :]
-        if not args or any(a.startswith("--") for a in args[1:]):
+        args = [str(a) for a in self.cmd[self.cmd.index("videos_longos.editar_episodio") + 1 :]]
+        if not args:
             return None
-        return episodio_do_projeto(Path(args[0]))
+        if "--episodio" in args:  # live separada em episodios: o primeiro que esta tarefa gerou (episodio\epK)
+            k = args.index("--episodio")
+            numero = (args[k + 1] if k + 1 < len(args) else "").split(",")[0]
+            if not numero.isdigit() or any(a.startswith("--") for a in args[1:k] + args[k + 2 :]):
+                return None
+            return episodio_do_projeto(Path(args[0]) / "episodio" / f"ep{numero}", direto=True)
+        if any(a.startswith("--") for a in args[1:]):
+            return None  # previa ou emenda
+        # live separada em episodios e gerada inteira: o primeiro episodio
+        return episodio_do_projeto(Path(args[0])) or episodio_do_projeto(Path(args[0]) / "episodio" / "ep1", True)
 
     def parar(self):
         """Encerra a tarefa E os programas que ela abriu (o ffmpeg do episodio, por exemplo). So o terminate()

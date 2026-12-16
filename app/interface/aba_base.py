@@ -175,7 +175,12 @@ class AbaProjetos(tk.Frame):
         return info.get("proximo", "")
 
     # ---------------------------------------------------------- lista
+    def mostra(self, info: dict) -> bool:
+        """Este projeto aparece nesta tela? (a aba Shorts esconde as retrospectivas e as lives baixadas)"""
+        return True
+
     def preencher(self, projetos: dict):
+        projetos = {n: i for n, i in projetos.items() if self.mostra(i)}
         selecionados = [n for n in self.tree.selection() if n in self.projetos]
         rolagem = self.tree.yview()[0]  # onde a lista estava (antes ela voltava para o topo a cada atualizacao)
         foco = self.tree.focus()

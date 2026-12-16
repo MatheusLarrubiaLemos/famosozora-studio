@@ -170,7 +170,7 @@ class JanelaPublicar:
         sel = self.lista.curselection()
         self.lista.delete(0, "end")
         for k, item in enumerate(self.itens):
-            self.lista.insert("end", f"{texto_horario(item['horario'])}  ·  {item['titulo'][:36]}")
+            self.lista.insert("end", f"{texto_horario(item['horario'])}  ·  {fila.titulo_na_lista(item)[:46]}")
             if len(item["titulo"]) > LIMITE_TITULO:  # titulo grande demais: vermelho na lista tambem
                 self.lista.itemconfig(k, fg=tema.VERMELHO)
         if sel:

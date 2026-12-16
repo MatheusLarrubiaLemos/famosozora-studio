@@ -28,6 +28,10 @@ class AbaShorts(AbaProjetos):
     ACOES_ETAPAS = {"transcrito": "transcrever_selecionado", "cortes": "pedir_cortes", "gerados": "gerar",
                     "revisados": "revisar_legendas", "agendados": "publicar"}  # fmt: skip
 
+    def mostra(self, info: dict) -> bool:
+        """A retrospectiva (varias lives num video) e as lives antigas baixadas so aparecem em Videos longos."""
+        return info.get("tipo") != "compilacao" and not info.get("fonte_baixada")
+
     def detalhes_etapas(self, i: dict) -> dict:
         """Quantos de quantos, do lado das etapas dos Shorts."""
         num, total = i.get("numeros") or {}, i.get("n_cortes", 0)

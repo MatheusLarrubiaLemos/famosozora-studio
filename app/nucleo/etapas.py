@@ -3,6 +3,9 @@
 # cache pela data e tamanho: a lista e refeita a cada 4 s, mas so le de novo o arquivo que mudou.
 #   Shorts:        Transcrito -> Cortes -> Shorts gerados -> Revisados -> Agendados
 #   Videos longos: Transcrito -> Analisado -> Cortes revisados -> Episodio gerado -> Agendado
+#   Live separada em varios episodios: ... -> Cortes revisados -> Episodios aprovados (2/4) -> Gerados (1/4)
+#                                          -> Agendados (0/4)
+#   Retrospectiva (compilacao de varias lives): Lista de clipes -> Video gerado -> Agendado
 import threading
 from pathlib import Path
 
@@ -12,6 +15,10 @@ ETAPAS_SHORTS = [("transcrito", "Transcrito"), ("cortes", "Cortes"), ("gerados",
                  ("revisados", "Revisados"), ("agendados", "Agendados")]  # fmt: skip
 ETAPAS_LONGO = [("transcrito", "Transcrito"), ("analisado", "Analisado"), ("revisados", "Cortes revisados"),
                 ("episodio", "Episódio gerado"), ("agendado", "Agendado")]  # fmt: skip
+ETAPAS_RETROSPECTIVA = [("montada", "Lista de clipes"), ("gerada", "Vídeo gerado"), ("agendado", "Agendado")]
+ETAPAS_LONGO_VARIOS = [("transcrito", "Transcrito"), ("analisado", "Analisado"), ("revisados", "Cortes revisados"),
+                       ("aprovados", "Episódios aprovados"), ("gerados", "Gerados"),
+                       ("agendados", "Agendados")]  # fmt: skip
 
 # ------------------------------------------------------------------ cache dos arquivos
 _CACHE: dict = {}
@@ -112,16 +119,27 @@ def _resumo_edicao(arq: Path) -> dict:
     sugestoes = [t for t in lista if t["origem"] == "auto" and t["acao"] != "manter"]
     duracao = ler_json(arq.parent / "projeto.json", {}).get("duracao") or 0
     final = None
+    mapa = None
     try:
         if duracao and (lista or dados.get("remover") or dados.get("cortes")):
             extras = [(a, b) for a, b, ativo, _ in cortes_do_claude(dados) if ativo] if not lista else []
             final = tr.duracao_final(lista, float(duracao), protegidos_do_claude(dados), extras)
+            res = tr.resolver(lista, float(duracao), protegidos_do_claude(dados))
+            mapa = tr.MapaTempo(tr._sem_sobrepor(res + [(a, b, "cortar", 1.0) for a, b in extras]))
     except Exception:
         final = None
+    from videos_longos import episodios as eps
     from videos_longos.pedido_edicao import tem_edicao_do_claude
 
+    episodios = []  # so quando a live foi separada em mais de um
+    lista_eps = eps.normalizar(dados.get("episodios"), float(duracao or 0))
+    if len(lista_eps) > 1:
+        for ep in lista_eps:
+            dur = (mapa.final(ep["fim"]) - mapa.final(ep["inicio"])) if mapa else ep["fim"] - ep["inicio"]
+            episodios.append({**{c: ep[c] for c in ("id", "inicio", "fim", "titulo", "aprovado")}, "final": dur})
     return {"tem_trechos": bool(lista), "claude": bool(tem_edicao_do_claude(dados)), "sugestoes": len(sugestoes),
-            "revisadas": sum(1 for t in sugestoes if t.get("revisado")), "final": final}  # fmt: skip
+            "revisadas": sum(1 for t in sugestoes if t.get("revisado")), "final": final,
+            "episodios": episodios}  # fmt: skip
 
 
 def analisado(pasta: Path, resumo: dict | None = None) -> bool:
@@ -135,7 +153,8 @@ def _episodio_gerado_em(pasta: Path):
     ep = pasta / "episodio"
     if not ep.exists():
         return None
-    datas = [f.stat().st_mtime for f in ep.glob("*.mp4") if not f.name.startswith("_")]
+    arquivos = list(ep.glob("*.mp4")) + list(ep.glob("ep*/*.mp4"))  # ep1\, ep2\... quando a live foi dividida
+    datas = [f.stat().st_mtime for f in arquivos if not f.name.startswith("_")]
     return max(datas) if datas else None
 
 
@@ -146,7 +165,21 @@ def numeros_longo(info: dict) -> dict:
     pasta = info["pasta"]
     resumo = lido(pasta / "edicao.json", _resumo_edicao, {}) or {}
     publicado = info.get("projeto", {}).get("episodio_publicado") or {}
+    episodios = [dict(e) for e in resumo.get("episodios") or []]
+    if episodios:
+        from videos_longos import episodios as eps
+
+        try:
+            gerados = eps.situacao_gerados(pasta, episodios)
+        except Exception:
+            gerados = [eps.FALTA] * len(episodios)
+        from publicacao.rascunhos import publicados
+
+        no_ar = set(publicados(info.get("projeto", {}), episodios))
+        for e, g in zip(episodios, gerados):
+            e["gerado"], e["agendado"] = g, e["id"] in no_ar
     return {
+        "episodios": episodios,  # [] = um episodio so (como sempre)
         "duracao": float(info.get("projeto", {}).get("duracao") or 0),
         "final": resumo.get("final"),
         "sugestoes": resumo.get("sugestoes", 0),
@@ -161,7 +194,17 @@ def numeros_longo(info: dict) -> dict:
 
 
 def etapas_longo(info: dict, numeros: dict) -> list:
-    """[(codigo, nome, feito)] da trilha do video longo."""
+    """[(codigo, nome, feito)] da trilha do video longo (com varios episodios, contados um a um)."""
+    episodios = numeros.get("episodios") or []
+    if len(episodios) > 1:
+        n = len(episodios)
+        aprovados, gerados, agendados = contagem_episodios(episodios)
+        revisados = gerados > 0 or agendados > 0 or aprovados > 0 or (
+            numeros.get("sugestoes", 0) > 0 and numeros.get("revisadas", 0) >= numeros["sugestoes"])  # fmt: skip
+        feito = {"transcrito": bool(info.get("transcrito")), "analisado": bool(numeros.get("analisado")) or gerados > 0,
+                 "revisados": revisados, "aprovados": aprovados >= n, "gerados": gerados >= n,
+                 "agendados": agendados >= n}  # fmt: skip
+        return [(c, nome, feito[c]) for c, nome in ETAPAS_LONGO_VARIOS]
     gerado = info.get("episodio") == "ok"
     agendado = bool(info.get("projeto", {}).get("episodio_publicado"))
     revisados = gerado or agendado or (numeros.get("sugestoes", 0) > 0
@@ -176,6 +219,41 @@ def etapas_longo(info: dict, numeros: dict) -> list:
     return [(c, nome, feito[c]) for c, nome in ETAPAS_LONGO]
 
 
+def contagem_episodios(episodios: list) -> tuple:
+    """(aprovados, gerados, agendados) da lista de episodios do numeros_longo."""
+    from videos_longos.episodios import GERADO
+
+    return (sum(1 for e in episodios if e.get("aprovado")), sum(1 for e in episodios if e.get("gerado") == GERADO),
+            sum(1 for e in episodios if e.get("agendado")))  # fmt: skip
+
+
 def etapa_atual(etapas: list) -> str | None:
     """O codigo da primeira etapa que falta (None = tudo feito)."""
     return next((c for c, _, feito in etapas if not feito), None)
+
+
+# ------------------------------------------------------------------ retrospectiva (compilacao)
+def numeros_compilacao(info: dict) -> dict:
+    """{clipes, duracao, alvo, fontes, gerado, gerado_atual, gerado_em, agendado_para} da retrospectiva.
+    gerado_atual = o video gerado e o da lista de agora (a lista nao mudou depois de gerar)."""
+    from videos_longos import compilacao
+
+    pasta = info["pasta"]
+    dados = lido(pasta / compilacao.ARQUIVO, ler_json, None)
+    clipes = dados.get("clipes") if isinstance(dados, dict) and isinstance(dados.get("clipes"), list) else []
+    ep = lido(pasta / "episodio" / "episodio.json", ler_json, {}) or {}
+    gerado = bool(ep.get("compilacao")) and (pasta / "episodio" / str(ep.get("arquivo") or "_")).exists()
+    projeto = info.get("projeto") or {}
+    publicado = projeto.get("episodio_publicado") if isinstance(projeto.get("episodio_publicado"), dict) else {}
+    return {"compilacao": True, "clipes": len(clipes), "duracao": compilacao.duracao(clipes),
+            "alvo": float(projeto.get("alvo") or 0), "fontes": len(projeto.get("fontes") or []), "gerado": gerado,
+            "gerado_atual": gerado and ep.get("assinatura") == compilacao.assinatura(dados),
+            "gerado_em": _episodio_gerado_em(pasta) if gerado else None, "agendado_para": publicado.get("horario"),
+            "titulo": str((dados or {}).get("titulo") or "")}  # fmt: skip
+
+
+def etapas_compilacao(info: dict, numeros: dict) -> list:
+    agendado = bool((info.get("projeto") or {}).get("episodio_publicado"))
+    feito = {"montada": numeros.get("clipes", 0) > 0 or agendado,
+             "gerada": bool(numeros.get("gerado_atual")) or agendado, "agendado": agendado}  # fmt: skip
+    return [(c, nome, feito[c]) for c, nome in ETAPAS_RETROSPECTIVA]
