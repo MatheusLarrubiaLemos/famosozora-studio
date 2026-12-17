@@ -8,6 +8,15 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
+## [1.15.1] - em andamento
+
+### Correções
+- **Transcrição de live longa: a % voltou a aparecer.** Numa live juntada (ex.: 14 h), o Studio mandava o áudio
+  inteiro de uma vez para o Whisper, que passava muito tempo preparando tudo antes da primeira frase: a tela ficava
+  sem % nenhuma e o PC usava vários GB de memória. Agora a live é transcrita em blocos de 30 min (o corte entre os
+  blocos cai num silêncio, para não cortar uma palavra): a % aparece desde o começo e a memória fica sob controle.
+  Vídeos curtos (até ~30 min) continuam como antes.
+
 ## [1.15.0] - 2026-12-17
 
 ### Novidades
