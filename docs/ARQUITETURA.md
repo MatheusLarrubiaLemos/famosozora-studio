@@ -33,6 +33,12 @@ Atualize este arquivo quando mudar algo importante na estrutura.
 - **A tela** (`app/interface/`) roda os passos pesados como **processos separados**: `rodar_script("modulo", ...)`
   (com o Studio aberto: escondido, saída na tela Tarefa; sem ele: janela preta) (`python -m nucleo.transcrever`, `shorts.gerar_shorts`, `videos_longos.editar_episodio`...).
   Cada script usa `comum.rodar(main)` (erro → registro + código de saída 1; `--pausar` espera o ENTER).
+- **Transcrição** (`nucleo/transcrever.transcrever_audio`, 1.15.1): vídeo com mais de ~30 min vai em blocos de
+  `BLOCO_S` (30 min), cada um extraído com `extrair_audio(video, inicio, duracao)` e cortado no ponto mais quieto
+  (`ponto_de_corte`); os tempos somam o início do bloco. Nunca mandar a live inteira de uma vez para o Whisper.
+- **Andamento com pesos** (1.15.1): `autoedit.base.usar_pesos(PESOS_LONGO)` faz o `progresso` escrever
+  `| total xx%`; `nucleo/progresso.ler_linha` usa esse total em vez de contar as `[k/n]` como iguais.
+  Versão leve (`autoedit/proxy.gerar_proxy`): tenta `gpu` (CUDA + `scale_cuda` + NVENC) → `nvenc` → `x264`.
 - **Trabalho curto na própria tela** vai em segundo plano com `utilidades.em_segundo_plano` (o Tkinter só aceita
   mexer na tela pela linha principal). Nunca rodar ffmpeg/cópia de vídeo direto num botão.
 - **Nada de janela solta (desde a 1.9.2)**: toda "janela" é criada com `telas.nova_janela(pai)` (no lugar de

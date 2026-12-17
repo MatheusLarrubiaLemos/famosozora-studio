@@ -23,10 +23,13 @@ from autoedit import (
     sinais_video,
     trechos,
 )
-from autoedit.base import Cancelado, areas_do_projeto, pasta_analise
+from autoedit.base import Cancelado, areas_do_projeto, pasta_analise, usar_pesos
 from nucleo.comum import carregar_config, gravar_json, ler_json, rodar
 
 ETAPAS_LONGO = 8
+# quanto cada etapa pesa no tempo total (medido por alto numa live longa): versao leve, som, imagem, miniaturas,
+# cenas, fala, melhores momentos, fim. So serve para a % do total e o "falta ..." da tela Tarefa.
+PESOS_LONGO = (40, 12, 18, 4, 10, 6, 6, 4)
 
 
 def info_projeto(pasta: Path) -> tuple:
@@ -131,6 +134,16 @@ def analisar_longo(pasta: Path, usar_claude: bool = True, cancelar=None, avisar=
         tempos[nome] = round(time.monotonic() - t, 1)
         return r
 
+    usar_pesos(PESOS_LONGO)
+    try:
+        return _etapas_longo(pasta, video, dur, pa, cfg, camera, jogo, evento, parar, avisos, tempos, n, etapa,
+                             usar_claude, avisar, pedir_cenas, pedir_fala, pedir_melhores)  # fmt: skip
+    finally:
+        usar_pesos(None)
+
+
+def _etapas_longo(pasta, video, dur, pa, cfg, camera, jogo, evento, parar, avisos, tempos, n, etapa, usar_claude,
+                  avisar, pedir_cenas, pedir_fala, pedir_melhores) -> dict:  # fmt: skip
     px = etapa("proxy", lambda: proxy.gerar_proxy(video, pa, dur, parar, (1, n)))
     som = etapa("som", lambda: sinais_audio.medir(px, pa, dur, cancelar=parar, etapa=(2, n)))
     img = etapa("imagem", lambda: sinais_video.medir(px, pa, dur, camera, jogo, cancelar=parar, etapa=(3, n)))

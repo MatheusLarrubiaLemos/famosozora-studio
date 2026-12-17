@@ -1,5 +1,6 @@
 # Versao LEVE da live para o editor (Fase 1A): 540p, H.264, quadro-chave a cada 0,5 s (pular para qualquer ponto e
-# instantaneo), audio AAC. Placa NVIDIA = NVENC; sem placa = x264 "veryfast". O original so e usado para exportar.
+# instantaneo), audio AAC. Placa NVIDIA = le, diminui e grava na placa (CUDA + NVENC; se falhar, so grava na placa);
+# sem placa = x264 "veryfast". O original so e usado para exportar.
 # Junto, as MINIATURAS da timeline: uma a cada 5 s, em folhas de 10x10 (analise\miniaturas\folha_001.jpg...).
 # Tudo fica em <projeto>\analise\. Se o video original mudar, refaz.
 # A tela "Liberar espaco" pode mandar a versao leve e as miniaturas para a Lixeira (a "copia leve do editor"): o
@@ -76,15 +77,27 @@ def gerar_proxy(video: Path, pasta_analise: Path, duracao: float, cancelar=None,
     nome = "Versão leve para o editor"
 
     def comando(c):
-        return [ffmpeg, "-hide_banner", "-nostdin", "-loglevel", "error", "-y", "-i", str(video),
-                "-map", "0:v:0", "-map", "0:a:0?", "-vf", f"scale=-2:min({ALTURA}\\,ih),fps={QPS_PROXY},format=yuv420p",
-                *_args_video(c), "-c:a", "aac", "-b:a", "96k", "-ac", "2", "-movflags", "+faststart", str(temp)]  # fmt: skip
+        if c == "gpu":  # 1.15.1: le, diminui e grava tudo na placa (antes so gravava: o processador era o gargalo)
+            entrada = ["-hwaccel", "cuda", "-hwaccel_output_format", "cuda", "-i", str(video)]
+            filtro = f"scale_cuda=-2:min({ALTURA}\\,ih):format=yuv420p,fps={QPS_PROXY}"
+        else:
+            entrada = ["-i", str(video)]
+            filtro = f"scale=-2:min({ALTURA}\\,ih),fps={QPS_PROXY},format=yuv420p"
+        return [ffmpeg, "-hide_banner", "-nostdin", "-loglevel", "error", "-y", *entrada,
+                "-map", "0:v:0", "-map", "0:a:0?", "-vf", filtro, *_args_video("x264" if c == "x264" else "nvenc"),
+                "-c:a", "aac", "-b:a", "96k", "-ac", "2", "-movflags", "+faststart", str(temp)]  # fmt: skip
 
+    # placa NVIDIA: tudo na placa -> so a gravacao na placa -> processador (cada um so se o anterior falhar)
+    tentativas = ["gpu", "nvenc", "x264"] if cod == "nvenc" else ["x264"]
     try:
-        r = _rodar(comando(cod), duracao, etapa, nome, cancelar)
-        if r != 0 and cod == "nvenc":
-            print("A placa de vídeo falhou na versão leve; tentando no processador...", flush=True)
-            r = _rodar(comando("x264"), duracao, etapa, nome, cancelar)
+        for k, c in enumerate(tentativas):
+            if k:
+                print("A placa de vídeo não aceitou esse jeito; tentando de outro (mais devagar)...", flush=True)
+            temp.unlink(missing_ok=True)
+            r = _rodar(comando(c), duracao, etapa, nome, cancelar)
+            if r == 0 and temp.exists():
+                cod = c
+                break
     except Cancelado:
         temp.unlink(missing_ok=True)
         raise

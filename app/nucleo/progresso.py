@@ -5,6 +5,7 @@
 #   "[00:10:00 / 01:00:00] 16.7%  (falta ~00:50:00)  texto"  -> 16,7% e o tempo que falta que o script calculou
 #   "[3/5] 00:10:00 -> 00:10:40 ..."             -> Short 3 de 5 (40% do total)
 #   " Gerando o episódio  37.5%  |  ..."          -> 37,5%
+#   "[1/8] Versão leve  3.6%  |  total 1.4%"      -> 1,4% (a analise diz o total, porque as etapas pesam diferente)
 # Sem tempo escrito pelo script, o tempo que falta e calculado pela velocidade em que a % anda.
 import re
 import time
@@ -13,6 +14,7 @@ RE_PCT = re.compile(r"(\d{1,3}(?:[.,]\d+)?)\s?%")
 RE_FRACAO = re.compile(r"\[(\d+)\s*/\s*(\d+)\]")
 RE_FALTA = re.compile(r"falta\s*~?\s*(\d+):(\d{2}):(\d{2})")
 RE_TEMPO_FRACAO = re.compile(r"\[\s*\d+:\d{2}(?::\d{2})?\s*/\s*\d+:\d{2}(?::\d{2})?\s*\]")
+RE_TOTAL = re.compile(r"\|\s*total\s+(\d{1,3}(?:[.,]\d+)?)\s?%")
 RE_TEMPO = re.compile(r"\d+:\d{2}(?::\d{2})?(?:\.\d+)?")
 JANELA_S = 90  # o tempo que falta usa a velocidade dos ultimos 90 s
 
@@ -43,7 +45,10 @@ def ler_linha(linha: str) -> dict | None:
         parte, total = int(fracao.group(1)), int(fracao.group(2))
         if not total or parte > total:
             parte = total = None
-    if parte and total:
+    total_escrito = RE_TOTAL.search(linha)
+    if total_escrito and 0 <= float(total_escrito.group(1).replace(",", ".")) <= 100:
+        pct = float(total_escrito.group(1).replace(",", "."))  # o script ja disse quanto do total esta feito
+    elif parte and total:
         pct = 100 * ((parte - 1) + (pct_linha or 0) / 100) / total
     else:
         pct = pct_linha

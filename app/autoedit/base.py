@@ -82,6 +82,14 @@ def mascara_jogo(largura: int, altura: int, camera, gameplay):
 
 
 _ultimo_aviso = {"t": 0.0, "linha": ""}
+_pesos = {"lista": None}  # peso de cada etapa (1.15.1): as etapas nao demoram igual
+
+
+def usar_pesos(pesos):
+    """Peso de cada etapa da analise (ex.: a versao leve pesa muito mais que as miniaturas). Com pesos, a linha
+    ganha "| total xx%" e a tela Tarefa calcula o tempo que falta com ela (antes contava as 8 etapas como iguais e,
+    na versao leve de uma live de 14 h, dizia "falta 11 h"). None = sem pesos."""
+    _pesos["lista"] = list(pesos) if pesos else None
 
 
 def progresso(etapa: int, total: int, nome: str, fracao: float):
@@ -92,7 +100,12 @@ def progresso(etapa: int, total: int, nome: str, fracao: float):
     if 0 < fracao < 1 and agora - _ultimo_aviso["t"] < 0.3:
         return
     _ultimo_aviso["t"] = agora
-    linha = f"[{etapa}/{total}] {nome}  {max(0.0, min(1.0, fracao)) * 100:5.1f}%"
+    fracao = max(0.0, min(1.0, fracao))
+    linha = f"[{etapa}/{total}] {nome}  {fracao * 100:5.1f}%"
+    pesos = _pesos["lista"]
+    if pesos and len(pesos) == total and 1 <= etapa <= total:
+        feito = (sum(pesos[: etapa - 1]) + pesos[etapa - 1] * fracao) / sum(pesos) * 100
+        linha += f"  |  total {feito:.1f}%"
     _ultimo_aviso["linha"] = linha  # o "analisando.json" (analisar.py) mostra esta linha para o editor
     print(linha, flush=True)
 

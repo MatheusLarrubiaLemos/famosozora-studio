@@ -8,6 +8,21 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
+## [1.15.1] - 2026-12-17
+
+### Correções
+- **Transcrição de live longa: a % voltou a aparecer.** Numa live juntada (ex.: 14 h), o Studio mandava o áudio
+  inteiro de uma vez para o Whisper, que passava muito tempo preparando tudo antes da primeira frase: a tela ficava
+  sem % nenhuma e o PC usava vários GB de memória. Agora a live é transcrita em blocos de 30 min (o corte entre os
+  blocos cai num silêncio, para não cortar uma palavra): a % aparece desde o começo e a memória fica sob controle.
+  Vídeos curtos (até ~30 min) continuam como antes.
+- **Análise da live: o "falta 11 h" estava errado.** A tela contava as 8 etapas da análise como se demorassem
+  igual, mas a 1ª (a versão leve para o editor) é de longe a mais pesada. Agora cada etapa tem o seu peso e o tempo
+  que falta fica bem mais perto do real.
+- **Versão leve para o editor mais rápida com placa NVIDIA.** Antes só a gravação ia para a placa; ler e diminuir o
+  vídeo ficavam no processador, que virava o gargalo numa live de 14 h. Agora tudo é feito na placa. Se a placa não
+  aceitar, o Studio volta sozinho para o jeito de antes.
+
 ## [1.15.0] - 2026-12-17
 
 ### Novidades

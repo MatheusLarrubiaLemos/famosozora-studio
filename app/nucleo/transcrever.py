@@ -1,5 +1,5 @@
 # Passo 1: transcreve um video com o Whisper e salva tudo numa pasta dentro de "shorts".
-# O video original so e LIDO.
+# O video original so e LIDO. Live longa vai em blocos de ~30 min (transcrever_audio), para a % aparecer logo.
 import sys
 import time
 from datetime import datetime
@@ -97,14 +97,31 @@ def modelo_whisper():
     return _MODELO["modelo"]
 
 
+BLOCO_S = 30 * 60  # live longa e transcrita em blocos de ~30 min (1.15.1)
+MARGEM_S = 20  # o corte entre blocos cai no ponto mais quieto destes 20 s em volta (nao corta uma palavra)
+
+
+def ponto_de_corte(audio, alvo: int, margem: int, quadro: int = 1600) -> int:
+    """A amostra mais quieta entre alvo-margem e alvo+margem (quadros de 0,1 s): onde o bloco termina sem cortar
+    uma fala no meio. 'audio' em 16 kHz; devolve a posicao em amostras."""
+    import numpy as np
+
+    de, ate = max(0, alvo - margem), min(len(audio), alvo + margem)
+    n = (ate - de) // quadro
+    if n < 2:
+        return min(alvo, len(audio))
+    trecho = np.asarray(audio[de : de + n * quadro], dtype=np.float32).reshape(n, quadro)
+    energia = (trecho * trecho).mean(axis=1)
+    return de + int(energia.argmin()) * quadro + quadro // 2
+
+
 def transcrever_audio(video: Path, total: float) -> list:
-    """Roda o Whisper e devolve os segmentos (com o tempo de cada palavra), mostrando o progresso."""
+    """Roda o Whisper e devolve os segmentos (com o tempo de cada palavra), mostrando o progresso.
+    Desde a 1.15.1 vai em blocos de ~30 min: antes o audio inteiro ia de uma vez e, numa live juntada de 14 h, o
+    Whisper passava muito tempo preparando tudo (sem nenhuma % na tela) e usava varios GB de memoria."""
     modelo = modelo_whisper()
     vocab = ler_vocabulario()
     inicio = time.time()
-    print("Extraindo o audio do video (pode levar 1-2 minutos)...")
-    audio = extrair_audio(video)
-    print(f"Audio pronto ({tempo_txt(len(audio) / 16000)}). Transcrevendo...\n")
     opcoes = dict(
         language=CFG["idioma"],
         vad_filter=True,
@@ -115,29 +132,53 @@ def transcrever_audio(video: Path, total: float) -> list:
     )
     if vocab:
         opcoes["hotwords"] = ", ".join(vocab)
-    try:
-        segmentos, _ = modelo.transcribe(audio, **opcoes)
-    except TypeError:  # versao antiga sem 'hotwords'
-        opcoes.pop("hotwords", None)
-        segmentos, _ = modelo.transcribe(audio, **opcoes)
-
+    em_blocos = bool(total) and total > BLOCO_S + MARGEM_S
+    if em_blocos:
+        print(f"Live longa: vou transcrever em blocos de {BLOCO_S // 60} min (a % anda a cada frase).\n", flush=True)
+    else:
+        print("Extraindo o audio do video (pode levar 1-2 minutos)...")
     dados = []
-    for s in segmentos:
-        palavras = [
-            {"i": round(w.start, 3), "f": round(w.end, 3), "p": w.word.strip()}
-            for w in (s.words or [])
-            if w.word.strip()
-        ]
-        dados.append(
-            {"inicio": round(s.start, 3), "fim": round(s.end, 3), "texto": s.text.strip(), "palavras": palavras}
-        )
-        pct = (s.end / total * 100) if total else 0
-        decorrido = time.time() - inicio
-        resta = (decorrido / s.end * (total - s.end)) if s.end > 0 and total else 0
-        print(
-            f"[{tempo_txt(s.end)} / {tempo_txt(total)}] {pct:5.1f}%  (falta ~{tempo_txt(resta)})  {s.text.strip()[:70]}"
-        )
-    return dados
+    pos = 0.0  # onde comeca o bloco (s)
+    while True:
+        if em_blocos:
+            audio = extrair_audio(video, pos, BLOCO_S + MARGEM_S)
+            ultimo = pos + len(audio) / 16000 >= total - 1 or len(audio) < (BLOCO_S + MARGEM_S) * 16000 * 0.99
+            if not ultimo:
+                corte = ponto_de_corte(audio, BLOCO_S * 16000, MARGEM_S * 16000)
+                audio = audio[:corte]
+            pct = pos / total * 100
+            print(f"[{tempo_txt(pos)} / {tempo_txt(total)}] {pct:5.1f}%  Transcrevendo o bloco que começa em "
+                  f"{tempo_txt(pos)}...", flush=True)  # fmt: skip
+        else:
+            audio = extrair_audio(video)
+            ultimo = True
+            print(f"Audio pronto ({tempo_txt(len(audio) / 16000)}). Transcrevendo...\n")
+        try:
+            segmentos, _ = modelo.transcribe(audio, **opcoes)
+        except TypeError:  # versao antiga sem 'hotwords'
+            opcoes.pop("hotwords", None)
+            segmentos, _ = modelo.transcribe(audio, **opcoes)
+        for s in segmentos:
+            ini_s, fim_s = pos + s.start, pos + s.end
+            palavras = [
+                {"i": round(pos + w.start, 3), "f": round(pos + w.end, 3), "p": w.word.strip()}
+                for w in (s.words or [])
+                if w.word.strip()
+            ]
+            dados.append({"inicio": round(ini_s, 3), "fim": round(fim_s, 3), "texto": s.text.strip(),
+                          "palavras": palavras})  # fmt: skip
+            pct = (fim_s / total * 100) if total else 0
+            decorrido = time.time() - inicio
+            resta = (decorrido / fim_s * (total - fim_s)) if fim_s > 0 and total else 0
+            print(
+                f"[{tempo_txt(fim_s)} / {tempo_txt(total)}] {min(pct, 100):5.1f}%  (falta ~{tempo_txt(max(resta, 0))})"
+                f"  {s.text.strip()[:70]}",
+                flush=True,
+            )
+        if ultimo:
+            return dados
+        pos += len(audio) / 16000
+        del audio
 
 
 def gravar_arquivos(pasta: Path, video: Path, total: float, dados: list):
