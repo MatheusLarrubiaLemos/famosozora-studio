@@ -90,6 +90,8 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   `fila.py` (status na fila/enviando/agendado/publicado/erro) → `pacote.py` (pasta em `publicar\` com o vídeo
   LIGADO por hard link ou copiado, thumb, `dados.txt`) → `claude_pc.py` (abre o Claude Code com `--chrome`, ou
   copia o pedido para o Cowork). O Claude grava `resultado.json` no pacote; a tela Publicação confere a cada 4 s.
+  "Limpar a lista" só marca `oculto`; "Apagar tudo" (1.15.0, `fila.apagar_tudo`) zera a fila e leva os pacotes
+  (`pacote.pasta_segura`) para a Lixeira: some também da aba Reels e TikTok e libera os dias dos Shorts.
   `publicar\` = só `ENVIAR ESTES VIDEOS` (`pacote.pasta_enviar`, os vídeos do envio ligados, você arrasta todos; até a
   1.11.2 era `_para_enviar`) e `pacotes\` (`pasta_pacotes`: um pacote por vídeo + `pedido_*.txt`). O Claude Code abre a
   pasta de enviar com `explorer.exe` (liberado por `--allowedTools "Bash(explorer.exe:*)"`, antes do `--add-dir`).
@@ -119,6 +121,8 @@ Atualize este arquivo quando mudar algo importante na estrutura.
 ## Vídeo longo
 - **Aba Vídeos longos = 4 passos** (Juntar, Transcrever, Editar, Publicar). Juntar (1.13.0) = tela interna
   `interface/janela_juntar.py` + processo `python -m videos_longos.juntar <final.mp4> <partes...> [--transcrever]`
+  (lista num Canvas com rolagem; `widgets` guarda uma linha por parte e `desenhar` só reempacota na ordem nova;
+  `ordem_natural` = último número do nome)
   (o `juntar_videos_gui.ps1` ficou sem botão na 1.13.0 e sai na versão seguinte). A "Edição do Claude" ficou só no botão
   direito: o título/descrição/tags o Publicar pede ao Claude se faltarem (`_pedir_textos_do_episodio`). O `edicao.json`
   existir NÃO quer dizer que o Claude editou (o Auto-Edit também cria): usar `pedido_edicao.tem_edicao_do_claude`.

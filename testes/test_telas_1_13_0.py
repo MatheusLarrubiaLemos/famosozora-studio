@@ -360,6 +360,43 @@ def test_juntar_videos_dentro_do_studio(studio, tmp_path, monkeypatch):  # noqa:
     assert not erros, erros
 
 
+def test_juntar_muitas_partes_rola_e_reordena_rapido(studio, tmp_path, monkeypatch):  # noqa: F811
+    """1.15.0: com 20 partes a lista rola (antes cortava depois da 13a e escondia o botao Juntar), subir/descer nao
+    recria as linhas, arrastar move a parte ao vivo e as partes entram na ordem do numero do nome."""
+    from interface import janela_juntar
+
+    st, registro, erros = studio
+    infos = {"duracao": 600.0, "largura": 1280, "altura": 720, "fps": 30.0, "tem_audio": True, "assinatura": "x"}
+    monkeypatch.setattr("videos_longos.juntar.info_video", lambda p: dict(infos))
+    partes = []
+    for k in range(1, 21):
+        nome = f"Aventura - {k:02d}.mp4" if k % 2 else f"Boss #{k}.mp4"  # nomes misturados, como no canal
+        (tmp_path / nome).write_bytes(b"x")
+        partes.append(tmp_path / nome)
+    tela = janela_juntar.JanelaJuntar.abrir(st, partes[::-1])
+    tela.jan.geometry("1000x700")
+    assert _esperar(st, lambda: "20 partes" in tela.lbl_total.cget("text"), 5)
+    assert [p.name for p in tela.partes] == [p.name for p in partes]  # pelo numero, nao pela primeira letra
+    st.raiz.update()
+    assert tela.lista.winfo_height() > tela.fundo.winfo_height()  # nao cabe: rola
+    assert tela.btn_juntar.winfo_ismapped() and tela.btn_juntar.winfo_rooty() < tela.jan.winfo_rooty() + 700
+    quadros = {str(p): q for p, q in tela.linhas}
+    tela.mover(0, 19)
+    assert tela.partes[-1] == partes[0] and {str(p): q for p, q in tela.linhas} == quadros  # nada recriado
+    assert tela.fundo.yview()[1] == 1.0  # rolou ate a parte que desceu
+    tela.mover(19, 0)
+    tela.fundo.yview_moveto(0)
+    st.raiz.update()
+    # arrastar a parte 1 ate em cima da parte 3
+    q1, q3 = tela.linhas[0][1], tela.linhas[2][1]
+    tela._pegou(partes[0])
+    tela._arrastou(type("E", (), {"y_root": q3.winfo_rooty() + 5})())
+    tela._soltou()
+    assert tela.partes.index(partes[0]) == 2 and tela.linhas[2][1] is q1
+    tela.jan.destroy()
+    assert not erros, erros
+
+
 def test_tarefa_de_juntar_oferece_transcrever(studio, tmp_path):  # noqa: F811
     import sys
 

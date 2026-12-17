@@ -148,6 +148,19 @@ def mostrar_escondidos() -> int:
     return n
 
 
+def apagar_tudo() -> list:
+    """Botao "Apagar tudo" (1.15.0): tira DE VEZ todos os itens da fila, inclusive os escondidos, os agendados e os
+    que ainda estao na fila. Nao cancela nada no YouTube. Depois disso os dias desses Shorts deixam de contar como
+    ocupados e eles somem da aba Reels e TikTok. Devolve os itens tirados (para a tela levar os pacotes para a
+    Lixeira)."""
+    dados = ler()
+    tirados = dados["itens"]
+    if tirados:
+        dados["itens"] = []
+        gravar(dados)
+    return tirados
+
+
 def pegar(id_: str) -> dict | None:
     return next((i for i in itens() if i["id"] == id_), None)
 
