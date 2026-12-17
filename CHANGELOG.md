@@ -16,6 +16,12 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
   sem % nenhuma e o PC usava vários GB de memória. Agora a live é transcrita em blocos de 30 min (o corte entre os
   blocos cai num silêncio, para não cortar uma palavra): a % aparece desde o começo e a memória fica sob controle.
   Vídeos curtos (até ~30 min) continuam como antes.
+- **Análise da live: o "falta 11 h" estava errado.** A tela contava as 8 etapas da análise como se demorassem
+  igual, mas a 1ª (a versão leve para o editor) é de longe a mais pesada. Agora cada etapa tem o seu peso e o tempo
+  que falta fica bem mais perto do real.
+- **Versão leve para o editor mais rápida com placa NVIDIA.** Antes só a gravação ia para a placa; ler e diminuir o
+  vídeo ficavam no processador, que virava o gargalo numa live de 14 h. Agora tudo é feito na placa. Se a placa não
+  aceitar, o Studio volta sozinho para o jeito de antes.
 
 ## [1.15.0] - 2026-12-17
 

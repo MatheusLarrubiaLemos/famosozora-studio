@@ -1,5 +1,7 @@
 # Testes da 1.15.0/1.15.1: transcricao de live longa em blocos (a % aparece desde o comeco e os tempos das falas
 # continuam certos depois de cada bloco).
+import json
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -74,3 +76,65 @@ def test_ponto_de_corte_escolhe_o_silencio():
     audio[16000 * 33 : 16000 * 34] = 0
     assert 33 * 16000 <= ponto_de_corte(audio, 30 * 16000, 10 * 16000) < 34 * 16000
     assert ponto_de_corte(audio[:100], 50, 10) == 50  # pouco audio: fica no alvo
+
+
+def test_analise_diz_o_total_com_o_peso_de_cada_etapa(capsys):
+    """A versao leve (etapa 1 de 8) pesa muito mais que as outras: a tela nao pode contar as 8 como iguais (dizia
+    "falta 11 h" numa live de 14 h)."""
+    from autoedit import analisar, base
+    from nucleo.progresso import Andamento, ler_linha
+
+    base.usar_pesos(analisar.PESOS_LONGO)
+    try:
+        base.progresso(1, 8, "Versão leve para o editor", 0.5)
+    finally:
+        base.usar_pesos(None)
+    linha = capsys.readouterr().out.strip()
+    lido = ler_linha(linha)
+    assert lido["etapa"] == "Versão leve para o editor" and (lido["parte"], lido["total"]) == (1, 8)
+    assert lido["pct"] == 20.0  # metade da etapa que pesa 40 de 100 (antes: 6,25%)
+    # o tempo que falta: 1 min para fazer 1% do total -> faltam ~99 min (contando as 8 iguais seriam ~3 h 20 min)
+    relogio = [0.0]
+    a = Andamento("Transcrever", relogio=lambda: relogio[0])
+    a.ler_ultima("[1/8] Versão leve para o editor  0.0%  |  total 0.0%")
+    relogio[0] = 60.0
+    a.ler_ultima("[1/8] Versão leve para o editor  2.5%  |  total 1.0%")
+    assert a.retrato()["texto_falta"] == "falta 1 h 39 min" and a.pct == 1.0
+    base.progresso(2, 8, "Som", 0.5)  # sem pesos: a linha e a de sempre
+    assert "total" not in capsys.readouterr().out
+
+
+def test_versao_leve_tenta_a_placa_inteira_e_depois_os_outros_jeitos(tmp_path, monkeypatch):
+    from autoedit import proxy
+
+    video = tmp_path / "live.mp4"
+    video.write_bytes(b"x")
+    usados = []
+
+    def rodar_falso(cmd, dur, etapa, nome, cancelar):
+        jeito = "gpu" if "scale_cuda" in " ".join(cmd) else ("x264" if "libx264" in cmd else "nvenc")
+        usados.append(jeito)
+        if jeito in respostas_ok:
+            Path(cmd[-1]).write_bytes(b"proxy")
+            return 0
+        return 1
+
+    monkeypatch.setattr(proxy, "_rodar", rodar_falso)
+    monkeypatch.setattr(proxy, "achar_programa", lambda n: "ffmpeg")
+    monkeypatch.setattr(proxy, "assinatura", lambda v: "a")
+    monkeypatch.setattr(proxy, "nvenc_funciona", lambda *a: True)
+    respostas_ok = {"gpu"}
+    (tmp_path / "a1").mkdir()
+    proxy.gerar_proxy(video, tmp_path / "a1", 100.0)
+    assert usados == ["gpu"]
+    usados.clear()
+    respostas_ok = {"x264"}
+    (tmp_path / "a2").mkdir()
+    proxy.gerar_proxy(video, tmp_path / "a2", 100.0)
+    assert usados == ["gpu", "nvenc", "x264"]
+    assert json.loads((tmp_path / "a2" / "proxy.json").read_text(encoding="utf-8"))["codificador"] == "x264"
+    monkeypatch.setattr(proxy, "nvenc_funciona", lambda *a: False)
+    usados.clear()
+    (tmp_path / "a3").mkdir()
+    proxy.gerar_proxy(video, tmp_path / "a3", 100.0)
+    assert usados == ["x264"]  # sem placa: direto no processador
