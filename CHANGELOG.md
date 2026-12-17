@@ -8,6 +8,26 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
+## [1.15.0] - 2026-12-17
+
+### Novidades
+- **Botão "Apagar tudo" na tela Publicação.** O "Limpar a lista" só esconde os vídeos (eles continuam em
+  "Mostrar os escondidos"). O novo **Apagar tudo** tira de vez todos os vídeos da fila, inclusive os escondidos, os
+  agendados e os que ainda estão na fila, e manda os pacotes de publicação deles para a Lixeira (libera espaço). Os
+  vídeos em si continuam na pasta. Ele pede confirmação e avisa: não cancela nada no YouTube, os dias desses Shorts
+  deixam de contar como ocupados e eles somem da aba Reels e TikTok.
+
+### Correções
+- **Juntar vídeos: lista com barra de rolagem.** Com muitas partes a lista cortava depois da 13ª e escondia o nome
+  do arquivo e o botão **Juntar**. Agora a lista rola (barra e rodinha do mouse) e a parte de baixo fica sempre à
+  vista.
+- **Juntar vídeos: mudar a ordem ficou rápido e fluido.** Cada ↑ ↓ apagava e recriava todas as linhas (com as
+  miniaturas): demorava. Agora as linhas são criadas uma vez só e só trocam de lugar. Ao **arrastar** (pela alça ≡,
+  pela miniatura ou pelo nome) a parte acompanha o mouse na hora, e a lista rola sozinha perto da borda.
+- **Juntar vídeos: ordem pelo número do nome.** As partes entravam em ordem alfabética ("Anor Londo #13" antes de
+  "... - 01"). Agora entram pelo último número do nome (01, 02, ... 13, 17...). O nome sugerido também tira esse
+  número ("Live - 01" vira "Live (completa)").
+
 ## [1.14.0] - 2026-12-16
 
 ### Mudanças

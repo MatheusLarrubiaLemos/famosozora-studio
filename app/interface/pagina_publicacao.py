@@ -2,6 +2,7 @@
 # (na fila, enviando para o Claude, agendado, publicado ou erro), com o link do YouTube.
 # Botao direito num item: abrir o pacote, assistir, copiar o pedido para o Claude, mandar de novo,
 # marcar como agendado/publicado a mao, abrir o link, tirar da fila.
+# Botoes do topo: "Limpar a lista" (so esconde o que ja foi) e "Apagar tudo" (tira de vez tudo da fila).
 # A cada poucos segundos confere se o Claude terminou (resultado.json no pacote) e avisa no canto da tela.
 import tkinter as tk
 import webbrowser
@@ -31,6 +32,7 @@ class PaginaPublicacao(tk.Frame):
         tema.rotulo(topo, "   a fila do YouTube", "secundario").pack(side="left", pady=(8, 0))
         ttk.Button(topo, text="Publicar todos os Shorts prontos", style="Passo.TButton",
                    command=studio.publicar_todos_os_shorts).pack(side="right")  # fmt: skip
+        ttk.Button(topo, text="Apagar tudo", command=self.apagar_tudo).pack(side="right", padx=(8, 0))
         ttk.Button(topo, text="Limpar a lista", command=self.limpar_lista).pack(side="right", padx=8)
         self.btn_escondidos = ttk.Button(topo, text="Mostrar os escondidos", command=self.mostrar_escondidos)
         self.lbl_modo = tema.rotulo(self, "", "secundario")
@@ -270,6 +272,44 @@ class PaginaPublicacao(tk.Frame):
         fila.limpar_concluidos()
         self.atualizar_lista()
         self.studio.notificar(f"Lista limpa: {n} vídeo(s) escondidos.", "ok")
+
+    def apagar_tudo(self):
+        """Tira DE VEZ todos os videos da fila (inclusive os escondidos) e manda os pacotes deles para a Lixeira."""
+        from nucleo.limpeza import tamanho_txt
+        from publicacao import pacote
+
+        n = len(fila.itens())
+        if not n:
+            self.studio.notificar("A fila já está vazia.", "info")
+            return
+        if not messagebox.askyesno("Apagar tudo", f"Apagar de vez os {n} vídeo(s) da fila, inclusive os escondidos, "
+                                   "os agendados e os que ainda estão na fila?\n\n"
+                                   "⚠ Não cancela nada no YouTube: se precisar, apague o agendamento no YouTube Studio."
+                                   "\n⚠ Os dias desses Shorts deixam de contar como ocupados (o próximo Short pode cair "
+                                   "num dia que já tem Short) e eles somem da aba Reels e TikTok."
+                                   "\n\nOs pacotes de publicação vão para a Lixeira. Os vídeos em si continuam na pasta."
+                                   "\n\nNão dá para desfazer.", parent=self, icon="warning"):  # fmt: skip
+            return
+        tirados = fila.apagar_tudo()
+        pares = [(i["id"], pasta) for i in tirados if (pasta := pacote.pasta_segura(i))]
+        self.atualizar_lista()
+        self.studio.pedir_atualizacao()
+        if not pares:
+            self.studio.notificar(f"Fila apagada: {n} vídeo(s) tirados.", "ok")
+            return
+
+        def pronto(resultado):
+            if isinstance(resultado, Exception):
+                self.studio.notificar(f"Fila apagada, mas os pacotes não foram para a Lixeira: {resultado}", "erro", 9)
+                return
+            livre = sum(b for _, ok, b in resultado if ok)
+            presos = sum(1 for _, ok, _ in resultado if not ok)
+            texto = f"Fila apagada: {n} vídeo(s) tirados. Pacotes na Lixeira ({tamanho_txt(livre)})."
+            if presos:
+                texto += f"\n{presos} pacote(s) estavam em uso e ficaram na pasta publicar."
+            self.studio.notificar(texto, "ok", 8)
+
+        em_segundo_plano(self.studio.raiz, lambda: pacote.mandar_pacotes_para_lixeira(pares), pronto)
 
     def mostrar_escondidos(self):
         fila.mostrar_escondidos()

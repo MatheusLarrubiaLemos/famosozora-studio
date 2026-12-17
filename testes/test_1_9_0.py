@@ -438,6 +438,24 @@ def test_limpar_a_lista_da_publicacao_so_esconde(tmp_path, monkeypatch):
     assert fila.mostrar_escondidos() == 3 and not any(i.get("oculto") for i in fila.itens())
 
 
+def test_apagar_tudo_esvazia_a_fila(tmp_path, monkeypatch):
+    """1.15.0: "Apagar tudo" tira de vez todos os itens (inclusive escondidos e agendados) e devolve os tirados."""
+    from publicacao import fila
+    from publicacao.horario import BRASILIA
+
+    monkeypatch.setattr(fila, "PASTA_FILA", tmp_path / "configuracoes")
+    quando = datetime(2026, 11, 30, 12, 0, tzinfo=BRASILIA)
+    itens = [fila.novo_item("short", "p", tmp_path / f"{k}.mp4", f"S{k}", quando + timedelta(days=k)) for k in range(3)]
+    fila.adicionar(itens)
+    fila.atualizar(itens[0]["id"], status="publicado")
+    fila.atualizar(itens[1]["id"], status="agendado")
+    fila.limpar_concluidos()
+    tirados = fila.apagar_tudo()
+    assert sorted(i["titulo"] for i in tirados) == ["S0", "S1", "S2"]
+    assert fila.itens() == [] and fila.horarios_de_shorts() == []
+    assert fila.apagar_tudo() == []
+
+
 def test_edicao_do_auto_edit_nao_conta_como_edicao_do_claude():
     """O Auto-Edit cria o edicao.json so com os trechos dele: a "Edicao do Claude" abria uma tela vazia achando que o
     Claude ja tinha editado. So conta o que o Claude escreve (cortes, capitulos ou titulo)."""
