@@ -1329,8 +1329,8 @@ class JanelaEditor(EpisodiosDoEditor):
         self._processo_cancelar = cancelar
         self.barra.pack(side="left", padx=6)
         self.btn_analisar.state(["disabled"])
-        self.studio.notificar("A análise desta live já está rodando (começou depois da transcrição). As sugestões "
-                              "aparecem aqui quando terminar.", "info", 8)  # fmt: skip
+        self.studio.notificar("A análise desta live já está rodando. O andamento aparece aqui embaixo e as sugestões "
+                              "entram sozinhas quando terminar.", "info", 8)  # fmt: skip
         progresso = {"texto": "Analisando...", "pct": 0.0, "avisos": [], "inicio": time.monotonic()}
 
         def conferir():
@@ -1612,8 +1612,9 @@ class JanelaEditor(EpisodiosDoEditor):
         if self._fechada:
             return
         if self._processo_cancelar is not None:  # a analise continua sozinha (para cancelar: botao Cancelar)
-            self.studio.notificar("A análise continua em segundo plano. Abra o editor de novo para acompanhar; as "
-                                  "sugestões aparecem lá quando terminar.", "info", 7)  # fmt: skip
+            self.studio.notificar("A análise continua em segundo plano (não feche o Studio). Para acompanhar: aba "
+                                  "Vídeos longos (a Situação mostra a %) > selecione a live > \"Editar (vídeo e "
+                                  "cortes)\".", "info", 10)  # fmt: skip
         if self._salvar_id:
             self.jan.after_cancel(self._salvar_id)
         if self.estado and self.estado.mudou_desde_salvar:
@@ -1651,7 +1652,8 @@ def ler_linha_de_analise(linha: str, progresso: dict):
         if progresso.get("etapa") != k:  # etapa nova: comeca a medir a velocidade dela
             progresso["etapa"], progresso["etapa_desde"] = k, (time.monotonic(), pct)
         progresso["pct_etapa"] = pct
-        progresso["pct"] = ((k - 1) + pct / 100) / n * 100
+        total = re.search(r"\|\s*total\s+([\d.]+)%", linha)  # 1.15.1: a analise diz o total (etapas pesam diferente)
+        progresso["pct"] = float(total[1]) if total else ((k - 1) + pct / 100) / n * 100
     elif "[AVISO]" in linha or "Claude" in linha:
         progresso["avisos"].append(linha.replace("[AVISO]", "").strip())
 
