@@ -8,7 +8,7 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
-## [1.15.1] - em andamento
+## [1.15.1] - 2026-12-17
 
 ### Correções
 - **Transcrição de live longa: a % voltou a aparecer.** Numa live juntada (ex.: 14 h), o Studio mandava o áudio
