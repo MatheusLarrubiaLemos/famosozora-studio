@@ -10,6 +10,22 @@ from nucleo.comum import rodar
 from nucleo.registro import registrar
 
 TITULO = "FamosoZora Studio — editor novo (em teste)"
+# instalador oficial do Microsoft Edge WebView2 (o motor que desenha a interface nova no Windows)
+LINK_WEBVIEW2 = "https://go.microsoft.com/fwlink/p/?LinkId=2124703"
+
+
+def _motor_do_windows() -> str:
+    """Qual motor o pywebview vai usar no Windows. Sem o WebView2, ele cai sozinho no motor do Internet Explorer,
+    que nao entende o visual novo (a tela sai toda torta e feia). Fora do Windows: ''."""
+    if sys.platform != "win32":
+        return ""
+    try:
+        from webview.platforms import winforms
+
+        return str(getattr(winforms, "renderer", ""))
+    except Exception as e:
+        registrar("interface nova: não deu para ver o motor do Windows", e)
+        return ""
 
 
 def _avisar_erro(texto: str):
@@ -37,6 +53,16 @@ def main():
         registrar("interface nova: pywebview não instalado", e)
         _avisar_erro("O editor novo precisa da biblioteca pywebview, que não está instalada.\n\n"
                      "No modo desenvolvedor, abra o “Studio (modo desenvolvedor).bat” de novo para instalar.")  # fmt: skip
+        return
+    motor_windows = _motor_do_windows()
+    registrar(f"interface nova: motor da janela = {motor_windows or 'padrão'}")
+    if motor_windows and motor_windows != "edgechromium":
+        _avisar_erro("O editor novo precisa do “Microsoft Edge WebView2”, e ele não está instalado neste PC (sem ele a "
+                     "tela sai toda torta). Vou abrir a página da Microsoft para baixar: instale e abra o editor de "
+                     "novo.\n\nEnquanto isso, use o “Editar” de sempre.")  # fmt: skip
+        import webbrowser
+
+        webbrowser.open(LINK_WEBVIEW2)
         return
     motor = servidor.iniciar()
     porta = motor.server_address[1]

@@ -8,6 +8,13 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
+## [1.17.1] - (em andamento)
+
+### Correções
+- **Editor novo todo torto e feio em PC sem o "Microsoft Edge WebView2".** Sem ele, a janela caía sozinha no motor
+  antigo do Internet Explorer, que não entende o visual novo. Agora o Studio avisa e abre a página da Microsoft para
+  instalar. O motor usado fica anotado no `studio.log`.
+
 ## [1.17.0] - 2026-12-18
 
 ### Novidades
