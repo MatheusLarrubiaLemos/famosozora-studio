@@ -1,12 +1,11 @@
 <!DOCTYPE html>
-<!-- Tela do PROTOTIPO da interface nova do FamosoZora Studio (Inicio + Editor de video).
-     E a MESMA nas tres molduras (Electron, Tauri, pywebview): quem entrega ela e os dados e o motor em Python
-     (prototipos/motor/servidor.py). -->
+<!-- Tela da INTERFACE NOVA do FamosoZora Studio (Inicio + Editor de video), aberta pelo pywebview.
+     Quem entrega ela e os dados e o motor em Python (app/interface_web/servidor.py). Plano: docs/INTERFACE_NOVA.md -->
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>FamosoZora Studio — protótipo</title>
+  <title>FamosoZora Studio — editor novo</title>
   <link rel="stylesheet" href="estilo.css">
 </head>
 <body>
@@ -105,7 +104,7 @@
             <button class="botao fantasma icone" id="ed-refazer" title="Refazer (Ctrl+Y)">
               <svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg>
             </button>
-            <button class="botao principal" data-falso title="No protótipo nada é gravado">Salvar edição</button>
+            <button class="botao principal" id="ed-salvar" title="Salvar a edição (Ctrl+S)">Salvar edição</button>
           </div>
         </header>
 
@@ -147,7 +146,7 @@
               </div>
             </div>
             <div class="lista" id="lista-cortes"></div>
-            <div class="painel-pe sub">Protótipo: o que você muda aqui fica só na memória, nada é gravado.</div>
+            <div class="painel-pe sub">Editor novo, em teste. O editor de antes continua no Studio (Editar).</div>
           </aside>
         </div>
 

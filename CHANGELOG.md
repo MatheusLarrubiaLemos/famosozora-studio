@@ -10,12 +10,17 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
 
 ## [1.17.0] - (em andamento)
 
-### Em teste (não vai no instalador)
-- **Protótipo da interface nova** (pasta `prototipos/`, veja o `prototipos/LEIA-ME.md`): Início e editor de vídeo
-  em HTML, com um motor que usa o código de verdade do Studio e só **lê** os projetos (nada é gravado). Tem uma **Live
-  de demonstração** para testar num PC sem live analisada. A mesma tela foi testada em três "molduras" (Electron,
-  Tauri e pywebview) e o **pywebview** foi escolhido: tudo continua em Python e ele usa o navegador que já vem no
-  Windows. O plano da troca, uma parte por versão, está em `docs/INTERFACE_NOVA.md`. O Studio de hoje não mudou nada.
+### Novidades
+- **Editor de vídeo novo (em teste).** Em **Vídeos longos**, botão direito numa live → **Editar no editor novo (em
+  teste)**. É o começo da interface nova do Studio: mais bonita e mais fluida (a linha do tempo anda e dá zoom sem
+  travar), numa janela à parte. Dá para trocar de versão (Padrão, Enxuto...), cortar, manter ou acelerar cada trecho,
+  arrastar a borda de um trecho, desfazer (`Ctrl+Z`) e **salvar** (`Ctrl+S`). "Tocar como vai ficar" pula o que sai e
+  acelera o que acelera. Ele grava no mesmo arquivo do editor de antes (e guarda a cópia de antes, como sempre) e
+  pergunta antes de fechar sem salvar. Só abre live **já analisada**. O "Editar" de sempre continua igual e é o que
+  tem tudo (marcadores, episódios, Criar Short daqui...): o novo vai ganhando essas partes nas próximas versões.
+- **Por dentro:** a interface nova usa o **pywebview** (escolhido depois de testar a mesma tela também em Electron e
+  Tauri: tudo continua em Python e ele usa o Edge WebView2, que já vem no Windows). O plano da troca, uma parte por
+  versão, está em `docs/INTERFACE_NOVA.md`. Biblioteca nova no instalador: `pywebview`.
 
 ## [1.16.0] - 2026-12-18
 

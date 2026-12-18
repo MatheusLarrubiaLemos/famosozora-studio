@@ -1,6 +1,6 @@
-// EDITOR DE VIDEO do prototipo: player (o do navegador, tocando a copia leve analise\proxy.mp4), lista de cortes
-// e linha do tempo. As contas (o que sai, o que acelera, quanto o video fica) sao feitas pelo motor em Python, com o
-// mesmo codigo do Studio (autoedit/trechos.py). Nada e gravado: o que voce muda fica so na memoria.
+// EDITOR DE VIDEO da interface nova: player (o do navegador, tocando a copia leve analise\proxy.mp4), lista de
+// cortes e linha do tempo. As contas (o que sai, o que acelera, quanto o video fica) e a gravacao sao feitas pelo
+// motor em Python (app/interface_web/servidor.py), com o mesmo codigo do Studio. Grava so no "Salvar edicao".
 "use strict";
 
 const ICONE = {
@@ -42,7 +42,7 @@ class Editor {
     $("ed-nome").textContent = projeto.nome;
     $("ed-versoes").innerHTML = '<span class="sub"><span class="girando"></span> calculando versões…</span>';
     $("lista-cortes").innerHTML = "";
-    const q = `o=${encodeURIComponent(projeto.origem)}&p=${encodeURIComponent(projeto.nome)}`;
+    const q = `p=${encodeURIComponent(projeto.nome)}`;
     this.q = q;
     const d = await (await fetch(`/api/editor?${q}`)).json();
     if (d.erro) return this.app.avisar(d.erro);
@@ -55,6 +55,7 @@ class Editor {
     this.video.src = d.tem_video ? `/midia/video?${q}` : "";
     this.linha.carregar(d, (nome) => `/midia/folha?${q}&f=${encodeURIComponent(nome)}`);
     this._receber(d);
+    this._marcarSalvo();
     $("pl-total").textContent = tempoTxt(d.duracao);
     $("ed-dur-original").textContent = tempoTxt(d.duracao);
     this._carregarVersoes();
@@ -97,7 +98,7 @@ class Editor {
     const r = await (await fetch("/api/resolver", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ o: this.projeto.origem, p: this.projeto.nome, trechos: novos }),
+      body: JSON.stringify({ p: this.projeto.nome, trechos: novos }),
     })).json();
     if (r.erro) return this.app.avisar(r.erro);
     this._receber(r, alvo);
@@ -114,9 +115,48 @@ class Editor {
     $("ed-dur-final").textContent = tempoTxt(this.duracaoFinal);
     const menos = this.dados.duracao ? Math.round((1 - this.duracaoFinal / this.dados.duracao) * 100) : 0;
     $("ed-economia").textContent = menos > 0 ? `−${menos}%` : "sem cortes";
+    if (this.salvo !== undefined) this._botaoSalvar();
     $("ed-desfazer").disabled = !this.historico.length;
     $("ed-refazer").disabled = !this.futuro.length;
     this._lista();
+  }
+
+  // ------------------------------------------------ salvar
+  _foto() { return JSON.stringify({ t: this.trechos, v: this.versao }); }
+
+  _marcarSalvo() {
+    this.salvo = this._foto();
+    this._botaoSalvar();
+  }
+
+  temMudancas() { return !!this.dados && this._foto() !== this.salvo; }
+
+  _botaoSalvar() {
+    const b = $("ed-salvar");
+    const mudou = this.temMudancas();
+    b.textContent = mudou ? "Salvar edição •" : "Salvo";
+    b.disabled = !mudou || this.salvando;
+  }
+
+  async salvar() {
+    if (!this.temMudancas() || this.salvando) return;
+    this.salvando = true;
+    this._botaoSalvar();
+    try {
+      const r = await (await fetch("/api/salvar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ p: this.projeto.nome, trechos: this.trechos, marcadores: this.dados.marcadores, versao: this.versao }),
+      })).json();
+      if (r.erro) throw new Error(r.erro);
+      this.salvando = false;
+      this._marcarSalvo();
+      this.app.avisar("Edição salva. O episódio vai sair assim quando você gerar.");
+    } catch (e) {
+      this.salvando = false;
+      this._botaoSalvar();
+      this.app.avisar(`Não consegui salvar: ${e.message}`);
+    }
   }
 
   desfazer() {
@@ -229,7 +269,14 @@ class Editor {
 
   // ------------------------------------------------ botoes e teclado
   _ligar() {
-    $("ed-voltar").onclick = () => { this.video.pause(); this.app.mostrarTela("inicio"); };
+    $("ed-voltar").onclick = () => {
+      if (this.temMudancas() && !window.confirm("Você não salvou a edição. Voltar ao Início e perder o que mudou?")) return;
+      this.video.pause();
+      this.dados = null;
+      this.app.mostrarTela("inicio");
+    };
+    $("ed-salvar").onclick = () => this.salvar();
+    window.temMudancas = () => this.temMudancas();
     $("pl-tocar").onclick = () => this.tocarPausar();
     $("pl-voltar5").onclick = () => this.pular(this.video.currentTime - 5);
     $("pl-avancar5").onclick = () => this.pular(this.video.currentTime + 5);
@@ -269,6 +316,7 @@ class Editor {
     window.addEventListener("keydown", (e) => {
       if (this.app.tela !== "editor" || e.target.tagName === "INPUT") return;
       const k = e.key.toLowerCase();
+      if (e.ctrlKey && k === "s") { e.preventDefault(); this.salvar(); return; }
       if (e.ctrlKey && k === "z") { e.preventDefault(); this.desfazer(); return; }
       if (e.ctrlKey && (k === "y" || (e.shiftKey && k === "z"))) { e.preventDefault(); this.refazer(); return; }
       if (e.ctrlKey) return;

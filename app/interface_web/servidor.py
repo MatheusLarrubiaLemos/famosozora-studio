@@ -1,51 +1,41 @@
-# MOTOR dos prototipos da interface nova: um servidorzinho local (so neste PC, endereco 127.0.0.1) que entrega
-# as telas em HTML (pasta prototipos/web) e os dados dos projetos, usando o codigo DE VERDADE do Studio (app/).
-# A moldura (pywebview, a escolhida; na 1.17.0 tambem houve Electron e Tauri para comparar) so abre uma janela
-# apontando para ele. Plano da troca da interface: docs/INTERFACE_NOVA.md.
+# MOTOR da interface nova (telas em HTML, abertas pelo pywebview: plano em docs/INTERFACE_NOVA.md).
+# Um servidorzinho SO DESTE PC (endereco 127.0.0.1, porta escolhida na hora) que entrega as telas (pasta web/) e os
+# dados dos projetos, usando o mesmo codigo do resto do Studio: a conta do que sai e do que acelera e a do
+# autoedit/trechos.py, as versoes vem do autoedit/versoes.py e a gravacao e a do editor/arquivos.py (GravadorLongo).
 #
-# SO LE: nada aqui grava nos seus projetos. O que voce mexe no editor do prototipo fica so na memoria.
-# Ele se desliga sozinho quando a janela fecha (a tela manda um "estou aqui" a cada 5 s).
-#
-# Uso: python prototipos/motor/servidor.py [--porta 47615] [--sem-desligar]
+# Grava SO quando voce aperta "Salvar edicao" (POST /api/salvar): o edicao.json de antes vira edicao.anterior.json,
+# como no editor antigo. Le so projetos da pasta de trabalho (nada de caminho de fora).
 import json
 import mimetypes
 import re
-import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-RAIZ = Path(__file__).resolve().parents[2]  # pasta do GitHub
-sys.path.insert(0, str(RAIZ / "app"))
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+from autoedit import trechos as tr
+from nucleo.comum import PASTA_SHORTS, ler_json, ler_tempo
+from nucleo.registro import registrar
+from versao import VERSAO
 
-import demo  # noqa: E402
-
-from autoedit import trechos as tr  # noqa: E402
-from nucleo.comum import PASTA_SHORTS, ler_json, ler_tempo  # noqa: E402
-from versao import VERSAO  # noqa: E402
-
-PORTA_PADRAO = 47615
-PASTA_WEB = RAIZ / "prototipos" / "web"
+PASTA_WEB = Path(__file__).resolve().parent / "web"
 DESLIGAR_SEM_SINAL = 25  # segundos sem nenhum pedido da tela (depois do primeiro) = a janela fechou
 NOME_OK = re.compile(r"^folha_\d{3}\.png$")
 
-_estado = {"ultimo_pedido": None, "demo": "parada", "demo_erro": ""}
+_estado = {"ultimo_pedido": None}
 
 
 # ------------------------------------------------------------------ projetos
-def pasta_de(origem: str, nome: str) -> Path | None:
-    """A pasta do projeto, conferindo que o nome nao sai da pasta (nada de "..")."""
-    base = demo.pasta_projeto_demo().parent if origem == "demo" else PASTA_SHORTS
+def pasta_de(nome: str) -> Path | None:
+    """A pasta do projeto, conferindo que o nome nao sai da pasta de trabalho (nada de "..")."""
     if not nome or "/" in nome or "\\" in nome or nome.startswith("."):
         return None
-    pasta = base / nome
+    pasta = PASTA_SHORTS / nome
     return pasta if (pasta / "projeto.json").exists() else None
 
 
-def _resumo(origem: str, pasta: Path) -> dict:
+def _resumo(pasta: Path) -> dict:
     projeto = ler_json(pasta / "projeto.json", {}) or {}
     edicao = ler_json(pasta / "edicao.json", {}) or {}
     analise = pasta / "analise"
@@ -59,7 +49,6 @@ def _resumo(origem: str, pasta: Path) -> dict:
         "publicado": bool(projeto.get("episodio_publicado")),
     }
     return {
-        "origem": origem,
         "nome": pasta.name,
         "duracao": float(projeto.get("duracao") or 0),
         "analisado": (analise / "som.json").exists() and (analise / "proxy.mp4").exists(),
@@ -81,16 +70,15 @@ def listar_projetos() -> list:
         for pasta in PASTA_SHORTS.iterdir():
             if pasta.is_dir() and (pasta / "projeto.json").exists():
                 try:
-                    out.append(_resumo("canal", pasta))
+                    out.append(_resumo(pasta))
                 except OSError:
                     continue
     out.sort(key=lambda p: p["modificado"], reverse=True)
-    if demo.demo_pronta():
-        out.append(_resumo("demo", demo.pasta_projeto_demo()))
     return out
 
 
 def protegidos(dados: dict) -> list:
+    """[(a, b)] que sugestao automatica nao corta: a introducao e o que o Claude mandou manter."""
     out = []
     intro = dados.get("introducao")
     if isinstance(intro, dict):
@@ -107,7 +95,7 @@ def protegidos(dados: dict) -> list:
 
 
 def resolver(trechos_crus: list, duracao: float, prot: list) -> dict:
-    """A conta DE VERDADE do Studio (autoedit/trechos.py): o que sai, o que acelera e quanto o video fica."""
+    """A conta do Studio (autoedit/trechos.py): o que sai, o que acelera e quanto o video fica."""
     lista = tr.normalizar(trechos_crus, duracao)
     res = tr.resolver(lista, duracao, prot)
     return {
@@ -117,11 +105,18 @@ def resolver(trechos_crus: list, duracao: float, prot: list) -> dict:
     }
 
 
-def dados_editor(pasta: Path) -> dict:
+def _duracao(pasta: Path) -> float:
     projeto = ler_json(pasta / "projeto.json", {}) or {}
-    dados = ler_json(pasta / "edicao.json", {}) or {}
+    analise = ler_json(pasta / "analise" / "analise.json", {}) or {}
+    return float(projeto.get("duracao") or analise.get("duracao") or 0)
+
+
+def dados_editor(pasta: Path) -> dict:
+    from editor.arquivos import ler_edicao_longo
+
+    dados = ler_edicao_longo(pasta)
     analise = pasta / "analise"
-    duracao = float(projeto.get("duracao") or (ler_json(analise / "analise.json", {}) or {}).get("duracao") or 0)
+    duracao = _duracao(pasta)
     som = ler_json(analise / "som.json", {}) or {}
     mini = ler_json(analise / "miniaturas" / "miniaturas.json", {}) or {}
     prot = protegidos(dados)
@@ -150,33 +145,61 @@ def dados_editor(pasta: Path) -> dict:
 def versoes(pasta: Path) -> list:
     """Padrao / Enxuto / Bem enxuto / Melhores / Resumao, com quanto cada uma dura (a mesma conta do editor)."""
     from autoedit import versoes as vs
+    from editor.arquivos import ler_edicao_longo
 
-    dados = ler_json(pasta / "edicao.json", {}) or {}
-    duracao = dados_editor(pasta)["duracao"]
-    prot = protegidos(dados)
+    prot = protegidos(ler_edicao_longo(pasta))
     out = []
-    for chave, (sugestoes, dur) in vs.todas(pasta, duracao, prot).items():
+    for chave, (sugestoes, dur) in vs.todas(pasta, _duracao(pasta), prot).items():
         out.append({"chave": chave, "nome": vs.NOMES[chave], "duracao_final": dur, "sugestoes": sugestoes})
     return out
 
 
-def preparar_demo():
-    if demo.demo_pronta() or _estado["demo"] == "criando":
-        _estado["demo"] = "pronta" if demo.demo_pronta() else _estado["demo"]
-        return
-    _estado["demo"] = "criando"
-    try:
-        demo.criar_demo(avisar=lambda *_: None)
-        _estado["demo"] = "pronta"
-    except Exception as e:  # o prototipo continua abrindo, so sem a demonstracao
-        _estado["demo"], _estado["demo_erro"] = "erro", str(e)
+class _EstadoParaGravar:
+    """O pouco que o GravadorLongo precisa do "estado" do editor antigo (editor/estado.py)."""
+
+    def __init__(self, trechos: list, marcadores: list, introducao):
+        self.trechos, self.marcadores, self.introducao = trechos, marcadores, introducao
+        self.mudou_desde_salvar = True
+
+    def para_dict(self) -> dict:
+        return {"trechos": self.trechos, "marcadores": self.marcadores, "introducao": self.introducao}
+
+
+_gravadores = {}  # um por projeto: a copia edicao.anterior.json e feita so na 1a gravacao de cada vez que abre
+
+
+def salvar(pasta: Path, trechos: list, marcadores: list, versao: str | None) -> dict:
+    """Grava os trechos e marcadores no edicao.json (o resto do arquivo, como capitulos e o "remover" do Claude,
+    fica como estava). Devolve a conta nova (para a tela conferir que gravou o mesmo que mostra)."""
+    from editor.arquivos import GravadorLongo, ler_edicao_longo
+    from videos_longos.pedido_edicao import gravar_edicao, para_interno
+
+    duracao = _duracao(pasta)
+    atual = ler_edicao_longo(pasta)
+    lista = tr.normalizar(trechos, duracao)
+    marcas = [
+        {"tempo": round(float(m["tempo"]), 3), "tipo": str(m.get("tipo") or "nota"), "texto": str(m.get("texto") or "")}
+        for m in marcadores or []
+        if isinstance(m, dict) and "tempo" in m and m.get("tipo") != "capitulo_claude"
+    ]
+    projeto = ler_json(pasta / "projeto.json", {}) or {}
+    video = Path(projeto["video"]) if projeto.get("video") else None
+    gravador = _gravadores.setdefault(str(pasta), GravadorLongo(pasta))
+    gravador.gravar(_EstadoParaGravar(lista, marcas, atual.get("introducao")), bool(atual.get("serie")), None, video)
+    if versao:
+        arq = pasta / "edicao.json"
+        dados = para_interno(ler_edicao_longo(pasta))
+        dados["versao_edicao"] = versao
+        gravar_edicao(arq, dados)
+    registrar(f"interface nova: edição salva em {pasta.name} ({len(lista)} trechos)")
+    return resolver(lista, duracao, protegidos(atual))
 
 
 # ------------------------------------------------------------------ servidor
 class Pedido(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
-    def log_message(self, *args):  # sem poluir a janela
+    def log_message(self, *args):  # sem poluir o log
         pass
 
     def _json(self, dados, codigo=200):
@@ -194,6 +217,8 @@ class Pedido(BaseHTTPRequestHandler):
             return self._json({"erro": "não achei"}, 404)
         tamanho = arq.stat().st_size
         tipo = mimetypes.guess_type(arq.name)[0] or "application/octet-stream"
+        if arq.suffix == ".js":
+            tipo = "text/javascript"  # o Windows as vezes diz outra coisa para .js
         ini, fim = 0, tamanho - 1
         faixa = re.match(r"bytes=(\d*)-(\d*)", self.headers.get("Range") or "")
         if faixa and (faixa.group(1) or faixa.group(2)):
@@ -238,12 +263,11 @@ class Pedido(BaseHTTPRequestHandler):
             if caminho == "/api/ping":
                 return self._json({"ok": True})
             if caminho == "/api/info":
-                return self._json({"versao": VERSAO, "demo": _estado["demo"], "demo_erro": _estado["demo_erro"],
-                                   "pasta_trabalho": str(PASTA_SHORTS.parent)})  # fmt: skip
+                return self._json({"versao": VERSAO, "pasta_trabalho": str(PASTA_SHORTS.parent)})
             if caminho == "/api/projetos":
-                return self._json({"projetos": listar_projetos(), "demo": _estado["demo"]})
-            pasta = pasta_de(q.get("o", ""), q.get("p", ""))
-            if caminho.startswith(("/api/editor", "/api/versoes", "/midia/")) and pasta is None:
+                return self._json({"projetos": listar_projetos()})
+            pasta = pasta_de(q.get("p", ""))
+            if caminho.startswith(("/api/", "/midia/")) and pasta is None:
                 return self._json({"erro": "projeto não encontrado"}, 404)
             if caminho == "/api/editor":
                 return self._json(dados_editor(pasta))
@@ -261,10 +285,11 @@ class Pedido(BaseHTTPRequestHandler):
                 return self._arquivo(capa if capa.exists() else pasta / "analise" / "miniaturas" / "folha_001.png")
             # telas (HTML, CSS, JS)
             arq = (PASTA_WEB / (caminho.lstrip("/") or "index.html")).resolve()
-            if PASTA_WEB.resolve() not in arq.parents and arq != PASTA_WEB.resolve():
+            if PASTA_WEB.resolve() not in arq.parents:
                 return self._json({"erro": "fora da pasta"}, 403)
             return self._arquivo(arq, cache=False)
         except Exception as e:
+            registrar("interface nova: erro ao responder", e)
             return self._json({"erro": str(e)}, 500)
 
     def do_POST(self):
@@ -275,21 +300,24 @@ class Pedido(BaseHTTPRequestHandler):
             corpo = json.loads(self.rfile.read(tamanho) or b"{}")
         except ValueError:
             return self._json({"erro": "pedido inválido"}, 400)
+        pasta = pasta_de(corpo.get("p", ""))
+        if pasta is None:
+            return self._json({"erro": "projeto não encontrado"}, 404)
         try:
             if url.path == "/api/resolver":
-                pasta = pasta_de(corpo.get("o", ""), corpo.get("p", ""))
-                if pasta is None:
-                    return self._json({"erro": "projeto não encontrado"}, 404)
-                info = dados_editor(pasta)
-                prot = [(p["inicio"], p["fim"]) for p in info["protegidos"]]
-                return self._json(resolver(corpo.get("trechos") or [], info["duracao"], prot))
+                prot = [(p["inicio"], p["fim"]) for p in dados_editor(pasta)["protegidos"]]
+                return self._json(resolver(corpo.get("trechos") or [], _duracao(pasta), prot))
+            if url.path == "/api/salvar":
+                return self._json(salvar(pasta, corpo.get("trechos") or [], corpo.get("marcadores") or [],
+                                         corpo.get("versao")))  # fmt: skip
             return self._json({"erro": "não existe"}, 404)
         except Exception as e:
+            registrar("interface nova: erro ao gravar", e)
             return self._json({"erro": str(e)}, 500)
 
 
 def _vigia(servidor):
-    """Desliga o motor quando a tela some (janela fechada)."""
+    """Desliga o motor quando a tela some (janela fechada sem avisar)."""
     while True:
         time.sleep(3)
         ultimo = _estado["ultimo_pedido"]
@@ -298,32 +326,12 @@ def _vigia(servidor):
             return
 
 
-def iniciar(porta: int = PORTA_PADRAO, desligar_sozinho: bool = True) -> ThreadingHTTPServer:
-    """Liga o motor (em segundo plano) e devolve o servidor. Usado pelo pywebview, que roda tudo num processo so."""
+def iniciar(porta: int = 0, desligar_sozinho: bool = False) -> ThreadingHTTPServer:
+    """Liga o motor em segundo plano (porta 0 = uma livre qualquer) e devolve o servidor.
+    O endereco fica em servidor.server_address."""
     servidor = ThreadingHTTPServer(("127.0.0.1", porta), Pedido)
     servidor.daemon_threads = True
     threading.Thread(target=servidor.serve_forever, daemon=True).start()
-    threading.Thread(target=preparar_demo, daemon=True).start()
     if desligar_sozinho:
         threading.Thread(target=_vigia, args=(servidor,), daemon=True).start()
     return servidor
-
-
-def main():
-    args = sys.argv[1:]
-    porta = int(args[args.index("--porta") + 1]) if "--porta" in args else PORTA_PADRAO
-    try:
-        servidor = ThreadingHTTPServer(("127.0.0.1", porta), Pedido)
-    except OSError:
-        print(f"A porta {porta} já está em uso (o motor já está ligado?).")
-        return
-    servidor.daemon_threads = True
-    threading.Thread(target=preparar_demo, daemon=True).start()
-    if "--sem-desligar" not in args:
-        threading.Thread(target=_vigia, args=(servidor,), daemon=True).start()
-    print(f"Motor ligado em http://127.0.0.1:{porta}/", flush=True)
-    servidor.serve_forever()
-
-
-if __name__ == "__main__":
-    main()

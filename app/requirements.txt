@@ -11,3 +11,5 @@ Send2Trash==2.2.0
 python-mpv==1.0.8  # player do editor de video (precisa do libmpv-2.dll em bin\)
 # redes sociais (1.12.0): robo da aba Reels e TikTok; usa o Chrome/Edge instalado, nao baixa navegador
 patchright==1.64.4
+# interface nova (1.17.0, em teste): janela com as telas em HTML, usando o Edge WebView2 do Windows
+pywebview==6.2.1

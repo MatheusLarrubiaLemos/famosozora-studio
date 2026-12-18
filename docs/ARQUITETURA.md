@@ -329,9 +329,12 @@ Atualize este arquivo quando mudar algo importante na estrutura.
 
 ## Interface nova (em teste desde a 1.17.0)
 - Plano e etapas: `docs/INTERFACE_NOVA.md` (Tkinter -> telas em HTML no pywebview, uma parte por versão).
-- `prototipos/` (fora do instalador): `motor/servidor.py` (servidor em `127.0.0.1:47615`, só LÊ: `/api/projetos`,
-  `/api/editor`, `/api/versoes`, `POST /api/resolver` com `trechos.resolver` de verdade, `/midia/video` com Range para o
-  player pular, `/midia/folha` das miniaturas; desliga sozinho 25 s sem pedido da tela), `motor/demo.py` (live de
-  demonstração em `DADOS_APP\prototipo_demo`, usa `testes/amostra_autoedit.py` + `analisar_longo` sem Claude),
-  `web/` (`app.js`, `editor.js`, `timeline.js`: canvas com "andares" da onda e busca binária no resultado),
-  `pywebview/abrir.py` (motor no mesmo processo).
+- `app/interface_web/`: `janela.py` (processo separado, `rodar_script("interface_web.janela", nome, console=False)`
+  pelo `aba_videos_longos.editor_novo`; pywebview + Edge WebView2; ao fechar com mudança pergunta via
+  `window.temMudancas()`), `servidor.py` (motor em `127.0.0.1`, porta livre; só projetos de `PASTA_SHORTS`:
+  `/api/projetos`, `/api/editor` (lê com `ler_edicao_longo`), `/api/versoes` (`versoes.todas`), `POST /api/resolver`
+  (`trechos.resolver`), `POST /api/salvar` (`GravadorLongo`: `edicao.anterior.json` na 1a gravação; marcador de
+  capítulo vira capítulo; grava `versao_edicao`), `/midia/video` com Range (o player pula), `/midia/folha`),
+  `web/` (`app.js` Início + `?p=` abre direto no editor, `editor.js` player/lista/salvar, `timeline.js` canvas com
+  "andares" da onda e busca binária no resultado). Cores das telas novas: variáveis no começo do `web/estilo.css`
+  (mesmos valores do `tema.py`). Testes: `testes/test_1_17_0.py` (servidor de verdade numa porta livre).

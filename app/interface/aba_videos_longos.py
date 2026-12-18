@@ -87,6 +87,7 @@ class AbaVideosLongos(AbaProjetos):
         return [
             (tema.com_icone("transcrever", "Transcrever a live"), self.transcrever),
             (tema.com_icone("editor", "Editar (editor de vídeo + Auto-Edit)"), self.editor),
+            (tema.com_icone("editor", "Editar no editor novo (em teste)"), self.editor_novo),
             (tema.com_icone("claude", "Edição do Claude (cortes grandes) / revisar a lista"), self.editar_longo),
             (tema.com_icone("de_novo", "Pedir a edição de novo ao Claude"), self.editar_com_claude),
             (tema.com_icone("copiar", "Copiar pedido de edição (colar no Claude)"), lambda: self.studio.pedir_edicao(self.exigir())),
@@ -275,6 +276,20 @@ class AbaVideosLongos(AbaProjetos):
         from editor.janela_editor import JanelaEditor
 
         return JanelaEditor.abrir_longo(self.studio, i)
+
+    def editor_novo(self):
+        """1.17.0: o editor de video da interface nova (HTML no pywebview), numa janela a parte. So abre live ja
+        analisada (ele ainda nao analisa sozinho como o editor de antes). Plano: docs/INTERFACE_NOVA.md."""
+        i = self.exigir()
+        if not i:
+            return
+        analise = i["pasta"] / "analise"
+        if not ((analise / "som.json").exists() and (analise / "proxy.mp4").exists()):
+            messagebox.showinfo("Editor novo", "Essa live ainda não foi analisada pelo Auto-Edit (ou a cópia leve foi "
+                                "para a Lixeira). Abra uma vez no “Editar” de sempre: ele analisa sozinho. Depois "
+                                "o editor novo abre.")  # fmt: skip
+            return
+        rodar_script("interface_web.janela", i["pasta"].name, console=False)
 
     def analisar_varios(self, selecionados: list, usar_claude: bool = True):
         from editor.janela_analise_lote import JanelaAnaliseLote

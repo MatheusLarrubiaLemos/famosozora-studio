@@ -14,8 +14,9 @@ Por que o pywebview:
   (desenhada pela placa de vídeo) e o player do próprio navegador.
 
 ## Como vai funcionar
-- Um **servidor só deste PC** (`127.0.0.1`) entrega as telas (HTML, CSS, JavaScript) e os dados. Hoje é o
-  `prototipos/motor/servidor.py`; na etapa 2 ele vira parte do app (`app/`).
+- Um **servidor só deste PC** (`127.0.0.1`, porta livre escolhida na hora) entrega as telas (HTML, CSS, JavaScript)
+  e os dados: `app/interface_web/servidor.py`. As telas ficam em `app/interface_web/web/` e a janela em
+  `app/interface_web/janela.py` (`python -m interface_web.janela <projeto>`).
 - A janela do pywebview roda como **processo separado** (regra do Studio: nada pesado dentro da tela). Assim, durante a
   troca, o Studio de hoje (Tkinter) abre as telas novas como janelas à parte, e as duas convivem.
 - O player toca a **cópia leve** (`analise\proxy.mp4`: H.264, que o WebView2 toca e pula bem). Sem a cópia leve, o
@@ -23,16 +24,22 @@ Por que o pywebview:
 - Cores e fontes continuam vindo de um lugar só (hoje `interface/tema.py`; nas telas novas, as variáveis do CSS).
 
 ## Etapas (uma por versão)
-1. **Protótipo** (1.17.0, feito): Início e editor só para ver e testar, sem gravar. `prototipos/`.
-2. **Conferir o player no PC do canal**: abrir `prototipos/Prototipo pywebview.bat` com lives de verdade (uma longa)
-   e ver se toca, pula e acelera bem. Se não tocar, o plano B é gerar a cópia leve num formato que o WebView2 aceite.
-3. **Editor de vídeo novo de verdade**: grava o `edicao.json` (mesmas regras do `editor/arquivos.py`), marcadores,
-   "Criar Short daqui", "Cortar mais", análise automática. O Studio de hoje ganha o botão "Abrir no editor novo"
-   (o antigo continua lá até o novo estar aprovado).
+1. **Protótipo** (1.17.0, feito): a mesma tela em Electron, Tauri e pywebview para comparar; ficou o pywebview.
+   Versão online só com uma live de demonstração, para ver o visual: um artifact do Claude.
+2. **Editor novo, primeira parte** (1.17.0, feito): Vídeos longos → botão direito → "Editar no editor novo (em
+   teste)". Abre a live já analisada, troca de versão, cortar / manter / acelerar, ajustar bordas, desfazer e
+   **Salvar** (grava o `edicao.json` com o mesmo `GravadorLongo` do editor de antes, que guarda o
+   `edicao.anterior.json`). Pergunta antes de fechar sem salvar.
+3. **Editor novo completo**: marcadores (criar, mudar, apagar), "Criar Short daqui", "Cortar mais", episódios de uma
+   live, introdução, análise automática da live sem análise e refazer a cópia leve. Quando estiver igual ao antigo e
+   aprovado, o "Editar" passa a abrir o novo.
 4. **Revisar os Shorts** (legendas ao vivo, falantes, música) na tela nova.
 5. **Início, Vídeos longos e Publicação**.
 6. **Reels e TikTok e Configurações**.
 7. **Troca final**: o `main.py` abre a interface nova; o Tkinter sai. Os testes de tela passam a usar o navegador
    (Playwright) no lugar do `test_telas.py`. O instalador confere se o WebView2 está instalado.
+
+A conferir no PC do canal (não dá para testar no Linux do Claude): o player com uma live longa de verdade (tocar,
+pular, acelerar). Se não tocar, o plano B é gerar a cópia leve num formato que o WebView2 aceite.
 
 Cada etapa sai numa versão própria, com os testes passando e o Studio de hoje funcionando o tempo todo.

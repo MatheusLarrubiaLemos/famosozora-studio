@@ -1,4 +1,4 @@
-// Tela INICIO do prototipo e a navegacao entre as telas. Tambem avisa o motor que a janela continua aberta
+// Tela INICIO da interface nova e a navegacao entre as telas. Tambem avisa o motor que a janela continua aberta
 // (sem esse "estou aqui", o motor em Python se desliga sozinho depois que a janela fecha).
 "use strict";
 
@@ -9,6 +9,7 @@ const ICONES_NUMERO = {
   shorts: '<rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18h2"/>',
   editor: '<path d="M4 6h16M4 12h16M4 18h10"/><circle cx="17" cy="18" r="2.5"/>',
 };
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const PASSOS = [["transcrito", "Transcrito"], ["cortes", "Cortes"], ["shorts", "Shorts"], ["publicado", "Publicado"]];
 
 class App {
@@ -16,15 +17,15 @@ class App {
     this.tela = "inicio";
     const moldura = new URLSearchParams(location.search).get("moldura") || "";
     $("moldura-nome").textContent = NOMES_MOLDURA[moldura] || "navegador";
-    document.title = `FamosoZora Studio — protótipo (${NOMES_MOLDURA[moldura] || "navegador"})`;
-    this.editor = new Editor(this);
+    this.projetoInicial = new URLSearchParams(location.search).get("p");
+        this.editor = new Editor(this);
     $("menu").onclick = (e) => {
       const b = e.target.closest(".menu-item");
       if (!b || b.disabled || b.dataset.falso !== undefined) return;
       this.mostrarTela(b.dataset.tela);
     };
     document.querySelectorAll("[data-falso]").forEach((b) =>
-      b.addEventListener("click", () => this.avisar("No protótipo, só o Início e o Editor funcionam.")));
+      b.addEventListener("click", () => this.avisar("Esta tela ainda é a do Studio de antes: use a janela principal.")));
     const h = new Date().getHours();
     $("saudacao").textContent = h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite";
     setInterval(() => fetch("/api/ping").catch(() => {}), 5000);
@@ -49,7 +50,7 @@ class App {
 
   async carregarInfo() {
     const r = await (await fetch("/api/info")).json();
-    $("versao-app").textContent = `Studio ${r.versao} · protótipo`;
+    $("versao-app").textContent = `Studio ${r.versao} · em teste`;
     $("pasta-trabalho").textContent = r.pasta_trabalho;
   }
 
@@ -57,12 +58,14 @@ class App {
     const r = await (await fetch("/api/projetos")).json();
     const lista = r.projetos || [];
     this._numeros(lista);
-    this._cartoes(lista, r.demo);
-    if (r.demo === "criando") setTimeout(() => this.carregarProjetos(), 3000);
+    this._cartoes(lista);
+    const inicial = this.projetoInicial && lista.find((p) => p.nome === this.projetoInicial);
+    this.projetoInicial = null;
+    if (inicial) this.editor.abrir(inicial);
   }
 
   _numeros(lista) {
-    const reais = lista.filter((p) => p.origem === "canal");
+    const reais = lista;
     const horas = reais.reduce((s, p) => s + p.duracao, 0) / 3600;
     const dados = [
       ["projetos", reais.length, "projetos no canal"],
@@ -75,13 +78,13 @@ class App {
       <div><div class="numero-valor">${v}</div><div class="numero-rotulo">${rotulo}</div></div></div>`).join("");
     $("resumo-geral").textContent = reais.length
       ? `${reais.length} ${reais.length === 1 ? "projeto" : "projetos"} na pasta de trabalho. Abra um no editor para testar a interface nova.`
-      : "Nenhum projeto seu foi achado neste PC: use a live de demonstração para testar.";
+      : "Nenhum projeto na pasta de trabalho ainda.";
   }
 
-  _cartoes(lista, demo) {
+  _cartoes(lista) {
     const grade = $("grade-projetos");
     const html = lista.map((p, k) => {
-      const q = `o=${encodeURIComponent(p.origem)}&p=${encodeURIComponent(p.nome)}`;
+      const q = `p=${encodeURIComponent(p.nome)}`;
       const folha = p.capa === "folha" ? "background-size:1000% 1000%;background-position:22.2% 0%;" : "";
       const capa = p.capa
         ? `<div class="capa" style="background-image:url('/midia/capa?${q}');${folha}">`
@@ -89,20 +92,15 @@ class App {
       const trilha = PASSOS.map(([k2, nome], i) =>
         `${i ? '<span class="trilha-linha"></span>' : ""}<span class="trilha-passo ${p.etapas[k2] ? "feito" : ""}"><span class="trilha-bola"></span>${nome}</span>`).join("");
       return `<article class="cartao">
-        ${capa}${p.origem === "demo" ? '<span class="capa-selo">Demonstração</span>' : ""}<span class="capa-duracao">${tempoTxt(p.duracao, true)}</span></div>
+        ${capa}<span class="capa-duracao">${tempoTxt(p.duracao, true)}</span></div>
         <div class="cartao-corpo">
-          <div><div class="cartao-nome" title="${p.nome}">${p.nome}</div>
+          <div><div class="cartao-nome" title="${esc(p.nome)}">${esc(p.nome)}</div>
           <div class="cartao-info">${p.shorts ? `${p.shorts} Shorts prontos` : "nenhum Short ainda"} · ${p.analisado ? "analisada" : "sem análise do Auto-Edit"}</div></div>
           <div class="trilha">${trilha}</div>
           <button class="botao ${p.analisado ? "principal" : ""}" data-k="${k}" ${p.analisado ? "" : "disabled"}>
             ${p.analisado ? "Abrir no editor" : "Analise no Studio para abrir aqui"}</button>
         </div></article>`;
     });
-    if (demo === "criando") {
-      html.push(`<article class="cartao esqueleto"><div class="capa"></div><div class="cartao-corpo">
-        <div><div class="cartao-nome">Live de demonstração</div>
-        <div class="cartao-info"><span class="girando"></span> preparando (só na primeira vez, cerca de 1 a 2 minutos)…</div></div></div></article>`);
-    }
     if (!html.length) html.push('<div class="vazio">Nenhum projeto encontrado.</div>');
     grade.innerHTML = html.join("");
     grade.querySelectorAll("button[data-k]").forEach((b) => (b.onclick = () => this.editor.abrir(lista[Number(b.dataset.k)])));
