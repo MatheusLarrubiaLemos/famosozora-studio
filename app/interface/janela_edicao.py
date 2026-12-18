@@ -208,8 +208,8 @@ class JanelaEdicao:
         x = lambda t: 1 + (largura - 1) * max(0.0, min(1.0, t / self.dur))  # noqa: E731
         sel = self.sel()
         for c in self.plano["cortes"]:
-            cor = tema.LARANJA if c["ativo"] else tema.BOTAO_HOVER
-            borda = tema.TEXTO if c["n"] == sel else cor
+            cor = tema.DESTAQUE if c["ativo"] else tema.BOTAO_HOVER
+            borda = tema.AZUL if c["n"] == sel else cor
             cv.create_rectangle(x(c["ini_aj"]), 15, max(x(c["fim_aj"]), x(c["ini_aj"]) + 2), 45, fill=cor,
                                 outline=borda, width=2 if c["n"] == sel else 1, tags=(f"trecho{c['n']}",))  # fmt: skip
         for c in self.dados.get("capitulos", []) if self.dados else []:

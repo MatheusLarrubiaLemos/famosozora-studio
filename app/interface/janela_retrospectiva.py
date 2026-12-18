@@ -189,7 +189,7 @@ class JanelaRetrospectiva:
         q.pack(fill="x", pady=(0, tema.ESP_P))
         alca = tk.Label(q, text="≡", bg=tema.PAINEL, fg=tema.TEXTO_2, font=tema.F_GRANDE, cursor="fleur", padx=8)
         alca.pack(side="left", fill="y")
-        tk.Label(q, text=f"{k + 1}", bg=tema.PAINEL, fg=tema.LARANJA_TEXTO, font=tema.F_GRANDE_NEGRITO,
+        tk.Label(q, text=f"{k + 1}", bg=tema.PAINEL, fg=tema.DESTAQUE_TEXTO, font=tema.F_GRANDE_NEGRITO,
                  width=3).pack(side="left")  # fmt: skip
         video = Path(str(c.get("video") or ""))
         meio = (float(c["inicio"]) + float(c["fim"])) / 2
@@ -210,7 +210,7 @@ class JanelaRetrospectiva:
         baixo = f"{tempo_txt(c['inicio'])} → {tempo_txt(c['fim'])} da live ({c['projeto']})"
         if c.get("capitulo"):
             baixo = f"Capítulo: {c['capitulo']}   ·   " + baixo
-        tk.Label(textos, text=baixo, bg=tema.PAINEL, fg=tema.LARANJA_TEXTO if c.get("capitulo") else tema.TEXTO_2,
+        tk.Label(textos, text=baixo, bg=tema.PAINEL, fg=tema.DESTAQUE_TEXTO if c.get("capitulo") else tema.TEXTO_2,
                  font=tema.F_PEQUENA, anchor="w").pack(fill="x")  # fmt: skip
         botoes = [("✕", lambda: self.tirar(k), "Tirar (volta para os momentos de reserva)"),
                   ("↓", lambda: self.mover(k, k + 1), "Descer"), ("↑", lambda: self.mover(k, k - 1), "Subir"),

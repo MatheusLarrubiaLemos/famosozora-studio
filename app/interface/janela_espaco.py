@@ -137,7 +137,7 @@ class JanelaEspaco:
     def _cartao(self, p: dict, sugeridos: set):
         uso, sit, chave = p["uso"], p["situacao"], str(p["pasta"])
         destaque = p["nome"] == self.projeto_inicial
-        c = tk.Frame(self.corpo, bg=tema.PAINEL, highlightbackground=tema.LARANJA if destaque else tema.BORDA,
+        c = tk.Frame(self.corpo, bg=tema.PAINEL, highlightbackground=tema.DESTAQUE if destaque else tema.BORDA,
                      highlightthickness=1, padx=tema.ESP_G, pady=tema.ESP_M)  # fmt: skip
         c.pack(fill="x", pady=(0, tema.ESP_M))
         self.cartoes[p["nome"]] = c

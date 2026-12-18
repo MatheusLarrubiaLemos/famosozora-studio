@@ -182,7 +182,7 @@ class Timeline(tk.Canvas):
             self.create_text(x + 2, y0 + 1, text=_hms(u), anchor="nw", fill=tema.TEXTO_2, font=tema.F_PEQUENA)
             u += passo
         if self.como_ficou:
-            self.create_text(w - 4, y0 + 1, text="COMO FICOU (tempo do vídeo final)", anchor="ne", fill=tema.LARANJA_TEXTO,
+            self.create_text(w - 4, y0 + 1, text="COMO FICOU (tempo do vídeo final)", anchor="ne", fill=tema.DESTAQUE_TEXTO,
                              font=tema.F_PEQUENA)  # fmt: skip
 
     def _miniaturas(self, w):
@@ -277,7 +277,7 @@ class Timeline(tk.Canvas):
                                           outline="")  # fmt: skip
             for t in lim:
                 x = self.x_de(t)
-                self.create_line(x, 0, x, self.fundo(), fill=tema.LARANJA, width=3)
+                self.create_line(x, 0, x, self.fundo(), fill=tema.DESTAQUE, width=3)
 
     def _marcadores(self):
         y0, y1 = self.y["marcadores"]
@@ -339,7 +339,7 @@ class Timeline(tk.Canvas):
         self.cursor_t = t
         self.delete("cursor")
         x = self.x_de(t)
-        self.create_line(x, 0, x, self.fundo(), fill=tema.LARANJA, width=2, tags="cursor")
+        self.create_line(x, 0, x, self.fundo(), fill=tema.DESTAQUE, width=2, tags="cursor")
 
     # ---------------------------------------------------------- mouse
     def _borda_perto(self, x: float):

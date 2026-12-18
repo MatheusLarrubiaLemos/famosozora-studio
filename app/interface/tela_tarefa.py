@@ -136,7 +136,7 @@ class TelaTarefa:
         self.btn_parar.pack(side="right")
         numeros = tk.Frame(topo, bg=tema.FUNDO)
         numeros.pack(fill="x", pady=(tema.ESP_M, 0))
-        self.lbl_pct = tk.Label(numeros, text="", bg=tema.FUNDO, fg=tema.LARANJA_TEXTO, font=tema.F_NUMERO)
+        self.lbl_pct = tk.Label(numeros, text="", bg=tema.FUNDO, fg=tema.DESTAQUE_TEXTO, font=tema.F_NUMERO)
         self.lbl_pct.pack(side="left")
         self.lbl_falta = tk.Label(numeros, text="", bg=tema.FUNDO, fg=tema.TEXTO_2, font=tema.F_GRANDE)
         self.lbl_falta.pack(side="left", padx=(tema.ESP_G, 0), pady=(tema.ESP_M, 0))

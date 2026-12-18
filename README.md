@@ -52,6 +52,7 @@ testes/                 testes automáticos (pytest)
 | Quero mudar... | Abra |
 |---|---|
 | As cores, as fontes e os estilos de TODAS as telas | `app/interface/tema.py` |
+| O balão de informação (o tempo de espera, o visual) | `app/interface/dica.py` |
 | As regras dos cortes automáticos (silêncio, sem jogo, sem ação, margens, ímã) | `app/autoedit/decidir_cortes.py` (a conta) e `app/autoedit/predefinicoes.py` (os números) |
 | As etapas do "Analisar a live" (proxy, som, imagem, miniaturas, Claude) | `app/autoedit/analisar.py` (e um arquivo por etapa na mesma pasta) |
 | O que o Claude vê nas telas e na conversa (Auto-Edit) | `app/autoedit/classificar_cenas.py` e `app/autoedit/classificar_fala.py` |
@@ -77,7 +78,7 @@ testes/                 testes automáticos (pytest)
 | As notificações do canto da tela | `app/interface/notificacao.py` |
 | Os botões, as colunas e o botão direito da tela Shorts | `app/interface/aba_shorts.py` |
 | Os botões, as colunas e o botão direito da tela Vídeos longos | `app/interface/aba_videos_longos.py` |
-| Os cartões de projeto e o botão laranja do próximo passo (igual nas duas telas) | `app/interface/aba_base.py` |
+| Os cartões de projeto e o botão claro do próximo passo (igual nas duas telas) | `app/interface/aba_base.py` |
 | Selecionar vários vídeos (caixinha, Ctrl, Shift, "Selecionar todos") | `app/nucleo/selecao.py` (a regra) e `app/interface/aba_base.py` (a lista) |
 | Gerar os Shorts de vários vídeos de uma vez (o lote: etapas, `lote.json`, pausar, cancelar, retomar) | `app/shorts/lote.py` |
 | A janela Preparar lote (ordem, Pular / Gerar de novo, avisos) | `app/interface/janela_preparar_lote.py` |

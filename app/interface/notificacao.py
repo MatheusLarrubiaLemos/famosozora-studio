@@ -9,7 +9,7 @@ from datetime import datetime
 
 from interface import tema
 
-CORES = {"ok": tema.VERDE, "info": tema.LARANJA, "aviso": tema.AMARELO, "erro": tema.VERMELHO}
+CORES = {"ok": tema.VERDE, "info": tema.DESTAQUE, "aviso": tema.AMARELO, "erro": tema.VERMELHO}
 _abertas = weakref.WeakKeyDictionary()  # janela -> notificacoes visiveis (para empilhar uma em cima da outra)
 MAXIMO_GUARDADO = 30
 HISTORICO = deque(maxlen=MAXIMO_GUARDADO)  # [{texto, tipo, hora, lido}], o mais novo no fim
@@ -70,8 +70,8 @@ def notificar(janela: tk.Misc, texto: str, tipo: str = "ok", segundos: float = 4
     except tk.TclError:
         return None
     lista = _abertas.setdefault(raiz, [])
-    caixa = tk.Frame(raiz, bg=tema.PAINEL, highlightbackground=CORES.get(tipo, tema.LARANJA), highlightthickness=1)
-    tk.Frame(caixa, bg=CORES.get(tipo, tema.LARANJA), width=4).pack(side="left", fill="y")
+    caixa = tk.Frame(raiz, bg=tema.PAINEL, highlightbackground=CORES.get(tipo, tema.DESTAQUE), highlightthickness=1)
+    tk.Frame(caixa, bg=CORES.get(tipo, tema.DESTAQUE), width=4).pack(side="left", fill="y")
     tk.Label(caixa, text=texto, bg=tema.PAINEL, fg=tema.TEXTO, font=tema.F_TEXTO, justify="left", anchor="w",
              wraplength=360, padx=12, pady=10).pack(side="left")  # fmt: skip
     fechar = tk.Label(caixa, text="✕", bg=tema.PAINEL, fg=tema.TEXTO_2, font=tema.F_PEQUENA, padx=8, cursor="hand2")

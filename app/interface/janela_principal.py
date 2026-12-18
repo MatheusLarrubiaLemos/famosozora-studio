@@ -70,6 +70,12 @@ except Exception as _erro:  # noqa: BLE001
 # com o Studio aberto o dia todo, procura versao nova de hora em hora (antes da 1.11.5 era so ao abrir)
 PROCURAR_ATUALIZACAO_A_CADA_MS = 60 * 60 * 1000
 
+# barra lateral (1.16.0): aberta / fechada (so os simbolos) e a animacao de abrir e fechar
+LARGURA_LATERAL = 220
+LARGURA_LATERAL_FECHADA = 58
+PASSOS_ANIMACAO = 12
+MS_POR_PASSO = 15  # 12 passos de 15 ms = ~0,2 s
+
 # (codigo, texto, simbolo) dos itens da barra lateral
 TELAS = [("inicio", "Início", "⌂"), ("longos", "Vídeos longos", "▤"), ("shorts", "Shorts", "▶"),
          ("publicacao", "Publicação", "◷"), ("configuracoes", "Configurações", "⚙")]  # fmt: skip
@@ -199,6 +205,8 @@ class Studio:
 
     def _ligar_atalhos(self):
         self.raiz.bind("<F11>", self.tela_cheia)
+        self.raiz.bind("<Control-b>", lambda e: self.alternar_lateral())  # abre / fecha o menu da esquerda
+        self.raiz.bind("<Control-B>", lambda e: self.alternar_lateral())
         self.raiz.bind("<Escape>", self.sair_tela_cheia)
         self.raiz.bind("<Delete>", self.tecla_delete)  # excluir o projeto selecionado, onde estiver o foco
         for k, (codigo, _, _) in enumerate(self.telas_barra, 1):  # Ctrl+1 ... Ctrl+N trocam de tela (redes sociais 1.12.0: N = tamanho real)
@@ -235,14 +243,27 @@ class Studio:
 
     # ---------------------------------------------------------- barra lateral e telas
     def _montar_lateral(self):
-        lateral = tk.Frame(self.raiz, bg=tema.PAINEL, width=220)
+        self.lateral = lateral = tk.Frame(self.raiz, bg=tema.PAINEL, width=LARGURA_LATERAL)
         lateral.pack(side="left", fill="y")
         lateral.pack_propagate(False)
-        tk.Label(lateral, text="FamosoZora", bg=tema.PAINEL, fg=tema.LARANJA_TEXTO, font=tema.F_LOGO,
-                 anchor="w").pack(fill="x", padx=20, pady=(22, 0))  # fmt: skip
-        tk.Label(lateral, text="Studio", bg=tema.PAINEL, fg=tema.TEXTO, font=tema.F_SUBTITULO, anchor="w").pack(
-            fill="x", padx=20, pady=(0, 24)
+        # 1.16.0: o botao ☰ abre e fecha a barra (Ctrl+B). Fechada, fica so a coluna dos simbolos e a tela ao lado
+        # cresce para a esquerda, deslizando.
+        topo = tk.Frame(lateral, bg=tema.PAINEL)
+        topo.pack(fill="x", pady=(14, 18))
+        self.btn_menu = tk.Button(topo, text="☰", relief="flat", bd=0, cursor="hand2", bg=tema.PAINEL, fg=tema.TEXTO,
+                                  activebackground=tema.BORDA, activeforeground=tema.TEXTO, font=tema.F_GRANDE,
+                                  width=2, highlightthickness=0, command=self.alternar_lateral)  # fmt: skip
+        self.btn_menu.pack(side="left", anchor="n", padx=(10, 0))
+        dica(self.btn_menu, "Abrir / fechar o menu (Ctrl+B)")
+        self.logo = tk.Frame(topo, bg=tema.PAINEL)
+        self.logo.pack(side="left", fill="x", padx=(6, 0))
+        tk.Label(self.logo, text="FamosoZora", bg=tema.PAINEL, fg=tema.DESTAQUE_TEXTO, font=tema.F_LOGO,
+                 anchor="w").pack(fill="x")  # fmt: skip
+        tk.Label(self.logo, text="Studio", bg=tema.PAINEL, fg=tema.TEXTO, font=tema.F_SUBTITULO, anchor="w").pack(
+            fill="x"
         )
+        self.lateral_aberta = True
+        self._animacao_lateral = None
         self.itens_lateral = {}
         for codigo, texto, simbolo in self.telas_barra:  # redes sociais (1.12.0): a lista calculada
             linha = tk.Frame(lateral, bg=tema.PAINEL)
@@ -253,20 +274,22 @@ class Studio:
                           bg=tema.PAINEL, fg=tema.TEXTO_2, activebackground=tema.BORDA, activeforeground=tema.TEXTO,
                           font=tema.F_MAIOR, padx=12, pady=9, highlightthickness=0, command=lambda c=codigo: self.mostrar(c))  # fmt: skip
             b.pack(side="left", fill="x", expand=True)
+            dica(b, f"{texto} (Ctrl+{len(self.itens_lateral) + 1})")  # com o menu fechado, so o simbolo aparece
+            b.textos = (f"  {simbolo}   {texto}", f"  {simbolo}")  # (aberto, fechado)
             self.itens_lateral[codigo] = (b, faixa)
             self.linhas_lateral = getattr(self, "linhas_lateral", {})  # redes sociais (1.12.0): para tirar a aba
             self.linhas_lateral[codigo] = linha
         # "Abertas agora" (interface/telas.py) e, embaixo dela, o sino dos avisos (1.13.0). O sino fica no fundo do
         # bloco: a lista some e volta (pack) e ele continua sempre embaixo dela.
-        bloco = tk.Frame(lateral, bg=tema.PAINEL)
+        self.bloco_lateral = bloco = tk.Frame(lateral, bg=tema.PAINEL)
         bloco.pack(fill="x")
         self.lista_abertas = tk.Frame(bloco, bg=tema.PAINEL)
         self._montar_sino(bloco)
-        rodape = tk.Frame(lateral, bg=tema.PAINEL)
+        self.rodape_lateral = rodape = tk.Frame(lateral, bg=tema.PAINEL)
         rodape.pack(side="bottom", fill="x", padx=20, pady=16)
         # botao que so aparece quando tem versao nova (ou codigo novo no GitHub, no modo desenvolvedor)
         self.btn_atualizacao = tk.Button(rodape, text="", anchor="w", relief="flat", bd=0, cursor="hand2",
-                                         bg=tema.LARANJA, fg=tema.TEXTO_ESCURO, activebackground=tema.LARANJA_HOVER,
+                                         bg=tema.DESTAQUE, fg=tema.TEXTO_ESCURO, activebackground=tema.DESTAQUE_HOVER,
                                          activeforeground=tema.TEXTO_ESCURO, font=tema.F_TEXTO_NEGRITO, padx=10, pady=7,
                                          highlightthickness=0)  # fmt: skip
         self.lbl_versao = tk.Label(rodape, text=f"versão {VERSAO}", bg=tema.PAINEL, fg=tema.TEXTO_2,
@@ -280,6 +303,48 @@ class Studio:
                        anchor="w", cursor="hand2")  # fmt: skip
         bug.pack(fill="x", pady=(6, 0))
         bug.bind("<Button-1>", lambda e: reportar_bug.abrir(bug))
+        if ler_ajustes().get("menu_lateral_fechado"):  # abre do jeito que ficou da ultima vez
+            self.alternar_lateral(animar=False, lembrar=False)
+
+    def alternar_lateral(self, animar: bool = True, lembrar: bool = True):
+        """Abre ou fecha a barra lateral. Fechada: so os simbolos (o balao diz o nome) e o resto da tela ganha o
+        espaco, deslizando para a esquerda."""
+        self.lateral_aberta = not self.lateral_aberta
+        if lembrar:
+            salvar_ajustes({"menu_lateral_fechado": not self.lateral_aberta})
+        if not self.lateral_aberta:  # fechando: o que nao cabe na coluna estreita sai antes de encolher
+            for w in (self.logo, self.bloco_lateral, self.rodape_lateral):
+                w.pack_forget()
+            for b, _ in self.itens_lateral.values():
+                b.configure(text=b.textos[1])
+        alvo = LARGURA_LATERAL if self.lateral_aberta else LARGURA_LATERAL_FECHADA
+        if self._animacao_lateral:
+            try:
+                self.raiz.after_cancel(self._animacao_lateral)
+            except tk.TclError:
+                pass
+            self._animacao_lateral = None
+        inicio = self.lateral.winfo_width() if self.lateral.winfo_ismapped() else int(self.lateral.cget("width"))
+        passos = PASSOS_ANIMACAO if animar else 0
+
+        def passo(k: int = 1):
+            if k >= passos:
+                self._animacao_lateral = None
+                self.lateral.configure(width=alvo)
+                if self.lateral_aberta:  # abriu: o resto volta quando ja tem espaco
+                    self.logo.pack(side="left", fill="x", padx=(6, 0))
+                    self.bloco_lateral.pack(fill="x", after=list(self.linhas_lateral.values())[-1])
+                    self.rodape_lateral.pack(side="bottom", fill="x", padx=20, pady=16)
+                    for b, _ in self.itens_lateral.values():
+                        b.configure(text=b.textos[0])
+                return
+            t = k / passos
+            suave = 1 - (1 - t) ** 3  # comeca rapido e freia no fim (ease-out)
+            self.lateral.configure(width=round(inicio + (alvo - inicio) * suave))
+            self._animacao_lateral = self.raiz.after(MS_POR_PASSO, lambda: passo(k + 1))
+
+        passo()
+        return "break"
 
     def _montar_sino(self, pai):
         """O sino: quantos avisos nao foram lidos (vermelho se tem erro). Clicar abre a lista."""
@@ -295,7 +360,7 @@ class Studio:
         n = notificacao.nao_lidos()
         erro = notificacao.tem_erro_nao_lido()
         self.sino.configure(text=f"{tema.SINO}  Avisos" + (f"  ({n} novo{'s' if n > 1 else ''})" if n else ""),
-                            fg=tema.VERMELHO if erro else tema.LARANJA_TEXTO if n else tema.TEXTO_2,
+                            fg=tema.VERMELHO if erro else tema.DESTAQUE_TEXTO if n else tema.TEXTO_2,
                             font=tema.F_TEXTO_NEGRITO if n else tema.F_TEXTO)  # fmt: skip
 
     def abrir_avisos(self):
@@ -350,9 +415,9 @@ class Studio:
         self.telas[codigo].pack(fill="both", expand=True)
         for c, (b, faixa) in self.itens_lateral.items():
             ativo = c == codigo
-            b.config(fg=tema.LARANJA_TEXTO if ativo else tema.TEXTO_2, bg=tema.BORDA if ativo else tema.PAINEL,
+            b.config(fg=tema.DESTAQUE_TEXTO if ativo else tema.TEXTO_2, bg=tema.BORDA if ativo else tema.PAINEL,
                      font=tema.F_MAIOR_NEGRITO if ativo else tema.F_MAIOR)  # fmt: skip
-            faixa.config(bg=tema.LARANJA if ativo else tema.PAINEL)
+            faixa.config(bg=tema.DESTAQUE if ativo else tema.PAINEL)
         self.tela_atual = codigo
         relato_bug.anotar(f"abriu a tela {codigo}")
         tela = self.telas[codigo]

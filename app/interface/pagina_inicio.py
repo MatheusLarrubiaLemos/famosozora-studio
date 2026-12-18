@@ -104,10 +104,10 @@ class PaginaInicio(tk.Frame):
             itens = []
         self.itens_continuar = itens
         for item in itens:
-            linha = tk.Frame(self.area_continuar, bg=tema.PAINEL, highlightbackground=tema.LARANJA,
+            linha = tk.Frame(self.area_continuar, bg=tema.PAINEL, highlightbackground=tema.DESTAQUE,
                              highlightthickness=1)  # fmt: skip
             linha.pack(fill="x", pady=(0, tema.ESP_M))
-            tk.Frame(linha, bg=tema.LARANJA, width=4).pack(side="left", fill="y")
+            tk.Frame(linha, bg=tema.DESTAQUE, width=4).pack(side="left", fill="y")
             tk.Label(linha, text=item["texto"], bg=tema.PAINEL, fg=tema.TEXTO, font=tema.F_TEXTO_NEGRITO,
                      anchor="w", justify="left").pack(side="left", fill="x", expand=True, padx=tema.ESP_G,
                                                       pady=tema.ESP_M)  # fmt: skip
@@ -184,7 +184,7 @@ class PaginaInicio(tk.Frame):
                             anchor="w", width=24, cursor="hand2")  # fmt: skip
             nome.pack(side="left")
             pct = "" if t["pct"] is None else f"{t['pct']:.0f}%"
-            dir_ = tk.Label(linha, text=f"{pct}   {t['falta']}".strip(), bg=tema.PAINEL, fg=tema.LARANJA_TEXTO,
+            dir_ = tk.Label(linha, text=f"{pct}   {t['falta']}".strip(), bg=tema.PAINEL, fg=tema.DESTAQUE_TEXTO,
                             font=tema.F_TEXTO_NEGRITO, anchor="e", cursor="hand2")  # fmt: skip
             dir_.pack(side="right")
             barra = ttk.Progressbar(linha, mode="determinate", maximum=100, length=160,
@@ -248,7 +248,7 @@ class PaginaInicio(tk.Frame):
             q.create_rectangle(2, 2, w - 2, h - 2, outline=tema.TEXTO_2, dash=(4, 3))
         else:
             q.create_rectangle(1, 1, w - 1, h - 1, fill=tema.FUNDO, outline=tema.BORDA)
-        cor_dia = tema.LARANJA_TEXTO if dia["hoje"] else tema.TEXTO
+        cor_dia = tema.DESTAQUE_TEXTO if dia["hoje"] else tema.TEXTO
         q.create_text(8, 7, text=dia["rotulo"], anchor="nw", fill=cor_dia, font=tema.F_TEXTO_NEGRITO)
         y = 30
         if dia["shorts"]:
@@ -273,7 +273,7 @@ class PaginaInicio(tk.Frame):
             y += MINI_A + 6
         for e in dia["longos"][:1]:
             q.create_text(8, y, text="Episódio: " + _curto(_titulo_na_lista(e), 30), anchor="nw",
-                          fill=tema.LARANJA_TEXTO, font=tema.F_PEQUENA, width=w - 14)  # fmt: skip
+                          fill=tema.DESTAQUE_TEXTO, font=tema.F_PEQUENA, width=w - 14)  # fmt: skip
 
     # ---------------------------------------------------------- preencher
     def preencher(self, projetos: dict):
@@ -329,7 +329,7 @@ class PaginaInicio(tk.Frame):
         contador, corpo = self.cartoes[codigo]
         for w in corpo.winfo_children():
             w.destroy()
-        contador.config(text=str(len(itens)), bg=tema.LARANJA if itens else tema.BORDA,
+        contador.config(text=str(len(itens)), bg=tema.DESTAQUE if itens else tema.BORDA,
                         fg=tema.TEXTO_ESCURO if itens else tema.TEXTO)  # fmt: skip
         if not itens:
             tema.rotulo(corpo, vazio, "secundario", fundo=tema.PAINEL, wraplength=300).pack(fill="x", pady=tema.ESP_M)

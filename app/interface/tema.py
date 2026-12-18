@@ -1,11 +1,13 @@
 # Tema do FamosoZora Studio: TODAS as cores, fontes e estilos da interface ficam aqui.
-# Para mudar o visual do programa inteiro, mude so este arquivo (paleta cinza + laranja, estilo Claude).
+# Para mudar o visual do programa inteiro, mude so este arquivo.
+# Visual (1.16.0): modo escuro todo em CINZA (sem laranja), letra branca / cinza claro para ler bem.
 # Nenhum outro arquivo escreve cor ("#RRGGBB") nem fonte ("Segoe UI", n): usam os nomes daqui.
+import os
 import tkinter as tk
 from tkinter import ttk
 
 # REGRA DAS CORES (1.13.0), para a tela falar sempre a mesma lingua:
-#   LARANJA  = acao principal (o botao do proximo passo, a aba ativa, a barra de progresso)
+#   DESTAQUE = acao principal (cinza bem claro, letra escura em cima) (o botao do proximo passo, a aba ativa, a barra de progresso)
 #   VERDE    = deu certo / feito
 #   VERMELHO = erro e excluir
 #   AMARELO  = atencao (aviso de verdade). Nunca usar amarelo so para enfeitar.
@@ -13,25 +15,29 @@ from tkinter import ttk
 # de PARES_DE_CONTRASTE). BORDA e so para linhas e bordas: nunca e cor de texto.
 
 # ------------------------------------------------------------------ cores
-FUNDO = "#1F1E1D"  # fundo da janela
-PAINEL = "#2B2A28"  # paineis, barra lateral, cartoes
-BORDA = "#3A3936"  # bordas e linhas divisorias (NUNCA cor de texto)
-CAMPO = "#171615"  # caixas de texto (um pouco mais escuro que o fundo)
-TEXTO = "#ECEAE4"  # texto principal
-TEXTO_2 = "#B8B4AB"  # texto secundario (dicas, legendas pequenas)
-LARANJA = "#D97757"  # destaque: botao principal, aba ativa, barra de progresso (fundo)
-LARANJA_TEXTO = "#E58C70"  # laranja para LETRA em cima do fundo escuro (o LARANJA puro fica com pouco contraste)
-LARANJA_HOVER = "#E08A6D"  # laranja quando o mouse passa por cima
-BOTAO = "#383633"  # botoes discretos
-BOTAO_HOVER = "#46433F"  # botao discreto com o mouse em cima
-LARANJA_ESCURO = "#4A3128"  # linha selecionada nas listas (laranja bem apagado)
+FUNDO = "#161616"  # fundo da janela
+PAINEL = "#202020"  # paineis, barra lateral, cartoes
+BORDA = "#323232"  # bordas e linhas divisorias (NUNCA cor de texto)
+CAMPO = "#0F0F0F"  # caixas de texto (um pouco mais escuro que o fundo)
+TEXTO = "#EDEDED"  # texto principal
+TEXTO_2 = "#B4B4B4"  # texto secundario (dicas, legendas pequenas)
+DESTAQUE = "#E4E4E4"  # destaque: botao principal, aba ativa, barra de progresso (fundo)
+DESTAQUE_TEXTO = "#FFFFFF"  # LETRA de destaque em cima do fundo escuro (titulo de secao, % grande, etapa da vez)
+DESTAQUE_HOVER = "#FFFFFF"  # destaque quando o mouse passa por cima
+BOTAO = "#2C2C2C"  # botoes discretos
+BOTAO_HOVER = "#3A3A3A"  # botao discreto com o mouse em cima
+SELECAO = "#3B3B3B"  # linha selecionada nas listas (cinza um pouco mais claro)
 VERDE = "#8CBF76"  # deu certo
 VERMELHO = "#F38B86"  # erro (letra)
 VERMELHO_FUNDO = "#A93A36"  # fundo do botao de excluir (letra branca em cima)
 VERMELHO_FUNDO_HOVER = "#BF4540"
 AMARELO = "#E0B050"  # atencao (sem ser erro)
 INCERTO = "#5C4A1A"  # fundo da palavra que o Claude marcou como incerta
-TEXTO_ESCURO = "#1F1E1D"  # texto em cima do laranja, do verde e do amarelo
+TEXTO_ESCURO = "#161616"  # texto em cima do DESTAQUE, do verde e do amarelo
+# nomes antigos (de quando o destaque era laranja): continuam valendo
+LARANJA, LARANJA_TEXTO, LARANJA_HOVER, LARANJA_ESCURO = DESTAQUE, DESTAQUE_TEXTO, DESTAQUE_HOVER, SELECAO
+BALAO = "#2A2A2A"  # fundo do balao de informacao (interface/dica.py)
+BALAO_BORDA = "#5A5A5A"  # borda do balao (so linha, nunca letra)
 BRANCO = "#FFFFFF"  # texto em cima do vermelho
 PRETO = "#000000"  # fundo do video (player)
 AZUL = "#6FA8DC"  # o que esta tocando agora / introducao (letra e contorno)
@@ -60,7 +66,7 @@ TL_EPISODIO_DIVISA = "#F2E6C9"  # a divisa entre dois episodios (arrastavel)
 TL_EPISODIO_SUGERIDA = AMARELO  # lugar bom para dividir (sem o Claude), so de dica
 # cor de cada motivo de corte sugerido pelo Auto-Edit
 TL_SUGESTAO = {"silencio": "#D9534F", "sem_jogo": "#8A8A8A", "sem_acao": "#9B6BD6", "papo_fora": "#E0B050",
-               "duvida": "#E0B050", "fora_melhores": "#5B6E86", "manual": LARANJA}  # fmt: skip
+               "duvida": "#E0B050", "fora_melhores": "#5B6E86", "manual": DESTAQUE}  # fmt: skip
 
 # cores sugeridas para a legenda de cada pessoa (janela Pessoas). Sao cores do VIDEO, nao da tela.
 FALANTES = ["#8CE6FF", "#FF96C8", "#96FF9B", "#FFB46E", "#C8A0FF", "#5AB4FF", "#FF6464"]
@@ -71,7 +77,9 @@ CAMERA_CONTORNO = "#00E5FF"
 CAMERA_AVISO = "#FFD400"
 
 # ------------------------------------------------------------------ fontes (escala unica: use SO estas)
-FONTE = "Segoe UI"
+# Windows 11 tem a "Segoe UI Variable" (mais nitida e moderna); no Windows 10 fica a "Segoe UI" de sempre.
+FONTE = ("Segoe UI Variable Text" if os.path.exists(os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts",
+                                                                   "SegUIVar.ttf")) else "Segoe UI")  # fmt: skip
 FONTE_MONO = "Consolas"
 F_LOGO = (FONTE, 17, "bold")  # "FamosoZora" na barra lateral
 F_TITULO = (FONTE, 18, "bold")  # titulo de cada tela
@@ -141,11 +149,11 @@ def com_icone(acao: str, texto: str) -> str:
 
 
 # ------------------------------------------------------------------ contraste (conferido pelo teste)
-SUPERFICIES = (FUNDO, PAINEL, CAMPO, BOTAO, BORDA, LARANJA_ESCURO)
-CORES_DE_LETRA = (TEXTO, TEXTO_2, LARANJA_TEXTO, VERDE, VERMELHO, AMARELO)
+SUPERFICIES = (FUNDO, PAINEL, CAMPO, BOTAO, BORDA, SELECAO, BALAO)
+CORES_DE_LETRA = (TEXTO, TEXTO_2, DESTAQUE_TEXTO, VERDE, VERMELHO, AMARELO)
 PARES_DE_CONTRASTE = (
     [(letra, fundo) for letra in CORES_DE_LETRA for fundo in SUPERFICIES]
-    + [(TEXTO, BOTAO_HOVER), (TEXTO_2, BOTAO_HOVER), (TEXTO_ESCURO, LARANJA), (TEXTO_ESCURO, LARANJA_HOVER),
+    + [(TEXTO, BOTAO_HOVER), (TEXTO_2, BOTAO_HOVER), (TEXTO_ESCURO, DESTAQUE), (TEXTO_ESCURO, DESTAQUE_HOVER),
        (TEXTO_ESCURO, VERDE), (TEXTO_ESCURO, AMARELO), (BRANCO, VERMELHO_FUNDO), (BRANCO, VERMELHO_FUNDO_HOVER),
        (TERMINAL_TEXTO, TERMINAL_FUNDO), (TEXTO, AZUL_FUNDO), (TL_INTRO_TEXTO, TL_INTRO), (TL_MARCADOR, CAMPO),
        (AZUL, FUNDO), (AZUL, PAINEL), (TEXTO, TL_FALA), (TEXTO, TL_MUSICA)]
@@ -174,34 +182,34 @@ def aplicar(raiz: tk.Misc):
         pass
     estilo.configure(".", background=FUNDO, foreground=TEXTO, font=F_TEXTO, bordercolor=BORDA,
                      darkcolor=PAINEL, lightcolor=PAINEL, troughcolor=CAMPO, fieldbackground=CAMPO,
-                     selectbackground=LARANJA_ESCURO, selectforeground=TEXTO, focuscolor=LARANJA)  # fmt: skip
+                     selectbackground=SELECAO, selectforeground=TEXTO, focuscolor=DESTAQUE)  # fmt: skip
     # botoes: "Passo" = acao principal (laranja); "Extra" = discreto; "Perigo" = excluir
     estilo.configure("TButton", background=BOTAO, foreground=TEXTO, borderwidth=1, focusthickness=0,
                      padding=(10, 6), relief="flat")  # fmt: skip
-    estilo.map("TButton", background=[("pressed", BORDA), ("active", BOTAO_HOVER)], bordercolor=[("focus", LARANJA)])
+    estilo.map("TButton", background=[("pressed", BORDA), ("active", BOTAO_HOVER)], bordercolor=[("focus", DESTAQUE)])
     estilo.configure("Extra.TButton", font=F_TEXTO, padding=(10, 5), background=BOTAO, foreground=TEXTO,
                      bordercolor=BOTAO, lightcolor=BOTAO, darkcolor=BOTAO)  # fmt: skip
     estilo.map("Extra.TButton", background=[("pressed", BORDA), ("active", BOTAO_HOVER)],
                bordercolor=[("active", BOTAO_HOVER)], lightcolor=[("active", BOTAO_HOVER)],
                darkcolor=[("active", BOTAO_HOVER)])  # fmt: skip
-    estilo.configure("Passo.TButton", font=F_MAIOR_NEGRITO, padding=(14, 9), background=LARANJA,
-                     foreground=TEXTO_ESCURO, bordercolor=LARANJA, lightcolor=LARANJA, darkcolor=LARANJA)  # fmt: skip
+    estilo.configure("Passo.TButton", font=F_MAIOR_NEGRITO, padding=(14, 9), background=DESTAQUE,
+                     foreground=TEXTO_ESCURO, bordercolor=DESTAQUE, lightcolor=DESTAQUE, darkcolor=DESTAQUE)  # fmt: skip
     estilo.map(
         "Passo.TButton",
-        lightcolor=[("active", LARANJA_HOVER)],
-        darkcolor=[("active", LARANJA_HOVER)],
-        bordercolor=[("active", LARANJA_HOVER)],
+        lightcolor=[("active", DESTAQUE_HOVER)],
+        darkcolor=[("active", DESTAQUE_HOVER)],
+        bordercolor=[("active", DESTAQUE_HOVER)],
     )
-    estilo.map("Passo.TButton", background=[("disabled", BORDA), ("pressed", LARANJA), ("active", LARANJA_HOVER)],
+    estilo.map("Passo.TButton", background=[("disabled", BORDA), ("pressed", DESTAQUE), ("active", DESTAQUE_HOVER)],
                foreground=[("disabled", TEXTO_2)])  # fmt: skip
     # editor de video e tela do Short (1.9.1): botoes e letras menores, para caber o video e a timeline
     estilo.configure("Editor.TButton", font=F_PEQUENA, padding=(6, 2), background=BOTAO, foreground=TEXTO,
                      borderwidth=1, focusthickness=0)  # fmt: skip
     estilo.map("Editor.TButton", background=[("pressed", BORDA), ("active", BOTAO_HOVER)],
-               bordercolor=[("focus", LARANJA)])  # fmt: skip
-    estilo.configure("EditorPasso.TButton", font=F_TEXTO_NEGRITO, padding=(10, 4), background=LARANJA,
+               bordercolor=[("focus", DESTAQUE)])  # fmt: skip
+    estilo.configure("EditorPasso.TButton", font=F_TEXTO_NEGRITO, padding=(10, 4), background=DESTAQUE,
                      foreground=TEXTO_ESCURO, borderwidth=0, focusthickness=0)  # fmt: skip
-    estilo.map("EditorPasso.TButton", background=[("disabled", BORDA), ("pressed", LARANJA), ("active", LARANJA_HOVER)],
+    estilo.map("EditorPasso.TButton", background=[("disabled", BORDA), ("pressed", DESTAQUE), ("active", DESTAQUE_HOVER)],
                foreground=[("disabled", TEXTO_2)])  # fmt: skip
     estilo.configure("Editor.Treeview", rowheight=22, font=F_PEQUENA)
     estilo.configure("Editor.TCheckbutton", font=F_PEQUENA)
@@ -212,7 +220,7 @@ def aplicar(raiz: tk.Misc):
     # listas
     estilo.configure("Treeview", background=PAINEL, fieldbackground=PAINEL, foreground=TEXTO, rowheight=30,
                      font=F_TEXTO, borderwidth=0)  # fmt: skip
-    estilo.map("Treeview", background=[("selected", LARANJA_ESCURO)], foreground=[("selected", TEXTO)])
+    estilo.map("Treeview", background=[("selected", SELECAO)], foreground=[("selected", TEXTO)])
     estilo.configure("Treeview.Heading", background=FUNDO, foreground=TEXTO_2, font=F_SECAO, relief="flat",
                      borderwidth=0, padding=(6, 6))  # fmt: skip
     estilo.map("Treeview.Heading", background=[("active", PAINEL)])
@@ -223,9 +231,9 @@ def aplicar(raiz: tk.Misc):
     estilo.configure("TNotebook.Tab", background=PAINEL, foreground=TEXTO_2, font=F_TEXTO_NEGRITO,
                      padding=(16, 7), borderwidth=0)  # fmt: skip
     estilo.configure("TNotebook.Tab", bordercolor=FUNDO, lightcolor=PAINEL, darkcolor=PAINEL)
-    estilo.map("TNotebook.Tab", background=[("selected", LARANJA), ("active", BOTAO_HOVER)],
-               foreground=[("selected", TEXTO_ESCURO)], lightcolor=[("selected", LARANJA)],
-               darkcolor=[("selected", LARANJA)])  # fmt: skip
+    estilo.map("TNotebook.Tab", background=[("selected", DESTAQUE), ("active", BOTAO_HOVER)],
+               foreground=[("selected", TEXTO_ESCURO)], lightcolor=[("selected", DESTAQUE)],
+               darkcolor=[("selected", DESTAQUE)])  # fmt: skip
     # textos
     estilo.configure("TLabel", background=FUNDO, foreground=TEXTO)
     estilo.configure("Sec.TLabel", background=FUNDO, foreground=TEXTO_2, font=F_SECAO)
@@ -237,36 +245,37 @@ def aplicar(raiz: tk.Misc):
                selectbackground=[("readonly", CAMPO)])  # fmt: skip
     raiz.option_add("*TCombobox*Listbox.background", PAINEL)
     raiz.option_add("*TCombobox*Listbox.foreground", TEXTO)
-    raiz.option_add("*TCombobox*Listbox.selectBackground", LARANJA)
+    raiz.option_add("*TCombobox*Listbox.selectBackground", DESTAQUE)
+    raiz.option_add("*TCombobox*Listbox.selectForeground", TEXTO_ESCURO)
     for tipo in ("TCheckbutton", "TRadiobutton"):
         estilo.configure(tipo, background=FUNDO, foreground=TEXTO, indicatorbackground=CAMPO,
                          indicatorforeground=TEXTO_ESCURO, upperbordercolor=BORDA, lowerbordercolor=BORDA)  # fmt: skip
     estilo.map(
         "TCheckbutton",
         background=[("active", FUNDO)],
-        indicatorbackground=[("selected", LARANJA)],
+        indicatorbackground=[("selected", DESTAQUE)],
         foreground=[("disabled", TEXTO_2)],
     )
-    estilo.map("TRadiobutton", background=[("active", FUNDO)], indicatorbackground=[("selected", LARANJA)])
+    estilo.map("TRadiobutton", background=[("active", FUNDO)], indicatorbackground=[("selected", DESTAQUE)])
     # barras
     for tipo in ("TScrollbar", "Vertical.TScrollbar", "Horizontal.TScrollbar"):
         estilo.configure(tipo, background=BOTAO, troughcolor=FUNDO, bordercolor=FUNDO, lightcolor=BOTAO,
                          darkcolor=BOTAO, arrowcolor=TEXTO_2, gripcount=0, arrowsize=12)  # fmt: skip
         estilo.map(tipo, background=[("active", BOTAO_HOVER), ("disabled", FUNDO)])
-    estilo.configure("Horizontal.TScale", background=LARANJA, troughcolor=CAMPO, bordercolor=BORDA,
-                     lightcolor=LARANJA, darkcolor=LARANJA, sliderlength=18)  # fmt: skip
-    estilo.map("Horizontal.TScale", background=[("active", LARANJA_HOVER)])
-    estilo.configure("Horizontal.TProgressbar", background=LARANJA, troughcolor=CAMPO, bordercolor=BORDA,
-                     lightcolor=LARANJA, darkcolor=LARANJA)  # fmt: skip
+    estilo.configure("Horizontal.TScale", background=DESTAQUE, troughcolor=CAMPO, bordercolor=BORDA,
+                     lightcolor=DESTAQUE, darkcolor=DESTAQUE, sliderlength=18)  # fmt: skip
+    estilo.map("Horizontal.TScale", background=[("active", DESTAQUE_HOVER)])
+    estilo.configure("Horizontal.TProgressbar", background=DESTAQUE, troughcolor=CAMPO, bordercolor=BORDA,
+                     lightcolor=DESTAQUE, darkcolor=DESTAQUE)  # fmt: skip
     estilo.configure("TMenubutton", background=PAINEL, foreground=TEXTO)
     # menus (botao direito e o menu de cima)
-    for chave, valor in (("background", PAINEL), ("foreground", TEXTO), ("activeBackground", LARANJA),
+    for chave, valor in (("background", PAINEL), ("foreground", TEXTO), ("activeBackground", DESTAQUE),
                          ("activeForeground", TEXTO_ESCURO), ("font", F_TEXTO), ("relief", "flat"),
                          ("borderWidth", 1), ("activeBorderWidth", 0), ("tearOff", 0)):  # fmt: skip
         raiz.option_add(f"*Menu.{chave}", valor)
     raiz.option_add("*Listbox.background", PAINEL)
     raiz.option_add("*Listbox.foreground", TEXTO)
-    raiz.option_add("*Listbox.selectBackground", LARANJA_ESCURO)
+    raiz.option_add("*Listbox.selectBackground", SELECAO)
     raiz.option_add("*Listbox.font", F_TEXTO)
     raiz.option_add("*Text.background", CAMPO)
     raiz.option_add("*Text.foreground", TEXTO)

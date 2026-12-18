@@ -20,6 +20,7 @@ from editor.painel_episodios import EpisodiosDoEditor, quando_pronto
 from editor.timeline import CORES, Timeline
 from interface import tema
 from interface.dica import dica
+from interface.dica import info as balao_info
 from interface.telas import nova_janela
 from interface.utilidades import em_segundo_plano, janela_ja_aberta, lembrar_janela, rodar_script
 from nucleo.comum import carregar_config, ler_ajustes, ler_json, salvar_ajustes, tempo_txt
@@ -43,7 +44,6 @@ VER = [("tudo", "Tudo"), ("editado", "Editado"), ("so_cortes", "Só os cortes")]
 DICA_ESTILO_TV = "Estilo TV: pausas naturais durante o jogo ficam. Isso segue as diretrizes do canal."
 NOMES_FILTRO = [("todos", "Todas"), ("silencio", "Silêncio"), ("sem_jogo", "Sem jogo"), ("sem_acao", "Sem ação"),
                 ("papo_fora", "Papo fora / dúvida"), ("fora_melhores", "Fora dos melhores")]  # fmt: skip
-CHAVE_DICA = "editor_dica_vista"
 
 
 SEGUNDOS_ANOTAR_DEMORA = 40  # abrir o editor demorou isso: anota no studio.log onde parou
@@ -162,8 +162,6 @@ class JanelaEditor(EpisodiosDoEditor):
         controles = tk.Frame(pai, bg=tema.FUNDO)
         self.btn_tocar = self._b(controles, "▶ Tocar", self.alternar, "Tocar / pausar (Espaço ou K)", width=9)
         self.btn_tocar.grid(row=0, column=0, sticky="ew", padx=(0, 6))
-        tk.Label(controles, text="Velocidade", bg=tema.FUNDO, fg=tema.TEXTO_2, font=tema.F_PEQUENA).grid(
-            row=0, column=1, padx=(0, 2))
         velocidades = (1.0, 1.5, 2.0, 4.0) if compacto else VELOCIDADES
         for k, v in enumerate(velocidades, 2):
             self._b(controles, f"{v:g}x".replace(".", ","), lambda v=v: self.mudar_velocidade(v),
@@ -205,8 +203,6 @@ class JanelaEditor(EpisodiosDoEditor):
         if largo:
             sugestoes = tk.Frame(zoom, bg=tema.FUNDO)
             sugestoes.pack(side="right")
-            tk.Label(sugestoes, text="Sugestões de corte:", bg=tema.FUNDO, fg=tema.TEXTO_2, font=tema.F_PEQUENA).pack(
-                side="left", padx=(0, 4))
             for texto, comando, d in (("◀", lambda: self.ir_sugestao(True), "Sugestão anterior (B)"),
                                       ("▶", lambda: self.ir_sugestao(False), "Próxima sugestão (N)"),
                                       ("✔ Aceitar", self.aceitar, "Aceitar: esse pedaço sai (Enter)"),
@@ -215,15 +211,14 @@ class JanelaEditor(EpisodiosDoEditor):
                 self._b(sugestoes, texto, comando, d).pack(side="left", padx=1)
         self.lbl_relatorio = tk.Label(zoom, text="", bg=tema.FUNDO, fg=tema.TEXTO_2, font=tema.F_PEQUENA, anchor="w")
         self.lbl_relatorio.pack(side="left", padx=8)
-        legenda = tk.Frame(baixo, bg=tema.FUNDO)
-        legenda.pack(fill="x")
-        for nome, cor in (("silêncio", CORES["silencio"]), ("sem jogo", CORES["sem_jogo"]),
-                          ("sem ação", CORES["sem_acao"]), ("dúvida / papo fora", CORES["duvida"]),
-                          ("corte seu", CORES["manual"]), ("fica", tema.VERDE), ("sai", tema.TL_CORTE_LINHA),
-                          ("acelera", tema.TL_ACELERA)):  # fmt: skip
-            tk.Label(legenda, text="■ " + nome, bg=tema.FUNDO, fg=cor, font=tema.F_PEQUENA).pack(side="left", padx=3)
-        tk.Label(legenda, text="clique para pular · arraste as bordas para ajustar · botão direito: mais opções",
-                 bg=tema.FUNDO, fg=tema.TEXTO_2, font=tema.F_PEQUENA).pack(side="right")  # fmt: skip
+        # o que cada cor da timeline quer dizer: num balao (1.16.0), em vez de uma fileira de textos fixa
+        cores = [("■ " + nome, cor) for nome, cor in (
+            ("silêncio", CORES["silencio"]), ("sem jogo", CORES["sem_jogo"]), ("sem ação", CORES["sem_acao"]),
+            ("dúvida / papo fora", CORES["duvida"]), ("corte seu", CORES["manual"]), ("fica", tema.VERDE),
+            ("sai", tema.VERMELHO), ("acelera", tema.AZUL))]  # fmt: skip
+        balao_info(tk.Label(zoom, text="Cores", bg=tema.FUNDO, fg=tema.TEXTO_2, font=tema.F_PEQUENA),
+             [*cores, ("Clique para pular · arraste as bordas para ajustar · botão direito: mais opções",
+                       tema.TEXTO_2)]).pack(side="right", padx=8)  # fmt: skip
 
     def _montar(self):
         """Tela grande (estilo CapCut): lives a esquerda, video no meio, sugestoes a direita, timeline embaixo."""
@@ -256,8 +251,6 @@ class JanelaEditor(EpisodiosDoEditor):
         linha_dica = tk.Frame(r, bg=tema.FUNDO)
         linha_dica.pack(side="bottom", fill="x", padx=12, pady=(0, 4))
         self._b(linha_dica, "? Atalhos", self.mostrar_atalhos, "Ver todos os atalhos de teclado").pack(side="right")
-        self.lbl_dica = tk.Label(linha_dica, text="", bg=tema.FUNDO, fg=tema.TEXTO_2, font=tema.F_PEQUENA, anchor="w")
-        self.lbl_dica.pack(side="left", fill="x", expand=True)
         self.baixo = baixo = tk.Frame(r, bg=tema.FUNDO)  # a timeline tem o lugar dela garantido (empacotada antes)
         baixo.pack(side="bottom", fill="x", padx=12, pady=(0, 2))
         self._linha_da_timeline(baixo, largo=False)
@@ -269,12 +262,12 @@ class JanelaEditor(EpisodiosDoEditor):
             esquerda.pack_propagate(False)
             cab = tk.Frame(esquerda, bg=tema.FUNDO)
             cab.pack(fill="x")
-            tk.Label(cab, text="Lives", bg=tema.FUNDO, fg=tema.TEXTO, font=tema.F_TEXTO_NEGRITO,
-                     anchor="w").pack(side="left")  # fmt: skip
+            balao_info(tk.Label(cab, text="Lives", bg=tema.FUNDO, fg=tema.TEXTO, font=tema.F_TEXTO_NEGRITO, anchor="w"),
+                 "Clique numa live para abrir ela aqui.  ● = já analisada").pack(side="left")  # fmt: skip
             self._b(cab, "«", lambda: self.recolher_lives(True), "Esconder a lista de lives (mais espaço para o vídeo)",
                     width=2).pack(side="right")  # fmt: skip
             self.lista_lives = tk.Listbox(esquerda, font=tema.F_PEQUENA, activestyle="none", bg=tema.PAINEL,
-                                          fg=tema.TEXTO, selectbackground=tema.LARANJA_ESCURO, highlightthickness=0,
+                                          fg=tema.TEXTO, selectbackground=tema.SELECAO, highlightthickness=0,
                                           borderwidth=0, exportselection=False)  # fmt: skip
             self.lista_lives.pack(fill="both", expand=True, pady=(4, 0))
             self._lives = self._lives_do_studio()
@@ -284,8 +277,6 @@ class JanelaEditor(EpisodiosDoEditor):
                 if str(info["pasta"]) == str(self.pasta):
                     self.lista_lives.selection_set(k)
             self.lista_lives.bind("<<ListboxSelect>>", lambda e: self._trocar_live())
-            tk.Label(esquerda, text="● = já analisada", bg=tema.FUNDO, fg=tema.TEXTO_2, font=tema.F_PEQUENA,
-                     anchor="w").pack(fill="x")  # fmt: skip
             self.esquerda_fechada = tk.Frame(r, bg=tema.FUNDO)
             self._b(self.esquerda_fechada, "»", lambda: self.recolher_lives(False), "Mostrar a lista de lives",
                     width=2).pack(anchor="n")  # fmt: skip
@@ -329,10 +320,9 @@ class JanelaEditor(EpisodiosDoEditor):
             self.combo_versao.bind("<<ComboboxSelected>>", lambda e: self._escolheu_versao())
             dica(self.combo_versao, "Cada versão corta de um jeito; a duração de cada uma aparece aqui. Trocar é na "
                  "hora (os cortes que você marcou à mão ficam).").pack(side="left", padx=6)  # fmt: skip
-        tk.Label(cortes, text="Sugestões de corte", bg=tema.FUNDO, fg=tema.TEXTO, font=tema.F_TEXTO_NEGRITO).pack(
-            anchor="w")
-        tk.Label(cortes, text="clique numa para ir até ela · N = próxima · Enter = aceitar · Backspace = recusar",
-                 bg=tema.FUNDO, fg=tema.TEXTO_2, font=tema.F_PEQUENA, anchor="w").pack(fill="x")  # fmt: skip
+        balao_info(tk.Label(cortes, text="Sugestões de corte", bg=tema.FUNDO, fg=tema.TEXTO, font=tema.F_TEXTO_NEGRITO),
+             "Clique numa sugestão para ir até ela.  N = próxima · Enter = aceitar (sai) · Backspace = recusar (fica)"
+             ).pack(anchor="w")  # fmt: skip
         linha_filtro = tk.Frame(cortes, bg=tema.FUNDO)
         linha_filtro.pack(fill="x", pady=2)
         self.combo_filtro = ttk.Combobox(linha_filtro, state="readonly", width=16, font=tema.F_PEQUENA,
@@ -416,7 +406,9 @@ class JanelaEditor(EpisodiosDoEditor):
         r = self.raiz
         topo = tk.Frame(r, bg=tema.FUNDO)
         topo.pack(fill="x")
-        tk.Label(topo, text="Vídeo do Short", bg=tema.FUNDO, fg=tema.TEXTO, font=tema.F_TEXTO_NEGRITO).pack(side="left")
+        balao_info(tk.Label(topo, text="Vídeo do Short", bg=tema.FUNDO, fg=tema.TEXTO, font=tema.F_TEXTO_NEGRITO),
+             "Espaço toca · L acelera, J desacelera · I e O marcam, X corta · Ctrl+Z desfaz · ? mostra todos os "
+             "atalhos").pack(side="left")  # fmt: skip
         self._b(topo, "?", self.mostrar_atalhos, "Ver todos os atalhos de teclado", width=2).pack(side="right")
         dica(ttk.Checkbutton(topo, text="Vertical", variable=self.vertical, command=self._aplicar_filtro,
                              style="Editor.TCheckbutton"),
@@ -428,9 +420,6 @@ class JanelaEditor(EpisodiosDoEditor):
         self.lbl_aviso = tk.Label(r, text="", bg=tema.FUNDO, fg=tema.AMARELO, font=tema.F_PEQUENA, anchor="w",
                                   justify="left", wraplength=600)  # fmt: skip
         self.lbl_aviso.pack(fill="x")
-        self.lbl_dica = tk.Label(r, text="", bg=tema.FUNDO, fg=tema.TEXTO_2, font=tema.F_PEQUENA, anchor="w",
-                                 justify="left", wraplength=600)  # fmt: skip
-        self.lbl_dica.pack(side="bottom", fill="x")
         largo = self.container_baixo is not None
         self.baixo = baixo = tk.Frame(self.container_baixo if largo else r, bg=tema.FUNDO)
         baixo.pack(fill="x") if largo else baixo.pack(side="bottom", fill="x", pady=(2, 0))
@@ -616,7 +605,6 @@ class JanelaEditor(EpisodiosDoEditor):
             self.btn_analisar.configure(text="Analisar a live" if not r.get("analisado") else "Analisar de novo")
         self.lbl_aviso.configure(text="\n".join("• " + a for a in avisos))
         self.lbl_status.configure(text="")
-        self._dica_inicial()
         self.atualizar_tudo()
         if self.ao_carregar:
             self.ao_carregar()
@@ -1585,27 +1573,13 @@ class JanelaEditor(EpisodiosDoEditor):
         jan.configure(bg=tema.FUNDO)
         jan.transient(self.jan)
         for k, (tecla, o_que) in enumerate(ATALHOS):
-            tk.Label(jan, text=tecla, bg=tema.FUNDO, fg=tema.LARANJA_TEXTO, font=tema.F_TEXTO_NEGRITO, anchor="w").grid(
+            tk.Label(jan, text=tecla, bg=tema.FUNDO, fg=tema.DESTAQUE_TEXTO, font=tema.F_TEXTO_NEGRITO, anchor="w").grid(
                 row=k, column=0, sticky="w", padx=(14, 10), pady=1)
             tk.Label(jan, text=o_que, bg=tema.FUNDO, fg=tema.TEXTO, font=tema.F_TEXTO, anchor="w").grid(
                 row=k, column=1, sticky="w", padx=(0, 14), pady=1)
         ttk.Button(jan, text="Fechar", style="Extra.TButton", command=jan.destroy).grid(
             row=len(ATALHOS), column=0, columnspan=2, pady=10)
         jan.bind("<Escape>", lambda e: jan.destroy())
-
-    def _dica_inicial(self):
-        """Dica discreta nas primeiras 5 vezes que o editor abre."""
-        from nucleo.comum import ler_ajustes, salvar_ajustes
-
-        try:
-            vezes = int(ler_ajustes().get(CHAVE_DICA, 0) or 0)
-        except (TypeError, ValueError):
-            vezes = 0
-        if vezes < 5:
-            self.lbl_dica.configure(text="Dica: Espaço toca · L acelera até 4x · N vai para a próxima sugestão, Enter "
-                                         "aceita, Backspace recusa · I e O marcam, X corta · Ctrl+Z desfaz · ? mostra "
-                                         "todos os atalhos")  # fmt: skip
-            salvar_ajustes({CHAVE_DICA: vezes + 1})
 
     # ================================================================ fechar
     def fechar(self):

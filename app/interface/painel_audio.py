@@ -25,7 +25,7 @@ def escolher_da_lista(pai, titulo: str, opcoes: list, atual: str = ""):
     jan.title(titulo)
     jan.geometry("460x380")
     jan.configure(bg=COR_FUNDO)
-    lista = tk.Listbox(jan, font=tema.F_TEXTO, bg=tema.PAINEL, fg=COR_TEXTO, selectbackground=tema.LARANJA_ESCURO, selectforeground=tema.TEXTO,
+    lista = tk.Listbox(jan, font=tema.F_TEXTO, bg=tema.PAINEL, fg=COR_TEXTO, selectbackground=tema.SELECAO, selectforeground=tema.TEXTO,
                        highlightthickness=0, exportselection=False)  # fmt: skip
     lista.pack(fill="both", expand=True, padx=10, pady=10)
     for k, o in enumerate(opcoes):
