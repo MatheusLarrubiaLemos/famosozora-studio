@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<!-- Tela da INTERFACE NOVA do FamosoZora Studio (Inicio + Editor de video), aberta pelo pywebview.
+<!-- Tela da INTERFACE NOVA do FamosoZora Studio (Inicio "Grafite + Foco" da 1.18.0 + Editor de video), aberta pelo pywebview.
      Quem entrega ela e os dados e o motor em Python (app/interface_web/servidor.py). Plano: docs/INTERFACE_NOVA.md -->
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>FamosoZora Studio — editor novo</title>
+  <title>FamosoZora Studio — interface nova</title>
   <link rel="stylesheet" href="estilo.css">
 </head>
 <body>
@@ -50,6 +50,11 @@
           Configurações
         </button>
       </nav>
+      <div class="disco escondida" id="disco">
+        <div class="moldura-rotulo">Espaço em disco</div>
+        <div class="disco-livre" id="disco-livre"></div>
+        <div class="barra"><div class="barra-cheia" id="disco-barra"></div></div>
+      </div>
       <div class="moldura">
         <div class="moldura-rotulo">Moldura</div>
         <div class="moldura-nome" id="moldura-nome">navegador</div>
@@ -59,23 +64,52 @@
 
     <!-- conteudo -->
     <main class="conteudo">
-      <!-- ============ INICIO ============ -->
+      <!-- ============ INICIO (1.18.0: "Grafite + Foco") ============ -->
       <section class="tela" id="tela-inicio">
         <header class="inicio-topo">
-          <div>
-            <h1 id="saudacao">Olá</h1>
-            <p class="sub" id="resumo-geral">Carregando seus projetos…</p>
-          </div>
-          <button class="botao principal" data-falso>
+          <button class="busca" id="abrir-busca" title="Buscar (Ctrl+K)">
+            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <span>Buscar live, Short ou ação…</span>
+            <kbd>Ctrl K</kbd>
+          </button>
+          <span class="espaco"></span>
+          <button class="botao" data-falso>
             <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
-            Transcrever uma live
+            Adicionar live
           </button>
         </header>
 
-        <div class="numeros" id="numeros"></div>
+        <section class="passo" id="passo" aria-label="Próximo passo">
+          <div class="passo-texto">
+            <div class="passo-rotulo" id="passo-rotulo">Próximo passo</div>
+            <h1 id="passo-titulo">Carregando…</h1>
+            <div class="passo-detalhe" id="passo-detalhe"></div>
+            <div class="passo-etapas" id="passo-etapas"></div>
+          </div>
+          <div class="passo-botoes">
+            <button class="botao principal grande" id="passo-fazer">Começar</button>
+            <button class="botao" id="passo-pular">Pular para o próximo</button>
+          </div>
+        </section>
+
+        <div class="inicio-duas">
+          <section class="bloco">
+            <div class="bloco-topo"><h2>Depois</h2><span class="sub" id="depois-conta"></span></div>
+            <div class="lista-depois" id="depois"></div>
+          </section>
+          <section class="bloco">
+            <div class="bloco-topo"><h2>Rodando agora</h2></div>
+            <div id="rodando"></div>
+          </section>
+        </div>
+
+        <section class="bloco">
+          <div class="bloco-topo"><h2>Próximos 7 dias</h2><span class="semana-aviso" id="semana-aviso"></span></div>
+          <div class="semana" id="semana"></div>
+        </section>
 
         <div class="secao-titulo">
-          <h2>Projetos recentes</h2>
+          <h2>Abrir no editor</h2>
           <span class="sub" id="pasta-trabalho"></span>
         </div>
         <div class="grade" id="grade-projetos"></div>
@@ -179,6 +213,15 @@
   </div>
 
   <div class="aviso-flutuante" id="aviso"></div>
+
+  <!-- busca rapida (Ctrl+K): projetos, proximos passos e telas -->
+  <div class="busca-fundo escondida" id="busca">
+    <div class="busca-caixa" role="dialog" aria-label="Buscar">
+      <input id="busca-campo" type="text" placeholder="Buscar live, Short ou ação…" autocomplete="off" aria-label="Buscar">
+      <div class="busca-lista" id="busca-lista" role="listbox"></div>
+      <div class="busca-rodape"><kbd>↑</kbd><kbd>↓</kbd> escolher · <kbd>Enter</kbd> abrir · <kbd>Esc</kbd> fechar</div>
+    </div>
+  </div>
 
   <script src="timeline.js"></script>
   <script src="editor.js"></script>

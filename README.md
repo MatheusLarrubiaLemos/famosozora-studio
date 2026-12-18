@@ -66,6 +66,7 @@ testes/                 testes automáticos (pytest)
 | Telas que abrem dentro do Studio (Voltar, "Abertas agora") | `app/interface/telas.py` |
 | A tela Tarefa (andamento de transcrever/renderizar, sem janela preta) | `app/interface/tela_tarefa.py` |
 | A tela Início (pendências) | `app/interface/pagina_inicio.py` |
+| A tela Início da interface nova (próximo passo, Ctrl+K) | `app/interface_web/inicio.py` e `app/interface_web/web/app.js` |
 | A tela Configurações | `app/interface/pagina_configuracoes.py` |
 | A tela Publicação (a fila) | `app/interface/pagina_publicacao.py` |
 | A aba Reels e TikTok (lista, botão Postar, botão direito, tela ⚙ Contas) | `app/interface/pagina_redes_sociais.py` |

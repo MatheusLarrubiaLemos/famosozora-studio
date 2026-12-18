@@ -13,7 +13,8 @@ def _cinza(cor: str) -> bool:
 
 def test_tema_todo_cinza_sem_laranja():
     tema = pytest.importorskip("interface.tema")
-    for nome in ("FUNDO", "PAINEL", "CAMPO", "BORDA", "BOTAO", "BOTAO_HOVER", "SELECAO", "DESTAQUE", "DESTAQUE_TEXTO",
+    # 1.18.0: o DESTAQUE virou laranja-fogo (testes/test_1_18_0.py); o resto continua cinza
+    for nome in ("FUNDO", "PAINEL", "CAMPO", "BORDA", "BOTAO", "BOTAO_HOVER", "SELECAO", "DESTAQUE_TEXTO",
                  "TEXTO", "TEXTO_2", "BALAO"):  # fmt: skip
         assert _cinza(getattr(tema, nome)), nome
     assert tema.contraste(tema.TEXTO, tema.FUNDO) >= 12  # letra bem clara no fundo escuro

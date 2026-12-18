@@ -266,6 +266,10 @@ class Pedido(BaseHTTPRequestHandler):
                 return self._json({"versao": VERSAO, "pasta_trabalho": str(PASTA_SHORTS.parent)})
             if caminho == "/api/projetos":
                 return self._json({"projetos": listar_projetos()})
+            if caminho == "/api/inicio":
+                from interface_web.inicio import dados_inicio
+
+                return self._json(dados_inicio())
             pasta = pasta_de(q.get("p", ""))
             if caminho.startswith(("/api/", "/midia/")) and pasta is None:
                 return self._json({"erro": "projeto não encontrado"}, 404)

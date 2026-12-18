@@ -929,8 +929,22 @@ class Studio:
             self.atualizar(forcar=forcar)
             if hasattr(self.pagina_publicacao, "conferir"):
                 self.pagina_publicacao.conferir()
+            self.contar_o_que_roda()
         finally:
             self.raiz.after(4000, self.auto_atualizar)
+
+    def contar_o_que_roda(self):
+        """Grava o "Rodando agora" num arquivo pequeno para a interface nova (outro processo) mostrar no Inicio
+        dela (nucleo/rodando_agora.py). So grava enquanto tem algo rodando, e uma vez quando para."""
+        from nucleo import rodando_agora
+
+        try:
+            tarefas = self.pagina_inicio.tarefas_rodando()
+        except Exception:
+            tarefas = []
+        if tarefas or getattr(self, "_contou_rodando", True):
+            rodando_agora.gravar(tarefas)
+        self._contou_rodando = bool(tarefas)
 
     # ---------------------------------------------------------- video longo (tambem usado pela janela de revisao)
     def pedir_edicao(self, i, parent=None):

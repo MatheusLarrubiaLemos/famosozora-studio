@@ -1,15 +1,15 @@
 # Abre a INTERFACE NOVA (telas em HTML) numa janela do pywebview, que usa o Edge WebView2 que ja vem no Windows.
 # Roda como processo separado (regra do Studio): o Studio de hoje chama
 #     python -m interface_web.janela [nome do projeto]
-# e, com um projeto, a janela ja abre no editor de video dele. O motor (servidor.py) liga dentro deste processo e
-# desliga junto com a janela. Fechar com edicao sem salvar pergunta antes.
+# e, com um projeto, a janela ja abre no editor de video dele; sem projeto, abre no Inicio novo (1.18.0). O motor
+# (servidor.py) liga dentro deste processo e desliga junto com a janela. Fechar com edicao sem salvar pergunta antes.
 import sys
 from urllib.parse import quote
 
 from nucleo.comum import rodar
 from nucleo.registro import registrar
 
-TITULO = "FamosoZora Studio — editor novo (em teste)"
+TITULO = "FamosoZora Studio — interface nova (em teste)"
 
 
 def _avisar_erro(texto: str):

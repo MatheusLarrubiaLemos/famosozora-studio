@@ -8,6 +8,35 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
+## [1.18.0] - (em andamento)
+
+### Novidades
+- **Cor nova: laranja-fogo.** O destaque do Studio (botão do próximo passo, aba escolhida, barras de andamento,
+  item marcado nos menus) deixou de ser cinza claro e virou um **laranja puxado pro amarelo** (`#FF9F1C`), com a letra
+  escura em cima para ler bem. O resto continua no cinza escuro.
+- **Avisos sem amarelo.** Como o destaque agora é laranja, os avisos de atenção (ex.: "sem Short", "2 vídeos
+  faltando") passaram de amarelo para um **vermelho bem claro**, para não parecerem um botão. Erro de verdade continua
+  no vermelho de sempre, um pouco mais forte.
+- **Início novo (em teste).** No Início, o botão **Início novo (em teste)** abre a tela Início da interface nova
+  numa janela à parte, com o desenho escolhido ("Grafite + Foco"):
+  - em cima, o **próximo passo** em letra grande (ex.: "Revisar os 8 Shorts de “Live 14/12”"), com as etapas da live
+    e o botão de fazer. O Studio escolhe o que está mais perto de ir ao ar. **Pular para o próximo** mostra o seguinte;
+  - **Depois**: o que vem em seguida (e o lote de Shorts parado, se tiver);
+  - **Rodando agora**: a tarefa do Studio em andamento, com % e tempo que falta;
+  - **Próximos 7 dias**: o que sai em cada dia; dia sem Short fica com a borda tracejada;
+  - **Busca rápida** (`Ctrl+K`): digite parte do nome de uma live ou de um passo e aperte Enter;
+  - o **espaço livre no disco** no menu da esquerda.
+
+  Por enquanto, só a revisão da edição de uma live já analisada abre direto ali (no editor novo). Os outros passos
+  ainda se fazem no Studio de sempre: o botão avisa isso.
+
+### Por dentro
+- O Studio grava o "Rodando agora" num arquivo pequeno (`rodando_agora.json`, em `%LOCALAPPDATA%\FamosoZora Studio`)
+  a cada 4 s enquanto tem algo rodando, para a janela nova mostrar (`app/nucleo/rodando_agora.py`).
+- A conta dos próximos 7 dias e a dos vídeos soltos saíram da tela antiga para lugares sem tela
+  (`app/publicacao/semana.py` e `app/nucleo/projetos.py`), para as duas telas usarem a mesma.
+- Testes novos: `testes/test_1_18_0.py`.
+
 ## [1.17.0] - 2026-12-18
 
 ### Novidades

@@ -2,7 +2,7 @@
 # tanto nos Shorts quanto no video longo.
 from pathlib import Path
 
-from nucleo.comum import PASTA_SHORTS, carregar_config, ler_json
+from nucleo.comum import EXTENSOES_VIDEO, PASTA_SHORTS, PASTA_VIDEOS, carregar_config, ler_json, nome_seguro
 
 REDES = [("youtube", "YouTube"), ("tiktok", "TikTok"), ("instagram", "Instagram")]
 
@@ -227,3 +227,15 @@ def listar_projetos():
     except Exception:
         fila_itens = []
     return [info_projeto(p, maximo, ativas, fila_itens) for p in pastas]
+
+
+def videos_sem_projeto() -> list:
+    """Videos da pasta videos\\ que ainda nao viraram projeto transcrito."""
+    if not PASTA_VIDEOS.exists():
+        return []
+    soltos = []
+    for v in sorted(PASTA_VIDEOS.iterdir(), key=lambda f: f.stat().st_mtime, reverse=True):
+        if v.is_file() and v.suffix.lower() in EXTENSOES_VIDEO and not v.name.startswith(("_", ".")):
+            if not (PASTA_SHORTS / nome_seguro(v.stem) / "transcricao.json").exists():
+                soltos.append(v)
+    return soltos

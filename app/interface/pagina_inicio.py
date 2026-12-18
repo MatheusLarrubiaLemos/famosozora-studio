@@ -8,21 +8,10 @@ from tkinter import messagebox, ttk
 from interface import tema
 from interface.menus import ligar_botao_direito, montar_menu
 from interface.utilidades import mostrar_na_pasta
-from nucleo.comum import EXTENSOES_VIDEO, PASTA_SHORTS, PASTA_VIDEOS, nome_seguro
+from nucleo.projetos import videos_sem_projeto  # noqa: F401  (mora em nucleo/projetos.py desde a 1.18.0)
+from publicacao.semana import dias_da_semana  # noqa: F401  (mora em publicacao/semana.py desde a 1.18.0)
 
 MAXIMO_POR_CARTAO = 6
-
-
-def videos_sem_projeto() -> list:
-    """Videos da pasta videos\\ que ainda nao viraram projeto transcrito."""
-    if not PASTA_VIDEOS.exists():
-        return []
-    soltos = []
-    for v in sorted(PASTA_VIDEOS.iterdir(), key=lambda f: f.stat().st_mtime, reverse=True):
-        if v.is_file() and v.suffix.lower() in EXTENSOES_VIDEO and not v.name.startswith(("_", ".")):
-            if not (PASTA_SHORTS / nome_seguro(v.stem) / "transcricao.json").exists():
-                soltos.append(v)
-    return soltos
 
 
 def proximos_agendamentos() -> list:
@@ -54,6 +43,10 @@ class PaginaInicio(tk.Frame):
         self.lbl_resumo.pack(side="left", pady=(tema.ESP_M, 0), padx=(tema.ESP_M + tema.ESP_P, 0))
         ttk.Button(topo, text="+  Adicionar live", style="Passo.TButton", command=studio.adicionar_video).pack(
             side="right"
+        )
+        # 1.18.0: o Inicio da interface nova (HTML no pywebview), numa janela a parte. Plano: docs/INTERFACE_NOVA.md
+        ttk.Button(topo, text="Início novo (em teste)", style="Extra.TButton", command=self.abrir_inicio_novo).pack(
+            side="right", padx=(0, tema.ESP_M)
         )
         corpo = tema.quadro(self)
         corpo.pack(fill="both", expand=True, padx=tema.ESP_XG + tema.ESP_M, pady=(0, tema.ESP_G))
@@ -87,6 +80,11 @@ class PaginaInicio(tk.Frame):
             corpo_c = tk.Frame(c, bg=tema.PAINEL)
             corpo_c.pack(fill="both", expand=True, pady=(tema.ESP_M + 2, 0))
             self.cartoes[codigo] = (contador, corpo_c)
+
+    def abrir_inicio_novo(self):
+        from interface.utilidades import rodar_script
+
+        rodar_script("interface_web.janela", console=False)
 
     def ao_mostrar(self):
         self.atualizar_continuar()
@@ -384,38 +382,6 @@ def _quando(horario) -> str:
 # ------------------------------------------------------------------ proximos 7 dias
 ALTURA_DIA = 136
 MINI_L, MINI_A = 45, 80  # miniatura do Short (em pe, 9:16)
-
-
-def dias_da_semana(referencia=None) -> list:
-    """Os proximos 7 dias (hoje + 6): [{data, rotulo, hoje, shorts: [itens da fila], longos: [itens]}].
-    Conta tudo o que tem horario nesse dia e nao deu erro (na fila, enviando, agendado ou ja no ar)."""
-    from datetime import timedelta
-
-    try:
-        from publicacao import fila
-        from publicacao.horario import DIAS_DA_SEMANA, agora, em_brasilia
-    except Exception:
-        return []
-    hoje = (referencia or agora()).date()
-    try:
-        itens = [i for i in fila.itens() if i.get("status") != "erro" and i.get("horario")]
-    except Exception:
-        itens = []
-    por_dia = {}
-    for i in itens:
-        try:
-            por_dia.setdefault(em_brasilia(i["horario"]).date(), []).append(i)
-        except Exception:
-            continue
-    dias = []
-    for k in range(7):
-        d = hoje + timedelta(days=k)
-        do_dia = sorted(por_dia.get(d, []), key=lambda i: i.get("horario") or "")
-        rotulo = "hoje" if k == 0 else "amanhã" if k == 1 else f"{DIAS_DA_SEMANA[d.weekday()]} {d:%d/%m}"
-        dias.append({"data": d, "rotulo": rotulo, "hoje": k == 0,
-                     "shorts": [i for i in do_dia if i.get("tipo") == "short"],
-                     "longos": [i for i in do_dia if i.get("tipo") != "short"]})  # fmt: skip
-    return dias
 
 
 def texto_tempo(segundos) -> str:

@@ -1,16 +1,17 @@
 # Tema do FamosoZora Studio: TODAS as cores, fontes e estilos da interface ficam aqui.
 # Para mudar o visual do programa inteiro, mude so este arquivo.
-# Visual (1.16.0): modo escuro todo em CINZA (sem laranja), letra branca / cinza claro para ler bem.
+# Visual (1.18.0): modo escuro em CINZA com o destaque LARANJA-FOGO (#FF9F1C); letra branca / cinza claro para ler bem.
 # Nenhum outro arquivo escreve cor ("#RRGGBB") nem fonte ("Segoe UI", n): usam os nomes daqui.
 import os
 import tkinter as tk
 from tkinter import ttk
 
 # REGRA DAS CORES (1.13.0), para a tela falar sempre a mesma lingua:
-#   DESTAQUE = acao principal (cinza bem claro, letra escura em cima) (o botao do proximo passo, a aba ativa, a barra de progresso)
+#   DESTAQUE = acao principal (laranja-fogo, letra escura em cima) (o botao do proximo passo, a aba ativa, a barra de progresso)
 #   VERDE    = deu certo / feito
 #   VERMELHO = erro e excluir
-#   AMARELO  = atencao (aviso de verdade). Nunca usar amarelo so para enfeitar.
+#   AMARELO  = atencao (aviso de verdade). Desde a 1.18.0 e um vermelho bem claro (salmao), para nao confundir com o
+#              laranja do destaque; o nome ficou AMARELO para nao mexer no resto do codigo. Nunca usar so para enfeitar.
 # Todo texto precisa de contraste de pelo menos 4,5:1 com o fundo (o teste testes/test_1_13_0.py confere os pares
 # de PARES_DE_CONTRASTE). BORDA e so para linhas e bordas: nunca e cor de texto.
 
@@ -21,9 +22,9 @@ BORDA = "#323232"  # bordas e linhas divisorias (NUNCA cor de texto)
 CAMPO = "#0F0F0F"  # caixas de texto (um pouco mais escuro que o fundo)
 TEXTO = "#EDEDED"  # texto principal
 TEXTO_2 = "#B4B4B4"  # texto secundario (dicas, legendas pequenas)
-DESTAQUE = "#E4E4E4"  # destaque: botao principal, aba ativa, barra de progresso (fundo)
+DESTAQUE = "#FF9F1C"  # destaque (laranja-fogo): botao principal, aba ativa, barra de progresso (fundo)
 DESTAQUE_TEXTO = "#FFFFFF"  # LETRA de destaque em cima do fundo escuro (titulo de secao, % grande, etapa da vez)
-DESTAQUE_HOVER = "#FFFFFF"  # destaque quando o mouse passa por cima
+DESTAQUE_HOVER = "#FFB54D"  # destaque quando o mouse passa por cima (laranja mais claro)
 BOTAO = "#2C2C2C"  # botoes discretos
 BOTAO_HOVER = "#3A3A3A"  # botao discreto com o mouse em cima
 SELECAO = "#3B3B3B"  # linha selecionada nas listas (cinza um pouco mais claro)
@@ -31,10 +32,10 @@ VERDE = "#8CBF76"  # deu certo
 VERMELHO = "#F38B86"  # erro (letra)
 VERMELHO_FUNDO = "#A93A36"  # fundo do botao de excluir (letra branca em cima)
 VERMELHO_FUNDO_HOVER = "#BF4540"
-AMARELO = "#E0B050"  # atencao (sem ser erro)
+AMARELO = "#F7B2A8"  # atencao (sem ser erro): vermelho bem claro, mais claro que o VERMELHO
 INCERTO = "#5C4A1A"  # fundo da palavra que o Claude marcou como incerta
 TEXTO_ESCURO = "#161616"  # texto em cima do DESTAQUE, do verde e do amarelo
-# nomes antigos (de quando o destaque era laranja): continuam valendo
+# nomes antigos (o destaque ja foi laranja, depois cinza, e voltou a ser laranja na 1.18.0): continuam valendo
 LARANJA, LARANJA_TEXTO, LARANJA_HOVER, LARANJA_ESCURO = DESTAQUE, DESTAQUE_TEXTO, DESTAQUE_HOVER, SELECAO
 BALAO = "#2A2A2A"  # fundo do balao de informacao (interface/dica.py)
 BALAO_BORDA = "#5A5A5A"  # borda do balao (so linha, nunca letra)

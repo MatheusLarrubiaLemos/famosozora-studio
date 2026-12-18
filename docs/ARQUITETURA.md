@@ -76,6 +76,9 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   "Segoe UI"). Explicação não fica escrita na tela: vai para o **balão** (`interface/dica.py`): `dica(widget, texto)`
   em botão, `info(rotulo, texto)` em texto (fica sublinhado); abre com o mouse parado `ESPERA_MS` (3 s); o texto pode
   ser uma lista de (frase, cor).
+- **Laranja-fogo (1.18.0)**: `DESTAQUE = #FF9F1C` (hover `#FFB54D`), sempre com `TEXTO_ESCURO` em cima; o resto da
+  paleta segue cinza. `AMARELO` (atenção) virou um vermelho bem claro (`#F7B2A8`) para não confundir com o destaque (o
+  nome ficou para não mexer no código todo). Na interface nova: `--destaque` / `--amarelo` no `web/estilo.css`.
 - **Menu lateral recolhível (1.16.0)**: `Studio.alternar_lateral` (botão ☰, `Ctrl+B`) anima a largura de
   `self.lateral` (`LARGURA_LATERAL` ↔ `LARGURA_LATERAL_FECHADA`) pelo `interface/animacao.py`; fechado, os itens
   mostram só o símbolo (`b.textos`). Guardado em `ajustes` (`menu_lateral_fechado`).
@@ -343,3 +346,11 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   `web/` (`app.js` Início + `?p=` abre direto no editor, `editor.js` player/lista/salvar, `timeline.js` canvas com
   "andares" da onda e busca binária no resultado). Cores das telas novas: variáveis no começo do `web/estilo.css`
   (mesmos valores do `tema.py`). Testes: `testes/test_1_17_0.py` (servidor de verdade numa porta livre).
+- **Início novo (1.18.0, layout "Grafite + Foco")**: aberto pelo botão "Início novo (em teste)" do Início de hoje
+  (`rodar_script("interface_web.janela")` sem projeto). Dados em `/api/inicio`, montados por `interface_web/inicio.py`:
+  `proximos_passos` ordena por `ORDEM` (Shorts revisar → longo revisar → longo publicar → gerar → cortes →
+  transcrever, depois vídeos soltos; o mais recente primeiro), etapas de `info["etapas"]`/`["etapas_longo"]` com a
+  "da vez" marcada; lote parado (`shorts.lote`); semana (`publicacao/semana.dias_da_semana`); disco. O "Rodando
+  agora" vem de `nucleo/rodando_agora.py`: o Studio grava `DADOS_APP\rodando_agora.json` no `auto_atualizar` (4 s,
+  só enquanto roda algo) e quem lê ignora arquivo com mais de 15 s. Na tela (`web/app.js`): lê de novo a cada 4 s;
+  botão do passo abre o editor novo quando `editor` = true, senão avisa que é no Studio; `Busca` = Ctrl+K.

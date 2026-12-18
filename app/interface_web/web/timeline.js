@@ -10,7 +10,7 @@ const COR = {
   mantido: "#4f7a3f", corte: "#5a2523", corteLinha: "#a04040", acelera: "#3d6e9e", intro: "#6fa8dc",
   marcador: "#c9a6f2", cabeca: "#ffffff", passando: "rgba(255,255,255,0.35)", selecao: "#ffffff",
   sugestao: { silencio: "#d9534f", sem_jogo: "#8a8a8a", sem_acao: "#9b6bd6", papo_fora: "#e0b050",
-              duvida: "#e0b050", fora_melhores: "#5b6e86", manual: "#e4e4e4" },
+              duvida: "#e0b050", fora_melhores: "#5b6e86", manual: "#ff9f1c" },
 };
 const NOMES_MOTIVO = { silencio: "Silêncio", sem_jogo: "Sem jogo", sem_acao: "Sem ação", papo_fora: "Papo fora",
                        duvida: "Dúvida", fora_melhores: "Fora dos melhores", manual: "Manual" };

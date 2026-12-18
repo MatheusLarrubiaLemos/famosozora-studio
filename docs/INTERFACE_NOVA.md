@@ -34,7 +34,8 @@ Por que o pywebview:
    live, introdução, análise automática da live sem análise e refazer a cópia leve. Quando estiver igual ao antigo e
    aprovado, o "Editar" passa a abrir o novo.
 4. **Revisar os Shorts** (legendas ao vivo, falantes, música) na tela nova.
-5. **Início, Vídeos longos e Publicação**.
+5. **Início, Vídeos longos e Publicação**. Início feito na 1.18.0 (layout "Grafite + Foco", cor laranja-fogo):
+   abre pelo botão "Início novo (em teste)"; os passos que não são do editor ainda mandam fazer no Studio de antes.
 6. **Reels e TikTok e Configurações**.
 7. **Troca final**: o `main.py` abre a interface nova; o Tkinter sai. Os testes de tela passam a usar o navegador
    (Playwright) no lugar do `test_telas.py`. O instalador confere se o WebView2 está instalado.

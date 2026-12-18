@@ -1,14 +1,11 @@
-// Tela INICIO da interface nova e a navegacao entre as telas. Tambem avisa o motor que a janela continua aberta
-// (sem esse "estou aqui", o motor em Python se desliga sozinho depois que a janela fecha).
+// Tela INICIO da interface nova (1.18.0: layout "Grafite + Foco") e a navegacao entre as telas. O Inicio mostra o
+// PROXIMO PASSO em destaque, o que vem DEPOIS, o que esta RODANDO AGORA, os PROXIMOS 7 DIAS e a busca rapida (Ctrl+K).
+// Os dados vem do motor em Python (/api/inicio, montado por interface_web/inicio.py) e sao lidos de novo a cada 4 s.
+// Tambem avisa o motor que a janela continua aberta (sem esse "estou aqui", ele se desliga sozinho).
 "use strict";
 
 const NOMES_MOLDURA = { electron: "Electron", tauri: "Tauri", pywebview: "pywebview" };
-const ICONES_NUMERO = {
-  projetos: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
-  horas: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-  shorts: '<rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18h2"/>',
-  editor: '<path d="M4 6h16M4 12h16M4 18h10"/><circle cx="17" cy="18" r="2.5"/>',
-};
+const SO_NO_STUDIO = "Este passo ainda se faz no Studio de antes (a janela principal): esta tela está em teste.";
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const PASSOS = [["transcrito", "Transcrito"], ["cortes", "Cortes"], ["shorts", "Shorts"], ["publicado", "Publicado"]];
 
@@ -26,11 +23,17 @@ class App {
     };
     document.querySelectorAll("[data-falso]").forEach((b) =>
       b.addEventListener("click", () => this.avisar("Esta tela ainda é a do Studio de antes: use a janela principal.")));
-    const h = new Date().getHours();
-    $("saudacao").textContent = h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite";
+    this.projetos = [];
+    this.inicio = null;
+    this.pulados = 0; // "Pular para o proximo" anda na lista sem mudar nada nos arquivos
+    $("passo-fazer").onclick = () => this.fazer(this._passoAtual());
+    $("passo-pular").onclick = () => { this.pulados += 1; this._desenharPasso(); };
+    this.busca = new Busca(this);
     setInterval(() => fetch("/api/ping").catch(() => {}), 5000);
+    setInterval(() => { if (this.tela === "inicio" && !document.hidden) this.carregarInicio(); }, 4000);
     this.carregarInfo();
     this.carregarProjetos();
+    this.carregarInicio();
   }
 
   mostrarTela(nome) {
@@ -51,34 +54,120 @@ class App {
   async carregarInfo() {
     const r = await (await fetch("/api/info")).json();
     $("versao-app").textContent = `Studio ${r.versao} · em teste`;
+    this.versao = r.versao;
     $("pasta-trabalho").textContent = r.pasta_trabalho;
   }
 
   async carregarProjetos() {
     const r = await (await fetch("/api/projetos")).json();
     const lista = r.projetos || [];
-    this._numeros(lista);
+    this.projetos = lista;
     this._cartoes(lista);
     const inicial = this.projetoInicial && lista.find((p) => p.nome === this.projetoInicial);
     this.projetoInicial = null;
     if (inicial) this.editor.abrir(inicial);
   }
 
-  _numeros(lista) {
-    const reais = lista;
-    const horas = reais.reduce((s, p) => s + p.duracao, 0) / 3600;
-    const dados = [
-      ["projetos", reais.length, "projetos no canal"],
-      ["horas", horas >= 10 ? Math.round(horas) : horas.toFixed(1).replace(".", ","), "horas de live"],
-      ["shorts", reais.reduce((s, p) => s + p.shorts, 0), "Shorts prontos"],
-      ["editor", lista.filter((p) => p.analisado).length, "prontos para o editor"],
-    ];
-    $("numeros").innerHTML = dados.map(([ic, v, rotulo]) => `
-      <div class="numero"><div class="numero-icone"><svg viewBox="0 0 24 24">${ICONES_NUMERO[ic]}</svg></div>
-      <div><div class="numero-valor">${v}</div><div class="numero-rotulo">${rotulo}</div></div></div>`).join("");
-    $("resumo-geral").textContent = reais.length
-      ? `${reais.length} ${reais.length === 1 ? "projeto" : "projetos"} na pasta de trabalho. Abra um no editor para testar a interface nova.`
-      : "Nenhum projeto na pasta de trabalho ainda.";
+  // ---------------------------------------------------------- inicio: proximo passo, depois, rodando, semana
+  async carregarInicio() {
+    try {
+      this.inicio = await (await fetch("/api/inicio")).json();
+    } catch (e) {
+      return; // o motor ainda nao respondeu: tenta de novo daqui a 4 s
+    }
+    this._desenharPasso();
+    this._desenharRodando();
+    this._desenharSemana();
+    this._desenharDisco();
+  }
+
+  _passos() {
+    const d = this.inicio || {};
+    return d.proximo ? [d.proximo, ...(d.depois || [])] : [];
+  }
+
+  _passoAtual() {
+    const lista = this._passos();
+    return lista.length ? lista[this.pulados % lista.length] : null;
+  }
+
+  fazer(p) {
+    if (!p) return;
+    if (p.editor) {
+      const projeto = this.projetos.find((x) => x.nome === p.projeto);
+      if (projeto) return this.editor.abrir(projeto);
+    }
+    this.avisar(SO_NO_STUDIO);
+  }
+
+  _etapasHtml(etapas) {
+    return (etapas || []).map((e, i) => `${i ? '<span class="etapa-traco">—</span>' : ""}
+      <span class="etapa ${e.feito ? "feita" : ""} ${e.vez ? "vez" : ""}"><span class="etapa-bola"></span>${esc(e.nome)}</span>`).join("");
+  }
+
+  _desenharPasso() {
+    const lista = this._passos();
+    const total = (this.inicio && this.inicio.total) || 0;
+    const p = this._passoAtual();
+    $("passo-pular").disabled = lista.length < 2;
+    if (!p) {
+      $("passo-rotulo").textContent = "Tudo em dia";
+      $("passo-titulo").textContent = "Nada esperando por você";
+      $("passo-detalhe").textContent = "Adicione uma live nova no Studio para começar.";
+      $("passo-etapas").innerHTML = "";
+      $("passo-fazer").classList.add("escondida");
+    } else {
+      const n = (this.pulados % lista.length) + 1;
+      $("passo-rotulo").textContent = `Próximo passo · ${n} de ${total}`;
+      $("passo-titulo").textContent = p.titulo;
+      $("passo-detalhe").textContent = p.aviso || p.detalhe || "";
+      $("passo-etapas").innerHTML = this._etapasHtml(p.etapas);
+      $("passo-fazer").classList.remove("escondida");
+      $("passo-fazer").textContent = p.editor ? "Abrir no editor →" : "Fazer no Studio";
+    }
+    // "Depois": os que vem depois do que esta em destaque
+    const outros = lista.filter((x) => x !== p).slice(0, 3);
+    $("depois-conta").textContent = total > 1 ? `${total - 1} pendente${total - 1 === 1 ? "" : "s"}` : "";
+    $("depois").innerHTML = outros.length
+      ? outros.map((x, k) => `<div class="item-depois"><div><strong title="${esc(x.titulo)}">${esc(x.titulo)}</strong>
+          <small class="${x.aviso ? "aviso" : ""}">${esc(x.aviso || x.detalhe || "")}</small></div>
+          <button class="botao" data-depois="${k}">${x.editor ? "Abrir no editor" : esc(x.botao || "Fazer no Studio")}</button></div>`).join("")
+      : '<div class="nada">Nada mais na fila.</div>';
+    $("depois").querySelectorAll("button[data-depois]").forEach((b) => (b.onclick = () => this.fazer(outros[Number(b.dataset.depois)])));
+  }
+
+  _desenharRodando() {
+    const tarefas = (this.inicio && this.inicio.rodando) || [];
+    $("rodando").innerHTML = tarefas.length
+      ? tarefas.map((t) => {
+          const pct = t.pct == null ? null : Math.round(t.pct);
+          return `<div class="tarefa">
+            ${pct == null ? "" : `<div class="tarefa-numero"><strong>${pct}%</strong><span>${esc(t.falta || "")}</span></div>`}
+            <div class="tarefa-nome">${esc(t.nome)}</div>
+            <div class="barra"><div class="barra-cheia" style="width:${pct == null ? 100 : pct}%"></div></div>
+            <div class="tarefa-frase">${esc(t.frase || "")}</div></div>`;
+        }).join("")
+      : '<div class="nada">Nada rodando. As tarefas do Studio aparecem aqui enquanto ele está aberto.</div>';
+  }
+
+  _desenharSemana() {
+    const semana = (this.inicio && this.inicio.semana) || [];
+    const faltam = (this.inicio && this.inicio.dias_sem_short) || [];
+    const aviso = $("semana-aviso");
+    aviso.textContent = !semana.length ? "" : faltam.length ? `Faltam Shorts: ${faltam.join(", ")}` : "Um Short em cada dia";
+    aviso.classList.toggle("ok", semana.length > 0 && !faltam.length);
+    $("semana").innerHTML = semana.map((d) => `<div class="dia ${d.sem_short ? "sem-short" : ""} ${d.hoje ? "hoje" : ""}">
+        <div class="dia-rotulo">${esc(d.rotulo)}</div>
+        ${d.itens.map((i) => `<div class="dia-item"><small>${esc(i.hora)} · ${esc(i.tipo)}</small><span>${esc(i.titulo)}</span></div>`).join("")}
+        ${d.sem_short ? '<div class="dia-sem">sem Short</div>' : ""}</div>`).join("");
+  }
+
+  _desenharDisco() {
+    const d = (this.inicio && this.inicio.disco) || {};
+    $("disco").classList.toggle("escondida", d.livre_gb == null);
+    if (d.livre_gb == null) return;
+    $("disco-livre").textContent = `${d.livre_gb} GB livres`;
+    $("disco-barra").style.width = `${d.usado_pct}%`;
   }
 
   _cartoes(lista) {
@@ -104,6 +193,75 @@ class App {
     if (!html.length) html.push('<div class="vazio">Nenhum projeto encontrado.</div>');
     grade.innerHTML = html.join("");
     grade.querySelectorAll("button[data-k]").forEach((b) => (b.onclick = () => this.editor.abrir(lista[Number(b.dataset.k)])));
+  }
+}
+
+// ---------------------------------------------------------- busca rapida (Ctrl+K)
+class Busca {
+  constructor(app) {
+    this.app = app;
+    this.itens = [];
+    this.marcado = 0;
+    $("abrir-busca").onclick = () => this.abrir();
+    $("busca").onclick = (e) => { if (e.target === $("busca")) this.fechar(); };
+    $("busca-campo").oninput = () => { this.marcado = 0; this.filtrar(); };
+    window.addEventListener("keydown", (e) => {
+      if (e.ctrlKey && e.key.toLowerCase() === "k") { e.preventDefault(); this.abrir(); return; }
+      if (!this.aberta()) return;
+      if (e.key === "Escape") { e.preventDefault(); this.fechar(); }
+      else if (e.key === "ArrowDown") { e.preventDefault(); this.mover(1); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); this.mover(-1); }
+      else if (e.key === "Enter") { e.preventDefault(); this.escolher(this.marcado); }
+    });
+  }
+
+  aberta() { return !$("busca").classList.contains("escondida"); }
+
+  abrir() {
+    $("busca").classList.remove("escondida");
+    $("busca-campo").value = "";
+    this.marcado = 0;
+    this.filtrar();
+    $("busca-campo").focus();
+  }
+
+  fechar() { $("busca").classList.add("escondida"); }
+
+  todos() {
+    const app = this.app;
+    const lista = [{ texto: "Início", onde: "tela", fazer: () => app.mostrarTela("inicio") }];
+    for (const p of app._passos()) lista.push({ texto: p.titulo, onde: "próximo passo", fazer: () => app.fazer(p) });
+    for (const p of app.projetos) {
+      lista.push({ texto: p.nome, onde: p.analisado ? "abrir no editor" : "live (sem análise)",
+                   fazer: () => (p.analisado ? app.editor.abrir(p) : app.avisar(SO_NO_STUDIO)) });
+    }
+    return lista;
+  }
+
+  filtrar() {
+    const sem = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const termos = sem($("busca-campo").value).split(/\s+/).filter(Boolean);
+    this.itens = this.todos().filter((i) => termos.every((t) => sem(i.texto + " " + i.onde).includes(t))).slice(0, 30);
+    $("busca-lista").innerHTML = this.itens.length
+      ? this.itens.map((i, k) => `<button class="busca-item ${k === this.marcado ? "marcado" : ""}" role="option" data-k="${k}">
+          <span>${esc(i.texto)}</span><small>${esc(i.onde)}</small></button>`).join("")
+      : '<div class="nada" style="padding:12px">Nada encontrado.</div>';
+    $("busca-lista").querySelectorAll("button[data-k]").forEach((b) => (b.onclick = () => this.escolher(Number(b.dataset.k))));
+  }
+
+  mover(passo) {
+    if (!this.itens.length) return;
+    this.marcado = (this.marcado + passo + this.itens.length) % this.itens.length;
+    this.filtrar();
+    const el = $("busca-lista").querySelector(".marcado");
+    if (el) el.scrollIntoView({ block: "nearest" });
+  }
+
+  escolher(k) {
+    const item = this.itens[k];
+    if (!item) return;
+    this.fechar();
+    item.fazer();
   }
 }
 
