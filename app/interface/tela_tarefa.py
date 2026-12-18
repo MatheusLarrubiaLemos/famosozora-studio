@@ -98,7 +98,7 @@ class TelaTarefa:
         self.nome = nome
         self.cmd = list(cmd)
         self.fim = None  # codigo de saida quando terminar
-        self.parado = False  # voce clicou em Parar (1.15.2: nao e erro, nao pede para reportar bug)
+        self.parado = False  # voce clicou em Parar (1.16.0: nao e erro, nao pede para reportar bug)
         self._chegou = time.monotonic()  # quando chegou texto pela ultima vez
         self._resto = ""
         self._pedacos = []  # texto que chegou do processo (a linha de leitura poe aqui; a tela tira)

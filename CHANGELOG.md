@@ -8,7 +8,7 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
-## [1.16.0] - (em andamento)
+## [1.16.0] - 2026-12-18
 
 ### Novidades
 - **Legenda dos Shorts ao vivo.** Na tela Revisar os Shorts, clicar numa fala leva o vídeo até ela, parado já mostrando

@@ -413,7 +413,7 @@ def test_tarefa_de_juntar_oferece_transcrever(studio, tmp_path):  # noqa: F811
 
 
 def test_parar_a_tarefa_nao_vira_erro(studio):  # noqa: F811
-    """1.15.2 (issue #29): clicar em Parar mostrava "deu erro" e o botao de reportar bug."""
+    """1.16.0 (issue #29): clicar em Parar mostrava "deu erro" e o botao de reportar bug."""
     import sys
 
     from interface.tela_tarefa import TelaTarefa
