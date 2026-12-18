@@ -8,6 +8,28 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
+## [1.18.1] - (em andamento)
+
+### Novidades
+- **O design novo ("Grafite + Foco") no Studio de sempre, não só na janela de teste.** Na 1.18.0 só a cor tinha
+  mudado no Studio; o desenho aprovado só aparecia na janela "Início novo (em teste)". Agora ele está no Studio:
+  - **Início refeito:** busca no topo (**Ctrl+K** acha live, Short, próximo passo ou tela), o **próximo passo** em
+    letra grande com as etapas da live (Transcrito — Cortes — Shorts gerados — Revisados — Agendados) e o botão
+    laranja de fazer, **Pular para o próximo**, o cartão **Depois** (os 3 seguintes, cada um com seu botão) lado a
+    lado com o **Rodando agora** (% grande e barra), e embaixo os **próximos 7 dias** (hoje com borda laranja). Os
+    cartões antigos (Vídeos para transcrever, Shorts para fazer, Vídeos longos) viraram essa fila de passos, na mesma
+    ordem da interface nova (o que está mais perto de ir ao ar vem primeiro).
+  - **Menu da esquerda:** quadradinho laranja **FZ** com o nome e a versão, item escolhido com fundo mais claro e
+    faixa laranja, e o cartão **Espaço em disco** (GB livres e barra) em cima da versão.
+  - **Shorts, Vídeos longos, Publicação e Reels e TikTok:** a lista fica num cartão com borda fina (como os do Início),
+    o cabeçalho da lista no mesmo cinza do cartão, e o título de cada tela maior.
+
+### Por dentro
+- `tema.py`: cores `PAINEL_2` (linha dentro de cartão) e `BORDA_TEXTO` (enfeite apagado), letra `F_PASSO` e os botões
+  `Grande.Passo.TButton` / `Grande.Extra.TButton`. `F_TITULO` passou de 18 para 22.
+- O Início do Studio usa a mesma conta dos próximos passos da interface nova (`interface_web/inicio.py`).
+- Juntar partes: rolar até a última parte vai até o fim de verdade (sobrava 1 pixel com o título maior).
+
 ## [1.18.0] - 2026-12-18
 
 ### Novidades

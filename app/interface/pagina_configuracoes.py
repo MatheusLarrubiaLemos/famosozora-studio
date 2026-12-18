@@ -22,7 +22,7 @@ class PaginaConfiguracoes(tk.Frame):
         super().__init__(pai, bg=tema.FUNDO)
         self.studio = studio
         topo = tema.quadro(self)
-        topo.pack(fill="x", padx=tema.ESPACO * 2, pady=(tema.ESPACO * 1.5, tema.ESPACO))
+        topo.pack(fill="x", padx=tema.ESPACO * 2, pady=(tema.ESP_XG, tema.ESPACO))
         tema.rotulo(topo, "Configurações", "titulo").pack(side="left")
         tema.rotulo(topo, "   tudo o que vale para o programa inteiro", "secundario").pack(side="left", pady=(8, 0))
 

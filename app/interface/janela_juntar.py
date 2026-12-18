@@ -239,6 +239,8 @@ class JanelaJuntar:
         visto_ate = visto_de + self.fundo.winfo_height()
         if topo < visto_de:
             self.fundo.yview_moveto(topo / altura)
+        elif k == len(self.linhas) - 1:  # a ultima parte: rola ate o fim (sem sobrar 1 pixel da margem de baixo)
+            self.fundo.yview_moveto(1.0)
         elif fim > visto_ate:
             self.fundo.yview_moveto((fim - self.fundo.winfo_height()) / altura)
 

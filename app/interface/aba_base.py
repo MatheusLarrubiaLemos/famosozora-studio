@@ -50,7 +50,7 @@ class AbaProjetos(tk.Frame):
     # ---------------------------------------------------------- montagem
     def _montar_cabecalho(self):
         topo = tema.quadro(self)
-        topo.pack(fill="x", padx=tema.ESP_XG + tema.ESP_M, pady=(tema.ESP_G, tema.ESP_M))
+        topo.pack(fill="x", padx=tema.ESP_XG + tema.ESP_M, pady=(tema.ESP_XG, tema.ESP_G))
         tema.rotulo(topo, self.TITULO, "titulo").pack(side="left")
         tema.rotulo(topo, "   " + self.SUBTITULO, "secundario").pack(side="left", pady=(tema.ESP_M, 0))
         # "Adicionar live" fica sempre no topo (nao depende do projeto selecionado)
@@ -75,7 +75,8 @@ class AbaProjetos(tk.Frame):
         ttk.Button(barra_sel, text="Selecionar todos", style="Extra.TButton", command=self.selecionar_todos).pack(
             side="right", padx=(0, 4)
         )
-        quadro = tema.quadro(pai)
+        # 1.18.1 (desenho "Grafite + Foco"): a lista fica num cartao com borda fina, como os do Inicio
+        quadro = tema.cartao(pai, padx=tema.ESP_M, pady=tema.ESP_M)
         quadro.pack(fill="both", expand=True)
         colunas = [("marcar", "☐", 38)] + list(self.COLUNAS)  # a caixinha de marcar vem antes das outras
         self.tree = ttk.Treeview(quadro, columns=[c[0] for c in colunas], show="tree headings",

@@ -258,11 +258,17 @@ class Studio:
         self.btn_menu.bind("<Enter>", lambda e: self.btn_menu.configure(bg=tema.BOTAO_HOVER), add="+")
         self.btn_menu.bind("<Leave>", lambda e: self.btn_menu.configure(bg=tema.BOTAO), add="+")
         dica(self.btn_menu, "Abrir / fechar o menu (Ctrl+B)")
+        # 1.18.1 (desenho "Grafite + Foco"): quadradinho laranja "FZ" + o nome, e embaixo "Studio <versao>" em cinza
         self.logo = tk.Frame(topo, bg=tema.PAINEL)
-        self.logo.pack(side="left", fill="x", padx=(6, 0))
-        tk.Label(self.logo, text="FamosoZora", bg=tema.PAINEL, fg=tema.DESTAQUE_TEXTO, font=tema.F_LOGO,
-                 anchor="w").pack(fill="x")  # fmt: skip
-        tk.Label(self.logo, text="Studio", bg=tema.PAINEL, fg=tema.TEXTO, font=tema.F_SUBTITULO, anchor="w").pack(
+        self.logo.pack(side="left", fill="x", padx=(10, 0))
+        tk.Label(self.logo, text="FZ", bg=tema.DESTAQUE, fg=tema.TEXTO_ESCURO, font=tema.F_TEXTO_NEGRITO, width=3,
+                 pady=6).pack(side="left")  # fmt: skip
+        nome = tk.Frame(self.logo, bg=tema.PAINEL)
+        nome.pack(side="left", fill="x", padx=(10, 0))
+        tk.Label(nome, text="FamosoZora", bg=tema.PAINEL, fg=tema.TEXTO, font=tema.F_TEXTO_NEGRITO, anchor="w").pack(
+            fill="x"
+        )
+        tk.Label(nome, text=f"Studio {VERSAO}", bg=tema.PAINEL, fg=tema.TEXTO_2, font=tema.F_PEQUENA, anchor="w").pack(
             fill="x"
         )
         self.lateral_aberta = True
@@ -294,6 +300,17 @@ class Studio:
                                          bg=tema.DESTAQUE, fg=tema.TEXTO_ESCURO, activebackground=tema.DESTAQUE_HOVER,
                                          activeforeground=tema.TEXTO_ESCURO, font=tema.F_TEXTO_NEGRITO, padx=10, pady=7,
                                          highlightthickness=0)  # fmt: skip
+        # 1.18.1: cartao "Espaco em disco" (como no desenho), atualizado junto com o resto a cada 4 s
+        disco = tk.Frame(rodape, bg=tema.CAMPO, padx=12, pady=10)
+        disco.pack(fill="x", pady=(0, 12))
+        tk.Label(disco, text="ESPAÇO EM DISCO", bg=tema.CAMPO, fg=tema.TEXTO_2, font=tema.F_PEQUENA, anchor="w").pack(
+            fill="x"
+        )
+        self.lbl_disco = tk.Label(disco, text="", bg=tema.CAMPO, fg=tema.TEXTO, font=tema.F_TEXTO_NEGRITO, anchor="w")
+        self.lbl_disco.pack(fill="x", pady=(2, 6))
+        self.barra_disco = ttk.Progressbar(disco, mode="determinate", maximum=100, value=0)
+        self.barra_disco.pack(fill="x")
+        self.atualizar_disco()
         self.lbl_versao = tk.Label(rodape, text=f"versão {VERSAO}", bg=tema.PAINEL, fg=tema.TEXTO_2,
                                    font=tema.F_PEQUENA, anchor="w")  # fmt: skip
         self.lbl_versao.pack(fill="x")
@@ -407,7 +424,7 @@ class Studio:
         self.telas[codigo].pack(fill="both", expand=True)
         for c, (b, faixa) in self.itens_lateral.items():
             ativo = c == codigo
-            b.config(fg=tema.DESTAQUE_TEXTO if ativo else tema.TEXTO_2, bg=tema.BORDA if ativo else tema.PAINEL,
+            b.config(fg=tema.DESTAQUE_TEXTO if ativo else tema.TEXTO_2, bg=tema.SELECAO if ativo else tema.PAINEL,
                      font=tema.F_MAIOR_NEGRITO if ativo else tema.F_MAIOR)  # fmt: skip
             faixa.config(bg=tema.DESTAQUE if ativo else tema.PAINEL)
         self.tela_atual = codigo
@@ -930,8 +947,20 @@ class Studio:
             if hasattr(self.pagina_publicacao, "conferir"):
                 self.pagina_publicacao.conferir()
             self.contar_o_que_roda()
+            self.atualizar_disco()
         finally:
             self.raiz.after(4000, self.auto_atualizar)
+
+    def atualizar_disco(self):
+        """O cartao "Espaco em disco" da barra lateral: quanto sobra no disco da pasta de trabalho."""
+        from interface_web.inicio import _disco
+
+        d = _disco()
+        if not d:
+            self.lbl_disco.config(text="—")
+            return
+        self.lbl_disco.config(text=f"{d['livre_gb']} GB livres")
+        self.barra_disco.config(value=d["usado_pct"])
 
     def contar_o_que_roda(self):
         """Grava o "Rodando agora" num arquivo pequeno para a interface nova (outro processo) mostrar no Inicio

@@ -78,7 +78,7 @@ def proximos_passos(projetos: list, soltos: list) -> list:
     for v in soltos:
         passos.append({"projeto": "", "tipo": "video", "codigo": "transcrever", "editor": False,
                        "botao": "Fazer no Studio", "titulo": f"Transcrever “{v.name}”",
-                       "detalhe": "Vídeo novo na pasta de vídeos", "etapas": []})  # fmt: skip
+                       "detalhe": "Vídeo novo na pasta de vídeos", "video": str(v), "etapas": []})  # fmt: skip
     return passos
 
 

@@ -27,7 +27,7 @@ class PaginaPublicacao(tk.Frame):
         super().__init__(pai, bg=tema.FUNDO)
         self.studio = studio
         topo = tema.quadro(self)
-        topo.pack(fill="x", padx=tema.ESPACO * 2, pady=(tema.ESPACO * 1.5, tema.ESPACO / 2))
+        topo.pack(fill="x", padx=tema.ESP_XG + tema.ESP_M, pady=(tema.ESP_XG, tema.ESP_M))
         tema.rotulo(topo, "Publicação", "titulo").pack(side="left")
         tema.rotulo(topo, "   a fila do YouTube", "secundario").pack(side="left", pady=(8, 0))
         ttk.Button(topo, text="Publicar todos os Shorts prontos", style="Passo.TButton",
@@ -36,10 +36,11 @@ class PaginaPublicacao(tk.Frame):
         ttk.Button(topo, text="Limpar a lista", command=self.limpar_lista).pack(side="right", padx=8)
         self.btn_escondidos = ttk.Button(topo, text="Mostrar os escondidos", command=self.mostrar_escondidos)
         self.lbl_modo = tema.rotulo(self, "", "secundario")
-        self.lbl_modo.pack(fill="x", padx=tema.ESPACO * 2)
+        self.lbl_modo.pack(fill="x", padx=tema.ESP_XG + tema.ESP_M)
 
-        quadro = tema.quadro(self)
-        quadro.pack(fill="both", expand=True, padx=tema.ESPACO * 2, pady=tema.ESPACO)
+        # 1.18.1 (desenho "Grafite + Foco"): a fila fica num cartao com borda fina
+        quadro = tema.cartao(self, padx=tema.ESP_M, pady=tema.ESP_M)
+        quadro.pack(fill="both", expand=True, padx=tema.ESP_XG + tema.ESP_M, pady=(tema.ESP_G, tema.ESP_XG))
         colunas = (("quando", "Quando (Brasília)", 170), ("tipo", "Tipo", 70), ("titulo", "Título", 380),
                    ("status", "Situação", 130), ("link", "Link", 200))  # fmt: skip
         self.tree = ttk.Treeview(quadro, columns=[c[0] for c in colunas], show="headings", selectmode="extended")

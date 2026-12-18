@@ -47,7 +47,7 @@ class PaginaRedesSociais(tk.Frame):
         self.ids_da_tarefa = []
         self.biblioteca = tem_robo()
         topo = tema.quadro(self)
-        topo.pack(fill="x", padx=tema.ESPACO * 2, pady=(tema.ESPACO * 1.5, tema.ESPACO / 2))
+        topo.pack(fill="x", padx=tema.ESPACO * 2, pady=(tema.ESP_XG, tema.ESPACO / 2))
         tema.rotulo(topo, "Reels e TikTok", "titulo").pack(side="left")
         tema.rotulo(topo, "   o mesmo Short do YouTube, com um clique", "secundario").pack(side="left", pady=(8, 0))
         # os botoes ficam numa linha propria (cabe num notebook de 1366x768 com o titulo do Short no botao)
@@ -70,7 +70,8 @@ class PaginaRedesSociais(tk.Frame):
             self.lbl_falta.configure(text="Falta a parte do robô. Atualize o Studio.")
             self.lbl_falta.pack(fill="x", padx=tema.ESPACO * 2, pady=(4, 0))
 
-        quadro = tema.quadro(self)
+        # 1.18.1 (desenho "Grafite + Foco"): a lista fica num cartao com borda fina
+        quadro = tema.cartao(self, padx=tema.ESP_M, pady=tema.ESP_M)
         quadro.pack(fill="both", expand=True, padx=tema.ESPACO * 2, pady=tema.ESPACO)
         colunas = (("quando", "No YouTube", 140), ("short", "Short", 320), ("tiktok", "TikTok", 110),
                    ("reels", "Reels", 110), ("situacao", "Situação", 180))  # fmt: skip

@@ -18,6 +18,7 @@ from tkinter import ttk
 # ------------------------------------------------------------------ cores
 FUNDO = "#161616"  # fundo da janela
 PAINEL = "#202020"  # paineis, barra lateral, cartoes
+PAINEL_2 = "#272727"  # linha dentro de um cartao (o "Depois" do Inicio)
 BORDA = "#323232"  # bordas e linhas divisorias (NUNCA cor de texto)
 CAMPO = "#0F0F0F"  # caixas de texto (um pouco mais escuro que o fundo)
 TEXTO = "#EDEDED"  # texto principal
@@ -39,6 +40,7 @@ TEXTO_ESCURO = "#161616"  # texto em cima do DESTAQUE, do verde e do amarelo
 LARANJA, LARANJA_TEXTO, LARANJA_HOVER, LARANJA_ESCURO = DESTAQUE, DESTAQUE_TEXTO, DESTAQUE_HOVER, SELECAO
 BALAO = "#2A2A2A"  # fundo do balao de informacao (interface/dica.py)
 BALAO_BORDA = "#5A5A5A"  # borda do balao (so linha, nunca letra)
+BORDA_TEXTO = "#5A5A5A"  # tracinho e bolinha de etapa que ainda nao chegou (enfeite, nunca letra para ler)
 BRANCO = "#FFFFFF"  # texto em cima do vermelho
 PRETO = "#000000"  # fundo do video (player)
 AZUL = "#6FA8DC"  # o que esta tocando agora / introducao (letra e contorno)
@@ -83,7 +85,7 @@ FONTE = ("Segoe UI Variable Text" if os.path.exists(os.path.join(os.environ.get(
                                                                    "SegUIVar.ttf")) else "Segoe UI")  # fmt: skip
 FONTE_MONO = "Consolas"
 F_LOGO = (FONTE, 17, "bold")  # "FamosoZora" na barra lateral
-F_TITULO = (FONTE, 18, "bold")  # titulo de cada tela
+F_TITULO = (FONTE, 22, "bold")  # titulo de cada tela (1.18.1: maior, como no desenho)
 F_TITULO_2 = (FONTE, 15, "bold")  # titulo de uma tela pequena / caixa de aviso
 F_SUBTITULO = (FONTE, 12, "bold")  # titulo de cartao e de secao grande
 F_GRANDE = (FONTE, 13)
@@ -96,6 +98,7 @@ F_PEQUENA = (FONTE, 9)  # a MENOR letra do app (nada abaixo de 9)
 F_PEQUENA_NEGRITO = (FONTE, 9, "bold")
 F_SECAO = F_PEQUENA_NEGRITO
 F_NUMERO = (FONTE, 26, "bold")  # numeros grandes: % e tempo que falta
+F_PASSO = (FONTE, 24, "bold")  # o "Proximo passo" do Inicio (1.18.1), em letra grande
 F_MONO = (FONTE_MONO, 10)  # so para o texto que o programa escreve
 TAMANHO_MINIMO = 9
 
@@ -150,7 +153,7 @@ def com_icone(acao: str, texto: str) -> str:
 
 
 # ------------------------------------------------------------------ contraste (conferido pelo teste)
-SUPERFICIES = (FUNDO, PAINEL, CAMPO, BOTAO, BORDA, SELECAO, BALAO)
+SUPERFICIES = (FUNDO, PAINEL, PAINEL_2, CAMPO, BOTAO, BORDA, SELECAO, BALAO)
 CORES_DE_LETRA = (TEXTO, TEXTO_2, DESTAQUE_TEXTO, VERDE, VERMELHO, AMARELO)
 PARES_DE_CONTRASTE = (
     [(letra, fundo) for letra in CORES_DE_LETRA for fundo in SUPERFICIES]
@@ -203,6 +206,9 @@ def aplicar(raiz: tk.Misc):
     )
     estilo.map("Passo.TButton", background=[("disabled", BORDA), ("pressed", DESTAQUE), ("active", DESTAQUE_HOVER)],
                foreground=[("disabled", TEXTO_2)])  # fmt: skip
+    # 1.18.1: o botao grande do "Proximo passo" (Inicio) e o discreto do lado dele, da mesma altura
+    estilo.configure("Grande.Passo.TButton", font=F_GRANDE_NEGRITO, padding=(26, 14))
+    estilo.configure("Grande.Extra.TButton", font=F_TEXTO, padding=(26, 10))
     # editor de video e tela do Short (1.9.1): botoes e letras menores, para caber o video e a timeline
     estilo.configure("Editor.TButton", font=F_PEQUENA, padding=(6, 2), background=BOTAO, foreground=TEXTO,
                      borderwidth=1, focusthickness=0)  # fmt: skip
@@ -222,9 +228,9 @@ def aplicar(raiz: tk.Misc):
     estilo.configure("Treeview", background=PAINEL, fieldbackground=PAINEL, foreground=TEXTO, rowheight=30,
                      font=F_TEXTO, borderwidth=0)  # fmt: skip
     estilo.map("Treeview", background=[("selected", SELECAO)], foreground=[("selected", TEXTO)])
-    estilo.configure("Treeview.Heading", background=FUNDO, foreground=TEXTO_2, font=F_SECAO, relief="flat",
+    estilo.configure("Treeview.Heading", background=PAINEL, foreground=TEXTO_2, font=F_SECAO, relief="flat",
                      borderwidth=0, padding=(6, 6))  # fmt: skip
-    estilo.map("Treeview.Heading", background=[("active", PAINEL)])
+    estilo.map("Treeview.Heading", background=[("active", BOTAO)])
     estilo.configure("Cartoes.Treeview", rowheight=64, font=F_MAIOR)
     estilo.layout("Treeview", [("Treeview.treearea", {"sticky": "nswe"})])  # sem a borda branca do clam
     # abas internas (ex.: Legenda / Falantes / Audio no editor)
@@ -321,7 +327,7 @@ def rotulo(pai, texto="", estilo="texto", cor=None, fundo=None, **k) -> tk.Label
     numero (% e tempo, bem grande)."""
     fontes = {"texto": F_TEXTO, "negrito": F_TEXTO_NEGRITO, "secundario": F_TEXTO, "secao": F_SECAO,
               "subtitulo": F_SUBTITULO, "titulo": F_TITULO, "titulo_2": F_TITULO_2, "pequeno": F_PEQUENA,
-              "numero": F_NUMERO}  # fmt: skip
+              "numero": F_NUMERO, "passo": F_PASSO}  # fmt: skip
     padrao = TEXTO_2 if estilo in ("secundario", "secao", "pequeno") else TEXTO
     k.setdefault("anchor", "w")
     k.setdefault("justify", "left")
