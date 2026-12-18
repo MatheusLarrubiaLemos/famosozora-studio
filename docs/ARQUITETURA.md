@@ -77,8 +77,13 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   em botão, `info(rotulo, texto)` em texto (fica sublinhado); abre com o mouse parado `ESPERA_MS` (3 s); o texto pode
   ser uma lista de (frase, cor).
 - **Menu lateral recolhível (1.16.0)**: `Studio.alternar_lateral` (botão ☰, `Ctrl+B`) anima a largura de
-  `self.lateral` (`LARGURA_LATERAL` ↔ `LARGURA_LATERAL_FECHADA`, ease-out em `PASSOS_ANIMACAO`); fechado, os itens
+  `self.lateral` (`LARGURA_LATERAL` ↔ `LARGURA_LATERAL_FECHADA`) pelo `interface/animacao.py`; fechado, os itens
   mostram só o símbolo (`b.textos`). Guardado em `ajustes` (`menu_lateral_fechado`).
+- **Animação de painel (1.16.1)**: `interface/animacao.deslizar(painel, de, para, vizinho=...)` é o jeito único de um
+  painel abrir/fechar deslizando (menu da esquerda, lista de lives do editor). Durante a animação o vizinho fica
+  solto (`place`) com largura fixa e só acompanha a borda; no fim volta ao `pack` com as mesmas opções e na mesma
+  ordem. Assim a tela ao lado não é redesenhada a cada passo (no Windows isso deixava pedaços pretos). Painel novo
+  que abre e fecha: use este módulo.
 
 ## Shorts (detalhes)
 - `shorts/gerar_shorts.py`: mede o corte, prepara a legenda (`legendas.py`: retranscrição com Whisper mais preciso

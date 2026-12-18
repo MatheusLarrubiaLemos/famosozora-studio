@@ -98,6 +98,7 @@ def test_legenda_muda_no_video_enquanto_digita(studio):  # noqa: F811
 
 @pytest.mark.lento
 def test_menu_da_esquerda_abre_e_fecha_deslizando(studio):  # noqa: F811
+    from interface import animacao
     from interface import janela_principal as jp
     from nucleo.comum import ler_ajustes
 
@@ -110,10 +111,14 @@ def test_menu_da_esquerda_abre_e_fecha_deslizando(studio):  # noqa: F811
         time.sleep(0.005)
         st.raiz.update()
         larguras.append(int(st.lateral.cget("width")))
-        if larguras[-1] == jp.LARGURA_LATERAL_FECHADA and st._animacao_lateral is None:
+        if st.conteudo.winfo_manager() == "place":  # no meio do caminho a tela ao lado so desliza (nao e redesenhada)
+            larguras.append("solta")
+        if larguras[-1] == jp.LARGURA_LATERAL_FECHADA and not animacao.animando(st.lateral):
             break
     assert larguras[-1] == jp.LARGURA_LATERAL_FECHADA
-    assert len(set(larguras)) > 3 or st._animacao_lateral is None  # passou por larguras no meio do caminho
+    assert len({w for w in larguras if w != "solta"}) > 3  # passou por larguras no meio do caminho
+    assert "solta" in larguras
+    assert st.conteudo.winfo_manager() == "pack" and st.conteudo.pack_info()["expand"]  # voltou para o lugar
     assert not st.lateral_aberta and not st.logo.winfo_ismapped() and not st.rodape_lateral.winfo_manager()
     assert ler_ajustes().get("menu_lateral_fechado") is True  # lembra para a proxima vez
     st.mostrar("shorts")  # fechado, os itens continuam funcionando
@@ -124,3 +129,72 @@ def test_menu_da_esquerda_abre_e_fecha_deslizando(studio):  # noqa: F811
     assert st.rodape_lateral.winfo_manager() == "pack" and st.bloco_lateral.winfo_manager() == "pack"
     assert ler_ajustes().get("menu_lateral_fechado") is False
     assert not erros, erros
+
+
+@pytest.mark.lento
+def test_animacao_devolve_o_vizinho_no_mesmo_lugar_do_pack():
+    """interface/animacao.py: durante a animacao o vizinho fica solto (place); no fim volta ao pack com as mesmas
+    opcoes e na mesma ordem (antes do que vinha depois dele)."""
+    tk = pytest.importorskip("tkinter")
+    from interface import animacao
+
+    try:
+        raiz = tk.Tk()
+    except tk.TclError:
+        pytest.skip("sem tela")
+    try:
+        raiz.geometry("600x300")
+        painel = tk.Frame(raiz, width=200)
+        painel.pack_propagate(False)
+        painel.pack(side="left", fill="y")
+        vizinho = tk.Frame(raiz)
+        vizinho.pack(side="left", fill="both", expand=True, padx=(12, 0))
+        depois = tk.Frame(raiz, width=30)
+        depois.pack(side="left", fill="y")
+        raiz.update()
+        fim = []
+        animacao.deslizar(painel, 200, 60, vizinho=vizinho, ao_terminar=lambda: fim.append(1), duracao_ms=80)
+        assert vizinho.winfo_manager() == "place" and animacao.animando(painel)
+        for _ in range(200):
+            time.sleep(0.005)
+            raiz.update()
+            if fim:
+                break
+        assert fim and not animacao.animando(painel) and int(painel.cget("width")) == 60
+        assert raiz.pack_slaves() == [painel, vizinho, depois]
+        assert vizinho.pack_info()["expand"] and str(vizinho.pack_info()["padx"]) in ("12 0", "(12, 0)")
+        animacao.deslizar(painel, 60, 200, vizinho=vizinho, duracao_ms=0)  # sem animar: vai direto
+        assert int(painel.cget("width")) == 200 and vizinho.winfo_manager() == "pack"
+    finally:
+        raiz.destroy()
+
+
+@pytest.mark.lento
+def test_lista_de_lives_do_editor_desliza(studio):  # noqa: F811
+    from test_editor_telas import _abrir_longo
+
+    from editor.janela_editor import LARGURA_LIVES
+    from interface import animacao
+
+    st, registro, erros = studio
+    ed = _abrir_longo(st)  # espera o editor terminar de abrir (o carregamento roda em segundo plano)
+    ed.recolher_lives(False, lembrar=False)
+    st.raiz.update()
+    ed.recolher_lives(True)
+    for _ in range(200):
+        time.sleep(0.005)
+        st.raiz.update()
+        if not animacao.animando(ed.esquerda):
+            break
+    assert ed.esquerda_fechada.winfo_manager() == "pack" and not ed.esquerda.winfo_manager()
+    assert ed.meio.winfo_manager() == "pack"
+    ed.recolher_lives(False)
+    for _ in range(200):
+        time.sleep(0.005)
+        st.raiz.update()
+        if not animacao.animando(ed.esquerda):
+            break
+    assert ed.esquerda.winfo_manager() == "pack" and int(ed.esquerda.cget("width")) == LARGURA_LIVES
+    assert ed.meio.winfo_manager() == "pack" and not ed.esquerda_fechada.winfo_manager()
+    assert not erros, erros
+    ed.fechar()

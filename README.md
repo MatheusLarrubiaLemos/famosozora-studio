@@ -53,6 +53,7 @@ testes/                 testes automáticos (pytest)
 |---|---|
 | As cores, as fontes e os estilos de TODAS as telas | `app/interface/tema.py` |
 | O balão de informação (o tempo de espera, o visual) | `app/interface/dica.py` |
+| A animação dos painéis que abrem e fecham (menu da esquerda, lista de lives do editor) | `app/interface/animacao.py` |
 | As regras dos cortes automáticos (silêncio, sem jogo, sem ação, margens, ímã) | `app/autoedit/decidir_cortes.py` (a conta) e `app/autoedit/predefinicoes.py` (os números) |
 | As etapas do "Analisar a live" (proxy, som, imagem, miniaturas, Claude) | `app/autoedit/analisar.py` (e um arquivo por etapa na mesma pasta) |
 | O que o Claude vê nas telas e na conversa (Auto-Edit) | `app/autoedit/classificar_cenas.py` e `app/autoedit/classificar_fala.py` |

@@ -15,7 +15,7 @@ import webbrowser
 from pathlib import Path
 from tkinter import messagebox, ttk
 
-from interface import notificacao, reportar_bug, telas, tema
+from interface import animacao, notificacao, reportar_bug, telas, tema
 from interface.aba_shorts import AbaShorts
 from interface.aba_videos_longos import AbaVideosLongos
 from interface.aviso_atualizacao import AvisoAtualizacao, avisar_codigo_novo
@@ -70,11 +70,9 @@ except Exception as _erro:  # noqa: BLE001
 # com o Studio aberto o dia todo, procura versao nova de hora em hora (antes da 1.11.5 era so ao abrir)
 PROCURAR_ATUALIZACAO_A_CADA_MS = 60 * 60 * 1000
 
-# barra lateral (1.16.0): aberta / fechada (so os simbolos) e a animacao de abrir e fechar
+# barra lateral (1.16.0): aberta / fechada (so os simbolos); a animacao fica em interface/animacao.py
 LARGURA_LATERAL = 220
-LARGURA_LATERAL_FECHADA = 58
-PASSOS_ANIMACAO = 12
-MS_POR_PASSO = 15  # 12 passos de 15 ms = ~0,2 s
+LARGURA_LATERAL_FECHADA = 70  # cabe o botao ☰ inteiro
 
 # (codigo, texto, simbolo) dos itens da barra lateral
 TELAS = [("inicio", "Início", "⌂"), ("longos", "Vídeos longos", "▤"), ("shorts", "Shorts", "▶"),
@@ -250,10 +248,15 @@ class Studio:
         # cresce para a esquerda, deslizando.
         topo = tk.Frame(lateral, bg=tema.PAINEL)
         topo.pack(fill="x", pady=(14, 18))
-        self.btn_menu = tk.Button(topo, text="☰", relief="flat", bd=0, cursor="hand2", bg=tema.PAINEL, fg=tema.TEXTO,
-                                  activebackground=tema.BORDA, activeforeground=tema.TEXTO, font=tema.F_GRANDE,
-                                  width=2, highlightthickness=0, command=self.alternar_lateral)  # fmt: skip
+        # um quadradinho com fundo e borda (destacado do resto da barra); fica mais claro com o mouse em cima
+        self.btn_menu = tk.Button(topo, text="☰", relief="flat", bd=0, cursor="hand2", bg=tema.BOTAO,
+                                  fg=tema.DESTAQUE_TEXTO, activebackground=tema.BOTAO_HOVER,
+                                  activeforeground=tema.DESTAQUE_TEXTO, font=tema.F_TITULO_2, width=2, pady=2,
+                                  highlightthickness=1, highlightbackground=tema.BALAO_BORDA,
+                                  highlightcolor=tema.BALAO_BORDA, command=self.alternar_lateral)  # fmt: skip
         self.btn_menu.pack(side="left", anchor="n", padx=(10, 0))
+        self.btn_menu.bind("<Enter>", lambda e: self.btn_menu.configure(bg=tema.BOTAO_HOVER), add="+")
+        self.btn_menu.bind("<Leave>", lambda e: self.btn_menu.configure(bg=tema.BOTAO), add="+")
         dica(self.btn_menu, "Abrir / fechar o menu (Ctrl+B)")
         self.logo = tk.Frame(topo, bg=tema.PAINEL)
         self.logo.pack(side="left", fill="x", padx=(6, 0))
@@ -263,7 +266,6 @@ class Studio:
             fill="x"
         )
         self.lateral_aberta = True
-        self._animacao_lateral = None
         self.itens_lateral = {}
         for codigo, texto, simbolo in self.telas_barra:  # redes sociais (1.12.0): a lista calculada
             linha = tk.Frame(lateral, bg=tema.PAINEL)
@@ -318,32 +320,20 @@ class Studio:
             for b, _ in self.itens_lateral.values():
                 b.configure(text=b.textos[1])
         alvo = LARGURA_LATERAL if self.lateral_aberta else LARGURA_LATERAL_FECHADA
-        if self._animacao_lateral:
-            try:
-                self.raiz.after_cancel(self._animacao_lateral)
-            except tk.TclError:
-                pass
-            self._animacao_lateral = None
-        inicio = self.lateral.winfo_width() if self.lateral.winfo_ismapped() else int(self.lateral.cget("width"))
-        passos = PASSOS_ANIMACAO if animar else 0
+        animacao.parar(self.lateral)  # clicou de novo no meio da animacao: a anterior acaba na hora
+        inicio = int(self.lateral.cget("width"))
 
-        def passo(k: int = 1):
-            if k >= passos:
-                self._animacao_lateral = None
-                self.lateral.configure(width=alvo)
-                if self.lateral_aberta:  # abriu: o resto volta quando ja tem espaco
-                    self.logo.pack(side="left", fill="x", padx=(6, 0))
-                    self.bloco_lateral.pack(fill="x", after=list(self.linhas_lateral.values())[-1])
-                    self.rodape_lateral.pack(side="bottom", fill="x", padx=20, pady=16)
-                    for b, _ in self.itens_lateral.values():
-                        b.configure(text=b.textos[0])
-                return
-            t = k / passos
-            suave = 1 - (1 - t) ** 3  # comeca rapido e freia no fim (ease-out)
-            self.lateral.configure(width=round(inicio + (alvo - inicio) * suave))
-            self._animacao_lateral = self.raiz.after(MS_POR_PASSO, lambda: passo(k + 1))
+        def abriu():
+            if self.lateral_aberta:  # abriu: o resto volta quando ja tem espaco
+                self.logo.pack(side="left", fill="x", padx=(6, 0))
+                self.bloco_lateral.pack(fill="x", after=list(self.linhas_lateral.values())[-1])
+                self.rodape_lateral.pack(side="bottom", fill="x", padx=20, pady=16)
+                for b, _ in self.itens_lateral.values():
+                    b.configure(text=b.textos[0])
 
-        passo()
+        # a tela ao lado (self.conteudo) desliza junto, sem ser redesenhada a cada passo (interface/animacao.py)
+        animacao.deslizar(self.lateral, inicio, alvo, vizinho=self.conteudo, ao_terminar=abriu,
+                          duracao_ms=None if animar else 0)  # fmt: skip
         return "break"
 
     def _montar_sino(self, pai):

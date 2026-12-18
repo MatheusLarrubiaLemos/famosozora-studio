@@ -18,7 +18,7 @@ from editor import player as player_mod
 from editor.estado import VELOCIDADES, EstadoEditor, proxima_velocidade
 from editor.painel_episodios import EpisodiosDoEditor, quando_pronto
 from editor.timeline import CORES, Timeline
-from interface import tema
+from interface import animacao, tema
 from interface.dica import dica
 from interface.dica import info as balao_info
 from interface.telas import nova_janela
@@ -42,6 +42,7 @@ MODOS = [("original", "Original"), ("previa", "Prévia do resultado"), ("so_sai"
 #   pulando os cortes, a antiga Previa) · Só os cortes = toca so o que vai sair.
 VER = [("tudo", "Tudo"), ("editado", "Editado"), ("so_cortes", "Só os cortes")]
 DICA_ESTILO_TV = "Estilo TV: pausas naturais durante o jogo ficam. Isso segue as diretrizes do canal."
+LARGURA_LIVES = 200  # a lista de lives da esquerda, aberta
 NOMES_FILTRO = [("todos", "Todas"), ("silencio", "Silêncio"), ("sem_jogo", "Sem jogo"), ("sem_acao", "Sem ação"),
                 ("papo_fora", "Papo fora / dúvida"), ("fora_melhores", "Fora dos melhores")]  # fmt: skip
 
@@ -258,7 +259,7 @@ class JanelaEditor(EpisodiosDoEditor):
         self.quadro_timeline.pack(fill="x", pady=(2, 0))
 
         if self.tipo == "longo":  # esquerda: as lives (trocar de live sem sair do editor); recolhe com «
-            self.esquerda = esquerda = tk.Frame(r, bg=tema.FUNDO, width=200)
+            self.esquerda = esquerda = tk.Frame(r, bg=tema.FUNDO, width=LARGURA_LIVES)
             esquerda.pack_propagate(False)
             cab = tk.Frame(esquerda, bg=tema.FUNDO)
             cab.pack(fill="x")
@@ -364,16 +365,35 @@ class JanelaEditor(EpisodiosDoEditor):
     def recolher_lives(self, recolher: bool = True, lembrar: bool = True):
         """« esconde a lista de lives (fica so o »); a escolha fica guardada para a proxima vez."""
         self.lives_recolhida = recolher
-        mostrar, esconder = (self.esquerda_fechada, self.esquerda) if recolher else (self.esquerda,
-                                                                                    self.esquerda_fechada)  # fmt: skip
-        esconder.pack_forget()
+        if lembrar:
+            salvar_ajustes({"editor_lives_recolhida": recolher})
         opcoes = {"side": "left", "fill": "y", "padx": (12, 0), "pady": 4}
         meio = getattr(self, "meio", None)
         if meio is not None and meio.winfo_manager():
             opcoes["before"] = meio
-        mostrar.pack(**opcoes)
-        if lembrar:
-            salvar_ajustes({"editor_lives_recolhida": recolher})
+        animacao.parar(self.esquerda)
+        aberta = int(self.esquerda.cget("width")) if self.esquerda.winfo_ismapped() else LARGURA_LIVES
+        estreita = max(1, self.esquerda_fechada.winfo_reqwidth())
+
+        def trocar(mostrar, esconder):
+            esconder.pack_forget()
+            mostrar.pack(**opcoes)
+
+        # desliza como o menu da esquerda do Studio (interface/animacao.py): o video ao lado so acompanha a borda
+        if recolher:
+            if not self.esquerda.winfo_ismapped():
+                trocar(self.esquerda_fechada, self.esquerda)
+                return
+            animacao.deslizar(self.esquerda, aberta, estreita, vizinho=meio,
+                              ao_terminar=lambda: (trocar(self.esquerda_fechada, self.esquerda),
+                                                   self.esquerda.configure(width=LARGURA_LIVES)))  # fmt: skip
+        else:
+            visivel = self.esquerda_fechada.winfo_ismapped()
+            self.esquerda.configure(width=estreita if visivel else LARGURA_LIVES)
+            trocar(self.esquerda, self.esquerda_fechada)
+            if visivel:
+                self.esquerda.update_idletasks()
+                animacao.deslizar(self.esquerda, estreita, LARGURA_LIVES, vizinho=meio)
 
     def _lives_do_studio(self) -> list:
         """As lives da aba Videos longos (para a lista da esquerda)."""
