@@ -123,7 +123,7 @@ class AbaVideosLongos(AbaProjetos):
             self.after(3000, self._conferir_analises)
 
     def _conferir_analises(self):
-        """1.15.2: a analise roda escondida (depois da transcricao ou aberta pelo editor): a cada 3 s a Situacao mostra
+        """1.16.0: a analise roda escondida (depois da transcricao ou aberta pelo editor): a cada 3 s a Situacao mostra
         "Analisando xx%", para voce achar a live (antes ela "sumia" e so dava para ver abrindo o editor)."""
         try:
             if not self.winfo_exists():

@@ -141,7 +141,7 @@ def test_versao_leve_tenta_a_placa_inteira_e_depois_os_outros_jeitos(tmp_path, m
 
 
 def test_andamento_da_analise_parada_a_forca_nao_conta(tmp_path, monkeypatch):
-    """1.15.2 (issue #29): depois do Parar, o arquivo de andamento ficava "vivo" por 30 s e o editor achava que a
+    """1.16.0 (issue #29): depois do Parar, o arquivo de andamento ficava "vivo" por 30 s e o editor achava que a
     analise ainda rodava."""
     import time
 

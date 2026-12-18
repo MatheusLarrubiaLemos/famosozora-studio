@@ -215,7 +215,7 @@ def andamento(pasta: Path) -> dict | None:
     dados = ler_json(Path(pasta) / "analise" / ARQ_ANDAMENTO, None)
     if not isinstance(dados, dict) or time.time() - float(dados.get("atualizado") or 0) > SEGUNDOS_VIVO:
         return None
-    if dados.get("pid"):  # 1.15.2: clicou em Parar (o programa foi fechado a forca): nao esta mais rodando
+    if dados.get("pid"):  # 1.16.0: clicou em Parar (o programa foi fechado a forca): nao esta mais rodando
         from redes_sociais.estado import pid_vivo
 
         try:
