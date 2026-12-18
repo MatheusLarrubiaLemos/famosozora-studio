@@ -8,7 +8,7 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
-## [1.18.0] - (em andamento)
+## [1.18.0] - 2026-12-18
 
 ### Novidades
 - **Cor nova: laranja-fogo.** O destaque do Studio (botão do próximo passo, aba escolhida, barras de andamento,
