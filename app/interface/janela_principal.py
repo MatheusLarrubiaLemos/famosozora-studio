@@ -331,8 +331,10 @@ class Studio:
                 for b, _ in self.itens_lateral.values():
                     b.configure(text=b.textos[0])
 
-        # a tela ao lado (self.conteudo) desliza junto, sem ser redesenhada a cada passo (interface/animacao.py)
-        animacao.deslizar(self.lateral, inicio, alvo, vizinho=self.conteudo, ao_terminar=abriu,
+        # a tela ao lado (self.conteudo) desliza junto, sem ser redesenhada a cada passo (interface/animacao.py).
+        # Ao abrir o Studio com o menu fechado, isto roda antes de a tela ao lado existir: ai vai sem vizinho.
+        vizinho = getattr(self, "conteudo", None)
+        animacao.deslizar(self.lateral, inicio, alvo, vizinho=vizinho, ao_terminar=abriu,
                           duracao_ms=None if animar else 0)  # fmt: skip
         return "break"
 

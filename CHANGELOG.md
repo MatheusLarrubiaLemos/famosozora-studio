@@ -10,6 +10,11 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
 
 ## [1.17.0] - (em andamento)
 
+### Correções
+- **O Studio não abria se o menu da esquerda tinha ficado fechado** (erro "'Studio' object has no attribute
+  'conteudo'", vindo da 1.16.1). Ao abrir, o menu tentava deslizar a tela ao lado antes de ela existir. Agora ele abre
+  fechado sem erro. Teste novo: `testes/test_1_17_0.py`.
+
 ### Novidades
 - **Editor de vídeo novo (em teste).** Em **Vídeos longos**, botão direito numa live → **Editar no editor novo (em
   teste)**. É o começo da interface nova do Studio: mais bonita e mais fluida (a linha do tempo anda e dá zoom sem
