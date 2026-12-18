@@ -31,7 +31,7 @@ class JanelaTexto:
         txt.pack(fill="both", expand=True)
         txt.tag_configure("h1", font=tema.F_TITULO_2, foreground=COR_DESTAQUE, spacing1=8, spacing3=6)
         txt.tag_configure("h2", font=tema.F_GRANDE_NEGRITO, foreground=COR_DESTAQUE, spacing1=10, spacing3=4)
-        txt.tag_configure("h3", font=tema.F_MAIOR_NEGRITO, foreground=tema.LARANJA_TEXTO, spacing1=6)
+        txt.tag_configure("h3", font=tema.F_MAIOR_NEGRITO, foreground=tema.DESTAQUE_TEXTO, spacing1=6)
         try:
             linhas = arquivo.read_text(encoding="utf-8").splitlines()
         except Exception:

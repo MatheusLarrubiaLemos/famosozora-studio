@@ -63,7 +63,7 @@ COR_FUNDO = tema.FUNDO  # as cores ficam todas em interface/tema.py
 COR_TEXTO = tema.TEXTO
 
 
-COR_DESTAQUE = tema.LARANJA_TEXTO
+COR_DESTAQUE = tema.DESTAQUE_TEXTO
 
 
 def achar_git():

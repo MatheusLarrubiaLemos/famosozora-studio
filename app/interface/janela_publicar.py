@@ -59,7 +59,7 @@ class JanelaPublicar:
         corpo = tk.Frame(self.jan, bg=tema.FUNDO)
         corpo.pack(fill="both", expand=True, padx=20, pady=12)
         self.lista = tk.Listbox(corpo, width=42, activestyle="none", bg=tema.PAINEL, fg=tema.TEXTO,
-                                selectbackground=tema.LARANJA_ESCURO, selectforeground=tema.TEXTO,
+                                selectbackground=tema.SELECAO, selectforeground=tema.TEXTO,
                                 highlightthickness=0, borderwidth=0, exportselection=False, font=tema.F_TEXTO)  # fmt: skip
         if n > 1:
             self.lista.pack(side="left", fill="y", padx=(0, 16))
@@ -93,7 +93,7 @@ class JanelaPublicar:
         self.btn_assistir.pack(fill="x", pady=(tema.ESP_M, 0))
         f = tk.Frame(cabeca, bg=tema.FUNDO)
         f.pack(side="left", fill="both", expand=True, anchor="n")
-        self.lbl_tipo = tema.rotulo(f, "", "secao", cor=tema.LARANJA_TEXTO)
+        self.lbl_tipo = tema.rotulo(f, "", "secao", cor=tema.DESTAQUE_TEXTO)
         self.lbl_tipo.pack(fill="x")
 
         def campo(titulo):

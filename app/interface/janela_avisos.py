@@ -49,7 +49,7 @@ class JanelaAvisos:
         if not avisos:
             tema.rotulo(self.lista, "Nenhum aviso por enquanto.", "secundario").pack(anchor="w", pady=tema.ESP_G)
         for a in avisos:
-            cor = notificacao.CORES.get(a["tipo"], tema.LARANJA)
+            cor = notificacao.CORES.get(a["tipo"], tema.DESTAQUE)
             linha = tk.Frame(self.lista, bg=tema.PAINEL)
             linha.pack(fill="x", pady=(0, tema.ESP_P))
             tk.Frame(linha, bg=cor, width=4).pack(side="left", fill="y")

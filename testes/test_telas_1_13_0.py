@@ -410,3 +410,21 @@ def test_tarefa_de_juntar_oferece_transcrever(studio, tmp_path):  # noqa: F811
     assert [b.cget("text") for b in t.botoes_fim.winfo_children()] == ["Transcrever e analisar agora", "Abrir a pasta"]
     t.jan.pedir_fechar()
     assert not erros, erros
+
+
+def test_parar_a_tarefa_nao_vira_erro(studio):  # noqa: F811
+    """1.15.2 (issue #29): clicar em Parar mostrava "deu erro" e o botao de reportar bug."""
+    import sys
+
+    from interface.tela_tarefa import TelaTarefa
+
+    st, registro, erros = studio
+    t = TelaTarefa(st, [sys.executable, "-c", "import time; print('[1/8] Versão leve  5.0%', flush=True); "
+                        "time.sleep(60)"], "Transcrever", {}, ".")  # fmt: skip
+    assert _esperar(st, lambda: "5.0%" in t.texto.get("1.0", "end"), 8)
+    t.btn_parar.invoke()
+    assert _esperar(st, lambda: "parado" in t.lbl.cget("text"), 8)
+    assert "erro" not in t.lbl.cget("text")
+    assert "Reportar bug" not in [b.cget("text") for b in t.botoes_fim.winfo_children()]
+    t.jan.pedir_fechar()
+    assert not erros, erros

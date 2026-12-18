@@ -35,7 +35,8 @@ Os vídeos originais **nunca são alterados**: o Studio só lê os vídeos e cri
 - **Tela da tarefa (desde a 1.13.0):** transcrever, gerar os Shorts, gerar o episódio, juntar vídeos... rodam escondidos e aparecem em **Abertas agora**. A tela mostra em letra grande o que está fazendo ("Transcrevendo — parte 2 de 3"), a %, a barra e quanto falta. O texto do programa fica recolhido em **Ver detalhes ▸** (abre sozinho quando dá erro). No fim: ✓ verde e os botões do que fazer depois (Revisar os Shorts, Assistir o episódio, Abrir a pasta...), ou ✗ vermelho com a frase do erro e **Reportar bug**. A tarefa que deu certo sai sozinha de "Abertas agora" depois de 10 minutos.
 - **🔔 Avisos (desde a 1.13.0):** embaixo de "Abertas agora", com quantos avisos novos (vermelho se algum for erro). Clique para ver os últimos 30 avisos, com a hora. A lista some quando o Studio fecha.
 - **Arrastar e soltar:** arraste um ou vários vídeos para a janela. Cada um vira um projeto e o Studio já começa a transcrever. Ou use **+ Adicionar vídeo** no Início.
-- **Telas Shorts e Vídeos longos:** à esquerda, a lista dos projetos (com a coluna **Situação**: o que falta fazer). À direita, o projeto selecionado: os números de verdade (Shorts: "2 gerados · 1 revisado · 1 agendado" e o próximo dia no ar; vídeo longo: a duração antes → depois, quantas sugestões de corte você já revisou, se o outro foi encontrado e quando o episódio foi gerado ou agendado), a **trilha de etapas** (✓ verde = feito, ● laranja = a de agora, ○ cinza = falta; clicar numa feita faz ela de novo) e **um botão laranja**: o próximo passo. Duplo clique no projeto faz o mesmo. O resto fica no botão direito.
+- **Menu da esquerda:** o botão **☰** (ou `Ctrl+B`) fecha e abre a barra lateral. Fechada, fica só a coluna dos símbolos e a tela ganha o espaço; o Studio lembra como você deixou.
+- **Telas Shorts e Vídeos longos:** à esquerda, a lista dos projetos (com a coluna **Situação**: o que falta fazer). À direita, o projeto selecionado: os números de verdade (Shorts: "2 gerados · 1 revisado · 1 agendado" e o próximo dia no ar; vídeo longo: a duração antes → depois, quantas sugestões de corte você já revisou, se o outro foi encontrado e quando o episódio foi gerado ou agendado), a **trilha de etapas** (✓ verde = feito, ● branco = a de agora, ○ cinza = falta; clicar numa feita faz ela de novo) e **um botão claro**: o próximo passo. Duplo clique no projeto faz o mesmo. O resto fica no botão direito.
 - **Avisos discretos** aparecem no canto de baixo ("Agendado: ... qua 18/11 às 12:00") e somem sozinhos.
 - **Configurações:** pasta de trabalho, legenda e Shorts (pessoas e cores, máximo de Shorts, vocabulário, correções, marcar câmera, `config.json`), músicas e efeitos, **Claude** (como publicar), atualizações e ajuda.
 
@@ -66,7 +67,7 @@ Os vídeos originais **nunca são alterados**: o Studio só lê os vídeos e cri
 > Se o vídeo estiver em partes, junte antes, na tela **Vídeos longos** (passo 1).
 
 ### Passo 2 — Gerar cortes com o Claude
-- Selecione o vídeo e clique no botão laranja (ou na etapa **Cortes** da trilha, ou botão direito → Gerar cortes com o Claude).
+- Selecione o vídeo e clique no botão claro (ou na etapa **Cortes** da trilha, ou botão direito → Gerar cortes com o Claude).
 - O Studio manda a transcrição e as diretrizes do canal para o **Claude Code** do seu PC e recebe o `cortes.json` **sozinho**, sem copiar e colar. Uma janela mostra o progresso, com **Cancelar**.
   - Live muito longa: o Studio divide em partes e junta as respostas.
   - Erro de rede: tenta de novo sozinho até 3 vezes. Resposta quebrada: pede de novo uma vez. Se não der, avisa e não muda nada.
@@ -83,7 +84,7 @@ Os vídeos originais **nunca são alterados**: o Studio só lê os vídeos e cri
   - **Textos do YouTube:** título (até 100 caracteres), descrição e tags.
 
 ### Passo 3 — Gerar Shorts
-- Clique no botão laranja **Gerar os Shorts** (ou na etapa **Shorts gerados** da trilha).
+- Clique no botão claro **Gerar os Shorts** (ou na etapa **Shorts gerados** da trilha).
 - Se o vídeo já tiver Shorts, ele pergunta:
   - **SIM:** refaz todos. Os atuais vão para a **Lixeira** (dá para restaurar), nada é apagado de vez.
   - **NÃO:** gera só os que faltam.
@@ -101,7 +102,7 @@ um depois do outro, enquanto você faz outra coisa.
 - **Selecionar todos** e **Limpar seleção** ficam em cima da lista. O contador mostra quantos estão marcados.
 - A coluna **Etapa** mostra onde cada vídeo está: *não transcrito · transcrito · com cortes · com Shorts*.
 
-**2. Clique no botão laranja "Gerar Shorts dos selecionados"**
+**2. Clique no botão claro "Gerar Shorts dos selecionados"**
 Ele aparece quando 2 ou mais vídeos estão marcados. Abre a janela **Preparar lote**.
 
 **3. Confira a janela Preparar lote**
@@ -117,7 +118,7 @@ Ele aparece quando 2 ou mais vídeos estão marcados. Abre a janela **Preparar l
 
 **4. Clique em Começar**
 Depois disso o lote **não pergunta mais nada**. Pode continuar usando o Studio ou fechar a tela do lote (ele continua;
-para ver de novo, clique no botão laranja **Ver o lote em andamento** da tela Shorts).
+para ver de novo, clique no botão claro **Ver o lote em andamento** da tela Shorts).
 
 O lote trabalha em **duas linhas ao mesmo tempo**: enquanto um vídeo gera os Shorts, o próximo já está sendo
 transcrito ou com o Claude escolhendo os cortes. Por isso pode aparecer um vídeo "renderizando" e outro "cortando"
@@ -141,10 +142,11 @@ Aparece o resumo (quantos Shorts de cada vídeo, quanto tempo levou, quais deram
 depois publique como sempre (passo 5).
 
 ### Passo 4 — Revisar os Shorts
-Clique em **Revisar os Shorts** (botão laranja ou etapa "Revisados" da trilha). À esquerda ficam os Shorts do projeto (os de nota mais alta em cima), cada um com a situação: **✎** editado, **⟳** mudou depois de gerar (renderize de novo), **📅** o dia em que está agendado. Ao escolher um, o topo mostra a nota, o clima e por que o trecho prende, e embaixo há **três abas**: **Legenda**, **Falantes** e **Áudio e edição**. Embaixo de tudo ficam só três botões: **Salvar** (`Ctrl+S`), **Renderizar** e **Publicar** (laranja). O resto está no **botão direito** e nos atalhos.
+Clique em **Revisar os Shorts** (botão claro ou etapa "Revisados" da trilha). À esquerda ficam os Shorts do projeto (os de nota mais alta em cima), cada um com a situação: **✎** editado, **⟳** mudou depois de gerar (renderize de novo), **📅** o dia em que está agendado. Ao escolher um, o topo mostra o nome e a duração (pare o mouse em cima, por uns 3 s, para ver a nota, o clima e por que o trecho prende — todo texto **sublinhado** do Studio tem um balão assim), e embaixo há **três abas**: **Legenda**, **Falantes** e **Áudio e edição**. Embaixo de tudo ficam só três botões: **Salvar** (`Ctrl+S`), **Renderizar** e **Publicar** (o botão claro). O resto está no **botão direito** e nos atalhos.
 
 **Aba Legenda:** a legenda em linhas, com início, fim, quem fala e o texto.
 
+- **Legenda ao vivo:** clique numa fala (na lista ou na faixa LEGENDA da timeline) e o vídeo vai até ela, já mostrando a legenda. Digite na caixa **Editar a fala** (ou na lista, com duplo clique) e a legenda muda **no vídeo na hora**, antes do Enter. Ex.: "senhora" → "sem hora". Enter confirma e passa para a próxima; trocar de fala também guarda o que você digitou (`Ctrl+Z` desfaz).
 - **Corrigir o texto:** **duplo clique** na linha (ou `F2`), mude e aperte **Enter**. **Esc** cancela.
   - Com o mesmo número de palavras, cada palavra continua no seu tempo.
   - Com mais ou menos palavras, o tempo da linha é repartido entre elas.
@@ -185,7 +187,7 @@ Clique em **Revisar os Shorts** (botão laranja ou etapa "Revisados" da trilha).
 
 ### Passo 5 — Publicar
 - **Um Short:** botão **Publicar** no editor (ou botão direito no Short → Publicar).
-- **Todos os prontos deste vídeo:** botão laranja **Publicar os Shorts** (ou a etapa **Agendados** da trilha). **Todos de todos os vídeos:** tela **Publicação → Publicar todos os Shorts prontos**.
+- **Todos os prontos deste vídeo:** botão claro **Publicar os Shorts** (ou a etapa **Agendados** da trilha). **Todos de todos os vídeos:** tela **Publicação → Publicar todos os Shorts prontos**.
 - O horário é automático: **12:00 (Brasília)**, **um por dia**, no dia depois do último Short já agendado.
 - Abre a **revisão**: a miniatura do vídeo com **▶ Assistir**, título (até 100 caracteres: passou, o contador fica vermelho e aparece quantas letras sobram), data e hora, descrição, tags e playlist. Com vários vídeos, a lista da esquerda mostra o dia e a hora de cada um. Confira e clique em **Confirmar e publicar**.
 - O Studio monta o **pacote** (`publicar\<data> <título>\`) e manda o pedido para o **Claude no seu PC**, que agenda pelo **YouTube Studio** no seu Chrome. Acompanhe na tela **Publicação**. Uma semana depois de o vídeo entrar no ar, o pacote vai sozinho para a Lixeira (ele não serve mais e segurava o espaço do vídeo). Detalhes, o que instalar e o que fazer quando dá erro: **`PUBLICAR.md`**.
@@ -201,7 +203,7 @@ Clique em **Revisar os Shorts** (botão laranja ou etapa "Revisados" da trilha).
 Transforma a live bruta (umas 3 horas) num episódio editado, **estilo programa de TV**: sem as partes paradas, **sem gancho** (começa normal, com a intro) e com o seu **outro** no final.
 
 ### Passo 1 — Juntar vídeos (partes da live)
-Se a live ficou em várias partes, junte numa só: botão **Juntar vídeos (partes da live)** no alto da aba (desde a 1.13.0 é uma tela dentro do Studio). A tela mostra as partes com miniatura e duração; arraste pela alça **≡** (ou use ↑ ↓) para acertar a ordem, confira o nome do arquivo final e a duração total e clique no botão laranja **Juntar**. Os originais não são tocados e nada é sobrescrito. Partes gravadas do mesmo jeito só são emendadas (rápido, sem perder qualidade); partes diferentes são recodificadas (demora). No fim, **Transcrever e analisar agora** faz o próximo passo num clique (ou marque a caixinha antes para ele já seguir sozinho).
+Se a live ficou em várias partes, junte numa só: botão **Juntar vídeos (partes da live)** no alto da aba (desde a 1.13.0 é uma tela dentro do Studio). A tela mostra as partes com miniatura e duração; arraste pela alça **≡** (ou use ↑ ↓) para acertar a ordem, confira o nome do arquivo final e a duração total e clique no botão claro **Juntar**. Os originais não são tocados e nada é sobrescrito. Partes gravadas do mesmo jeito só são emendadas (rápido, sem perder qualidade); partes diferentes são recodificadas (demora). No fim, **Transcrever e analisar agora** faz o próximo passo num clique (ou marque a caixinha antes para ele já seguir sozinho).
 
 > **Atalho:** solte 2 ou mais vídeos na aba **Vídeos longos** e o Studio pergunta **"São partes da mesma live?"** → **Juntar e transcrever** (abre a tela de juntar já com eles) ou **Cada um é uma live**.
 
@@ -211,7 +213,7 @@ O mesmo passo 1 dos Shorts: uma transcrição serve para os Shorts e para o epis
 ### Passo 3 — Editar (editor de vídeo + Auto-Edit) — desde a 1.9.0
 O jeito novo de editar a live, sem precisar do CapCut para cortar. O vídeo original **nunca é alterado**: o editor só guarda a lista do que sai (no `edicao.json`).
 
-**1. Abrir.** Selecione a live e clique em **Editar** (botão laranja, ou a etapa **Cortes revisados** da trilha, ou o botão direito). O editor abre ocupando a tela toda, no estilo CapCut: **lives à esquerda** (clique noutra para trocar; ● = já analisada; **«** esconde a lista para sobrar mais espaço, e o Studio lembra), **vídeo no meio**, **sugestões à direita** e **timeline embaixo**. Passe o mouse em cima de qualquer botão para ver o que ele faz.
+**1. Abrir.** Selecione a live e clique em **Editar** (botão claro, ou a etapa **Cortes revisados** da trilha, ou o botão direito). O editor abre ocupando a tela toda, no estilo CapCut: **lives à esquerda** (clique noutra para trocar; ● = já analisada; **«** esconde a lista para sobrar mais espaço, e o Studio lembra), **vídeo no meio**, **sugestões à direita** e **timeline embaixo**. Passe o mouse em cima de qualquer botão para ver o que ele faz.
 
 **2. Analisar a live (automático).** Desde a 1.10.0 o **Transcrever a live** já analisa em seguida, e o editor começa a análise sozinho numa live que ainda não foi analisada (mostrando a etapa, a % e quanto falta). Ela fica guardada em `<projeto>\analise\` (se o app fechar, as etapas prontas não são refeitas):
 1. uma **versão leve** do vídeo para o editor pular rápido (no PC com placa NVIDIA é bem mais rápido);
@@ -253,7 +255,7 @@ Trocar de versão é na hora (os cortes que você marcou à mão ficam; **Ctrl+Z
 - **Capítulos:** botão direito → **📑 Virar capítulo aqui**. Os tempos são recalculados para o vídeo final.
 - **Short:** botão direito → **⭐ Mandar para Shorts**. O corte vai para o estúdio de Shorts, com começo e fim sugeridos.
 
-**6. Gerar.** **Gerar o episódio** (laranja, no topo do editor): gera a partir do vídeo **original**, com os cortes, o fade de áudio em cada emenda e o **outro** no final. Se o app fechar no meio, na próxima vez ele **continua de onde parou**.
+**6. Gerar.** **Gerar o episódio** (botão claro, no topo do editor): gera a partir do vídeo **original**, com os cortes, o fade de áudio em cada emenda e o **outro** no final. Se o app fechar no meio, na próxima vez ele **continua de onde parou**.
 
 > Tudo é salvo sozinho (no máximo 1 s depois de cada mudança). A primeira versão do `edicao.json` de cada vez que você abre o editor fica guardada em `edicao.anterior.json`.
 
@@ -264,7 +266,7 @@ Trocar de versão é na hora (os cortes que você marcou à mão ficam; **Ctrl+Z
    - **Sem o Claude Code:** o pedido sai copiado (jeito antigo). Se a conversa não tiver acesso ao PC, copie o JSON que o Claude mandar e use **Colar edicao.json** (botão direito no projeto ou *Mais opções* na revisão).
 2. **Revisar.** Abre a janela de revisão:
    - no topo, a duração original → a duração do episódio;
-   - a **linha do tempo** do vídeo inteiro: em **laranja** o que sai, em **cinza** o que você mandou manter, e os **capítulos**. Clique num trecho para achar na lista;
+   - a **linha do tempo** do vídeo inteiro: em **cinza claro** o que sai, em **cinza escuro** o que você mandou manter, e os **capítulos**. Clique num trecho para achar na lista;
    - a lista do que vai **SAIR**, com início, fim, duração e o motivo que o Claude deu; **caixinha** (ou `Espaço`) para manter/remover;
    - **botão direito** num trecho (na lista ou na linha do tempo): ▶ **Ouvir o trecho que sai** (abre o primeiro minuto dele) · ▶ **Ouvir a emenda** (5 s antes + 5 s depois, já emendados) · **Manter este trecho** · **Remover este trecho**;
    - ⚠ nos trechos com menos de 30 s;
@@ -272,13 +274,13 @@ Trocar de versão é na hora (os cortes que você marcou à mão ficam; **Ctrl+Z
    - **Gerar prévia (10 min):** gera só os primeiros 10 minutos e mostra quanto tempo o episódio inteiro vai levar;
    - **Mais opções ▾:** ouvir emenda, pedir de novo ao Claude, colar edicao.json, abrir a pasta do episódio.
    > O Claude só vê a transcrição, não a tela. Por isso a revisão é obrigatória: ouça os trechos duvidosos antes de gerar.
-3. **Gerar.** Clique em **Gerar episódio** (laranja). Uma janela preta mostra o progresso e o tempo que falta.
+3. **Gerar.** Clique em **Gerar episódio** (botão claro). Uma janela preta mostra o progresso e o tempo que falta.
    - Um episódio de 1h30 leva uns 25 a 40 minutos, conforme o PC.
    - Se o vídeo já tiver episódio, o anterior vai para `episodio\antigos\<data>`. Nada é apagado.
    - Tudo fica em `shorts\<nome do vídeo>\episodio`: o `.mp4` e o `textos_episodio.txt` (título, descrição **com os capítulos**, inglês, 3 opções de título, ideia da miniatura e tags).
 
 ### Passo 4 — Publicar o episódio
-Botão **Publicar** (na revisão, no botão laranja ou no botão direito do projeto). Abre a mesma revisão dos Shorts, com a descrição **já com os capítulos**, as tags, a sugestão de horário (padrão: amanhã às 18:00, ajustável) e **Escolher thumb...** (senão vai um quadro do vídeo). Depois de agendado, o projeto mostra "✓ Publicado".
+Botão **Publicar** (na revisão, no botão claro ou no botão direito do projeto). Abre a mesma revisão dos Shorts, com a descrição **já com os capítulos**, as tags, a sugestão de horário (padrão: amanhã às 18:00, ajustável) e **Escolher thumb...** (senão vai um quadro do vídeo). Depois de agendado, o projeto mostra "✓ Publicado".
 
 Se o projeto tem Shorts prontos, o Studio pergunta se quer **publicar junto**: os Shorts entram na mesma revisão, um por dia **depois** do episódio, e cada um sai com o link do vídeo longo na descrição.
 
@@ -328,7 +330,7 @@ desfaz nenhum corte.
     divisa de um episódio já gerado mudar, ele fica como **"gerar de novo"**.
 - **Na aba Vídeos longos**, a live dividida mostra quantos episódios estão aprovados, gerados e agendados, e o
   cartão lista cada um.
-- **Publicar:** o botão laranja (ou botão direito > Publicar o episódio) abre a revisão com **um rascunho para cada
+- **Publicar:** o botão claro (ou botão direito > Publicar o episódio) abre a revisão com **um rascunho para cada
   episódio gerado** e ainda não publicado, um por dia (episódio de série: números seguidos). Se publicar os Shorts
   junto, cada Short sai depois do episódio que tem o trecho dele e com o link desse episódio. Nas listas aparece
   "Ep 2 de 4" na frente do título.
@@ -351,7 +353,7 @@ num vídeo só.
 - **Montar:** o Studio prepara o que falta e o Claude escolhe os momentos, em ordem cronológica, com pelo menos um de
   cada live, e escreve título, descrição, tags e capítulos. Sem o Claude, vai pelas notas. Acompanhe em "Abertas
   agora"; no fim, clique em **Revisar a retrospectiva**.
-- **Revisar** (botão laranja da retrospectiva): a lista de clipes, com a miniatura, o episódio, a nota e a duração,
+- **Revisar** (botão claro da retrospectiva): a lista de clipes, com a miniatura, o episódio, a nota e a duração,
   e a **duração total** em cima.
   - **▶** assiste o clipe. **≡** (segure e arraste) ou **↑ ↓** mudam a ordem. **✕** tira o clipe (ele vira reserva).
   - **−2 / +2** do **começo** e do **fim** mexem 2 segundos por clique.
@@ -362,7 +364,7 @@ num vídeo só.
   uma live for menor), sem os silêncios de dentro dos clipes, transição curta entre eles, sem nada escrito na tela,
   com o outro no fim e os capítulos. Se fechar no meio, gerar de novo continua de onde parou. Se mexer na lista
   depois de gerar, a trilha pede para gerar de novo. Ajuste: `compilacao_transicao` (seção 11).
-- **Publicar:** como um episódio (botão laranja **Publicar**). O título, a descrição e as tags já vêm do Claude e dá
+- **Publicar:** como um episódio (botão claro **Publicar**). O título, a descrição e as tags já vêm do Claude e dá
   para mudar na revisão de agendar.
 
 ---
@@ -428,8 +430,8 @@ A tela **Liberar espaço** (também em Configurações → Espaço em disco e no
 - Ao abrir, o Studio procura sozinho, em segundo plano, se tem versão nova no GitHub.
 - Se tiver, aparece uma janela com o número da versão e as novidades:
   - **Atualizar agora:** baixa o instalador, abre e fecha o Studio para instalar. Seus vídeos, projetos e configurações não são apagados. Se tiver tarefa rodando (lote, Shorts, episódio), o Studio pergunta antes: dá para esperar terminar.
-  - **Depois:** fecha o aviso. O botão laranja **⬆ Atualizar para X** fica na barra da esquerda, embaixo, até você atualizar.
-- **Com o Studio aberto o dia todo** ele procura de novo **de hora em hora**. Achou versão nova: aparece um aviso no canto da tela (uma vez só) e o botão laranja na barra da esquerda. Nenhuma tela abre no meio do que você está fazendo.
+  - **Depois:** fecha o aviso. O botão claro **⬆ Atualizar para X** fica na barra da esquerda, embaixo, até você atualizar.
+- **Com o Studio aberto o dia todo** ele procura de novo **de hora em hora**. Achou versão nova: aparece um aviso no canto da tela (uma vez só) e o botão claro na barra da esquerda. Nenhuma tela abre no meio do que você está fazendo.
 - No modo desenvolvedor, o botão é **⬇ Código novo no GitHub**: clique para baixar.
 - Sem internet, não aparece nada.
 - Para não procurar sozinho: *Configurações → Procurar atualizações (ao abrir e de hora em hora)* (desmarque).
@@ -663,7 +665,7 @@ A janela **Revisar legendas** é uma tela de edição como a do CapCut. Ela já 
 1. **Clique num Short** na lista da esquerda: o vídeo, as falas e a timeline dele já carregam.
 2. **Clique numa fala** (na lista da direita ou num bloco da faixa LEGENDA): o vídeo vai até ela. **Espaço** toca o vídeo dali (e pausa). A fala que está tocando fica azul.
 3. **1x · 1,5x · 2x · 4x** mudam a velocidade (a voz continua normal). **Prévia** toca o Short já sem os pedaços cortados. **Vertical** (no topo do vídeo) mostra o Short como ele vai sair: câmera em cima, jogo embaixo.
-4. **Na timeline**, as **bordas laranja** são o começo e o fim do Short: arraste para mudar. O que fica fora aparece escuro.
+4. **Na timeline**, as **bordas claras** são o começo e o fim do Short: arraste para mudar. O que fica fora aparece escuro.
 5. **Cortar dentro do Short:** clique na timeline (para o foco ir para ela) e use **I** (início), **O** (fim) e **X** (cortar). As **sugestões** (respiros e silêncios) aparecem coloridas: **◀ ▶** passam por elas, **✔** aceita, **✖** recusa, **Todas** aceita todas. **Sugerir** (em cima do vídeo) refaz as sugestões.
 6. **Renderizar** gera o Short com os cortes. **A legenda acompanha:** as palavras de um pedaço cortado somem, e o resto entra no lugar certo (a cor de cada pessoa também).
 - Tudo é salvo sozinho em `edicao_shorts\NN_autoedit.json`. Se o Claude refizer os cortes do vídeo (outro trecho), essa edição deixa de valer.

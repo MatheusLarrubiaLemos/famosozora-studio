@@ -71,6 +71,14 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   Tarefa (frase grande, %, tempo que falta, "Ver detalhes", botões do que fazer depois em `acoes_depois`) e pelo
   "Rodando agora" do Início. Início = Continuar (`Studio.itens_para_continuar`), Rodando agora, próximos 7 dias.
 - **Avisos**: `notificacao.HISTORICO` (últimos 30, só na memória) + sino na barra lateral (`interface/janela_avisos.py`).
+- **Visual cinza e tela limpa (1.16.0)**: paleta toda cinza (`DESTAQUE` = cinza bem claro com letra escura no lugar
+  do laranja; os nomes antigos `LARANJA*` continuam como apelido); fonte "Segoe UI Variable" no Windows 11 (cai para
+  "Segoe UI"). Explicação não fica escrita na tela: vai para o **balão** (`interface/dica.py`): `dica(widget, texto)`
+  em botão, `info(rotulo, texto)` em texto (fica sublinhado); abre com o mouse parado `ESPERA_MS` (3 s); o texto pode
+  ser uma lista de (frase, cor).
+- **Menu lateral recolhível (1.16.0)**: `Studio.alternar_lateral` (botão ☰, `Ctrl+B`) anima a largura de
+  `self.lateral` (`LARGURA_LATERAL` ↔ `LARGURA_LATERAL_FECHADA`, ease-out em `PASSOS_ANIMACAO`); fechado, os itens
+  mostram só o símbolo (`b.textos`). Guardado em `ajustes` (`menu_lateral_fechado`).
 
 ## Shorts (detalhes)
 - `shorts/gerar_shorts.py`: mede o corte, prepara a legenda (`legendas.py`: retranscrição com Whisper mais preciso

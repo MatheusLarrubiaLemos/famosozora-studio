@@ -28,7 +28,7 @@ Quando você publica, o Studio abre uma **janela preta com o Claude Code** já c
 
 ## 2. Publicar Shorts
 
-- **Um Short:** no editor (Revisar os Shorts), botão laranja **Publicar** (ou botão direito no Short → Publicar).
+- **Um Short:** no editor (Revisar os Shorts), botão claro **Publicar** (ou botão direito no Short → Publicar).
 - **Todos os Shorts prontos de um vídeo:** tela Shorts → **"5 Publicar os Shorts prontos"** (ou botão direito no projeto → Publicar).
 - **Todos os Shorts prontos de todos os vídeos:** tela **Publicação → "Publicar todos os Shorts prontos"**.
 

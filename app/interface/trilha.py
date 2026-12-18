@@ -47,7 +47,7 @@ class Trilha(tk.Frame):
             self._linha(codigo, nome, situacao, detalhe, ultima=k == len(novas) - 1)
 
     def _linha(self, codigo, nome, situacao, detalhe, ultima):
-        cor = {FEITO: tema.VERDE, AGORA: tema.LARANJA_TEXTO, FALTA: tema.TEXTO_2}[situacao]
+        cor = {FEITO: tema.VERDE, AGORA: tema.DESTAQUE_TEXTO, FALTA: tema.TEXTO_2}[situacao]
         clicavel = situacao in (FEITO, AGORA) and self.ao_clicar is not None
         q = tk.Frame(self, bg=self.fundo, cursor="hand2" if clicavel else "")
         q.pack(fill="x")

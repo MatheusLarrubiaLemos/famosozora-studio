@@ -291,7 +291,7 @@ class Navegacao:
                 ativo = t is self.visivel
                 b = tk.Button(linha, text=self._texto_do_botao(t), anchor="w",
                               relief="flat", bd=0, cursor="hand2", bg=tema.BORDA if ativo else tema.PAINEL,
-                              fg=tema.LARANJA_TEXTO if ativo else tema.TEXTO_2, activebackground=tema.BORDA,
+                              fg=tema.DESTAQUE_TEXTO if ativo else tema.TEXTO_2, activebackground=tema.BORDA,
                               activeforeground=tema.TEXTO, font=tema.F_PEQUENA, padx=14, pady=4,
                               highlightthickness=0, command=lambda t=t: self.mostrar(t))  # fmt: skip
                 b.pack(side="left", fill="x", expand=True)

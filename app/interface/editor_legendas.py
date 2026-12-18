@@ -8,6 +8,9 @@
 # Aba "Audio e edicao": musica tema e efeitos sonoros do Short (botao direito: ouvir, trocar, volume, excluir).
 # Lista de Shorts (esquerda), botao direito: abrir, renderizar de novo, publicar, abrir pasta, excluir.
 # Embaixo ficam so os botoes principais: Salvar, Renderizar e Publicar.
+# Tela limpa (1.16.0): as explicacoes ficam nos baloes (mouse parado 3 s em cima de um texto sublinhado).
+# Legenda ao vivo (1.16.0): clicar numa fala leva o video ate ela, e o que voce digita na caixa (ou na lista)
+# aparece na hora em cima do video, antes mesmo do Enter.
 # Abrir pelo EditorLegendas.abrir(): se o editor daquele video ja esta aberto, so traz a janela para a frente
 # (clicar varias vezes nao abre varias janelas).
 import copy
@@ -17,6 +20,7 @@ from pathlib import Path
 from tkinter import messagebox, ttk
 
 from interface import tema
+from interface.dica import dica, info
 from interface.janela_pessoas import nova_pessoa
 from interface.menus import abrir_menu, ligar_botao_direito, montar_menu
 from interface.notificacao import notificar
@@ -25,7 +29,7 @@ from interface.painel_falantes import NOVA, PainelFalantes
 from interface.telas import nova_janela
 from interface.utilidades import COR_FUNDO, COR_TEXTO, abrir, em_segundo_plano, mostrar_na_pasta, rodar_script
 from nucleo import tocador
-from nucleo.comum import DADOS_APP, ler_ajustes, ler_json, ler_tempo, salvar_ajustes, tempo_txt
+from nucleo.comum import DADOS_APP, ler_json, ler_tempo, tempo_txt
 from nucleo.ortografia import Corretor
 from nucleo.registro import registrar
 from nucleo.video import achar_programa
@@ -36,7 +40,7 @@ from shorts.cortes import clima_do, ler_cortes, nota_do
 
 COR_INCERTO = tema.INCERTO  # fundo amarelo escuro: palavra que o Claude marcou como [[incerta]]
 AUTOMATICO = "(voz detectada)"
-VEZES_DA_DICA = 5  # a dica do rodape aparece nas primeiras vezes que o editor abre
+ESPERA_PREVIA_MS = 150  # digitando: espera esse tanto sem tecla nova para redesenhar a legenda do video
 
 
 class EditorLegendas:
@@ -78,6 +82,8 @@ class EditorLegendas:
         self.quem = pessoas.QuemFala()
         self.desfazer_pilha = []
         self.mudou = False
+        self._linha_na_caixa = None  # a fala que esta na caixa de edicao agora
+        self._id_previa = None  # redesenho da legenda do video agendado (digitando)
 
         self.jan = nova_janela(studio.raiz)
         self.jan.title(f"Revisar legendas - {info['nome']}")
@@ -116,20 +122,19 @@ class EditorLegendas:
     def _montar_lista_de_shorts(self):
         esquerda = tk.Frame(self.jan, bg=COR_FUNDO)
         esquerda.pack(side="left", fill="y", padx=(14, 0), pady=12)
-        tk.Label(esquerda, text="Shorts do projeto", bg=COR_FUNDO, fg=COR_TEXTO, font=tema.F_TEXTO_NEGRITO).pack(
-            anchor="w")
+        si = tema.SITUACAO_SHORT
+        titulo = tk.Label(esquerda, text="Shorts", bg=COR_FUNDO, fg=COR_TEXTO, font=tema.F_TEXTO_NEGRITO)
+        titulo.pack(anchor="w")
+        info(titulo, [("Os Shorts deste vídeo, os mais fortes primeiro ([8] = nota do Claude).", None),
+                      ("Botão direito: abrir, renderizar, publicar, abrir pasta, excluir.  Delete exclui.", None),
+                      (f"{si['editado']} editado   {si['mudou']} mudou depois de gerar (renderize de novo)   "
+                       f"{si['agendado']} agendado", tema.TEXTO_2)])  # fmt: skip
         estreita = self.jan.winfo_screenwidth() <= 1500  # notebook: lista mais fina (o video ocupa a direita)
-        tk.Label(esquerda, text="botão direito: abrir, renderizar, publicar, excluir", bg=COR_FUNDO, fg=tema.TEXTO_2,
-                 font=tema.F_PEQUENA, wraplength=170 if estreita else 300, justify="left").pack(anchor="w")  # fmt: skip
         self.lista = tk.Listbox(
             esquerda, width=20 if estreita else 30, font=tema.F_PEQUENA, activestyle="none", bg=tema.PAINEL, fg=COR_TEXTO,
-            selectbackground=tema.LARANJA_ESCURO, selectforeground=tema.TEXTO, highlightthickness=0, borderwidth=0, exportselection=False,
+            selectbackground=tema.SELECAO, selectforeground=tema.TEXTO, highlightthickness=0, borderwidth=0, exportselection=False,
         )  # fmt: skip
         self.lista.pack(fill="y", expand=True, pady=(6, 0))
-        si = tema.SITUACAO_SHORT  # legenda dos icones da lista (1.13.0)
-        tk.Label(esquerda, text=f"{si['editado']} editado   {si['mudou']} mudou depois de gerar (renderize de novo)   "
-                 f"{si['agendado']} agendado", bg=COR_FUNDO, fg=tema.TEXTO_2, font=tema.F_PEQUENA,
-                 wraplength=170 if estreita else 300, justify="left").pack(anchor="w", pady=(4, 0))  # fmt: skip
         self._agenda = self._agenda_dos_shorts()
         for s in self.shorts:
             self.lista.insert("end", self.rotulo_na_lista(s))
@@ -145,16 +150,8 @@ class EditorLegendas:
             wraplength=500,
         )
         self.lbl_titulo.pack(fill="x")
-        self.lbl_aviso = tk.Label(
-            direita,
-            text="",
-            bg=COR_FUNDO,
-            fg=tema.TEXTO_2,
-            font=tema.F_PEQUENA,
-            anchor="w",
-            justify="left",
-            wraplength=500,
-        )
+        self.lbl_aviso = tk.Label(direita, text="", bg=COR_FUNDO, fg=tema.TEXTO_2, font=tema.F_PEQUENA, anchor="w",
+                                  justify="left", wraplength=500)  # fmt: skip
         self.lbl_aviso.pack(fill="x", pady=(2, 6))
 
         self._montar_botoes_de_baixo(direita)  # antes das abas: os botoes ficam sempre a vista
@@ -174,12 +171,11 @@ class EditorLegendas:
         quadro = tk.Frame(direita, bg=COR_FUNDO)
         self._quadro_lista_legenda = quadro  # empacotado no fim (side=bottom antes): a caixa nunca fica escondida
         self.tree = ttk.Treeview(
-            quadro, columns=("ini", "fim", "quem", "texto", "obs"), show="headings", selectmode="browse",
+            quadro, columns=("ini", "fim", "quem", "texto"), show="headings", selectmode="browse",
             style="Editor.Treeview",
         )
         for col, titulo, largura, lado in [("ini", "Início", 70, "center"), ("fim", "Fim", 70, "center"),
-                                           ("quem", "Quem fala", 100, "w"), ("texto", "Legenda", 260, "w"),
-                                           ("obs", "Atenção", 100, "w")]:  # fmt: skip
+                                           ("quem", "Quem fala", 100, "w"), ("texto", "Legenda", 300, "w")]:  # fmt: skip
             self.tree.heading(col, text=titulo)
             self.tree.column(col, width=largura, anchor=lado, stretch=(col == "texto"))
         barra = ttk.Scrollbar(quadro, command=self.tree.yview)
@@ -194,12 +190,15 @@ class EditorLegendas:
         self.tree.bind("<Double-1>", self.duplo_clique)
         ligar_botao_direito(self.tree, self.menu_da_linha)
 
-        tk.Label(
-            direita, bg=COR_FUNDO, fg=tema.TEXTO_2, font=tema.F_PEQUENA, anchor="w", justify="left", wraplength=480,
-            text="FALA SELECIONADA (edite aqui e aperte Enter)  ·  amarelo = o Claude não teve certeza  ·  "
-            "sublinhado = possível erro  ·  riscado = censurada",
-        )  # fmt: skip
-        rotulo_linha = direita.winfo_children()[-1]
+        rotulo_linha = info(tk.Label(direita, text="Editar a fala", bg=COR_FUNDO, fg=tema.TEXTO_2, font=tema.F_SECAO,
+                                     anchor="w"), [
+            ("Digite aqui: a legenda muda no vídeo na hora. Enter confirma e vai para a próxima fala.", None),
+            ("Clique numa fala da lista (ou na faixa LEGENDA embaixo) e o vídeo vai até ela.", None),
+            ("Fundo amarelo = o Claude não teve certeza  ·  sublinhado = possível erro  ·  riscado = censurada",
+             tema.TEXTO_2),
+            ("Espaço toca · F2 ou duplo clique edita na lista · Delete exclui a linha · Ctrl+Z desfaz · Ctrl+S salva"
+             " · botão direito: mais opções", tema.TEXTO_2),
+        ])  # fmt: skip
         self.caixa = tk.Text(
             direita, height=2, wrap="word", font=tema.F_MAIOR, bg=tema.CAMPO, fg=COR_TEXTO, insertbackground=COR_TEXTO,
             relief="flat", padx=8, pady=6, undo=False, width=40,
@@ -208,7 +207,7 @@ class EditorLegendas:
         self.caixa.tag_configure("erro", underline=True, underlinefg=tema.VERMELHO)
         self.caixa.tag_configure("censurada", overstrike=True, foreground=tema.TEXTO_2)
         self.caixa.bind("<Return>", self.aplicar_linha)
-        self.caixa.bind("<KeyRelease>", lambda e: self.pintar_caixa())
+        self.caixa.bind("<KeyRelease>", lambda e: (self.pintar_caixa(), self.agendar_previa_ao_vivo()))
         ligar_botao_direito(self.caixa, self.menu_da_caixa)
 
         quem = tk.Frame(direita, bg=COR_FUNDO)
@@ -220,41 +219,20 @@ class EditorLegendas:
         self.lbl_quem.pack(side="left")
         self.lbl_contraste = tk.Label(quem, text="", bg=COR_FUNDO, fg=tema.AMARELO, font=tema.F_PEQUENA)
         self.lbl_contraste.pack(side="left", padx=6)
-        ttk.Checkbutton(
-            quem, text="Censurar as palavras da lista (censura.txt) neste Short", variable=self.censurar_lista,
-            command=self.mudou_censura_lista,
-        ).pack(side="right")  # fmt: skip
+        dica(ttk.Checkbutton(quem, text="Censurar a lista", variable=self.censurar_lista,
+                             command=self.mudou_censura_lista),
+             "Censura neste Short as palavras do censura.txt (a lista de palavras proibidas)").pack(side="right")  # fmt: skip
 
     def _montar_botoes_de_baixo(self, direita):
         """So os botoes principais. O resto esta no botao direito e nos atalhos."""
         linha2 = tk.Frame(direita, bg=COR_FUNDO)
-        from interface.dica import dica
-
         dica(ttk.Button(linha2, text="Salvar (Ctrl+S)", style="Editor.TButton", command=self.salvar),
              "Salva a legenda revisada deste Short").pack(side="left")  # fmt: skip
         dica(ttk.Button(linha2, text="Publicar", style="EditorPasso.TButton", command=self.publicar),
              "Agendar este Short no YouTube (você revisa antes)").pack(side="right")  # fmt: skip
         dica(ttk.Button(linha2, text="Renderizar", style="EditorPasso.TButton", command=self.renderizar),
              "Gera o Short de novo com a legenda, a música e os cortes desta tela").pack(side="right", padx=6)  # fmt: skip
-        self.lbl_dica = tk.Label(
-            direita,
-            text="",
-            bg=COR_FUNDO,
-            fg=tema.TEXTO_2,
-            font=tema.F_PEQUENA,
-            anchor="w",
-            justify="left",
-            wraplength=500,
-        )
-        self.lbl_dica.pack(side="bottom", fill="x", pady=(6, 0))
         linha2.pack(side="bottom", fill="x", pady=(10, 0))
-        vezes = int(ler_ajustes().get("dica_editor_vezes", 0) or 0)
-        if vezes < VEZES_DA_DICA:  # dica discreta so nas primeiras vezes
-            salvar_ajustes({"dica_editor_vezes": vezes + 1})
-            self.lbl_dica.config(
-                text="Dica: clique duas vezes para editar, botão direito para mais opções.  "
-                "Espaço = tocar o vídeo · F2 = editar · Delete = excluir linha · Ctrl+Z = desfazer"
-            )
 
     def _ligar_atalhos(self):
         j = self.jan
@@ -313,16 +291,19 @@ class EditorLegendas:
             {"nome": "MÚSICA", "altura": 16, "desenhar": self._desenhar_musica, "clique": None},
         ])  # fmt: skip
 
-    def _legenda_na_previa(self):
+    def _legenda_na_previa(self, palavras=None):
         """A legenda em cima do video da previa (1.11.4), no mesmo estilo do Short pronto: a mesma conta do render
-        (montar_ass, censura, cor de cada pessoa), so que com os tempos do video original. Atualiza a cada edicao."""
+        (montar_ass, censura, cor de cada pessoa), so que com os tempos do video original. Atualiza a cada edicao.
+        palavras: a legenda a mostrar (padrao: a de agora); a previa ao vivo passa a legenda com o que esta sendo
+        digitado, ainda sem guardar."""
         if getattr(self, "painel", None) is None or self.painel.player is None:
             return
         try:
             from shorts.censura import aplicar as censurar
             from shorts.legendas import montar_ass
 
-            ws = censurar(copy.deepcopy(self.palavras), bool(self.censurar_lista.get()))
+            ws = censurar(copy.deepcopy(self.palavras if palavras is None else palavras),
+                          bool(self.censurar_lista.get()))  # fmt: skip
             ws = [w for w in ws if str(w.get("p") or "").strip()]
             if not ws:
                 self.painel.definir_legenda(None)
@@ -343,13 +324,13 @@ class EditorLegendas:
             if not ws or ws[-1]["f"] < a or ws[0]["i"] > b:
                 continue
             x0, x1 = tl.x_de(ws[0]["i"]), max(tl.x_de(ws[0]["i"]) + 3, tl.x_de(ws[-1]["f"]))
-            cor = tema.LARANJA if k == sel else (tema.AZUL_FUNDO if k == self._linha_tocando else tema.TL_FALA)
+            cor = tema.DESTAQUE if k == sel else (tema.AZUL_FUNDO if k == self._linha_tocando else tema.TL_FALA)
             tl.create_rectangle(x0, y0 + 2, x1, y1 - 2, fill=cor, outline=tema.BORDA)
             if x1 - x0 > 30:
                 texto = revisao.texto_da_linha(self.palavras, posicoes)
                 largura_letras = max(1, int((x1 - x0 - 6) / 6))
-                tl.create_text(x0 + 3, (y0 + y1) / 2, text=texto[:largura_letras], anchor="w", fill=tema.TEXTO,
-                               font=tema.F_PEQUENA)  # fmt: skip
+                tl.create_text(x0 + 3, (y0 + y1) / 2, text=texto[:largura_letras], anchor="w",
+                               fill=tema.TEXTO_ESCURO if k == sel else tema.TEXTO, font=tema.F_PEQUENA)  # fmt: skip
 
     def _clicou_legenda(self, t: float):
         """Clique num bloco da faixa LEGENDA: seleciona a fala na lista (e o video vai ate ela)."""
@@ -408,13 +389,64 @@ class EditorLegendas:
         if self.painel and self.painel.timeline is not None:
             self.painel.timeline.desenhar()
 
-    def _video_na_linha(self, k: int) -> bool:
-        """Leva o video ate o comeco da fala k. False se o video ainda nao abriu."""
+    def _video_na_linha(self, k: int, antes: float = 0.3) -> bool:
+        """Leva o video ate o comeco da fala k (antes = quantos segundos antes dela). False se o video nao abriu.
+        Com antes negativo o video para DENTRO da fala: o quadro parado ja mostra a legenda dela."""
         p = self.painel
         if p is None or p.player is None or p.estado is None or not self.linhas or k >= len(self.linhas):
             return False
-        p.pular(max(p.estado.inicio, self.palavras[self.linhas[k][0]]["i"] - 0.3))
+        p.pular(max(p.estado.inicio, self.palavras[self.linhas[k][0]]["i"] - antes))
         return True
+
+    def _dentro_da_linha(self, k: int) -> bool:
+        """O video parado esta dentro da fala k (a legenda dela aparece no quadro)?"""
+        p = self.painel
+        if p is None or p.player is None or k is None or k >= len(self.linhas):
+            return False
+        try:
+            t = p.tempo()
+        except Exception:
+            return False
+        ws = [self.palavras[x] for x in self.linhas[k]]
+        return ws[0]["i"] <= t <= ws[-1]["f"]
+
+    # ---------------------------------------------------------- legenda ao vivo (o que voce digita aparece no video)
+    def agendar_previa_ao_vivo(self, ler_texto=None):
+        """Digitou uma letra: daqui a pouco a legenda do video mostra o texto novo (espera parar de digitar um
+        instante, para nao redesenhar a cada tecla). ler_texto: de onde vem o texto (padrao: a caixa da fala)."""
+        self._cancelar_previa()
+        self._id_previa = self.jan.after(ESPERA_PREVIA_MS, lambda: self.previa_ao_vivo(ler_texto))
+
+    def _cancelar_previa(self):
+        if self._id_previa:
+            try:
+                self.jan.after_cancel(self._id_previa)
+            except tk.TclError:
+                pass
+            self._id_previa = None
+
+    def previa_ao_vivo(self, ler_texto=None):
+        """Mostra no video (e na lista) a fala selecionada com o texto que esta sendo digitado, sem guardar ainda.
+        Guardar continua sendo no Enter (ou ao trocar de fala): o Ctrl+Z desfaz a fala inteira de uma vez."""
+        self._id_previa = None
+        k = self.linha_atual()
+        if k is None or k >= len(self.linhas):
+            return
+        try:
+            texto = ler_texto() if ler_texto else self.caixa.get("1.0", "end-1c")
+        except tk.TclError:
+            return
+        novo = " ".join(texto.split())
+        if not novo:
+            return
+        try:
+            self.tree.set(str(k), "texto", novo)
+        except tk.TclError:
+            pass
+        self._legenda_na_previa(revisao.trocar_texto_da_linha(self.palavras, self.linhas[k], novo))
+        p = self.painel
+        if p is not None and p.player is not None and not p.player.tocando() and not self._dentro_da_linha(k):
+            self._video_na_linha(k, antes=-0.05)  # o quadro parado mostra a fala que voce esta mudando
 
     def corte_do(self, n: int) -> dict:
         """O corte do Claude (cortes.json) que virou o Short n."""
@@ -495,10 +527,8 @@ class EditorLegendas:
         c = self.corte_do(self.n)
         detalhes = [f"nota {nota_do(c):.0f}/10" if "nota" in c else "", f"clima: {clima_do(c)}" if clima_do(c) else "",
                     f"por que prende: {c['motivo']}" if c.get("motivo") else ""]  # fmt: skip
-        detalhes = "   •   ".join(x for x in detalhes if x)
-        self.lbl_titulo.config(
-            text=f"{s['arquivo']}   ({s.get('duracao', '?')} s)" + (f"\n{detalhes}" if detalhes else "")
-        )
+        self.lbl_titulo.config(text=f"{s['arquivo']}   ({s.get('duracao', '?')} s)")
+        info(self.lbl_titulo, "\n".join(x for x in detalhes if x))  # nota, clima e o porque: no balao
         self.redesenhar(manter=0)
         self.abrir_video()
 
@@ -535,6 +565,8 @@ class EditorLegendas:
         """Redesenha a lista de linhas. 'manter' = numero da linha que continua selecionada."""
         self.tree.delete(*self.tree.get_children())
         self.caixa.delete("1.0", "end")
+        self._linha_na_caixa = None
+        self._cancelar_previa()
         if not self.palavras:
             self.linhas = []
             self.lbl_aviso.config(
@@ -557,17 +589,19 @@ class EditorLegendas:
             texto = " ".join(
                 mascarar(w["p"]) if (w.get("cx") or p in da_lista) else w["p"] for p, w in zip(posicoes, ws)
             )
-            obs = ", ".join(x for x, sim in [("incerto", tem_incerta), ("ortografia", tem_erro)] if sim)
             tags = ("incerto",) if tem_incerta else (("erro",) if tem_erro else ())
-            valores = (self._tempo(ws[0]["i"]), self._tempo(ws[-1]["f"]), self.quem.pessoa(ws[0])["nome"], texto, obs)
+            valores = (self._tempo(ws[0]["i"]), self._tempo(ws[-1]["f"]), self.quem.pessoa(ws[0])["nome"], texto)
             self.tree.insert("", "end", iid=str(k), tags=tags, values=valores)
-        sem_corretor = "" if self.corretor.disponivel else "   (corretor ortográfico indisponível neste PC)"
-        estado = "editada à mão" if revisao.ler_editada(self.pasta, self.n) else "original"
-        self.lbl_aviso.config(
-            fg=tema.TEXTO_2,
-            text=f"{len(self.linhas)} linhas  •  {incertas} com palavra incerta  •  {erros} com possível erro"
-            f"  •  legenda {estado}{' (com mudanças não salvas)' if self.mudou else ''}{sem_corretor}",
-        )
+        estado = "editada à mão" if revisao.ler_editada(self.pasta, self.n) else "original (como saiu da geração)"
+        partes = [f"{len(self.linhas)} falas"]
+        if incertas:
+            partes.append(f"{incertas} incerta" + ("s" if incertas > 1 else ""))
+        if erros:
+            partes.append(f"{erros} com possível erro")
+        self.lbl_aviso.config(fg=tema.AMARELO if self.mudou else tema.TEXTO_2,
+                              text="  ·  ".join(partes) + ("  ·  não salvo" if self.mudou else ""))  # fmt: skip
+        info(self.lbl_aviso, f"Legenda {estado}." + ("" if self.corretor.disponivel else
+                                                    "\nCorretor ortográfico indisponível neste PC."))  # fmt: skip
         if self.linhas:
             alvo = str(min(manter if manter is not None else 0, len(self.linhas) - 1))
             self.tree.selection_set(alvo)
@@ -585,17 +619,37 @@ class EditorLegendas:
 
     def mostrar_linha(self):
         k = self.linha_atual()
+        if self._guardar_o_digitado(k):
+            return  # a lista foi redesenhada com o texto novo (e ja mostrou a fala escolhida)
         self.caixa.delete("1.0", "end")
+        self._linha_na_caixa = k
         if k is None:
             self.lbl_quem.config(text="")
             return
         self.caixa.insert("1.0", revisao.texto_da_linha(self.palavras, self.linhas[k]))
         self.pintar_caixa()
         self.mostrar_quem_da_linha(k)
-        if self.painel and self.painel.player and not self.painel.player.tocando():
-            self._video_na_linha(k)  # clicou na fala: o video vai ate ela
+        if self.painel and self.painel.player and not self.painel.player.tocando() and not self._dentro_da_linha(k):
+            self._video_na_linha(k, antes=-0.05)  # clicou na fala: o video vai ate ela e o quadro ja mostra a legenda
         if self.painel and self.painel.timeline is not None:
             self.painel.timeline.desenhar()
+
+    def _guardar_o_digitado(self, k_novo) -> bool:
+        """Trocou de fala com texto digitado e sem Enter na anterior: guarda esse texto (ele ja aparecia no video;
+        perder sem avisar seria pior). True se guardou (a lista foi redesenhada)."""
+        anterior = self._linha_na_caixa
+        if anterior is None or anterior == k_novo or anterior >= len(self.linhas):
+            return False
+        try:
+            digitado = " ".join(self.caixa.get("1.0", "end-1c").split())
+        except tk.TclError:
+            return False
+        if not digitado or digitado == revisao.texto_da_linha(self.palavras, self.linhas[anterior]):
+            return False
+        self.guardar_para_desfazer()
+        self.palavras = revisao.trocar_texto_da_linha(self.palavras, self.linhas[anterior], digitado)
+        self.mostrar(manter=k_novo)
+        return True
 
     # ---------------------------------------------------------- quem fala na linha
     def mostrar_quem_da_linha(self, k: int):
@@ -607,10 +661,7 @@ class EditorLegendas:
         self.lbl_quem.config(text=f"Quem fala: {pessoa['nome']}" + ("  (voz detectada)" if automatico else ""),
                              fg=pessoa["cor"])  # fmt: skip
         self.caixa.configure(fg=pessoa["cor"])
-        self.lbl_contraste.config(
-            text=f"cor de {pessoa['nome']}"
-            + ("  ⚠ escura: difícil de ler" if pessoas.dificil_de_ler(pessoa["cor"]) else "")
-        )
+        self.lbl_contraste.config(text="⚠ cor escura: difícil de ler" if pessoas.dificil_de_ler(pessoa["cor"]) else "")
 
     def opcoes_de_quem(self, k: int) -> list:
         """Quem pode falar na linha k: (voz detectada), as pessoas do cadastro e '+ nova pessoa...'."""
@@ -952,8 +1003,8 @@ class EditorLegendas:
         valor = revisao.texto_da_linha(self.palavras, self.linhas[k]) if coluna == "texto" else self._tempo(
             ws[0]["i"] if coluna == "ini" else ws[-1]["f"])  # fmt: skip
         ent = tk.Entry(self.tree, font=tema.F_TEXTO, bg=tema.CAMPO, fg=tema.TEXTO, insertbackground=tema.TEXTO,
-                       relief="flat", highlightthickness=1, highlightbackground=tema.LARANJA,
-                       highlightcolor=tema.LARANJA)  # fmt: skip
+                       relief="flat", highlightthickness=1, highlightbackground=tema.DESTAQUE,
+                       highlightcolor=tema.DESTAQUE)  # fmt: skip
         ent.insert(0, valor)
         ent.select_range(0, "end")
         ent.icursor("end")
@@ -963,6 +1014,8 @@ class EditorLegendas:
         for tecla in ("<Return>", "<KP_Enter>"):
             ent.bind(tecla, lambda e: (self.fechar_edicao(True), "break")[1])
         ent.bind("<Escape>", lambda e: (self.fechar_edicao(False), "break")[1])
+        if coluna == "texto":  # digitando: a legenda do video muda na hora
+            ent.bind("<KeyRelease>", lambda e: self.agendar_previa_ao_vivo(ent.get), add="+")
         ent.bind("<FocusOut>", lambda e: self.fechar_edicao(True))
         return ent
 
@@ -973,11 +1026,15 @@ class EditorLegendas:
         self.editando = None
         valor = ent.get().strip()
         ent.destroy()
+        self._cancelar_previa()  # (a previa agendada leria a caixinha que acabou de sumir)
         nova = getattr(self, "_linha_nova", None)
         self._linha_nova = None
         if not salvar:
             if nova == k:  # cancelou a linha que acabou de inserir: ela some
                 self.desfazer()
+            elif coluna == "texto" and k < len(self.linhas):  # cancelou: a lista e o video voltam ao texto de antes
+                self.tree.set(str(k), "texto", revisao.texto_da_linha(self.palavras, self.linhas[k]))
+                self._legenda_na_previa()
             self.tree.focus_set()
             return
         if coluna == "texto":

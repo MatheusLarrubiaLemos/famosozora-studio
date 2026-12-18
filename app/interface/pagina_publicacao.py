@@ -16,7 +16,7 @@ from publicacao import claude_pc, fila
 from publicacao.horario import texto_horario
 from publicacao.pacote import texto_pedido
 
-CORES = {"na fila": tema.TEXTO, "enviando": tema.LARANJA_TEXTO, "agendado": tema.VERDE, "publicado": tema.TEXTO_2,
+CORES = {"na fila": tema.TEXTO, "enviando": tema.DESTAQUE_TEXTO, "agendado": tema.VERDE, "publicado": tema.TEXTO_2,
          "erro": tema.VERMELHO}  # fmt: skip
 TEXTO_STATUS = {"na fila": "na fila", "enviando": "com o Claude...", "agendado": "✓ agendado",
                 "publicado": "✓ no ar", "erro": "⚠ erro"}  # fmt: skip

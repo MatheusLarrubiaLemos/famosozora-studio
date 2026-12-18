@@ -168,7 +168,7 @@ class JanelaJuntar:
         q = tk.Frame(self.lista, bg=tema.PAINEL, highlightthickness=2, highlightbackground=tema.PAINEL)
         alca = tk.Label(q, text="≡", bg=tema.PAINEL, fg=tema.TEXTO_2, font=tema.F_GRANDE, cursor="fleur", padx=8)
         alca.pack(side="left", fill="y")
-        numero = tk.Label(q, text="", bg=tema.PAINEL, fg=tema.LARANJA_TEXTO, font=tema.F_GRANDE_NEGRITO, width=2)
+        numero = tk.Label(q, text="", bg=tema.PAINEL, fg=tema.DESTAQUE_TEXTO, font=tema.F_GRANDE_NEGRITO, width=2)
         numero.pack(side="left")
         mini = tk.Label(q, bg=tema.PRETO, cursor="fleur")
         mini.pack(side="left", padx=tema.ESP_M, pady=tema.ESP_P)
@@ -246,7 +246,7 @@ class JanelaJuntar:
         self._arrastando = parte
         w = self.widgets.get(str(parte))
         if w:
-            w["quadro"].configure(highlightbackground=tema.LARANJA_TEXTO)
+            w["quadro"].configure(highlightbackground=tema.DESTAQUE_TEXTO)
 
     def _arrastou(self, evento):
         """Enquanto arrasta: assim que o mouse passa por cima de outra linha, a parte ja vai para la."""

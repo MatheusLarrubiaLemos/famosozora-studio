@@ -8,6 +8,40 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
+## [1.16.0] - (em andamento)
+
+### Novidades
+- **Legenda dos Shorts ao vivo.** Na tela Revisar os Shorts, clicar numa fala leva o vídeo até ela, parado já mostrando
+  a legenda. O que você digita na caixa **Editar a fala** (ou na lista, com duplo clique) aparece **no vídeo na hora**,
+  sem esperar o Enter: "senhora" → "sem hora" e a tela já mostra "sem hora". Trocar de fala sem apertar Enter guarda o
+  que você digitou (antes, se perdia sem aviso); o `Ctrl+Z` desfaz.
+- **Tela mais limpa: as explicações viraram balões.** As frases de ajuda que ficavam escritas o tempo todo (o que cada
+  cor da timeline quer dizer, "botão direito: ...", atalhos, "● = já analisada", nota e motivo do Short, a dica do
+  rodapé) saíram da tela. Agora o texto que tem explicação fica **sublinhado**: pare o mouse em cima por uns **3
+  segundos** e abre um balão com a explicação. Os botões também mostram o que fazem do mesmo jeito. Também saíram a
+  coluna "Atenção" (a cor da linha já avisa), a palavra "Velocidade" e a fileira de cores embaixo da timeline (virou o
+  balão **Cores**).
+- **Menu da esquerda abre e fecha.** O botão **☰** no alto da barra lateral (ou `Ctrl+B`) fecha o menu: fica só a
+  coluna dos símbolos (parado em cima de um, o balão diz o nome) e o resto da tela cresce para a esquerda, deslizando.
+  Clicar de novo abre. O Studio lembra se você deixou aberto ou fechado.
+- **Visual escuro todo em cinza.** Saiu o laranja: o fundo é cinza bem escuro, o botão do próximo passo e a aba ativa
+  são cinza bem claro com letra escura, e o texto é branco / cinza claro, com mais contraste. No Windows 11 o Studio usa
+  a fonte "Segoe UI Variable" (mais nítida); no Windows 10 continua a "Segoe UI".
+
+### Correções
+- **"Parar" não aparece mais como erro** (issue #29). Clicar em **Parar** numa tarefa mostrava "deu erro" e o botão
+  de reportar bug. Agora mostra "parado" e avisa que o que já tinha terminado (ex.: a transcrição) fica salvo.
+- **A análise que roda escondida agora aparece na aba Vídeos longos** (issue #29). Depois da transcrição (ou ao
+  abrir o editor) a análise da live continua em segundo plano, mas não dava para achar onde ela estava. Agora a
+  coluna **Situação** da live mostra "Analisando 23%" (atualiza a cada 3 s). Para acompanhar de perto: selecione a
+  live e clique em **Editar (vídeo e cortes)**. O aviso ao fechar o editor também explica isso e lembra de não
+  fechar o Studio enquanto ela roda.
+- **Depois do Parar, o editor achava que a análise ainda rodava** (issue #29): o Studio agora confere se o
+  programa da análise ainda existe, e o editor começa uma nova na hora.
+- O editor mostra a % da análise com o peso de cada etapa (igual à tela da tarefa).
+- Corrigido um erro do editor ao trocar de tela logo depois de fechar o player de vídeo ("libmpv core has been
+  shutdown", no fim do registro da issue #29).
+
 ## [1.15.1] - 2026-12-17
 
 ### Correções

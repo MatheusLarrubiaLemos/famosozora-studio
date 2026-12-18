@@ -13,7 +13,7 @@ from interface import tema
 
 
 def montar_menu(pai: tk.Misc, itens: list) -> tk.Menu:
-    menu = tk.Menu(pai, tearoff=0, bg=tema.PAINEL, fg=tema.TEXTO, activebackground=tema.LARANJA,
+    menu = tk.Menu(pai, tearoff=0, bg=tema.PAINEL, fg=tema.TEXTO, activebackground=tema.DESTAQUE,
                    activeforeground=tema.TEXTO_ESCURO, disabledforeground=tema.TEXTO_2, font=tema.F_TEXTO,
                    relief="flat", bd=1)  # fmt: skip
     for item in itens:
@@ -27,7 +27,7 @@ def montar_menu(pai: tk.Misc, itens: list) -> tk.Menu:
         elif len(item) > 3:
             var = tk.BooleanVar(master=menu, value=bool(item[3]))
             menu.add_checkbutton(label=texto, variable=var, command=acao, accelerator=atalho or "",
-                                 selectcolor=tema.LARANJA)  # fmt: skip
+                                 selectcolor=tema.DESTAQUE)  # fmt: skip
             menu._vars = getattr(menu, "_vars", []) + [var]  # guarda a variavel (senao o tkinter esquece)
         else:
             menu.add_command(label=texto, command=acao or (lambda: None), accelerator=atalho or "",
