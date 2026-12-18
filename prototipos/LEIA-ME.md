@@ -1,9 +1,10 @@
-<!-- Guia dos PROTOTIPOS da interface nova: o que sao, como abrir cada um e o que comparar. -->
-# Protótipos da interface nova
+<!-- Guia do PROTOTIPO da interface nova (pywebview): o que e, como abrir e o que conferir. -->
+# Protótipo da interface nova
 
-Esta pasta tem **três versões da mesma tela nova** do Studio, para você comparar e escolher. A tela é a mesma nas
-três, e o **motor** (o código em Python que faz o trabalho de verdade) também: **só muda a "moldura"**, o programa
-que abre a janela.
+Esta pasta tem a **tela nova** do Studio (em HTML) aberta pelo **pywebview**, a moldura escolhida para a troca da
+interface (o plano inteiro está em `docs/INTERFACE_NOVA.md`). O **motor** é o código de verdade do Studio, em Python.
+Na 1.17.0 também existiram versões em Electron e Tauri para comparar; elas saíram depois da escolha (estão no
+histórico do GitHub).
 
 O que tem no protótipo:
 - **Início**: os seus projetos, com a capa, a duração e as etapas (transcrito, cortes, Shorts, publicado).
@@ -20,37 +21,13 @@ estão. Só abre no editor a live que já foi **analisada** pelo Auto-Edit no St
 
 ## Como abrir
 
-Os três usam o modo desenvolvedor (o mesmo Python do `Studio (modo desenvolvedor).bat`). Dois cliques em:
+Dois cliques em `Prototipo pywebview.bat`. Ele usa o modo desenvolvedor (o mesmo Python do
+`Studio (modo desenvolvedor).bat`) e, na primeira vez, instala a biblioteca `pywebview` (alguns segundos).
 
-| Arquivo | O que faz na primeira vez |
-|---|---|
-| `Prototipo pywebview.bat` | instala a biblioteca `pywebview` (alguns segundos) |
-| `Prototipo Electron.bat` | baixa o Electron do GitHub oficial dele (uns 160 MB) |
-| `Prototipo Tauri.bat` | precisa do programa já montado (veja abaixo) |
+## O que conferir (etapa 2 do plano)
 
-**Tauri:** o programa dele precisa ser montado (compilado) a partir do código em Rust. Para você não ter que instalar
-o Rust, o GitHub monta sozinho: na aba **Actions** do repositório, abra **"Protótipos da interface"**, clique na
-execução mais nova e baixe o arquivo **`prototipo-tauri`**. Extraia o `.exe` dentro de `prototipos\tauri\pronto\`
-(crie a pasta `pronto`) e abra o `Prototipo Tauri.bat`. (Se você tiver o Rust instalado, o `.bat` monta sozinho.)
-
-## O que comparar
-
-A tela é igual nas três, então olhe a **moldura**:
-
-1. **Tamanho**: quanto espaço cada uma ocupa (o Electron traz um navegador inteiro dentro dele).
-2. **Memória**: com o editor aberto, veja no **Gerenciador de Tarefas** (`Ctrl+Shift+Esc`) quanto cada uma gasta.
-   Some os processos dela: "Electron" / "famosozora-prototipo-tauri" / "Python", mais os "Microsoft Edge WebView2"
-   no Tauri e no pywebview.
-3. **Rapidez para abrir**: dos dois cliques até a tela aparecer.
-4. **Fluidez**: arraste a linha do tempo, dê zoom (`Ctrl` + roda do mouse), toque o vídeo com "Tocar como vai ficar".
-5. **O vídeo**: veja se o player toca e pula bem nas suas lives (ele toca a cópia leve, `analise\proxy.mp4`).
-
-| | Electron | Tauri | pywebview |
-|---|---|---|---|
-| Linguagem da moldura | JavaScript | Rust | Python |
-| Navegador | Chromium (vem junto) | Edge WebView2 (já vem no Windows) | Edge WebView2 (já vem no Windows) |
-| Tamanho da moldura | ~250 MB | poucos MB | poucos MB (no Python que o Studio já tem) |
-| Para mexer depois | Python + JavaScript | Python + Rust + JavaScript | Python + JavaScript (só nas telas) |
+Abra no editor uma live **sua**, de preferência uma longa, e veja se o player toca, pula (clique na linha do tempo)
+e acelera bem com "Tocar como vai ficar" ligado. Ele toca a cópia leve (`analise\proxy.mp4`).
 
 ## Como é por dentro
 
@@ -60,8 +37,7 @@ A tela é igual nas três, então olhe a **moldura**:
 - `motor/demo.py`: cria a Live de demonstração (vídeo do ffmpeg + análise de verdade do Auto-Edit, sem o Claude).
 - `web/`: a tela (HTML, CSS e JavaScript): `app.js` (Início), `editor.js` (player e lista) e `timeline.js`
   (linha do tempo). As cores são as do Studio de hoje (`app/interface/tema.py`).
-- `electron/`, `tauri/`, `pywebview/`: as três molduras. Cada uma liga o motor e abre a janela.
-- `.github/workflows/prototipos.yml`: monta o `.exe` do Tauri no GitHub.
+- `pywebview/abrir.py`: a moldura. Liga o motor dentro do mesmo programa e abre a janela.
 
 Para testar só a tela no navegador: `python prototipos/motor/servidor.py --sem-desligar` e abra
 `http://127.0.0.1:47615`.

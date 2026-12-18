@@ -11,11 +11,11 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
 ## [1.17.0] - (em andamento)
 
 ### Em teste (não vai no instalador)
-- **Protótipos da interface nova** (pasta `prototipos/`, veja o `prototipos/LEIA-ME.md`). A mesma tela nova (Início e
-  editor de vídeo, em HTML) em três "molduras" para comparar: **Electron**, **Tauri** e **pywebview**. O motor é o
-  código de verdade do Studio, em Python, e só **lê** os projetos (nada é gravado). Tem uma **Live de demonstração**
-  para testar num PC sem live analisada. O GitHub monta o `.exe` do Tauri sozinho (aba Actions, "Protótipos da
-  interface"). O Studio de hoje não mudou nada.
+- **Protótipo da interface nova** (pasta `prototipos/`, veja o `prototipos/LEIA-ME.md`): Início e editor de vídeo
+  em HTML, com um motor que usa o código de verdade do Studio e só **lê** os projetos (nada é gravado). Tem uma **Live
+  de demonstração** para testar num PC sem live analisada. A mesma tela foi testada em três "molduras" (Electron,
+  Tauri e pywebview) e o **pywebview** foi escolhido: tudo continua em Python e ele usa o navegador que já vem no
+  Windows. O plano da troca, uma parte por versão, está em `docs/INTERFACE_NOVA.md`. O Studio de hoje não mudou nada.
 
 ## [1.16.0] - 2026-12-18
 

@@ -1,7 +1,7 @@
 # MOTOR dos prototipos da interface nova: um servidorzinho local (so neste PC, endereco 127.0.0.1) que entrega
 # as telas em HTML (pasta prototipos/web) e os dados dos projetos, usando o codigo DE VERDADE do Studio (app/).
-# As tres "molduras" (Electron, Tauri e pywebview) so abrem uma janela apontando para ele: a tela e o motor sao os
-# mesmos nas tres, so a moldura muda. Assim a comparacao e justa.
+# A moldura (pywebview, a escolhida; na 1.17.0 tambem houve Electron e Tauri para comparar) so abre uma janela
+# apontando para ele. Plano da troca da interface: docs/INTERFACE_NOVA.md.
 #
 # SO LE: nada aqui grava nos seus projetos. O que voce mexe no editor do prototipo fica so na memoria.
 # Ele se desliga sozinho quando a janela fecha (a tela manda um "estou aqui" a cada 5 s).

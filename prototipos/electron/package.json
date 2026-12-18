@@ -1,7 +1,0 @@
-{
-  "name": "famosozora-prototipo-electron",
-  "version": "0.1.0",
-  "description": "Moldura Electron do prototipo da interface nova do FamosoZora Studio",
-  "main": "main.js",
-  "private": true
-}

@@ -327,3 +327,11 @@ Atualize este arquivo quando mudar algo importante na estrutura.
 - Os seletores da 1.12.0 não foram conferidos com as contas do canal antes do lançamento (o dono decidiu testar no
   uso): o primeiro bug de "não achei o botão" se resolve olhando o print/HTML em `erros\` e mudando `seletores.py`.
 
+## Interface nova (em teste desde a 1.17.0)
+- Plano e etapas: `docs/INTERFACE_NOVA.md` (Tkinter -> telas em HTML no pywebview, uma parte por versão).
+- `prototipos/` (fora do instalador): `motor/servidor.py` (servidor em `127.0.0.1:47615`, só LÊ: `/api/projetos`,
+  `/api/editor`, `/api/versoes`, `POST /api/resolver` com `trechos.resolver` de verdade, `/midia/video` com Range para o
+  player pular, `/midia/folha` das miniaturas; desliga sozinho 25 s sem pedido da tela), `motor/demo.py` (live de
+  demonstração em `DADOS_APP\prototipo_demo`, usa `testes/amostra_autoedit.py` + `analisar_longo` sem Claude),
+  `web/` (`app.js`, `editor.js`, `timeline.js`: canvas com "andares" da onda e busca binária no resultado),
+  `pywebview/abrir.py` (motor no mesmo processo).

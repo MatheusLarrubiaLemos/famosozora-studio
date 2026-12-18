@@ -1,4 +1,4 @@
-# Cria uma LIVE DE DEMONSTRACAO para os prototipos da interface nova (Electron, Tauri e pywebview).
+# Cria uma LIVE DE DEMONSTRACAO para o prototipo da interface nova (pywebview).
 # Serve para ver o editor funcionando mesmo num PC sem nenhuma live analisada.
 # O video e gerado pelo ffmpeg (o mesmo de testes/amostra_autoedit.py: fala, silencio, tela preta, menu, jogo) e
 # depois passa pela analise DE VERDADE do Auto-Edit (sem o Claude): versao leve, onda do som, miniaturas e cortes.
