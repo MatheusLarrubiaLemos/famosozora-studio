@@ -198,3 +198,26 @@ def test_lista_de_lives_do_editor_desliza(studio):  # noqa: F811
     assert ed.meio.winfo_manager() == "pack" and not ed.esquerda_fechada.winfo_manager()
     assert not erros, erros
     ed.fechar()
+
+
+@pytest.fixture
+def menu_fechado_salvo():
+    """Deixa gravado que o menu da esquerda ficou fechado da ultima vez (antes de o Studio abrir)."""
+    from nucleo.comum import salvar_ajustes
+
+    salvar_ajustes({"menu_lateral_fechado": True})
+
+
+@pytest.mark.lento
+def test_studio_abre_com_o_menu_da_esquerda_fechado(menu_fechado_salvo, studio):  # noqa: F811
+    # bug da 1.16.1: abrir o Studio com o menu fechado da ultima vez dava "'Studio' object has no attribute
+    # 'conteudo'" (o menu tentava deslizar a tela ao lado antes de ela existir)
+    from interface import janela_principal as jp
+
+    st, registro, erros = studio
+    st.raiz.update()
+    assert not st.lateral_aberta and int(st.lateral.cget("width")) == jp.LARGURA_LATERAL_FECHADA
+    st.alternar_lateral(animar=False)  # e abre de novo normalmente
+    st.raiz.update()
+    assert st.lateral_aberta and st.conteudo.winfo_manager() == "pack"
+    assert not erros, erros

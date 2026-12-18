@@ -10,7 +10,6 @@ import urllib.request
 from pathlib import Path
 
 import pytest
-from test_telas import studio  # noqa: F401  (a fixture do Studio de teste)
 
 WEB = Path(__file__).resolve().parent.parent / "app" / "interface_web" / "web"
 
@@ -132,25 +131,3 @@ def test_a_tela_so_usa_ids_que_existem():
     for arq in re.findall(r'(?:src|href)="([\w.]+\.(?:js|css))"', html):
         assert (WEB / arq).exists(), arq
 
-
-@pytest.fixture
-def menu_fechado_salvo():
-    """Deixa gravado que o menu da esquerda ficou fechado da ultima vez (antes de o Studio abrir)."""
-    from nucleo.comum import salvar_ajustes
-
-    salvar_ajustes({"menu_lateral_fechado": True})
-
-
-@pytest.mark.lento
-def test_studio_abre_com_o_menu_da_esquerda_fechado(menu_fechado_salvo, studio):  # noqa: F811
-    # bug da 1.16.1: abrir o Studio com o menu fechado da ultima vez dava "'Studio' object has no attribute
-    # 'conteudo'" (o menu tentava deslizar a tela ao lado antes de ela existir)
-    from interface import janela_principal as jp
-
-    st, registro, erros = studio
-    st.raiz.update()
-    assert not st.lateral_aberta and int(st.lateral.cget("width")) == jp.LARGURA_LATERAL_FECHADA
-    st.alternar_lateral(animar=False)  # e abre de novo normalmente
-    st.raiz.update()
-    assert st.lateral_aberta and st.conteudo.winfo_manager() == "pack"
-    assert not erros, erros
