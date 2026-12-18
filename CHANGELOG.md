@@ -8,6 +8,13 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
+## [1.16.2] - 2026-12-18
+
+### Correções
+- **O Studio não abria se o menu da esquerda tinha ficado fechado** (erro "'Studio' object has no attribute
+  'conteudo'", vindo da 1.16.1). Ao abrir, o menu tentava deslizar a tela ao lado antes de ela existir. Agora ele abre
+  fechado, sem erro. Teste novo: `testes/test_1_16_0.py`.
+
 ## [1.16.1] - 2026-12-18
 
 ### Correções
