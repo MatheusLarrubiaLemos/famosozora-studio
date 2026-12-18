@@ -291,6 +291,20 @@ def aplicar(raiz: tk.Misc):
     raiz.option_add("*Entry.foreground", TEXTO)
     raiz.option_add("*Entry.insertBackground", TEXTO)
     raiz.option_add("*Toplevel.background", FUNDO)
+    # 1.18.1: versoes "de cartao" (fundo PAINEL) dos textos e caixas de marcar, usadas por virar_cartao
+    estilo.configure("Cartao.TFrame", background=PAINEL)
+    estilo.configure("Cartao.TNotebook", background=PAINEL, borderwidth=0, tabmargins=(0, 0, 0, 0))
+    estilo.configure("Cartao.TLabel", background=PAINEL, foreground=TEXTO)
+    estilo.configure("Cartao.Sec.TLabel", background=PAINEL, foreground=TEXTO_2, font=F_SECAO)
+    for tipo in ("TCheckbutton", "TRadiobutton"):
+        estilo.configure("Cartao." + tipo, background=PAINEL)
+        estilo.map("Cartao." + tipo, background=[("active", PAINEL)])
+    estilo.configure("Cartao.Editor.TCheckbutton", background=PAINEL, font=F_PEQUENA)
+    estilo.configure("Cartao.Editor.TRadiobutton", background=PAINEL, font=F_PEQUENA)
+    try:  # o que aparece depois dentro de um cartao (linhas novas de uma lista) ganha o fundo do cartao sozinho
+        raiz.bind_all("<Map>", _ao_aparecer, add="+")
+    except tk.TclError:
+        pass
 
 
 def _colorref(cor: str) -> int:
@@ -336,6 +350,66 @@ def rotulo(pai, texto="", estilo="texto", cor=None, fundo=None, **k) -> tk.Label
 
 def quadro(pai, fundo=None, **k) -> tk.Frame:
     return tk.Frame(pai, bg=fundo or FUNDO, **k)
+
+
+# ------------------------------------------------------------------ cartoes (1.18.1, desenho "Grafite + Foco")
+# virar_cartao(quadro) transforma um quadro ja montado (de uma janela antiga, com tudo no fundo da janela) num cartao:
+# fundo PAINEL, borda fina e margem por dentro. O que estava com o fundo da janela (FUNDO) dentro dele passa para o
+# fundo do cartao, e os textos/caixas de marcar do ttk trocam para o estilo "Cartao.*". O que aparecer depois dentro
+# dele (linhas novas) e pintado quando aparece na tela (_ao_aparecer).
+_ESTILOS_CARTAO = {"TLabel": "Cartao.TLabel", "Sec.TLabel": "Cartao.Sec.TLabel", "TFrame": "Cartao.TFrame",
+                   "TCheckbutton": "Cartao.TCheckbutton", "TRadiobutton": "Cartao.TRadiobutton",
+                   "Editor.TCheckbutton": "Cartao.Editor.TCheckbutton",
+                   "Editor.TRadiobutton": "Cartao.Editor.TRadiobutton", "TNotebook": "Cartao.TNotebook"}  # fmt: skip
+_CLASSES_COM_FUNDO = ("Frame", "Label", "Checkbutton", "Radiobutton", "Canvas", "Listbox", "Message")
+
+
+def virar_cartao(quadro, padx=ESP_M + 4, pady=ESP_M + 4):
+    try:
+        quadro.configure(bg=PAINEL, highlightbackground=BORDA, highlightcolor=BORDA, highlightthickness=1)
+        if quadro.winfo_class() == "Frame":
+            quadro.configure(padx=padx, pady=pady)
+    except tk.TclError:
+        return quadro
+    quadro._cartao = True
+    _pintar_tudo(quadro)
+    return quadro
+
+
+def _pintar(w):
+    """Um widget dentro de um cartao: fundo da janela -> fundo do cartao."""
+    try:
+        if isinstance(w, ttk.Widget):
+            estilo = str(w.cget("style")) or w.winfo_class()
+            if estilo in _ESTILOS_CARTAO:
+                w.configure(style=_ESTILOS_CARTAO[estilo])
+        elif w.winfo_class() in _CLASSES_COM_FUNDO and str(w.cget("bg")).upper() == FUNDO:
+            w.configure(bg=PAINEL)
+            if w.winfo_class() in ("Checkbutton", "Radiobutton", "Label"):
+                if str(w.cget("activebackground")).upper() == FUNDO:
+                    w.configure(activebackground=PAINEL)
+    except (tk.TclError, AttributeError):
+        pass
+
+
+def _pintar_tudo(w):
+    for f in w.winfo_children():
+        if getattr(f, "_cartao", False):  # cartao dentro de cartao: ja cuida de si
+            continue
+        _pintar(f)
+        _pintar_tudo(f)
+
+
+def _ao_aparecer(evento):
+    w = evento.widget
+    if not isinstance(w, tk.Misc) or getattr(w, "_cartao", False):
+        return
+    pai = getattr(w, "master", None)
+    while pai is not None:  # so o que esta dentro de um cartao (sobe ate achar um, ou ate a janela)
+        if getattr(pai, "_cartao", False):
+            _pintar(w)
+            return
+        pai = getattr(pai, "master", None)
 
 
 def cartao(pai, **k) -> tk.Frame:

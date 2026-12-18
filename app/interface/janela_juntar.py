@@ -48,7 +48,7 @@ class JanelaJuntar:
                     "tocados: o Studio cria um vídeo novo na mesma pasta da parte 1.", "secundario",
                     wraplength=900).pack(fill="x", pady=(tema.ESP_P, tema.ESP_M))  # fmt: skip
         # a parte de baixo entra ANTES da lista (side="bottom"): com muitas partes ela continua aparecendo
-        baixo = tk.Frame(q, bg=tema.FUNDO)
+        baixo = tema.virar_cartao(tk.Frame(q, bg=tema.FUNDO))  # 1.18.1: num cartao
         baixo.pack(side="bottom", fill="x", pady=(tema.ESP_G, 0))
         tema.rotulo(baixo, "NOME DO ARQUIVO FINAL", "secao").pack(anchor="w")
         linha = tk.Frame(baixo, bg=tema.FUNDO)

@@ -55,7 +55,7 @@ class JanelaEdicao:
                     "clique num trecho para achar na lista; botão direito para mais opções", "pequeno").pack(
             fill="x", padx=16, pady=(2, 6))  # fmt: skip
 
-        meio = tk.Frame(self.jan, bg=COR_FUNDO)
+        meio = tema.virar_cartao(tk.Frame(self.jan, bg=COR_FUNDO))  # 1.18.1: num cartao
         meio.pack(fill="both", expand=True, padx=16)
         cols = ("sai", "inicio", "fim", "dur", "motivo", "aviso")
         self.tree = ttk.Treeview(meio, columns=cols, show="headings", selectmode="browse", height=6)

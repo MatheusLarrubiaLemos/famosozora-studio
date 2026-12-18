@@ -30,7 +30,7 @@ class JanelaLote:
         self.jan.configure(bg=tema.FUNDO)
         self.jan.minsize(900, 440)
         self.jan.protocol("WM_DELETE_WINDOW", self.fechar)
-        q = tk.Frame(self.jan, bg=tema.FUNDO, padx=22, pady=16)
+        q = tema.virar_cartao(tk.Frame(self.jan, bg=tema.FUNDO), padx=22, pady=16)  # 1.18.1: cartao
         q.pack(fill="both", expand=True)
         self.lbl_titulo = tema.rotulo(q, "Gerando os Shorts dos vídeos selecionados", "subtitulo")
         self.lbl_titulo.pack(fill="x")

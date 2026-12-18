@@ -103,13 +103,13 @@ class EditorLegendas:
         # timeline (video, LEGENDA, MUSICA) embaixo, na largura toda
         self.painel = None  # o video do Short (o editor de video do Studio, encaixado no meio desta janela)
         self._linha_tocando = None
-        self.rodape = tk.Frame(self.jan, bg=COR_FUNDO)  # a timeline (empacotada antes: fica com a largura toda)
+        self.rodape = tema.virar_cartao(tk.Frame(self.jan, bg=COR_FUNDO))  # a timeline (empacotada antes: fica com a largura toda)
         self.rodape.pack(side="bottom", fill="x", padx=14, pady=(0, 10))
         self._montar_lista_de_shorts()
-        self.painel_direito = tk.Frame(self.jan, bg=COR_FUNDO, width=min(560, max(420, largura // 3)))
+        self.painel_direito = tema.virar_cartao(tk.Frame(self.jan, bg=COR_FUNDO, width=min(560, max(420, largura // 3))))
         self.painel_direito.pack(side="right", fill="y", padx=(0, 14), pady=12)
         self.painel_direito.pack_propagate(False)
-        self.coluna_video = tk.Frame(self.jan, bg=COR_FUNDO)  # o video (meio)
+        self.coluna_video = tema.virar_cartao(tk.Frame(self.jan, bg=COR_FUNDO))  # o video (meio)
         self.coluna_video.pack(side="left", fill="both", expand=True, padx=14, pady=12)
         self._montar_editor()
         self._ligar_atalhos()
@@ -120,7 +120,7 @@ class EditorLegendas:
 
     # ---------------------------------------------------------- montagem
     def _montar_lista_de_shorts(self):
-        esquerda = tk.Frame(self.jan, bg=COR_FUNDO)
+        esquerda = tema.virar_cartao(tk.Frame(self.jan, bg=COR_FUNDO))  # 1.18.1: cada parte num cartao
         esquerda.pack(side="left", fill="y", padx=(14, 0), pady=12)
         si = tema.SITUACAO_SHORT
         titulo = tk.Label(esquerda, text="Shorts", bg=COR_FUNDO, fg=COR_TEXTO, font=tema.F_TEXTO_NEGRITO)

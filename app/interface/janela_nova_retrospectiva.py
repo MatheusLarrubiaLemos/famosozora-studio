@@ -61,7 +61,7 @@ class JanelaNovaRetrospectiva:
         self.opcoes = tk.Frame(q, bg=tema.FUNDO)
         self.opcoes.pack(fill="x", pady=(tema.ESP_M, tema.ESP_M))
 
-        quadro = tk.Frame(q, bg=tema.FUNDO)
+        quadro = tema.virar_cartao(tk.Frame(q, bg=tema.FUNDO))  # 1.18.1: num cartao
         quadro.pack(fill="both", expand=True)
         cols = [("ep", "Ep", 60), ("live", "Live / vídeo", 420), ("data", "Data", 100), ("situacao", "Situação", 260)]
         self.lista = ttk.Treeview(quadro, columns=[c[0] for c in cols], show="headings", height=9,

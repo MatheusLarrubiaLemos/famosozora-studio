@@ -56,9 +56,9 @@ class JanelaPublicar:
             "secundario", wraplength=1000,
         ).pack(fill="x", padx=20)  # fmt: skip
 
-        corpo = tk.Frame(self.jan, bg=tema.FUNDO)
-        corpo.pack(fill="both", expand=True, padx=20, pady=12)
-        self.lista = tk.Listbox(corpo, width=42, activestyle="none", bg=tema.PAINEL, fg=tema.TEXTO,
+        corpo = tema.virar_cartao(tk.Frame(self.jan, bg=tema.FUNDO), pady=2)  # 1.18.1: num cartao (baixo: cabe em 768)
+        corpo.pack(fill="both", expand=True, padx=20, pady=8)
+        self.lista = tk.Listbox(corpo, width=42, activestyle="none", bg=tema.PAINEL_2, fg=tema.TEXTO,
                                 selectbackground=tema.SELECAO, selectforeground=tema.TEXTO,
                                 highlightthickness=0, borderwidth=0, exportselection=False, font=tema.F_TEXTO)  # fmt: skip
         if n > 1:
@@ -87,7 +87,7 @@ class JanelaPublicar:
         cabeca.pack(fill="x")
         coluna_mini = tk.Frame(cabeca, bg=tema.FUNDO)
         coluna_mini.pack(side="left", anchor="n", padx=(0, tema.ESP_G))
-        self.mini = tk.Label(coluna_mini, bg=tema.PAINEL, width=MINI_SHORT[0] // 8, height=MINI_SHORT[1] // 17)
+        self.mini = tk.Label(coluna_mini, bg=tema.CAMPO, width=MINI_SHORT[0] // 8, height=MINI_SHORT[1] // 17)
         self.mini.pack()
         self.btn_assistir = ttk.Button(coluna_mini, text="▶ Assistir", style="Extra.TButton", command=self.assistir)
         self.btn_assistir.pack(fill="x", pady=(tema.ESP_M, 0))

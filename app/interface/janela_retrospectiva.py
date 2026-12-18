@@ -63,7 +63,7 @@ class JanelaRetrospectiva:
         self.btn_claude = ttk.Button(topo, text="Montar de novo (Claude)", style="Extra.TButton",
                                      command=self.montar_de_novo)  # fmt: skip
         self.btn_claude.pack(side="right")
-        linha = tk.Frame(q, bg=tema.FUNDO)
+        linha = tema.virar_cartao(tk.Frame(q, bg=tema.FUNDO))  # 1.18.1: num cartao
         linha.pack(fill="x", pady=(tema.ESP_M, 0))
         tema.rotulo(linha, "TÍTULO", "secao").pack(side="left")
         self.titulo = ttk.Entry(linha, font=tema.F_GRANDE, width=70)

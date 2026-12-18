@@ -147,7 +147,7 @@ class JanelaReportarBug:
         self.jan = nova_janela(studio.raiz)
         self.jan.title("Reportar bug")
         self.jan.configure(bg=tema.FUNDO)
-        q = tk.Frame(self.jan, bg=tema.FUNDO, padx=22, pady=18)
+        q = tema.virar_cartao(tk.Frame(self.jan, bg=tema.FUNDO), padx=22, pady=18)  # 1.18.1: cartao
         q.pack(fill="both", expand=True)
         tema.rotulo(q, "Reportar bug", "subtitulo").pack(fill="x")
         tema.rotulo(q, "Conte o que aconteceu e o que você esperava que acontecesse. A primeira linha vira o "

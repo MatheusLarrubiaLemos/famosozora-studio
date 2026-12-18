@@ -26,7 +26,7 @@ class JanelaClaude:
         self.jan.configure(bg=tema.FUNDO)
         self.jan.resizable(False, False)
         self.jan.protocol("WM_DELETE_WINDOW", self.cancelar)
-        q = tk.Frame(self.jan, bg=tema.FUNDO, padx=24, pady=20)
+        q = tema.virar_cartao(tk.Frame(self.jan, bg=tema.FUNDO), padx=24, pady=20)  # 1.18.1: cartao
         q.pack(fill="both", expand=True)
         tema.rotulo(q, titulo, "subtitulo").pack(fill="x")
         tema.rotulo(q, explicacao, "secundario", wraplength=480).pack(fill="x", pady=(4, 14))

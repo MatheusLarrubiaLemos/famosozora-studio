@@ -252,14 +252,14 @@ class JanelaEditor(EpisodiosDoEditor):
         linha_dica = tk.Frame(r, bg=tema.FUNDO)
         linha_dica.pack(side="bottom", fill="x", padx=12, pady=(0, 4))
         self._b(linha_dica, "? Atalhos", self.mostrar_atalhos, "Ver todos os atalhos de teclado").pack(side="right")
-        self.baixo = baixo = tk.Frame(r, bg=tema.FUNDO)  # a timeline tem o lugar dela garantido (empacotada antes)
+        self.baixo = baixo = tema.virar_cartao(tk.Frame(r, bg=tema.FUNDO))  # a timeline tem o lugar dela garantido (empacotada antes)
         baixo.pack(side="bottom", fill="x", padx=12, pady=(0, 2))
         self._linha_da_timeline(baixo, largo=False)
         self.quadro_timeline = tk.Frame(baixo, bg=tema.FUNDO)
         self.quadro_timeline.pack(fill="x", pady=(2, 0))
 
         if self.tipo == "longo":  # esquerda: as lives (trocar de live sem sair do editor); recolhe com «
-            self.esquerda = esquerda = tk.Frame(r, bg=tema.FUNDO, width=LARGURA_LIVES)
+            self.esquerda = esquerda = tema.virar_cartao(tk.Frame(r, bg=tema.FUNDO, width=LARGURA_LIVES))
             esquerda.pack_propagate(False)
             cab = tk.Frame(esquerda, bg=tema.FUNDO)
             cab.pack(fill="x")
@@ -285,7 +285,7 @@ class JanelaEditor(EpisodiosDoEditor):
 
         self.meio = meio = tk.PanedWindow(r, orient="horizontal", bg=tema.FUNDO, sashwidth=6, bd=0)
         meio.pack(fill="both", expand=True, padx=12, pady=4)
-        centro = tk.Frame(meio, bg=tema.FUNDO)
+        centro = tema.virar_cartao(tk.Frame(meio, bg=tema.FUNDO))  # 1.18.1: cada parte num cartao
         self.tela = tk.Frame(centro, bg=tema.PRETO, height=280)
         self.tela.pack(fill="both", expand=True)
         self.tela_video = tk.Frame(self.tela, bg=tema.PRETO)  # o mpv desenha aqui dentro
@@ -296,7 +296,7 @@ class JanelaEditor(EpisodiosDoEditor):
         self.lbl_tempo.pack(fill="x", pady=(2, 0))
         meio.add(centro, stretch="always", minsize=480)
 
-        direita = tk.Frame(meio, bg=tema.FUNDO)
+        direita = tema.virar_cartao(tk.Frame(meio, bg=tema.FUNDO))
         cortes = direita
         if self.tipo == "longo":
             dica(ttk.Checkbutton(direita, text="Episódio de série", variable=self.serie, command=self._mudou,

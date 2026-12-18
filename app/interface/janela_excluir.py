@@ -34,7 +34,7 @@ class JanelaExcluir:
         self.jan.title("Excluir")
         self.jan.configure(bg=tema.FUNDO)
         self.jan.resizable(False, False)
-        q = tk.Frame(self.jan, bg=tema.FUNDO, padx=24, pady=20)
+        q = tema.virar_cartao(tk.Frame(self.jan, bg=tema.FUNDO), padx=24, pady=20)  # 1.18.1: cartao
         q.pack(fill="both", expand=True)
         nomes = projetos[0]["nome"] if len(projetos) == 1 else f"{len(projetos)} projetos"
         tema.rotulo(q, f"Excluir {nomes}?", "subtitulo", wraplength=520).pack(fill="x")

@@ -175,15 +175,20 @@ class Navegacao:
         self.abertas = []  # TelaInterna, da mais antiga para a mais nova
         self.visivel = None
         self.origem = {}  # tela -> o que estava na frente quando ela abriu (outra tela ou None = pagina)
+        # 1.18.1 (desenho "Grafite + Foco"): barra mais alta, "Voltar" como botao de verdade, o titulo da tela em
+        # negrito e uma linha fina embaixo
         self.barra = tk.Frame(conteudo, bg=tema.PAINEL)
+        tk.Frame(self.barra, bg=tema.BORDA, height=1).pack(side="bottom", fill="x")
         self.btn_voltar = tk.Button(self.barra, text="←  Voltar", relief="flat", bd=0, cursor="hand2",
-                                    bg=tema.PAINEL, fg=tema.TEXTO, activebackground=tema.BORDA,
+                                    bg=tema.BOTAO, fg=tema.TEXTO, activebackground=tema.BOTAO_HOVER,
                                     activeforeground=tema.TEXTO, font=tema.F_TEXTO_NEGRITO, padx=14, pady=6,
                                     highlightthickness=0, command=self.voltar)  # fmt: skip
-        self.btn_voltar.pack(side="left")
-        self.lbl_titulo = tk.Label(self.barra, text="", bg=tema.PAINEL, fg=tema.TEXTO_2, font=tema.F_TEXTO,
+        self.btn_voltar.pack(side="left", padx=(tema.ESP_G, 0), pady=tema.ESP_M)
+        self.btn_voltar.bind("<Enter>", lambda e: self.btn_voltar.configure(bg=tema.BOTAO_HOVER), add="+")
+        self.btn_voltar.bind("<Leave>", lambda e: self.btn_voltar.configure(bg=tema.BOTAO), add="+")
+        self.lbl_titulo = tk.Label(self.barra, text="", bg=tema.PAINEL, fg=tema.TEXTO, font=tema.F_SUBTITULO,
                                    anchor="w")  # fmt: skip
-        self.lbl_titulo.pack(side="left", fill="x", expand=True, padx=8)
+        self.lbl_titulo.pack(side="left", fill="x", expand=True, padx=tema.ESP_G)
         self.area = tk.Frame(conteudo, bg=tema.FUNDO)
         self.lista = lista_lateral  # "Abertas agora" na barra lateral
         self._estrutura = None  # quais telas estao na lista e qual esta ativa (refaz os botoes so se mudar)

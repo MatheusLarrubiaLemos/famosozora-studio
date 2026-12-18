@@ -25,7 +25,7 @@ class JanelaPrepararLote:
         self.jan.configure(bg=tema.FUNDO)
         self.jan.minsize(860, 420)
         self.jan.transient(studio.raiz)
-        q = tk.Frame(self.jan, bg=tema.FUNDO, padx=22, pady=16)
+        q = tema.virar_cartao(tk.Frame(self.jan, bg=tema.FUNDO), padx=22, pady=16)  # 1.18.1: cartao
         q.pack(fill="both", expand=True)
         tema.rotulo(q, f"Gerar os Shorts de {len(projetos)} vídeos", "subtitulo").pack(fill="x")
         tema.rotulo(q, "Confira tudo aqui. Depois de clicar em Começar, o lote não pergunta mais nada e você "

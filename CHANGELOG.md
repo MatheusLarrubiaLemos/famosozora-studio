@@ -23,11 +23,19 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
     faixa laranja, e o cartão **Espaço em disco** (GB livres e barra) em cima da versão.
   - **Shorts, Vídeos longos, Publicação e Reels e TikTok:** a lista fica num cartão com borda fina (como os do Início),
     o cabeçalho da lista no mesmo cinza do cartão, e o título de cada tela maior.
+  - **Todas as janelas:** a barra de cima ganhou o **Voltar** como botão de verdade, o nome da janela em negrito e
+    uma linha fina embaixo. Por dentro, cada parte virou um **cartão**: no **editor de vídeo** (lives, vídeo, lado
+    direito e timeline), no **editor de legendas / revisar Shorts** (lista, vídeo, legenda e timeline), em **Publicar**,
+    **Revisar a edição**, **Juntar partes**, **Nova retrospectiva**, **Retrospectiva** e nas janelas pequenas
+    (**Excluir**, **Claude**, **Lote**, **Preparar lote**, **Reportar bug**).
 
 ### Por dentro
 - `tema.py`: cores `PAINEL_2` (linha dentro de cartão) e `BORDA_TEXTO` (enfeite apagado), letra `F_PASSO` e os botões
   `Grande.Passo.TButton` / `Grande.Extra.TButton`. `F_TITULO` passou de 18 para 22.
 - O Início do Studio usa a mesma conta dos próximos passos da interface nova (`interface_web/inicio.py`).
+- `tema.virar_cartao(quadro)`: transforma um quadro já montado num cartão (fundo, borda, margem). O que estava com o
+  fundo da janela dentro dele passa para o fundo do cartão; textos e caixas de marcar do ttk trocam para os estilos
+  `Cartao.*`; o que aparece depois (linhas novas) é pintado quando aparece (`<Map>`).
 - Juntar partes: rolar até a última parte vai até o fim de verdade (sobrava 1 pixel com o título maior).
 
 ## [1.18.0] - 2026-12-18
