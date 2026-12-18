@@ -427,9 +427,12 @@ def test_editor_1_13_0_ver_lista_recolhe_e_barra_de_cima(studio):  # noqa: F811
     ed._ver_como_ficou(True)  # "Aceitar todas" liga o como ficou: o seletor acompanha
     assert ed.ver.get() == "editado"
     # lista de lives recolhe e lembra
+    from interface import animacao
+
     assert ed.esquerda.winfo_manager() and not ed.esquerda_fechada.winfo_manager()
     ed.recolher_lives(True)
     st.raiz.update()
+    animacao.parar(ed.esquerda)  # 1.16.1: a lista desliza; aqui pula direto para o fim da animacao
     assert not ed.esquerda.winfo_manager() and ed.esquerda_fechada.winfo_manager()
     assert ler_ajustes().get("editor_lives_recolhida") is True
     ed.recolher_lives(False)

@@ -8,6 +8,19 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
+## [1.16.1] - 2026-12-18
+
+### Correções
+- **Abrir e fechar o menu da esquerda deixava a tela cheia de pedaços pretos** (no Windows). A cada passo da
+  animação a tela inteira ao lado era redesenhada num tamanho novo, e o Windows não dava conta. Agora a tela ao lado
+  só desliza junto com o menu (inteira, sem redesenhar) e o tamanho certo é acertado uma vez só.
+- **A lista de lives do editor (« e ») agora também desliza** do mesmo jeito, em vez de sumir de uma vez. Todo
+  painel que abre e fecha usa a mesma animação (`app/interface/animacao.py`).
+
+### Ajustes
+- **Botão ☰ do menu mais destacado.** Agora é um quadradinho com fundo e borda (e fica mais claro com o mouse em
+  cima), em vez de um símbolo solto ao lado do nome FamosoZora.
+
 ## [1.16.0] - 2026-12-18
 
 ### Novidades
