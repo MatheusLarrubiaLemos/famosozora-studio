@@ -8,6 +8,12 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
+## [1.16.1] - (em andamento)
+
+### Ajustes
+- **Botão ☰ do menu mais destacado.** Agora é um quadradinho com fundo e borda (e fica mais claro com o mouse em
+  cima), em vez de um símbolo solto ao lado do nome FamosoZora.
+
 ## [1.16.0] - 2026-12-18
 
 ### Novidades

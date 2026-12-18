@@ -250,10 +250,15 @@ class Studio:
         # cresce para a esquerda, deslizando.
         topo = tk.Frame(lateral, bg=tema.PAINEL)
         topo.pack(fill="x", pady=(14, 18))
-        self.btn_menu = tk.Button(topo, text="☰", relief="flat", bd=0, cursor="hand2", bg=tema.PAINEL, fg=tema.TEXTO,
-                                  activebackground=tema.BORDA, activeforeground=tema.TEXTO, font=tema.F_GRANDE,
-                                  width=2, highlightthickness=0, command=self.alternar_lateral)  # fmt: skip
+        # um quadradinho com fundo e borda (destacado do resto da barra); fica mais claro com o mouse em cima
+        self.btn_menu = tk.Button(topo, text="☰", relief="flat", bd=0, cursor="hand2", bg=tema.BOTAO,
+                                  fg=tema.DESTAQUE_TEXTO, activebackground=tema.BOTAO_HOVER,
+                                  activeforeground=tema.DESTAQUE_TEXTO, font=tema.F_TITULO_2, width=2, pady=2,
+                                  highlightthickness=1, highlightbackground=tema.BALAO_BORDA,
+                                  highlightcolor=tema.BALAO_BORDA, command=self.alternar_lateral)  # fmt: skip
         self.btn_menu.pack(side="left", anchor="n", padx=(10, 0))
+        self.btn_menu.bind("<Enter>", lambda e: self.btn_menu.configure(bg=tema.BOTAO_HOVER), add="+")
+        self.btn_menu.bind("<Leave>", lambda e: self.btn_menu.configure(bg=tema.BOTAO), add="+")
         dica(self.btn_menu, "Abrir / fechar o menu (Ctrl+B)")
         self.logo = tk.Frame(topo, bg=tema.PAINEL)
         self.logo.pack(side="left", fill="x", padx=(6, 0))
