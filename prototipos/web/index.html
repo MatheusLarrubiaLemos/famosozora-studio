@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<!-- Tela do PROTOTIPO da interface nova do FamosoZora Studio (Inicio + Editor de video).
+     E a MESMA nas tres molduras (Electron, Tauri, pywebview): quem entrega ela e os dados e o motor em Python
+     (prototipos/motor/servidor.py). -->
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FamosoZora Studio — protótipo</title>
+  <link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+  <div class="app">
+    <!-- barra lateral -->
+    <aside class="lateral">
+      <div class="marca">
+        <div class="marca-logo">FZ</div>
+        <div>
+          <div class="marca-nome">FamosoZora</div>
+          <div class="marca-sub">Studio</div>
+        </div>
+      </div>
+      <nav class="menu" id="menu">
+        <button class="menu-item ativo" data-tela="inicio">
+          <svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+          Início
+        </button>
+        <button class="menu-item" data-tela="editor" id="menu-editor" disabled>
+          <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/><circle cx="17" cy="18" r="2.5"/></svg>
+          Editor
+        </button>
+        <div class="menu-sep"></div>
+        <button class="menu-item falso" data-falso>
+          <svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18h2"/></svg>
+          Shorts
+        </button>
+        <button class="menu-item falso" data-falso>
+          <svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></svg>
+          Vídeos longos
+        </button>
+        <button class="menu-item falso" data-falso>
+          <svg viewBox="0 0 24 24"><path d="M12 15V3m0 0-4 4m4-4 4 4M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+          Publicação
+        </button>
+        <button class="menu-item falso" data-falso>
+          <svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="m8.2 10.8 7.6-3.6m-7.6 6 7.6 3.6"/></svg>
+          Reels e TikTok
+        </button>
+        <button class="menu-item falso" data-falso>
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+          Configurações
+        </button>
+      </nav>
+      <div class="moldura">
+        <div class="moldura-rotulo">Moldura</div>
+        <div class="moldura-nome" id="moldura-nome">navegador</div>
+        <div class="moldura-versao" id="versao-app"></div>
+      </div>
+    </aside>
+
+    <!-- conteudo -->
+    <main class="conteudo">
+      <!-- ============ INICIO ============ -->
+      <section class="tela" id="tela-inicio">
+        <header class="inicio-topo">
+          <div>
+            <h1 id="saudacao">Olá</h1>
+            <p class="sub" id="resumo-geral">Carregando seus projetos…</p>
+          </div>
+          <button class="botao principal" data-falso>
+            <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+            Transcrever uma live
+          </button>
+        </header>
+
+        <div class="numeros" id="numeros"></div>
+
+        <div class="secao-titulo">
+          <h2>Projetos recentes</h2>
+          <span class="sub" id="pasta-trabalho"></span>
+        </div>
+        <div class="grade" id="grade-projetos"></div>
+      </section>
+
+      <!-- ============ EDITOR ============ -->
+      <section class="tela escondida" id="tela-editor">
+        <header class="ed-topo">
+          <button class="botao fantasma" id="ed-voltar" title="Voltar ao Início">
+            <svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <div class="ed-titulo">
+            <div class="ed-nome" id="ed-nome"></div>
+            <div class="ed-duracao">
+              <span id="ed-dur-original"></span>
+              <svg viewBox="0 0 24 24"><path d="M5 12h14m-5-5 5 5-5 5"/></svg>
+              <strong id="ed-dur-final"></strong>
+              <span class="pilula" id="ed-economia"></span>
+            </div>
+          </div>
+          <div class="versoes" id="ed-versoes"><span class="sub">calculando versões…</span></div>
+          <div class="ed-acoes">
+            <button class="botao fantasma icone" id="ed-desfazer" title="Desfazer (Ctrl+Z)">
+              <svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+            </button>
+            <button class="botao fantasma icone" id="ed-refazer" title="Refazer (Ctrl+Y)">
+              <svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg>
+            </button>
+            <button class="botao principal" data-falso title="No protótipo nada é gravado">Salvar edição</button>
+          </div>
+        </header>
+
+        <div class="ed-meio">
+          <div class="player">
+            <div class="video-caixa">
+              <video id="video" preload="auto" playsinline></video>
+              <div class="video-aviso escondida" id="video-aviso">Esta live ainda não tem a cópia leve (proxy.mp4).</div>
+              <div class="video-estado" id="video-estado"></div>
+            </div>
+            <div class="controles">
+              <button class="botao fantasma icone" id="pl-voltar5" title="Voltar 5 s (←)">
+                <svg viewBox="0 0 24 24"><path d="M11 17 6 12l5-5M18 17l-5-5 5-5"/></svg>
+              </button>
+              <button class="botao tocar" id="pl-tocar" title="Tocar / pausar (espaço)">
+                <svg viewBox="0 0 24 24" id="ic-tocar"><path d="M7 4.5v15l12-7.5z"/></svg>
+              </button>
+              <button class="botao fantasma icone" id="pl-avancar5" title="Avançar 5 s (→)">
+                <svg viewBox="0 0 24 24"><path d="m13 17 5-5-5-5M6 17l5-5-5-5"/></svg>
+              </button>
+              <div class="tempo"><span id="pl-agora">0:00:00</span><span class="sub"> / <span id="pl-total">0:00:00</span></span></div>
+              <div class="espaco"></div>
+              <label class="interruptor" title="Tocar como vai ficar: pula o que sai e acelera o que acelera">
+                <input type="checkbox" id="pl-como-ficou" checked>
+                <span class="trilho"><span class="bolinha"></span></span>
+                Tocar como vai ficar
+              </label>
+              <div class="velocidades" id="pl-velocidades"></div>
+            </div>
+          </div>
+
+          <aside class="painel">
+            <div class="painel-topo">
+              <h3>Cortes</h3>
+              <div class="abas" id="painel-abas">
+                <button class="aba ativa" data-filtro="todos">Todos</button>
+                <button class="aba" data-filtro="auto">Sugestões</button>
+                <button class="aba" data-filtro="manual">Meus</button>
+              </div>
+            </div>
+            <div class="lista" id="lista-cortes"></div>
+            <div class="painel-pe sub">Protótipo: o que você muda aqui fica só na memória, nada é gravado.</div>
+          </aside>
+        </div>
+
+        <div class="ed-linha">
+          <div class="linha-barra">
+            <div class="legenda" id="legenda"></div>
+            <div class="espaco"></div>
+            <button class="botao fantasma icone pequeno" id="tl-menos" title="Afastar (-)">
+              <svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg>
+            </button>
+            <input type="range" id="tl-zoom" min="0" max="1000" value="0">
+            <button class="botao fantasma icone pequeno" id="tl-mais" title="Aproximar (+)">
+              <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+            </button>
+          </div>
+          <div class="linha-caixa" id="linha-caixa">
+            <canvas id="linha"></canvas>
+          </div>
+          <div class="atalhos sub">
+            <span><kbd>Espaço</kbd> tocar</span>
+            <span><kbd>←</kbd><kbd>→</kbd> 5 s</span>
+            <span><kbd>Ctrl</kbd> + roda = zoom</span>
+            <span>roda = andar</span>
+            <span>arraste a borda de um trecho para ajustar</span>
+            <span><kbd>C</kbd> cortar · <kbd>A</kbd> acelerar · <kbd>M</kbd> manter (o trecho selecionado)</span>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="aviso-flutuante" id="aviso"></div>
+
+  <script src="timeline.js"></script>
+  <script src="editor.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

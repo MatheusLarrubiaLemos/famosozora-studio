@@ -1,0 +1,5 @@
+# o que o "cargo build" cria (grande e refeito a cada montagem)
+src-tauri/target/
+src-tauri/gen/
+src-tauri/Cargo.lock
+pronto/

@@ -8,6 +8,15 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
+## [1.17.0] - (em andamento)
+
+### Em teste (não vai no instalador)
+- **Protótipos da interface nova** (pasta `prototipos/`, veja o `prototipos/LEIA-ME.md`). A mesma tela nova (Início e
+  editor de vídeo, em HTML) em três "molduras" para comparar: **Electron**, **Tauri** e **pywebview**. O motor é o
+  código de verdade do Studio, em Python, e só **lê** os projetos (nada é gravado). Tem uma **Live de demonstração**
+  para testar num PC sem live analisada. O GitHub monta o `.exe` do Tauri sozinho (aba Actions, "Protótipos da
+  interface"). O Studio de hoje não mudou nada.
+
 ## [1.16.0] - 2026-12-18
 
 ### Novidades
