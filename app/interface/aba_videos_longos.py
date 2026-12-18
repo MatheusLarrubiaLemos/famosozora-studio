@@ -114,7 +114,26 @@ class AbaVideosLongos(AbaProjetos):
         if i.get("fonte_baixada"):
             return ("baixada", STATUS.get(i.get("proximo_longo", ""), "Preparando"))
         quem = (i.get("numeros_longo") or {}).get("quem_editou") or texto_edicao(i["pasta"])
-        return (quem, STATUS.get(i.get("proximo_longo", ""), ""))
+        return (quem, texto_analisando(i["pasta"]) or STATUS.get(i.get("proximo_longo", ""), ""))
+
+    def preencher(self, projetos: dict):
+        super().preencher(projetos)
+        if not getattr(self, "_vigiando_analises", False):
+            self._vigiando_analises = True
+            self.after(3000, self._conferir_analises)
+
+    def _conferir_analises(self):
+        """1.15.2: a analise roda escondida (depois da transcricao ou aberta pelo editor): a cada 3 s a Situacao mostra
+        "Analisando xx%", para voce achar a live (antes ela "sumia" e so dava para ver abrindo o editor)."""
+        try:
+            if not self.winfo_exists():
+                return
+            for n, info in self.projetos.items():
+                if self.tree.exists(n) and info.get("tipo") != "compilacao" and not info.get("fonte_baixada"):
+                    self.tree.set(n, "status", self.valores(info)[1])
+            self.after(3000, self._conferir_analises)
+        except Exception:  # a tela foi fechada (o Studio fechando): para de conferir
+            pass
 
     def texto_passo(self, i: dict) -> str:
         """1.13.0: o cartao mostra os numeros de verdade (no lugar da mesma frase para toda live)."""
@@ -347,3 +366,19 @@ class AbaVideosLongos(AbaProjetos):
         self.studio.notificar(f"Edição pronta: {len(dados.get('cortes') or [])} trecho(s) para remover e "
                               f"{len(dados.get('capitulos') or [])} capítulo(s). Revise antes de gerar.", "ok", 7)  # fmt: skip
         self.abrir_revisao(i)
+
+
+def texto_analisando(pasta) -> str:
+    """"Analisando 23%" se a analise desta live esta rodando agora (em qualquer processo); senao vazio."""
+    from autoedit import analisar
+    from nucleo.progresso import ler_linha
+
+    try:
+        info = analisar.andamento(pasta)
+    except Exception:
+        return ""
+    if not info:
+        return ""
+    lido = ler_linha(info.get("linha") or "")
+    pct = lido["pct"] if lido and lido.get("pct") is not None else None
+    return f"Analisando {pct:.0f}%" if pct is not None else "Analisando..."

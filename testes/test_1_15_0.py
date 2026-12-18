@@ -138,3 +138,37 @@ def test_versao_leve_tenta_a_placa_inteira_e_depois_os_outros_jeitos(tmp_path, m
     (tmp_path / "a3").mkdir()
     proxy.gerar_proxy(video, tmp_path / "a3", 100.0)
     assert usados == ["x264"]  # sem placa: direto no processador
+
+
+def test_andamento_da_analise_parada_a_forca_nao_conta(tmp_path, monkeypatch):
+    """1.15.2 (issue #29): depois do Parar, o arquivo de andamento ficava "vivo" por 30 s e o editor achava que a
+    analise ainda rodava."""
+    import time
+
+    from autoedit import analisar
+    from nucleo.comum import gravar_json
+    from redes_sociais import estado
+
+    (tmp_path / "analise").mkdir()
+    gravar_json(tmp_path / "analise" / analisar.ARQ_ANDAMENTO,
+                {"linha": "[1/8] Versão leve  5.0%  |  total 2.0%", "atualizado": time.time(), "pid": 4242})  # fmt: skip
+    monkeypatch.setattr(estado, "pid_vivo", lambda pid: True)
+    assert analisar.andamento(tmp_path)["linha"].startswith("[1/8]")
+    from interface.aba_videos_longos import texto_analisando
+
+    assert texto_analisando(tmp_path) == "Analisando 2%"
+    monkeypatch.setattr(estado, "pid_vivo", lambda pid: False)
+    assert analisar.andamento(tmp_path) is None and texto_analisando(tmp_path) == ""
+
+
+def test_player_fechado_nao_da_erro_ao_pausar():
+    from editor.player import PlayerMpv
+
+    class MpvFechado:
+        def __setattr__(self, nome, valor):
+            raise RuntimeError("libmpv core has been shutdown")
+
+    p = PlayerMpv.__new__(PlayerMpv)
+    object.__setattr__(p, "mpv", MpvFechado())
+    p.pausar()
+    p.tocar()

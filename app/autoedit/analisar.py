@@ -7,6 +7,7 @@
 #
 # Uso (a tela roda escondido e le o progresso):
 #   python -m autoedit.analisar <pasta do projeto> [--sem-claude]
+import os
 import sys
 import threading
 import time
@@ -214,6 +215,14 @@ def andamento(pasta: Path) -> dict | None:
     dados = ler_json(Path(pasta) / "analise" / ARQ_ANDAMENTO, None)
     if not isinstance(dados, dict) or time.time() - float(dados.get("atualizado") or 0) > SEGUNDOS_VIVO:
         return None
+    if dados.get("pid"):  # 1.15.2: clicou em Parar (o programa foi fechado a forca): nao esta mais rodando
+        from redes_sociais.estado import pid_vivo
+
+        try:
+            if not pid_vivo(int(dados["pid"])):
+                return None
+        except (TypeError, ValueError, OSError):
+            pass
     return dados
 
 
@@ -225,7 +234,8 @@ def _anotar_andamento(pasta: Path, parar: threading.Event):
     inicio = time.time()
     while True:
         try:
-            gravar_json(arq, {"linha": ultima_linha_de_progresso(), "inicio": inicio, "atualizado": time.time()})
+            gravar_json(arq, {"linha": ultima_linha_de_progresso(), "inicio": inicio, "atualizado": time.time(),
+                              "pid": os.getpid()})  # fmt: skip
         except OSError:
             pass
         if parar.wait(3):

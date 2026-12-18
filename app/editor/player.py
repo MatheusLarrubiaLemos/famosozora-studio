@@ -89,10 +89,16 @@ class PlayerMpv(PlayerBase):
             registrar(f"editor: o mpv não abriu o vídeo {arquivo}", e)
 
     def tocar(self):
-        self.mpv.pause = False
+        try:
+            self.mpv.pause = False
+        except Exception:  # o player ja foi fechado (mpv.ShutdownError): nao ha o que tocar
+            pass
 
     def pausar(self):
-        self.mpv.pause = True
+        try:
+            self.mpv.pause = True
+        except Exception:  # o player ja foi fechado (ex.: trocou de tela logo depois de fechar o editor)
+            pass
 
     def tocando(self) -> bool:
         try:

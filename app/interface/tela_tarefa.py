@@ -98,6 +98,7 @@ class TelaTarefa:
         self.nome = nome
         self.cmd = list(cmd)
         self.fim = None  # codigo de saida quando terminar
+        self.parado = False  # voce clicou em Parar (1.15.2: nao e erro, nao pede para reportar bug)
         self._chegou = time.monotonic()  # quando chegou texto pela ultima vez
         self._resto = ""
         self._pedacos = []  # texto que chegou do processo (a linha de leitura poe aqui; a tela tira)
@@ -300,6 +301,14 @@ class TelaTarefa:
                 for _rotulo, comando in self.acoes_depois()[:1]:
                     comando()
             self.jan.after(FECHAR_SOZINHA_MS, self._fechar_sozinha)
+        elif self.parado:  # voce parou: so avisa (antes aparecia "deu erro" e o botao de reportar bug)
+            self.lbl.configure(text=f"■ {self.nome}: parado", fg=tema.TEXTO_2)
+            self.lbl_pct.master.pack_forget()
+            self.barra.pack_forget()
+            self.lbl_falta.configure(text="")
+            self.jan.title(f"■ {self.nome}")
+            self.studio.notificar(f"{self.nome}: parado. O que já tinha terminado fica salvo; dá para começar de novo.",
+                                  "info", 6)  # fmt: skip
         else:
             frase = frase_do_erro(self.texto.get("1.0", "end"), self.fim)
             self.erro = frase
@@ -449,6 +458,7 @@ class TelaTarefa:
         """Encerra a tarefa E os programas que ela abriu (o ffmpeg do episodio, por exemplo). So o terminate()
         deixava o ffmpeg rodando escondido no Windows, segurando o arquivo do pedaco que estava fazendo."""
         if self.fim is None:
+            self.parado = True
             if os.name == "nt":
                 try:
                     subprocess.run(["taskkill", "/T", "/F", "/PID", str(self.proc.pid)], capture_output=True,

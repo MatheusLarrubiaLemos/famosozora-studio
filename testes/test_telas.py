@@ -1550,7 +1550,7 @@ def test_episodio_pela_metade_pergunta_ao_abrir_e_ao_fechar(studio, monkeypatch)
     st.fechar()
     assert destruiu and _esperar(st, lambda: t.proc.poll() is not None, 10)
     # espera a tela da tarefa ver o fim (senao o aviso "deu erro" cai no meio do teste seguinte)
-    assert _esperar(st, lambda: "deu erro" in t.lbl.cget("text"), 10)  # (t.fim chega antes do aviso)
+    assert _esperar(st, lambda: "parado" in t.lbl.cget("text"), 10)  # (1.15.2: parar nao e erro)
     assert not erros, erros
 
 
