@@ -270,10 +270,10 @@ class Editor {
   // ------------------------------------------------ botoes e teclado
   _ligar() {
     $("ed-voltar").onclick = () => {
-      if (this.temMudancas() && !window.confirm("Você não salvou a edição. Voltar ao Início e perder o que mudou?")) return;
+      if (this.temMudancas() && !window.confirm("Você não salvou a edição. Voltar e perder o que mudou?")) return;
       this.video.pause();
       this.dados = null;
-      this.app.mostrarTela("inicio");
+      this.app.mostrarTela(this.app.telaAnterior || "inicio");
     };
     $("ed-salvar").onclick = () => this.salvar();
     window.temMudancas = () => this.temMudancas();
@@ -314,7 +314,7 @@ class Editor {
     };
 
     window.addEventListener("keydown", (e) => {
-      if (this.app.tela !== "editor" || e.target.tagName === "INPUT") return;
+      if (this.app.tela !== "editor" || ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName) || this.app.ocupado()) return;
       const k = e.key.toLowerCase();
       if (e.ctrlKey && k === "s") { e.preventDefault(); this.salvar(); return; }
       if (e.ctrlKey && k === "z") { e.preventDefault(); this.desfazer(); return; }

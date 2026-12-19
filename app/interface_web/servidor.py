@@ -267,9 +267,40 @@ class Pedido(BaseHTTPRequestHandler):
             if caminho == "/api/projetos":
                 return self._json({"projetos": listar_projetos()})
             if caminho == "/api/inicio":
+                from interface_web import acoes
                 from interface_web.inicio import dados_inicio
 
+                acoes.atualizar_rodando()
                 return self._json(dados_inicio())
+            if caminho == "/api/lista":  # telas Shorts e Videos longos (interface_web/dados.py)
+                from interface_web import dados
+
+                return self._json({"projetos": dados.lista(q.get("tipo", "shorts"))})
+            if caminho == "/api/tarefas":  # o que esta rodando (interface_web/acoes.py)
+                from interface_web import acoes
+
+                return self._json({"tarefas": acoes.tarefas()})
+            if caminho == "/api/tarefa":
+                from interface_web import acoes
+
+                return self._json(acoes.detalhes(q.get("id", "")))
+            if caminho == "/midia/arq":  # um video ou imagem da pasta de trabalho (assistir na propria tela)
+                from interface_web.acoes import _arquivo_permitido
+
+                arq = _arquivo_permitido(q.get("c", ""))
+                return self._arquivo(arq) if arq else self._json({"erro": "não achei"}, 404)
+            if caminho == "/midia/mini":  # um quadro do video (miniatura), feito na primeira vez
+                from interface_web.acoes import _arquivo_permitido
+                from nucleo.miniatura import gerar_miniatura_do_video, miniatura_do_video
+
+                arq = _arquivo_permitido(q.get("c", ""))
+                if arq is None:
+                    return self._json({"erro": "não achei"}, 404)
+                largura, altura = int(q.get("l", 192)), int(q.get("a", 108))
+                segundo = float(q["s"]) if q.get("s") else None
+                mini = miniatura_do_video(arq, largura, altura, segundo) or gerar_miniatura_do_video(
+                    arq, largura, altura, segundo)
+                return self._arquivo(Path(mini)) if mini else self._json({"erro": "sem imagem"}, 404)
             pasta = pasta_de(q.get("p", ""))
             if caminho.startswith(("/api/", "/midia/")) and pasta is None:
                 return self._json({"erro": "projeto não encontrado"}, 404)
@@ -286,7 +317,16 @@ class Pedido(BaseHTTPRequestHandler):
                 return self._arquivo(pasta / "analise" / "miniaturas" / nome)
             if caminho == "/midia/capa":
                 capa = pasta / "miniatura.png"
-                return self._arquivo(capa if capa.exists() else pasta / "analise" / "miniaturas" / "folha_001.png")
+                if not capa.exists():
+                    capa = pasta / "analise" / "miniaturas" / "folha_001.png"
+                if not capa.exists():  # sem capa nem analise: um quadro do video original (feito uma vez so)
+                    from interface_web.acoes import video_do_projeto
+                    from nucleo.miniatura import gerar_miniatura_do_video, miniatura_do_video
+
+                    video = video_do_projeto(pasta)
+                    if video:
+                        capa = Path(miniatura_do_video(video, 192, 108) or gerar_miniatura_do_video(video, 192, 108) or capa)
+                return self._arquivo(capa)
             # telas (HTML, CSS, JS)
             arq = (PASTA_WEB / (caminho.lstrip("/") or "index.html")).resolve()
             if PASTA_WEB.resolve() not in arq.parents:
@@ -304,6 +344,14 @@ class Pedido(BaseHTTPRequestHandler):
             corpo = json.loads(self.rfile.read(tamanho) or b"{}")
         except ValueError:
             return self._json({"erro": "pedido inválido"}, 400)
+        if url.path == "/api/acao":  # um botao das telas novas (interface_web/acoes.py)
+            from interface_web import acoes
+
+            try:
+                return self._json(acoes.executar(str(corpo.get("acao") or ""), corpo))
+            except Exception as e:
+                registrar("interface nova: o botão deu erro", e)
+                return self._json({"ok": False, "erro": str(e)}, 500)
         pasta = pasta_de(corpo.get("p", ""))
         if pasta is None:
             return self._json({"erro": "projeto não encontrado"}, 404)

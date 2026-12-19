@@ -1324,13 +1324,17 @@ def sincronizar_antes_de_abrir():
         raise SystemExit(0)
 
 
-def abrir_studio():
-    """Abre a janela principal (chamado pelo main.py)."""
+def abrir_studio(atualizar: bool = False):
+    """Abre a janela principal (chamado pelo main.py). atualizar=True: veio do botao "Atualizar" da interface nova
+    (ja procura a versao nova e abre o aviso de atualizar)."""
     try:
         sincronizar_antes_de_abrir()
         if ler_ajustes().get("pasta_trabalho"):  # 1a vez: o Studio pergunta qual pasta usar
             preparar_pasta_trabalho()
-        Studio().rodar()
+        studio = Studio()
+        if atualizar:
+            studio.raiz.after(1200, lambda: studio.verificar_atualizacao(manual=True))
+        studio.rodar()
     except SystemExit:
         pass
     except Exception as e:

@@ -1,0 +1,599 @@
+# O que os BOTOES da interface nova fazem (telas em HTML, docs/INTERFACE_NOVA.md).
+# Mesma ideia do Studio de antes: cada passo pesado (transcrever, gerar Shorts, gerar o episodio...) roda como
+# PROCESSO SEPARADO com o mesmo comando ("python -m shorts.gerar_shorts <pasta>"); aqui so acompanhamos o que ele
+# escreve para mostrar a etapa, a % e o tempo que falta (nucleo/progresso.py), como a tela "Tarefa" do Tkinter.
+# O pedido de cortes ao Claude roda numa linha separada (shorts/cortes_com_claude.py), igual a janela do Claude.
+import os
+import subprocess
+import sys
+import threading
+import time
+import uuid
+from pathlib import Path
+
+from nucleo.comum import FERRAMENTAS, PASTA_SHORTS, gravar_json, ler_json, nome_seguro
+from nucleo.progresso import Andamento
+from nucleo.registro import registrar
+
+SEM_JANELA = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+PY = Path(sys.executable)
+PY_CONSOLE = PY.with_name("python.exe") if PY.name.lower() == "pythonw.exe" else PY
+GUARDAR_LINHAS = 400  # quantas linhas do que a tarefa escreveu ficam na memoria (o "Ver detalhes")
+
+NOMES = {"nucleo.transcrever": "Transcrever", "shorts.gerar_shorts": "Gerar Shorts",
+         "videos_longos.editar_episodio": "Gerar o episódio", "nucleo.ativar_gpu": "Ativar a placa de vídeo",
+         "videos_longos.juntar": "Juntar vídeos", "redes_sociais.postar": "Postar no TikTok e Reels",
+         "redes_sociais.conectar": "Robô: conectar conta", "videos_longos.compilacao": "Montar a retrospectiva",
+         "videos_longos.gerar_compilacao": "Gerar a retrospectiva", "autoedit.analisar": "Analisar a live"}  # fmt: skip
+GERUNDIO = {"Transcrever": "Transcrevendo", "Gerar Shorts": "Gerando os Shorts", "Gerar o episódio": "Gerando o episódio",
+            "Ativar a placa de vídeo": "Ativando a placa de vídeo", "Juntar vídeos": "Juntando os vídeos",
+            "Montar a retrospectiva": "Montando a retrospectiva", "Gerar a retrospectiva": "Gerando a retrospectiva",
+            "Escolher os cortes": "O Claude está escolhendo os cortes", "Analisar a live": "Analisando a live",
+            "Publicar no YouTube": "Preparando a publicação", "Título do episódio": "O Claude está escrevendo o título",
+            "Liberar espaço": "Mandando para a Lixeira", "Postar no TikTok e Reels": "O robô está postando"}  # fmt: skip
+
+_tarefas = {}  # id -> Tarefa (as que terminaram ficam ate a tela dispensar ou o Studio fechar)
+_trava = threading.Lock()
+
+
+def nome_da_tarefa(modulo: str, args) -> str:
+    nome = NOMES.get(modulo, modulo.split(".")[-1].replace("_", " ").capitalize())
+    if modulo == "shorts.gerar_shorts" and "--so" in args:
+        k = list(args).index("--so")
+        if k + 1 < len(args):
+            nome = f"Renderizar o Short {args[k + 1]}"
+    return nome
+
+
+def frase_do_erro(texto: str, codigo) -> str:
+    """A linha "[ERRO] ..." que o programa escreveu, ou a ultima linha que diz algo."""
+    linhas = [x.strip() for x in texto.replace("\r", "\n").splitlines() if x.strip()]
+    for linha in reversed(linhas):
+        if linha.startswith("[ERRO]"):
+            return linha[6:].strip()
+    ignorar = ("Traceback", "File ", "Tire um print", "(detalhes em", "Pressione ENTER", "^")
+    for linha in reversed(linhas):
+        if not linha.startswith(ignorar):
+            return linha[:300]
+    return f"O programa parou com erro (código {codigo})."
+
+
+class Tarefa:
+    """Um passo rodando: processo separado (modulo) ou trabalho numa linha separada (funcao)."""
+
+    def __init__(self, nome: str, projeto: str = "", modulo: str = "", args=()):
+        self.id = uuid.uuid4().hex[:10]
+        self.nome, self.projeto, self.modulo, self.args = nome, projeto, modulo, [str(a) for a in args]
+        self.andamento = Andamento(nome)
+        self.linhas = []
+        self.fim = None  # codigo de saida (0 = deu certo); None = rodando
+        self.parado = False
+        self.erro = ""
+        self.inicio = time.time()
+        self.proc = None
+        self.cancelar = threading.Event()
+        self.pergunta = ""
+        self.aviso_final = ""  # a frase do fim (ex.: o que fazer depois de mandar para o Claude)
+
+    def escrever(self, texto: str):
+        with _trava:
+            for linha in texto.replace("\r", "\n").split("\n"):
+                if linha.strip():
+                    self.linhas.append(linha.rstrip())
+            del self.linhas[:-GUARDAR_LINHAS]
+        self.andamento.ler_ultima(texto)
+
+    def retrato(self) -> dict:
+        r = self.andamento.retrato()
+        situacao = "rodando" if self.fim is None else ("parado" if self.parado else ("ok" if self.fim == 0 else "erro"))
+        sub = r["frase"] if r["frase"] != "Trabalhando..." else ""
+        titulo = GERUNDIO.get(self.nome, self.nome.replace("Renderizar", "Renderizando", 1))
+        return {"id": self.id, "nome": self.nome, "projeto": self.projeto, "modulo": self.modulo,
+                "situacao": situacao, "titulo": titulo, "frase": sub, "pct": 100 if self.fim == 0 else r["pct"],
+                "falta": r["texto_falta"] if self.fim is None else "", "erro": self.erro,
+                "pergunta": self.pergunta if self.fim is None else "", "inicio": self.inicio,
+                "aviso": self.aviso_final if self.fim == 0 else ""}  # fmt: skip
+
+
+def _ler_processo(t: Tarefa):
+    """Le o que o processo escreve, pedaco por pedaco (a transcricao escreve sem pular linha)."""
+    resto = ""
+    while True:
+        pedaco = t.proc.stdout.read1(4096) if hasattr(t.proc.stdout, "read1") else t.proc.stdout.read(4096)
+        if not pedaco:
+            break
+        texto = pedaco.decode("utf-8", errors="replace")
+        t.escrever(texto)
+        resto = (resto + texto)[-300:]
+        ultima = resto.replace("\r", "\n").split("\n")[-1]
+        t.pergunta = ultima.strip() if ultima.endswith(" ") and ultima.rstrip().endswith((":", "?")) else ""
+    t.fim = t.proc.wait()
+    if t.fim != 0 and not t.parado:
+        t.erro = frase_do_erro("\n".join(t.linhas[-60:]), t.fim)
+        registrar(f"interface nova: a tarefa {t.nome} parou com erro: {t.erro}")
+    _gravar_rodando()
+
+
+def rodar_script(modulo: str, *args, projeto: str = "") -> Tarefa:
+    """Roda "python -m modulo args" escondido e devolve a Tarefa (o andamento aparece no "Rodando agora")."""
+    t = Tarefa(nome_da_tarefa(modulo, args), projeto, modulo, args)
+    env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1", HF_HUB_DISABLE_SYMLINKS_WARNING="1")
+    cmd = [str(PY_CONSOLE), "-m", modulo, *t.args]
+    t.proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                              cwd=str(FERRAMENTAS), env=env, creationflags=SEM_JANELA)  # fmt: skip
+    _tarefas[t.id] = t
+    threading.Thread(target=_ler_processo, args=(t,), daemon=True).start()
+    _gravar_rodando()
+    return t
+
+
+def rodar_funcao(nome: str, trabalho, projeto: str = "", ao_terminar=None) -> Tarefa:
+    """Roda trabalho(tarefa) numa linha separada (ex.: o pedido de cortes ao Claude)."""
+    t = Tarefa(nome, projeto)
+    _tarefas[t.id] = t
+
+    def rodar():
+        try:
+            resultado = trabalho(t)
+            if ao_terminar:
+                ao_terminar(resultado)
+            t.fim = 0
+        except Exception as e:  # noqa: BLE001 - o erro aparece na tela, em portugues
+            t.fim = 1
+            t.parado = t.cancelar.is_set()
+            t.erro = str(e) or e.__class__.__name__
+            if not t.parado:
+                registrar(f"interface nova: {nome} deu erro", e)
+        _gravar_rodando()
+
+    threading.Thread(target=rodar, daemon=True).start()
+    _gravar_rodando()
+    return t
+
+
+def tarefas() -> list:
+    return [t.retrato() for t in sorted(_tarefas.values(), key=lambda t: t.inicio, reverse=True)]
+
+
+def tarefa(id_: str) -> Tarefa | None:
+    return _tarefas.get(id_)
+
+
+def detalhes(id_: str) -> dict:
+    t = _tarefas.get(id_)
+    if not t:
+        return {"erro": "tarefa não encontrada"}
+    with _trava:
+        linhas = list(t.linhas[-GUARDAR_LINHAS:])
+    return {**t.retrato(), "linhas": linhas}
+
+
+def parar(id_: str) -> bool:
+    t = _tarefas.get(id_)
+    if not t or t.fim is not None:
+        return False
+    t.parado = True
+    t.cancelar.set()
+    if t.proc is not None:
+        try:
+            t.proc.terminate()
+        except OSError:
+            pass
+    return True
+
+
+def responder(id_: str, texto: str) -> bool:
+    t = _tarefas.get(id_)
+    if not t or t.proc is None or t.fim is not None:
+        return False
+    try:
+        t.proc.stdin.write((texto + "\n").encode("utf-8"))
+        t.proc.stdin.flush()
+    except OSError:
+        return False
+    t.escrever(texto + "\n")
+    t.pergunta = ""
+    return True
+
+
+def dispensar(id_: str):
+    t = _tarefas.get(id_)
+    if t and t.fim is not None:
+        _tarefas.pop(id_, None)
+
+
+def rodando_alguma() -> bool:
+    return any(t.fim is None for t in _tarefas.values())
+
+
+def parar_todas():
+    for t in list(_tarefas.values()):
+        parar(t.id)
+
+
+def _gravar_rodando():
+    """O "Rodando agora" tambem fica no arquivo pequeno de sempre (o Inicio le de la)."""
+    from nucleo import rodando_agora
+
+    try:
+        lista = [{"nome": r["nome"], "frase": f"{r['titulo']}" + (f" — {r['frase']}" if r["frase"] else ""),
+                  "pct": r["pct"], "falta": r["falta"]} for r in tarefas() if r["situacao"] == "rodando"]  # fmt: skip
+        rodando_agora.gravar(lista)
+    except Exception:
+        pass
+
+
+def atualizar_rodando():
+    """Chamado a cada pedido do Inicio: o % muda enquanto a tarefa roda."""
+    if rodando_alguma():
+        _gravar_rodando()
+
+
+# ------------------------------------------------------------------ os passos (o mesmo que os botoes de antes)
+class Aviso(Exception):
+    """Algo que impede o passo (vira um aviso na tela, nao e erro do programa)."""
+
+
+def _pasta(nome: str) -> Path:
+    pasta = PASTA_SHORTS / nome
+    if not nome or "/" in nome or "\\" in nome or not pasta.is_dir():
+        raise Aviso("Projeto não encontrado.")
+    return pasta
+
+
+def video_do_projeto(pasta: Path):
+    from nucleo.miniatura import video_do_projeto as achar
+
+    return achar(pasta)
+
+
+def transcrever(nome: str = "", video: str = "", longo: bool = False) -> Tarefa:
+    """Transcreve o video do projeto (ou um video da pasta videos\\, ou todos os que faltam)."""
+    args = ["--analisar"] if longo else []
+    if video:
+        args.append(video)
+        projeto = nome_seguro(Path(video).stem)
+    elif nome:
+        v = video_do_projeto(_pasta(nome))
+        if v:
+            args.append(str(v))
+        projeto = nome
+    else:
+        projeto = ""
+    return rodar_script("nucleo.transcrever", *args, projeto=projeto)
+
+
+def pedir_cortes(nome: str) -> Tarefa:
+    from nucleo import claude_local
+    from nucleo.comum import carregar_config
+    from shorts.biblioteca import categorias_com_arquivos
+    from shorts.cortes_com_claude import gerar_cortes, salvar_cortes
+
+    pasta = _pasta(nome)
+    if not (pasta / "transcricao.json").exists():
+        raise Aviso("Esse vídeo ainda não foi transcrito. Faça a etapa “Transcrito” antes.")
+    if any(t.fim is None and t.nome == "Escolher os cortes" and t.projeto == nome for t in _tarefas.values()):
+        raise Aviso("O Claude já está escolhendo os cortes desse vídeo.")
+    if not claude_local.disponivel():
+        raise Aviso("Não achei o Claude Code neste computador. Use “Copiar o pedido para o Claude” e cole na "
+                    "conversa com ele.")  # fmt: skip
+    cfg, categorias = carregar_config(), categorias_com_arquivos("efeito")
+
+    def trabalho(t: Tarefa):
+        def progresso(parte, total, texto=""):
+            t.escrever(f"[{parte}/{total}] {texto}\n")
+
+        return gerar_cortes(pasta, nome, cfg, categorias, diretrizes(), t.cancelar, progresso,
+                            lambda texto, *a: t.escrever(str(texto) + "\n"))  # fmt: skip
+
+    return rodar_funcao("Escolher os cortes", trabalho, nome, lambda dados: salvar_cortes(pasta, dados))
+
+
+def diretrizes() -> Path:
+    """As diretrizes do canal (o mesmo arquivo que o Studio de antes manda para o Claude)."""
+    from nucleo.comum import PASTA_APP
+
+    for arq in (PASTA_APP / "DIRETRIZES DO CANAL.md", PASTA_APP / "docs" / "DIRETRIZES DO CANAL.md"):
+        if arq.exists():
+            return arq
+    return PASTA_APP / "docs" / "DIRETRIZES DO CANAL.md"
+
+
+def texto_pedido_cortes(nome: str) -> str:
+    from nucleo.comum import carregar_config
+    from shorts.biblioteca import categorias_com_arquivos
+    from shorts.pedido_cortes import texto_pedido
+
+    return texto_pedido(nome, _pasta(nome), diretrizes(), carregar_config(), categorias_com_arquivos("efeito"))
+
+
+def gerar_shorts(nome: str, refazer: bool = False, so: int | None = None) -> Tarefa:
+    from nucleo.projetos import info_projeto
+
+    pasta = _pasta(nome)
+    if so:
+        return rodar_script("shorts.gerar_shorts", pasta, "--so", so, projeto=nome)
+    i = info_projeto(pasta)
+    if not i["tem_cortes"]:
+        raise Aviso("Esse vídeo ainda não tem cortes. Faça a etapa “Cortes” antes.")
+    if i["n_cortes"] == 0:
+        raise Aviso("O Claude não achou nenhum corte bom nesse vídeo. Se discordar, peça de novo dizendo qual "
+                    "momento você queria.")  # fmt: skip
+    if refazer:
+        from nucleo.limpeza import mandar_para_lixeira
+
+        prontos = pasta / "prontos"
+        existentes = [f for f in prontos.glob("*.mp4") if not f.name.startswith("_")] if prontos.exists() else []
+        if existentes and not mandar_para_lixeira(existentes):
+            raise Aviso("Não consegui mandar os Shorts antigos para a Lixeira. Feche o vídeo se ele estiver aberto "
+                        "em outro programa e tente de novo.")  # fmt: skip
+    return rodar_script("shorts.gerar_shorts", pasta, projeto=nome)
+
+
+def gerar_episodio(nome: str, *extra) -> Tarefa:
+    return rodar_script("videos_longos.editar_episodio", _pasta(nome), *extra, projeto=nome)
+
+
+def definir_link(nome: str, link: str):
+    pasta = _pasta(nome)
+    link = (link or "").strip()
+    if link and not link.startswith("http"):
+        link = "https://" + link
+    projeto = ler_json(pasta / "projeto.json", {}) or {}
+    projeto["link_video_completo"] = link
+    gravar_json(pasta / "projeto.json", projeto)
+
+
+def abrir(caminho) -> bool:
+    """Abre um arquivo ou pasta no programa do Windows (pasta: no Explorer)."""
+    caminho = Path(caminho)
+    if not caminho.exists():
+        return False
+    try:
+        if hasattr(os, "startfile"):
+            os.startfile(str(caminho))  # noqa: S606 - so arquivos do proprio Studio
+        else:
+            subprocess.Popen(["xdg-open", str(caminho)])
+        return True
+    except OSError as e:
+        registrar("interface nova: não consegui abrir", e)
+        return False
+
+
+def abrir_pasta_do_projeto(nome: str, sub: str = "") -> bool:
+    pasta = _pasta(nome)
+    alvo = pasta / sub if sub and (pasta / sub).exists() else pasta
+    return abrir(alvo)
+
+
+EXPLICA_EXCLUIR = {
+    "shorts": "mantém a transcrição, os cortes e as edições (dá para gerar de novo)",
+    "episodio": "mantém a transcrição e a edição (dá para gerar de novo). Leva junto a cópia leve do editor "
+                "(versão leve e miniaturas da análise): o editor refaz sozinho quando você abrir.",
+    "projeto": "Shorts, episódio, transcrição, cortes e edições. O vídeo original fica.",
+}  # fmt: skip
+
+
+def opcoes_de_excluir(nome: str, tela: str = "shorts") -> dict:
+    """As opcoes da janela Excluir (a mesma da tela antiga interface/janela_excluir.py), com quanto cada uma libera."""
+    from nucleo.limpeza import MODOS, itens_para_excluir, tamanho_dos_itens, tamanho_txt, video_original
+    from publicacao import fila
+    from publicacao.pacote import pacotes_dos_videos
+
+    pasta = _pasta(nome)
+    itens_da_fila = fila.itens()
+    video = video_original(pasta)
+    opcoes = []
+    for m in ["episodio" if tela == "longos" else "shorts", "projeto", "tudo"]:
+        itens = itens_para_excluir(pasta, m)
+        pacotes = pacotes_dos_videos(itens_da_fila, itens) if itens else []
+        tamanho = tamanho_dos_itens(itens + [pasta_p for _, pasta_p in pacotes])
+        if m == "tudo":
+            texto, perigo = (f"O VÍDEO ORIGINAL (a live gravada) também vai para a Lixeira: {video}" if video
+                             else "O vídeo original não foi encontrado: só o projeto vai."), True  # fmt: skip
+        elif m == "projeto" and video and pasta in Path(video).parents:
+            texto, perigo = "O vídeo original está DENTRO da pasta do projeto: ele vai junto.", True
+        else:
+            texto, perigo = EXPLICA_EXCLUIR[m], False
+        pendentes = fila.pendentes_em(itens) if itens else []
+        opcoes.append({"modo": m, "nome": MODOS[m], "tamanho": tamanho_txt(tamanho), "texto": texto, "perigo": perigo,
+                       "vazio": not itens, "pacotes": len(pacotes),
+                       "fila": (f"{len(pendentes)} vídeo(s) daqui ainda estão na fila de publicação (agendados ou com "
+                                "o Claude): tirar daqui NÃO cancela no YouTube.") if pendentes else ""})  # fmt: skip
+    return {"nome": nome, "opcoes": opcoes}
+
+
+def excluir(nome: str, modo: str) -> str:
+    """Manda para a Lixeira: "shorts", "episodio", "projeto" (a pasta) ou "tudo" (pasta + video). Leva junto os
+    pacotes de publicacao dos videos daqui que ja estao no ar (o video do pacote e o mesmo arquivo)."""
+    from nucleo.limpeza import MODOS, excluir_projeto, itens_para_excluir, tamanho_txt
+    from publicacao import fila
+    from publicacao.pacote import mandar_pacotes_para_lixeira, marcar_pacotes_limpos, pacotes_dos_videos
+
+    pasta = _pasta(nome)
+    if modo not in MODOS:
+        raise Aviso("Essa opção não existe.")
+    itens = itens_para_excluir(pasta, modo)
+    if not itens:
+        raise Aviso("Não tem nada para mandar para a Lixeira.")
+    pacotes = pacotes_dos_videos(fila.itens(), itens)
+    try:
+        liberado = excluir_projeto(pasta, modo)
+    except OSError as e:
+        raise Aviso(str(e)) from None
+    if pacotes:
+        resultado = mandar_pacotes_para_lixeira(pacotes)
+        marcar_pacotes_limpos([id_ for id_, ok, _ in resultado if ok])
+        liberado += sum(livre for _, ok, livre in resultado if ok)
+    return f"{MODOS[modo]}: {tamanho_txt(liberado)} foram para a Lixeira."
+
+
+# ------------------------------------------------------------------ area de transferencia, arquivos e janelas
+JANELA = {"webview": None}  # a janela do pywebview (janela.py poe aqui): as caixas "escolher arquivo" usam ela
+
+
+def copiar(texto: str) -> bool:
+    """Poe o texto na area de transferencia do Windows (sem precisar de clique na tela)."""
+    if sys.platform != "win32":
+        return False
+    import ctypes
+    from ctypes import wintypes
+
+    k32, u32 = ctypes.windll.kernel32, ctypes.windll.user32
+    k32.GlobalAlloc.restype, k32.GlobalAlloc.argtypes = wintypes.HGLOBAL, [wintypes.UINT, ctypes.c_size_t]
+    k32.GlobalLock.restype, k32.GlobalLock.argtypes = wintypes.LPVOID, [wintypes.HGLOBAL]
+    k32.GlobalUnlock.argtypes = [wintypes.HGLOBAL]
+    u32.SetClipboardData.restype, u32.SetClipboardData.argtypes = wintypes.HANDLE, [wintypes.UINT, wintypes.HANDLE]
+    u32.OpenClipboard.argtypes = [wintypes.HWND]
+    dados = str(texto).encode("utf-16-le") + b"\0\0"
+    for _ in range(20):  # outro programa pode estar com a area de transferencia aberta: tenta de novo
+        if u32.OpenClipboard(None):
+            break
+        time.sleep(0.05)
+    else:
+        return False
+    try:
+        u32.EmptyClipboard()
+        h = k32.GlobalAlloc(0x0002, len(dados))  # GMEM_MOVEABLE
+        ponteiro = k32.GlobalLock(h)
+        ctypes.memmove(ponteiro, dados, len(dados))
+        k32.GlobalUnlock(h)
+        return bool(u32.SetClipboardData(13, h))  # CF_UNICODETEXT
+    finally:
+        u32.CloseClipboard()
+
+
+def escolher_arquivos(titulo: str, tipos: str = "video", varios: bool = True, pasta: str = "") -> list:
+    """A caixa do Windows "Abrir arquivo" (do pywebview). tipos: "video" ou "imagem"."""
+    import webview
+
+    janela = JANELA["webview"]
+    if janela is None:
+        raise Aviso("Escolher arquivo só funciona na janela do Studio.")
+    from nucleo.comum import EXTENSOES_VIDEO, PASTA_CANAL, PASTA_VIDEOS
+
+    filtro = (("Vídeos (" + ";".join(f"*{e}" for e in sorted(EXTENSOES_VIDEO)) + ")",) if tipos == "video"
+              else ("Imagens (*.png;*.jpg;*.jpeg)",))  # fmt: skip
+    inicio = pasta or str(PASTA_VIDEOS if PASTA_VIDEOS.exists() else PASTA_CANAL)
+    r = janela.create_file_dialog(webview.OPEN_DIALOG, directory=inicio, allow_multiple=varios,
+                                  file_types=filtro + ("Todos os arquivos (*.*)",))  # fmt: skip
+    return [str(x) for x in (r or [])]
+
+
+def abrir_studio_classico(*extra: str):
+    """Abre o Studio de antes (Tkinter), para o que ainda so existe la. "--atualizar": ja procura a versao nova."""
+    from nucleo.comum import FERRAMENTAS
+
+    pyw = PY.with_name("pythonw.exe") if PY.with_name("pythonw.exe").exists() else PY
+    subprocess.Popen([str(pyw), str(FERRAMENTAS / "main.py"), "--classico", *extra], cwd=str(FERRAMENTAS),
+                     creationflags=SEM_JANELA)  # fmt: skip
+
+
+def _arquivo_permitido(caminho: str) -> Path | None:
+    """So arquivos da pasta de trabalho (ou o video original de um projeto), nada de caminho de fora."""
+    from nucleo.comum import PASTA_CANAL, PASTA_PUBLICAR
+
+    if not caminho:
+        return None
+    arq = Path(caminho).resolve()
+    raizes = [PASTA_CANAL.resolve(), PASTA_PUBLICAR.resolve()]
+    if any(r == arq or r in arq.parents for r in raizes):
+        return arq if arq.exists() else None
+    for pasta in PASTA_SHORTS.iterdir() if PASTA_SHORTS.exists() else []:
+        v = (ler_json(pasta / "projeto.json", {}) or {}).get("video") if (pasta / "projeto.json").exists() else None
+        if v and Path(v).resolve() == arq:
+            return arq if arq.exists() else None
+    return None
+
+
+def transcrever_videos(videos: list, longo: bool) -> Tarefa:
+    from nucleo.comum import EXTENSOES_VIDEO
+
+    videos = [v for v in videos if Path(v).suffix.lower() in EXTENSOES_VIDEO and Path(v).is_file()]
+    if not videos:
+        raise Aviso("Só dá para usar vídeos (mp4, mkv, mov...).")
+    projeto = nome_seguro(Path(videos[0]).stem) if len(videos) == 1 else ""
+    return rodar_script("nucleo.transcrever", *(["--analisar"] if longo else []), *videos, projeto=projeto)
+
+
+def executar(acao: str, dados: dict) -> dict:
+    """O botao que a tela apertou. Devolve {ok, tarefa?, aviso?, texto?}; Aviso vira {aviso: "..."}."""
+    from interface_web import abertura, extras, legendas, paginas
+
+    p = str(dados.get("p") or "")
+    try:
+        for modulo in (paginas, legendas, extras, abertura):  # as telas de publicar, revisar Shorts, juntar e retrospectiva
+            r = modulo.executar(acao, dados)
+            if r is not None:
+                return {"ok": True, **r}
+        if acao == "transcrever":
+            return {"ok": True, "tarefa": transcrever(p, str(dados.get("video") or "")).id}
+        if acao == "transcrever_longo":
+            return {"ok": True, "tarefa": transcrever(p, str(dados.get("video") or ""), longo=True).id}
+        if acao == "transcrever_tudo":
+            return {"ok": True, "tarefa": transcrever().id}
+        if acao == "adicionar_live":
+            videos = escolher_arquivos("Escolha o vídeo (ou vários)")
+            if not videos:
+                return {"ok": True}
+            if dados.get("longo") and len(videos) >= 2:  # podem ser partes da mesma live: a tela pergunta
+                return {"ok": True, "partes": videos}
+            return {"ok": True, "tarefa": transcrever_videos(videos, bool(dados.get("longo"))).id}
+        if acao == "transcrever_videos":
+            return {"ok": True, "tarefa": transcrever_videos(dados.get("videos") or [], bool(dados.get("longo"))).id}
+        if acao == "escolher_videos":
+            return {"ok": True, "videos": escolher_arquivos("Escolha os vídeos")}
+        if acao == "escolher_imagem":
+            return {"ok": True, "arquivos": escolher_arquivos("Escolha a thumb (1280x720)", "imagem", False)}
+        if acao == "cortes":
+            return {"ok": True, "tarefa": pedir_cortes(p).id}
+        if acao == "analisar":
+            return {"ok": True, "tarefa": rodar_script("autoedit.analisar", _pasta(p), projeto=p).id}
+        if acao == "pedido_cortes":
+            texto = texto_pedido_cortes(p)
+            return {"ok": True, "texto": texto, "copiado": copiar(texto)}
+        if acao == "copiar":
+            return {"ok": copiar(str(dados.get("texto") or ""))}
+        if acao == "gerar":
+            return {"ok": True, "tarefa": gerar_shorts(p, bool(dados.get("refazer"))).id}
+        if acao == "renderizar":
+            return {"ok": True, "tarefa": gerar_shorts(p, so=int(dados.get("n") or 0)).id}
+        if acao == "gerar_episodio":
+            return {"ok": True, "tarefa": gerar_episodio(p).id}
+        if acao == "previa_episodio":
+            return {"ok": True, "tarefa": gerar_episodio(p, "--previa", 600).id}
+        if acao == "link":
+            definir_link(p, str(dados.get("link") or ""))
+            return {"ok": True}
+        if acao == "pasta":
+            return {"ok": abrir_pasta_do_projeto(p, str(dados.get("sub") or ""))}
+        if acao == "assistir":
+            arq = _arquivo_permitido(str(dados.get("caminho") or ""))
+            if arq is None:
+                raise Aviso("Não achei esse vídeo.")
+            return {"ok": abrir(arq)}
+        if acao == "excluir_opcoes":
+            return {"ok": True, **opcoes_de_excluir(p, str(dados.get("tela") or "shorts"))}
+        if acao == "excluir":
+            return {"ok": True, "texto": excluir(p, str(dados.get("modo") or "shorts"))}
+        if acao == "atualizar":  # o Studio de antes baixa e instala a versao nova; esta janela fecha para liberar
+            abrir_studio_classico("--atualizar")
+            if JANELA["webview"] is not None:
+                threading.Timer(1.5, JANELA["webview"].destroy).start()
+            return {"ok": True, "texto": "Abrindo a atualização..."}
+        if acao == "parar_todas":
+            parar_todas()
+            return {"ok": True}
+        if acao == "studio_classico":
+            abrir_studio_classico()
+            return {"ok": True, "texto": "Abrindo o Studio de antes..."}
+        if acao == "parar":
+            return {"ok": parar(str(dados.get("id") or ""))}
+        if acao == "responder":
+            return {"ok": responder(str(dados.get("id") or ""), str(dados.get("texto") or ""))}
+        if acao == "dispensar":
+            dispensar(str(dados.get("id") or ""))
+            return {"ok": True}
+        return {"ok": False, "aviso": "Esse botão ainda não existe na tela nova."}
+    except Aviso as e:
+        return {"ok": False, "aviso": str(e)}

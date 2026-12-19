@@ -8,6 +8,32 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
+## [1.19.0] - (em andamento)
+
+### Novidades
+- **O Studio abre na interface nova, igual ao design "Grafite + Foco"** (cantos arredondados, cartões, laranja só
+  no botão principal). Na 1.18.1 o Studio de sempre (Tkinter) só imitava o desenho; o Tkinter não consegue fazer
+  igual. Agora o Studio inteiro abre nas telas em HTML (a mesma tecnologia do Início novo e do editor novo):
+  - **Telas:** Início, **Shorts** e **Vídeos longos** (lista com busca à esquerda; à direita o projeto com as etapas,
+    o botão laranja do próximo passo e todas as outras ações), **Publicação** (a fila, com seleção de vários, Ctrl+A,
+    Delete, mandar de novo os com erro), **Reels e TikTok**, **Rodando agora** (cada tarefa com %, o que falta, ver
+    detalhes, parar e responder pergunta) e **Configurações**.
+  - **Janelas por cima da tela:** **Revisar os Shorts** (lista, vídeo em pé, a legenda linha por linha com quem fala;
+    editar o texto, os tempos, censurar palavra, inserir e excluir linha, desfazer, salvar com Ctrl+S, renderizar de
+    novo só aquele Short e publicar só ele), **Revisar antes de publicar** (título com contador do limite, data e hora,
+    descrição, tags, playlist, série do episódio e thumb), **Juntar partes** (arrastar para mudar a ordem), **Excluir**,
+    **Liberar espaço**, **Nova retrospectiva**, **Retrospectiva** (mudar a ordem, ajustar ±2 s, capítulo, trocar por
+    outro momento, assistir o clipe) e **Contas do robô**.
+  - **Avisos no canto** com botão (ex.: "3 Shorts gerados" → **Revisar**) e **perguntas** no mesmo estilo.
+  - **Ao abrir**, faz o que o Studio de antes fazia: procura versão nova (e de hora em hora; aparece o botão laranja
+    **Atualizar** na barra da esquerda), mostra as novidades depois de atualizar, avisa de pouco espaço e manda para a
+    Lixeira os pacotes de vídeos no ar há 7 dias.
+  - **Fechar com tarefa rodando** pergunta antes (fechar para as tarefas).
+- **O Studio de antes continua lá:** botão **Studio de antes** embaixo, na barra da esquerda, para o que ainda só existe
+  nele (Pessoas e cores da legenda, Marcar câmera, Predefinições do Auto-Edit, Mudar pasta de trabalho, Lote de Shorts,
+  a timeline da legenda). Em **Configurações > Interface** dá para escolher **Abrir sempre no Studio de antes**. Sem o
+  WebView2 do Windows, ou na primeira vez (escolher a pasta de trabalho), o Studio abre no de antes sozinho.
+
 ## [1.18.1] - 2026-12-19
 
 ### Novidades

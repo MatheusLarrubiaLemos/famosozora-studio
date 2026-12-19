@@ -87,4 +87,5 @@ Use o comando **`/lancar-versao`** (`.claude/skills/lancar-versao/SKILL.md`): el
 - **Auto-Edit e editor de vídeo**: análise, versões, desempenho, `edicao.json` v3, editor e player.
 - **Reels e TikTok (1.12.0)**: estado, robô, "nunca postar duas vezes", seletores.
 - **Espaço em disco**: `nucleo/espaco.py`, limite, aviso no Início, tela "Liberar espaço", cópia leve do editor.
-- **Interface nova (em teste)**: telas em HTML + pywebview (`app/interface_web/`); plano em `docs/INTERFACE_NOVA.md`.
+- **Interface nova (o Studio abre nela desde a 1.19.0)**: telas em HTML + pywebview (`app/interface_web/`): como abre,
+  `/api/acao`, tarefas, arquivos permitidos; plano e o que ainda é só do Studio de antes em `docs/INTERFACE_NOVA.md`.

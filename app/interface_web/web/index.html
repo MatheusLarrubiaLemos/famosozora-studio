@@ -1,12 +1,14 @@
 <!DOCTYPE html>
-<!-- Tela da INTERFACE NOVA do FamosoZora Studio (Inicio "Grafite + Foco" da 1.18.0 + Editor de video), aberta pelo pywebview.
+<!-- A INTERFACE do FamosoZora Studio (desenho "Grafite + Foco"): Inicio, Shorts, Videos longos, Publicacao, Reels e
+     TikTok, Rodando agora, Configuracoes e o Editor de video, abertos pelo pywebview (1.19.0: o Studio abre aqui).
      Quem entrega ela e os dados e o motor em Python (app/interface_web/servidor.py). Plano: docs/INTERFACE_NOVA.md -->
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>FamosoZora Studio — interface nova</title>
+  <title>FamosoZora Studio</title>
   <link rel="stylesheet" href="estilo.css">
+  <link rel="stylesheet" href="telas.css">
 </head>
 <body>
   <div class="app">
@@ -22,43 +24,49 @@
       <nav class="menu" id="menu">
         <button class="menu-item ativo" data-tela="inicio">
           <svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
-          Início
+          <span>Início</span>
+        </button>
+        <button class="menu-item" data-tela="shorts">
+          <svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18h2"/></svg>
+          <span>Shorts</span>
+        </button>
+        <button class="menu-item" data-tela="longos">
+          <svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></svg>
+          <span>Vídeos longos</span>
+        </button>
+        <button class="menu-item" data-tela="publicacao">
+          <svg viewBox="0 0 24 24"><path d="M12 15V3m0 0-4 4m4-4 4 4M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+          <span>Publicação</span>
+        </button>
+        <button class="menu-item" data-tela="redes">
+          <svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="m8.2 10.8 7.6-3.6m-7.6 6 7.6 3.6"/></svg>
+          <span>Reels e TikTok</span>
+        </button>
+        <div class="menu-sep"></div>
+        <button class="menu-item" data-tela="tarefas">
+          <svg viewBox="0 0 24 24"><path d="M4 12h3l2-6 4 12 2-6h5"/></svg>
+          <span>Rodando agora</span><span class="menu-conta escondida" id="menu-conta"></span>
         </button>
         <button class="menu-item" data-tela="editor" id="menu-editor" disabled>
           <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/><circle cx="17" cy="18" r="2.5"/></svg>
-          Editor
+          <span>Editor</span>
         </button>
-        <div class="menu-sep"></div>
-        <button class="menu-item falso" data-falso>
-          <svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18h2"/></svg>
-          Shorts
-        </button>
-        <button class="menu-item falso" data-falso>
-          <svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></svg>
-          Vídeos longos
-        </button>
-        <button class="menu-item falso" data-falso>
-          <svg viewBox="0 0 24 24"><path d="M12 15V3m0 0-4 4m4-4 4 4M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
-          Publicação
-        </button>
-        <button class="menu-item falso" data-falso>
-          <svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="m8.2 10.8 7.6-3.6m-7.6 6 7.6 3.6"/></svg>
-          Reels e TikTok
-        </button>
-        <button class="menu-item falso" data-falso>
+        <button class="menu-item" data-tela="config">
           <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
-          Configurações
+          <span>Configurações</span>
         </button>
       </nav>
-      <div class="disco escondida" id="disco">
+      <div class="disco escondida" id="disco" role="button" tabindex="0" title="Liberar espaço">
         <div class="moldura-rotulo">Espaço em disco</div>
         <div class="disco-livre" id="disco-livre"></div>
         <div class="barra"><div class="barra-cheia" id="disco-barra"></div></div>
       </div>
-      <div class="moldura">
-        <div class="moldura-rotulo">Moldura</div>
-        <div class="moldura-nome" id="moldura-nome">navegador</div>
-        <div class="moldura-versao" id="versao-app"></div>
+      <button class="botao principal atualizar escondida" id="atualizar">
+        <svg viewBox="0 0 24 24"><path d="M12 19V5m0 0-6 6m6-6 6 6"/></svg><span>Atualizar</span>
+      </button>
+      <div class="lateral-pe">
+        <span id="versao-app"></span>
+        <button class="botao fantasma pequeno-texto" id="studio-classico" title="Abre o Studio de antes (as janelas que ainda só existem lá)">Studio de antes</button>
       </div>
     </aside>
 
@@ -73,7 +81,7 @@
             <kbd>Ctrl K</kbd>
           </button>
           <span class="espaco"></span>
-          <button class="botao" data-falso>
+          <button class="botao" id="inicio-adicionar">
             <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
             Adicionar live
           </button>
@@ -115,10 +123,19 @@
         <div class="grade" id="grade-projetos"></div>
       </section>
 
+      <!-- ============ SHORTS e VIDEOS LONGOS (lista + cartao do projeto, telas.js) ============ -->
+      <section class="tela tela-rolar escondida" id="tela-shorts"></section>
+      <section class="tela tela-rolar escondida" id="tela-longos"></section>
+      <!-- ============ PUBLICACAO, REELS E TIKTOK, RODANDO AGORA, CONFIGURACOES (telas.js) ============ -->
+      <section class="tela tela-rolar escondida" id="tela-publicacao"></section>
+      <section class="tela tela-rolar escondida" id="tela-redes"></section>
+      <section class="tela tela-rolar escondida" id="tela-tarefas"></section>
+      <section class="tela tela-rolar escondida" id="tela-config"></section>
+
       <!-- ============ EDITOR ============ -->
       <section class="tela escondida" id="tela-editor">
         <header class="ed-topo">
-          <button class="botao fantasma" id="ed-voltar" title="Voltar ao Início">
+          <button class="botao fantasma" id="ed-voltar" title="Voltar">
             <svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
           </button>
           <div class="ed-titulo">
@@ -180,7 +197,7 @@
               </div>
             </div>
             <div class="lista" id="lista-cortes"></div>
-            <div class="painel-pe sub">Editor novo, em teste. O editor de antes continua no Studio (Editar).</div>
+            <div class="painel-pe sub">Salve (Ctrl+S) antes de gerar o episódio.</div>
           </aside>
         </div>
 
@@ -213,6 +230,12 @@
   </div>
 
   <div class="aviso-flutuante" id="aviso"></div>
+  <!-- avisos do canto (com botoes: "Revisar os Shorts", "Assistir"...) -->
+  <div class="avisos" id="avisos" aria-live="polite"></div>
+  <!-- janelas (revisar Shorts, publicar, juntar, excluir, liberar espaco, retrospectiva...: janelas.js) -->
+  <div class="janela-fundo escondida" id="janela"></div>
+  <!-- perguntas (Sim / Nao, escrever um texto) -->
+  <div class="dialogo-fundo escondida" id="dialogo"></div>
 
   <!-- busca rapida (Ctrl+K): projetos, proximos passos e telas -->
   <div class="busca-fundo escondida" id="busca">
@@ -225,6 +248,9 @@
 
   <script src="timeline.js"></script>
   <script src="editor.js"></script>
+  <script src="comum.js"></script>
+  <script src="telas.js"></script>
+  <script src="janelas.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

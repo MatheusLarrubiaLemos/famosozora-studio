@@ -335,7 +335,28 @@ Atualize este arquivo quando mudar algo importante na estrutura.
 - Os seletores da 1.12.0 não foram conferidos com as contas do canal antes do lançamento (o dono decidiu testar no
   uso): o primeiro bug de "não achei o botão" se resolve olhando o print/HTML em `erros\` e mudando `seletores.py`.
 
-## Interface nova (em teste desde a 1.17.0)
+## Interface nova (o Studio abre nela desde a 1.19.0)
+- **Como abre:** `main.py` → `usar_interface_nova()` (não: `--classico`, `interface_classica` nos ajustes, sem
+  `pasta_trabalho` (1ª vez) ou sem `webview`) → `sincronizar_antes_de_abrir()` → `interface_web/janela.abrir_studio()`
+  (no mesmo processo; devolve False se o WebView2 falhar e o `main.py` abre o Tkinter). `acoes.JANELA["webview"]`
+  guarda a janela (escolher arquivos, fechar ao atualizar). Fechar com tarefa rodando pergunta e para todas.
+- **Botões das telas:** `POST /api/acao` → `acoes.executar` tenta, nesta ordem, `paginas` (Publicação, revisão de
+  publicar, Reels e TikTok, Configurações, Liberar espaço), `legendas` (revisar Shorts), `extras` (juntar,
+  retrospectiva), `abertura` (ao abrir: novidades, versão nova, espaço, pacotes antigos) e as ações próprias
+  (transcrever, cortes, gerar, episódio, excluir...). `Aviso` vira `{ok: false, aviso}` (texto para a pessoa).
+- **Tarefas:** `acoes.rodar_script` (Popen dos mesmos módulos de sempre, progresso por `nucleo.progresso.Andamento`)
+  e `acoes.rodar_funcao` (linha separada). `GET /api/tarefas` (a tela lê a cada 1,5 s: `comum.js` `Tarefas`), que
+  também grava o `rodando_agora.json`. Pergunta de um script (ex.: "substituir?") vai para a tela e volta por `responder`.
+- **Listas:** `GET /api/lista?tipo=shorts|longos` (`dados.py`, etapas e botão principal de cada projeto).
+- **Arquivos para a tela:** `/midia/arq?c=` (com Range) e `/midia/mini?c=&l=&a=&s=` só entregam arquivos de dentro
+  da pasta de trabalho / publicar ou o vídeo original de um projeto (`acoes._arquivo_permitido`). `/midia/capa` sem
+  capa faz um quadro do vídeo original.
+- **Tela:** `web/index.html` + `estilo.css` (cores do design) + `telas.css` (telas e janelas novas); `comum.js`
+  (`api`, `Dialogo`, `Avisos`, `Tarefas`, ícones), `telas.js` (`TelaProjetos` para Shorts e Vídeos longos,
+  `TelaTarefas`, `TelaPublicacao`, `TelaRedes`, `TelaConfig`), `janelas.js` (`Janelas`: uma janela por cima de cada
+  vez, Esc fecha), `app.js` (Início, menu, busca, abertura). Testes: `testes/test_1_19_0.py`.
+
+### Histórico (1.17.0 e 1.18.0)
 - Plano e etapas: `docs/INTERFACE_NOVA.md` (Tkinter -> telas em HTML no pywebview, uma parte por versão).
 - `app/interface_web/`: `janela.py` (processo separado, `rodar_script("interface_web.janela", nome, console=False)`
   pelo `aba_videos_longos.editor_novo`; pywebview + Edge WebView2; ao fechar com mudança pergunta via

@@ -1,0 +1,656 @@
+// AS JANELAS do Studio (1.19.0, desenho "Grafite + Foco"), abertas por cima da tela: revisar os Shorts (legenda),
+// publicar no YouTube (a revisao antes de publicar), juntar partes, excluir, liberar espaco, nova retrospectiva,
+// revisar a retrospectiva e as contas do robo (Reels e TikTok). Fazem o mesmo que as janelas do Studio de antes
+// (interface/editor_legendas.py, janela_publicar.py, janela_juntar.py, janela_excluir.py, janela_espaco.py,
+// janela_nova_retrospectiva.py, janela_retrospectiva.py e pagina_redes_sociais.py), com o motor em Python
+// (interface_web/legendas.py, paginas.py e extras.py). Uma janela aberta de cada vez.
+"use strict";
+
+class Janelas {
+  constructor(app) {
+    this.app = app;
+    this.fundo = $("janela");
+    this.aberta = null; // {el, fechar, antesDeFechar}
+    window.addEventListener("keydown", (e) => {
+      if (!this.aberta || app.dialogo.fundo.classList.contains("escondida") === false) return;
+      if (e.key === "Escape") { e.preventDefault(); this.fechar(); }
+      else if (this.aberta.tecla) this.aberta.tecla(e);
+    });
+  }
+
+  /** Abre uma janela. Devolve o elemento do corpo. tamanho: "g" (quase a tela toda), "m" ou "p". */
+  abrir({ titulo, sub = "", tamanho = "m", antesDeFechar = null, tecla = null, aoFechar = null }) {
+    if (this.aberta) this._fecharJa();
+    this.fundo.innerHTML = `<div class="janela janela-${tamanho}" role="dialog" aria-label="${esc(titulo)}">
+      <header class="janela-topo"><div><h2>${esc(titulo)}</h2>${sub ? `<div class="sub">${esc(sub)}</div>` : ""}</div>
+      <span class="espaco"></span><button class="botao fantasma icone" data-fechar title="Fechar (Esc)">${icone("fechar")}</button></header>
+      <div class="janela-corpo"></div></div>`;
+    this.fundo.classList.remove("escondida");
+    const el = this.fundo.querySelector(".janela-corpo");
+    this.aberta = { el, antesDeFechar, tecla, aoFechar };
+    this.fundo.querySelector("[data-fechar]").onclick = () => this.fechar();
+    return el;
+  }
+
+  async fechar() {
+    if (!this.aberta) return;
+    if (this.aberta.antesDeFechar && !(await this.aberta.antesDeFechar())) return;
+    this._fecharJa();
+  }
+
+  _fecharJa() {
+    const a = this.aberta;
+    this.aberta = null;
+    this.fundo.querySelectorAll("video").forEach((v) => { v.pause(); v.removeAttribute("src"); v.load(); });
+    this.fundo.classList.add("escondida");
+    this.fundo.innerHTML = "";
+    if (a && a.aoFechar) a.aoFechar();
+    this.app.recarregar();
+  }
+
+  // ==================================================================== PUBLICAR (revisar antes de publicar)
+  async publicarDe(promessa) {
+    const r = await promessa;
+    if (r && r.revisao) this.publicar(r.revisao);
+  }
+
+  publicar(rev) {
+    const app = this.app;
+    const estado = { rev, atual: 0, campos: {}, enviando: false };
+    const n = rev.itens.length;
+    const el = this.abrir({ titulo: `Revisar antes de publicar${n > 1 ? `  (${n} vídeos)` : ""}`, tamanho: "g",
+      sub: `Nada vai para o YouTube antes de você clicar em Confirmar. Vai por: ${rev.modo} (mude em Configurações > Claude).`,
+      antesDeFechar: async () => !estado.enviando,
+      aoFechar: () => { if (!estado.enviado) api("revisao_fechar", { id: estado.rev.id }); } });
+    el.innerHTML = `<div class="pub">
+      <aside class="pub-lista" data-lista></aside>
+      <section class="pub-form" data-form></section></div>
+      <footer class="janela-pe"><span class="sub" data-pe></span><span class="espaco"></span>
+        <button class="botao" data-cancelar>Cancelar</button><button class="botao principal grande-m" data-ok>Confirmar e publicar</button></footer>`;
+    const guardar = () => {
+      const f = el.querySelector("[data-form]");
+      const it = estado.rev.itens[estado.atual];
+      if (!it || !f.querySelector("[name=titulo]")) return;
+      const v = (nome) => (f.querySelector(`[name=${nome}]`) || {}).value;
+      estado.campos[it.id] = { titulo: v("titulo"), horario: v("horario"), descricao: v("descricao"), tags: v("tags"), playlist: v("playlist"),
+        thumb: it.thumb, serie: it.tipo === "longo" ? { nome: v("serie_nome"), episodio: v("serie_numero"), dia: v("serie_dia") } : null };
+      Object.assign(it, estado.campos[it.id]);
+    };
+    const mandar = async (extra = {}) => {
+      guardar();
+      const r = await api("revisao_mudar", { id: estado.rev.id, campos: estado.campos, ...extra });
+      if (r) { estado.rev = r.revisao; estado.campos = {}; }
+      return !!r;
+    };
+    const lista = () => {
+      el.querySelector("[data-lista]").innerHTML = estado.rev.itens.map((it, k) => `<button class="pub-item ${k === estado.atual ? "escolhido" : ""} ${it.titulo.length > it.limite ? "grande-demais" : ""}" data-k="${k}">
+        <small>${esc(it.quando)} · ${it.tipo === "short" ? "Short" : "Vídeo longo"}</small><span>${esc(it.titulo_lista)}</span></button>`).join("");
+    };
+    const form = () => {
+      const it = estado.rev.itens[estado.atual];
+      const short = it.tipo === "short";
+      const [l, a] = short ? [90, 160] : [192, 108];
+      el.querySelector("[data-form]").innerHTML = `
+        <div class="pub-cabeca">
+          <div class="pub-mini ${short ? "em-pe" : ""}">${it.tem_video ? `<video controls preload="none" poster="${mini(it.video, l, a)}" src="${arq(it.video)}"></video>` : '<div class="sub">sem imagem</div>'}</div>
+          <div class="pub-cabeca-campos">
+            <div class="pub-tipo">${short ? "SHORT" : "VÍDEO LONGO"} · ${esc(it.projeto)}</div>
+            <label class="rotulo-campo">Título <span class="conta" data-conta></span></label>
+            <input class="campo grande" name="titulo" value="${esc(it.titulo)}">
+            <div class="erro-linha escondida" data-grande></div>
+            <label class="rotulo-campo">Data e hora (horário de Brasília)</label>
+            <div class="linha"><input class="campo medio" name="horario" value="${esc(it.horario)}"><span class="sub" data-dia>${esc(it.quando)}</span></div>
+          </div></div>
+        <label class="rotulo-campo">Descrição</label>
+        <textarea class="campo" name="descricao" rows="${short ? 9 : 7}">${esc(it.descricao)}</textarea>
+        <div class="duas-colunas"><div><label class="rotulo-campo">Tags (separadas por vírgula)</label><input class="campo" name="tags" value="${esc(it.tags)}"></div>
+          <div><label class="rotulo-campo">Playlist (opcional)</label><input class="campo" name="playlist" value="${esc(it.playlist)}"></div></div>
+        ${short ? "" : `<label class="rotulo-campo">Série (opcional: o próximo episódio já vem com o número e o dia certos)</label>
+          <div class="linha serie"><input class="campo" name="serie_nome" list="series-conhecidas" placeholder="Nome" value="${esc(it.serie.nome)}">
+            <datalist id="series-conhecidas">${estado.rev.series.map((s) => `<option value="${esc(s)}">`).join("")}</datalist>
+            <span class="sub">Episódio nº</span><input class="campo curto" name="serie_numero" value="${esc(String(it.serie.episodio))}">
+            <span class="sub">Dia fixo</span><select class="campo" name="serie_dia">${estado.rev.dias.map((d) => `<option ${d === it.serie.dia ? "selected" : ""}>${esc(d)}</option>`).join("")}</select>
+            <button class="botao" data-serie>Aplicar no título e na data</button></div>`}
+        <div class="linha pub-thumb"><span class="sub">${short ? "Thumb: o YouTube não deixa trocar a thumb de Short pelo computador (fica um quadro do vídeo)." : `Thumb: ${esc(it.thumb || "um quadro do vídeo (thumb.png)")}`}</span>
+          ${short ? "" : '<button class="botao" data-thumb>Escolher thumb…</button>'}</div>
+        ${it.avisos.length ? `<div class="aviso-amarelo">${it.avisos.map(esc).join("<br>")}</div>` : ""}`;
+      contar();
+    };
+    const contar = () => {
+      const it = estado.rev.itens[estado.atual];
+      const campo = el.querySelector("[name=titulo]");
+      const nl = campo.value.length;
+      const passou = nl > it.limite;
+      const conta = el.querySelector("[data-conta]");
+      conta.textContent = `${nl}/${it.limite}`;
+      conta.classList.toggle("passou", passou);
+      const g = el.querySelector("[data-grande]");
+      g.classList.toggle("escondida", !passou);
+      g.textContent = passou ? `O título passou ${nl - it.limite} letra(s) do limite do YouTube (${it.limite}). Encurte antes de confirmar.` : "";
+    };
+    const desenhar = () => { lista(); form(); el.querySelector("[data-pe]").textContent = n > 1 ? "Clique num vídeo da lista para revisar cada um." : ""; };
+    el.onclick = async (e) => {
+      const item = e.target.closest(".pub-item");
+      if (item) { if (await mandar()) { estado.atual = Number(item.dataset.k); desenhar(); } return; }
+      if (e.target.closest("[data-serie]")) { if (await mandar({ aplicar_serie: estado.rev.itens[estado.atual].id })) desenhar(); return; }
+      if (e.target.closest("[data-thumb]")) {
+        const r = await api("escolher_imagem");
+        if (r && r.arquivos && r.arquivos[0]) { guardar(); estado.rev.itens[estado.atual].thumb = r.arquivos[0]; await mandar(); form(); }
+        return;
+      }
+      if (e.target.closest("[data-cancelar]")) return this.fechar();
+      if (e.target.closest("[data-ok]")) return confirmar();
+    };
+    el.oninput = (e) => { if (e.target.name === "titulo") contar(); };
+    el.onchange = async (e) => {
+      if (e.target.name === "horario") { if (await mandar()) { lista(); el.querySelector("[data-dia]").textContent = estado.rev.itens[estado.atual].quando; } }
+      if (e.target.name === "serie_nome") {
+        const r = await api("revisao_serie", { nome: e.target.value });
+        if (r && r.serie && r.serie.episodio) { el.querySelector("[name=serie_numero]").value = r.serie.episodio; el.querySelector("[name=serie_dia]").value = r.serie.dia; }
+      }
+    };
+    const confirmar = async () => {
+      if (estado.enviando) return;
+      guardar();
+      estado.enviando = true;
+      const b = el.querySelector("[data-ok]");
+      b.disabled = true;
+      b.innerHTML = '<span class="girando"></span> Preparando...';
+      const r = await api("revisao_confirmar", { id: estado.rev.id, campos: estado.campos });
+      estado.enviando = false;
+      b.disabled = false;
+      b.textContent = "Confirmar e publicar";
+      if (!r) return;
+      if (r.erros) return app.dialogo.mostrar({ titulo: "Antes de publicar, arrume:", lista: r.erros });
+      estado.enviado = true;
+      this._fecharJa();
+      app.mostrarTela("publicacao");
+      app.avisar("Montando os pacotes de publicação... (acompanhe em Rodando agora)", "info");
+    };
+    desenhar();
+  }
+
+  // ==================================================================== REVISAR OS SHORTS (legenda)
+  async revisarShorts(nome, abrirN = null) {
+    const app = this.app;
+    const lista = await api("shorts_do_projeto", { p: nome });
+    if (!lista) return;
+    if (!lista.shorts.length) return app.avisar("Este projeto ainda não tem Shorts gerados.", "aviso");
+    const est = { shorts: lista.shorts, n: null, palavras: [], censurar: false, linhas: [], k: 0, desfazer: [], mudou: false };
+    const el = this.abrir({ titulo: `Revisar os Shorts · ${nome}`, tamanho: "g",
+      antesDeFechar: async () => !est.mudou || app.dialogo.confirmar({ titulo: "Fechar sem salvar?", texto: "Você mudou a legenda e não salvou. Fechar e perder as mudanças?", sim: "Fechar sem salvar", perigo: true }),
+      tecla: (e) => {
+        if (e.ctrlKey && e.key.toLowerCase() === "s") { e.preventDefault(); salvar(); }
+        else if (e.ctrlKey && e.key.toLowerCase() === "z" && e.target.tagName !== "TEXTAREA") { e.preventDefault(); desfazer(); }
+        else if (e.key === " " && !["INPUT", "TEXTAREA"].includes(e.target.tagName)) { e.preventDefault(); const v = el.querySelector("video"); if (v) v.paused ? v.play() : v.pause(); }
+      } });
+    el.innerHTML = `<div class="rev">
+      <aside class="rev-shorts" data-shorts></aside>
+      <section class="rev-video"><div class="rev-tela"><video data-video controls preload="auto"></video></div>
+        <div class="rev-video-info sub" data-info></div></section>
+      <section class="rev-legenda">
+        <div class="bloco-topo"><h2>Legenda</h2><span class="sub" data-estado></span></div>
+        <div class="rev-linhas" data-linhas></div>
+        <div class="rev-editar">
+          <textarea class="campo" rows="2" data-caixa placeholder="Clique numa fala para editar. Enter salva a linha."></textarea>
+          <div class="rev-palavras" data-palavras></div>
+          <div class="linha rev-tempos"><span class="sub">Início</span><input class="campo curto" data-ini><span class="sub">Fim</span><input class="campo curto" data-fim>
+            <span class="espaco"></span><button class="botao" data-op="inserir">${icone("mais")} Linha depois</button><button class="botao perigo-leve" data-op="excluir">${icone("lixo")} Excluir linha</button></div>
+          <label class="opcao"><input type="checkbox" data-censura><span>Censurar as palavras da lista (censura.txt)</span></label>
+        </div>
+      </section></div>
+      <footer class="janela-pe"><button class="botao" data-b="desfazer">${icone("de_novo")} Desfazer</button><button class="botao" data-b="original">Voltar ao original</button>
+        <span class="espaco"></span><button class="botao" data-b="renderizar">${icone("de_novo")} Renderizar de novo só este</button>
+        <button class="botao" data-b="publicar">${icone("enviar")} Publicar este Short</button><button class="botao principal" data-b="salvar">${icone("feito")} Salvar (Ctrl+S)</button></footer>`;
+    const video = el.querySelector("[data-video]");
+    const short = () => est.shorts.find((s) => s.n === est.n);
+    const desenharShorts = () => {
+      el.querySelector("[data-shorts]").innerHTML = est.shorts.map((s) => `<button class="rev-short ${s.n === est.n ? "escolhido" : ""}" data-n="${s.n}">
+        <div class="rev-short-mini">${s.existe ? `<img loading="lazy" src="${mini(s.video, 90, 160)}" alt="">` : ""}</div>
+        <div class="rev-short-textos"><strong>${s.nota != null ? `<span class="nota">${s.nota}</span>` : ""}${esc(s.arquivo)}</strong>
+          <small>${s.duracao ? `${s.duracao} s` : ""}${s.agendado ? ` · agendado ${esc(s.agendado)}` : ""}${s.editado ? " · editado" : ""}${s.mudou ? " · <b>renderizar de novo</b>" : ""}</small></div></button>`).join("");
+    };
+    const desenharLinhas = (rolar = true) => {
+      const caixa = el.querySelector("[data-linhas]");
+      if (!est.palavras.length) {
+        caixa.innerHTML = '<div class="aviso-amarelo">Esse Short foi gerado numa versão antiga e não tem a legenda guardada. Clique em “Renderizar de novo só este” uma vez; depois dá para revisar.</div>';
+      } else {
+        caixa.innerHTML = est.linhas.map((l, k) => `<div class="rev-linha ${k === est.k ? "escolhida" : ""} ${l.incerta ? "incerta" : l.erro ? "erro" : ""}" data-k="${k}">
+          <span class="mono">${esc(l.inicio)}</span><span class="mono">${esc(l.fim)}</span>
+          <span class="quem" style="--cor:${esc(l.cor || "#ededed")}">${esc(l.quem)}</span><span class="texto">${esc(l.mostra)}</span></div>`).join("");
+      }
+      const inc = est.linhas.filter((l) => l.incerta).length;
+      const err = est.linhas.filter((l) => l.erro).length;
+      el.querySelector("[data-estado]").textContent = [`${est.linhas.length} falas`, inc ? `${inc} incerta${inc > 1 ? "s" : ""}` : "", err ? `${err} com possível erro` : "", est.mudou ? "não salvo" : ""].filter(Boolean).join(" · ");
+      el.querySelector("[data-estado]").classList.toggle("aviso", est.mudou);
+      el.querySelector("[data-censura]").checked = est.censurar;
+      const l = est.linhas[est.k];
+      el.querySelector("[data-caixa]").value = l ? l.texto : "";
+      el.querySelector("[data-ini]").value = l ? l.inicio : "";
+      el.querySelector("[data-fim]").value = l ? l.fim : "";
+      el.querySelector("[data-palavras]").innerHTML = l ? l.palavras.map((w, j) => `<button class="palavra ${w.cx ? "censurada" : ""}" data-j="${j}" title="Clique para censurar / tirar a censura">${esc(w.p)}</button>`).join("") : "";
+      if (rolar) { const sel = el.querySelector(".rev-linha.escolhida"); if (sel) sel.scrollIntoView({ block: "nearest" }); }
+    };
+    const receber = (r, k) => {
+      est.palavras = r.palavras; est.censurar = r.censurar; est.linhas = r.linhas;
+      est.k = Math.max(0, Math.min(k != null ? k : r.k != null ? r.k : est.k, est.linhas.length - 1));
+      desenharLinhas();
+    };
+    const abrirShort = async (n) => {
+      if (est.mudou && !(await app.dialogo.confirmar({ titulo: "Revisar legendas", texto: "Você mudou este Short e não salvou.\nTrocar de Short e perder as mudanças?", sim: "Trocar", perigo: true }))) return;
+      const r = await api("legenda_abrir", { p: nome, n });
+      if (!r) return;
+      est.n = n; est.desfazer = []; est.mudou = false; est.inicio = r.trecho[0];
+      receber(r, 0);
+      desenharShorts();
+      const s = short();
+      video.src = s && s.existe ? arq(s.video) : "";
+      el.querySelector("[data-info]").textContent = s ? [s.nota != null ? `nota ${s.nota}/10` : "", s.clima ? `clima: ${s.clima}` : "", s.motivo ? `por que prende: ${s.motivo}` : ""].filter(Boolean).join(" · ") : "";
+    };
+    const mudar = async (op, valor, k = est.k) => {
+      const antes = { palavras: est.palavras, censurar: est.censurar, k: est.k };
+      const r = await api("legenda_mudar", { p: nome, n: est.n, palavras: est.palavras, censurar: est.censurar, op, k, valor });
+      if (!r) { desenharLinhas(false); return false; }
+      est.desfazer.push(antes);
+      est.mudou = true;
+      receber(r);
+      return true;
+    };
+    const desfazer = async () => {
+      const antes = est.desfazer.pop();
+      if (!antes) return app.avisar("Nada para desfazer.");
+      const r = await api("legenda_mudar", { p: nome, n: est.n, palavras: antes.palavras, censurar: antes.censurar, op: "censura_lista", k: 0, valor: antes.censurar });
+      if (r) { est.mudou = est.desfazer.length > 0; receber(r, antes.k); }
+    };
+    const aplicarCaixa = async () => {
+      const l = est.linhas[est.k];
+      const novo = el.querySelector("[data-caixa]").value.split(/\s+/).filter(Boolean).join(" ");
+      if (l && novo !== l.texto) return mudar("texto", novo);
+      return true;
+    };
+    const salvar = async () => {
+      if (est.n == null) return false;
+      await aplicarCaixa();
+      const r = await api("legenda_salvar", { p: nome, n: est.n, palavras: est.palavras, censurar: est.censurar });
+      if (!r) return false;
+      est.mudou = false; est.desfazer = [];
+      const s = short(); if (s) { s.editado = true; s.mudou = s.existe; }
+      desenharShorts(); desenharLinhas(false);
+      app.avisar("Legenda salva. Renderize de novo para o Short sair com ela.", "ok");
+      if (r.correcoes && r.correcoes.length) {
+        const ok = await app.dialogo.confirmar({ titulo: "Correções automáticas", sim: "Gravar no correcoes.txt", nao: "Agora não",
+          texto: "Você corrigiu estas palavras à mão. Quer gravar no correcoes.txt, para o erro não se repetir nos próximos vídeos?",
+          lista: r.correcoes.map(([a, b]) => `${a}  →  ${b}`) });
+        if (ok) { const g = await api("legenda_correcoes", { pares: r.correcoes }); if (g) app.avisar(`${g.n} correção(ões) gravada(s).`, "ok"); }
+      }
+      return true;
+    };
+    el.onclick = async (e) => {
+      const s = e.target.closest(".rev-short");
+      if (s) return abrirShort(Number(s.dataset.n));
+      const linha = e.target.closest(".rev-linha");
+      if (linha) {
+        await aplicarCaixa();
+        est.k = Number(linha.dataset.k);
+        desenharLinhas(false);
+        const l = est.linhas[est.k];
+        if (l && video.src) video.currentTime = Math.max(0, l.t);
+        return;
+      }
+      const pal = e.target.closest(".palavra");
+      if (pal) return mudar("censurar", Number(pal.dataset.j));
+      const op = e.target.closest("[data-op]");
+      if (op) {
+        if (op.dataset.op === "excluir" && !(await app.dialogo.confirmar({ titulo: "Excluir a linha?", texto: est.linhas[est.k] ? est.linhas[est.k].texto : "", sim: "Excluir", perigo: true }))) return;
+        return mudar(op.dataset.op, null);
+      }
+      const b = e.target.closest("[data-b]");
+      if (!b) return;
+      if (b.dataset.b === "salvar") salvar();
+      else if (b.dataset.b === "desfazer") desfazer();
+      else if (b.dataset.b === "original") {
+        if (!(await app.dialogo.confirmar({ titulo: "Voltar ao original", texto: "A legenda volta a ser a que saiu da geração (o que você mudou neste Short some quando salvar).", sim: "Voltar ao original" }))) return;
+        const r = await api("legenda_original", { p: nome, n: est.n });
+        if (r) { est.desfazer.push({ palavras: est.palavras, censurar: est.censurar, k: est.k }); est.mudou = true; receber(r, 0); }
+      } else if (b.dataset.b === "renderizar") {
+        if (est.mudou && !(await salvar())) return;
+        if (await api("renderizar", { p: nome, n: est.n })) app.avisar("Renderizando este Short de novo (só ele). Acompanhe em Rodando agora.");
+      } else if (b.dataset.b === "publicar") {
+        if (est.mudou && !(await salvar())) return;
+        this.publicarDe(api("publicar", { p: nome, numeros: [est.n] }));
+      }
+    };
+    el.querySelector("[data-caixa]").onkeydown = async (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        await aplicarCaixa();
+        if (est.k + 1 < est.linhas.length) { est.k += 1; desenharLinhas(); }
+      }
+    };
+    el.querySelector("[data-caixa]").onblur = () => aplicarCaixa();
+    el.querySelector("[data-ini]").onchange = (e) => mudar("inicio", e.target.value);
+    el.querySelector("[data-fim]").onchange = (e) => mudar("fim", e.target.value);
+    el.querySelector("[data-censura]").onchange = (e) => mudar("censura_lista", e.target.checked);
+    // tocando, a fala da vez fica destacada (os tempos da legenda sao da live: o Short comeca no inicio do corte)
+    video.ontimeupdate = () => {
+      if (!est.linhas.length) return;
+      const t = video.currentTime;
+      const k = est.linhas.findIndex((l, i) => t >= l.t && (i + 1 >= est.linhas.length || t < est.linhas[i + 1].t));
+      el.querySelectorAll(".rev-linha.tocando").forEach((x) => x.classList.remove("tocando"));
+      const x = el.querySelector(`.rev-linha[data-k="${k}"]`);
+      if (x) x.classList.add("tocando");
+    };
+    desenharShorts();
+    abrirShort(abrirN || est.shorts[0].n);
+  }
+
+  // ==================================================================== JUNTAR PARTES
+  async juntar(partes) {
+    const app = this.app;
+    const est = { partes: [...partes], nome: "", transcrever: true };
+    const el = this.abrir({ titulo: "Juntar vídeos", sub: "Junta as partes de uma live num vídeo só. Arraste para acertar a ordem (ou use ↑ ↓).", tamanho: "m" });
+    el.innerHTML = `<div class="juntar">
+      <div class="juntar-lista" data-lista></div>
+      <div class="linha"><button class="botao" data-b="adicionar">${icone("mais")} Adicionar vídeos</button><button class="botao fantasma" data-b="limpar">Limpar a lista</button></div>
+      <label class="rotulo-campo">Nome do vídeo final</label><input class="campo" data-nome>
+      <div class="juntar-resumo" data-resumo></div><div class="sub" data-modo></div>
+      <label class="opcao"><input type="checkbox" data-transcrever checked><span>Depois de juntar, transcrever e analisar (para Vídeos longos)</span></label></div>
+      <footer class="janela-pe"><span class="espaco"></span><button class="botao" data-b="cancelar">Cancelar</button><button class="botao principal" data-b="juntar">${icone("juntar")} Juntar</button></footer>`;
+    let arrastando = null;
+    const medir = async (ordenar) => {
+      el.querySelector("[data-resumo]").innerHTML = est.partes.length ? '<span class="girando"></span> medindo a duração...' : "";
+      const r = await api("juntar_medir", { partes: est.partes }, { calado: true });
+      if (!r) return;
+      if (ordenar) est.partes = r.ordem_sugerida;
+      if (!est.nome && r.nome) { est.nome = r.nome; el.querySelector("[data-nome]").value = r.nome; }
+      const por = Object.fromEntries(r.partes.map((x) => [x.caminho, x]));
+      el.querySelector("[data-lista]").innerHTML = est.partes.map((c, k) => `<div class="juntar-parte" draggable="true" data-k="${k}">
+        <span class="alca">≡</span><span class="num">${k + 1}</span><img loading="lazy" src="${mini(c, 96, 54)}" alt="">
+        <div class="juntar-textos"><strong>${esc((por[c] || {}).nome || c.split(/[\\/]/).pop())}</strong><small>${esc((por[c] || {}).detalhe || "")}</small></div>
+        <button class="botao fantasma icone" data-mover="-1" data-k="${k}" title="Subir">${icone("subir")}</button>
+        <button class="botao fantasma icone" data-mover="1" data-k="${k}" title="Descer">${icone("descer")}</button>
+        <button class="botao fantasma icone" data-tirar="${k}" title="Tirar da lista">${icone("fechar")}</button></div>`).join("")
+        || '<div class="nada" style="padding:16px">Adicione as partes da live (2 ou mais vídeos).</div>';
+      el.querySelector("[data-resumo]").textContent = r.resumo;
+      el.querySelector("[data-modo]").textContent = r.modo;
+      el.querySelector("[data-modo]").classList.toggle("aviso", r.lento);
+    };
+    el.onclick = async (e) => {
+      const m = e.target.closest("[data-mover]");
+      if (m) { const k = Number(m.dataset.k), para = k + Number(m.dataset.mover); if (para >= 0 && para < est.partes.length) { const [x] = est.partes.splice(k, 1); est.partes.splice(para, 0, x); medir(false); } return; }
+      const t = e.target.closest("[data-tirar]");
+      if (t) { est.partes.splice(Number(t.dataset.tirar), 1); return medir(false); }
+      const b = e.target.closest("[data-b]");
+      if (!b) return;
+      if (b.dataset.b === "adicionar") {
+        const r = await api("escolher_videos");
+        if (r && r.videos.length) { est.partes = [...est.partes, ...r.videos.filter((v) => !est.partes.includes(v))]; medir(true); }
+      } else if (b.dataset.b === "limpar") { est.partes = []; medir(false); }
+      else if (b.dataset.b === "cancelar") this.fechar();
+      else if (b.dataset.b === "juntar") {
+        const r = await api("juntar", { partes: est.partes, nome: el.querySelector("[data-nome]").value, transcrever: el.querySelector("[data-transcrever]").checked });
+        if (r) { this._fecharJa(); app.avisar(`Juntando ${est.partes.length} partes. Acompanhe em Rodando agora.`); }
+      }
+    };
+    el.ondragstart = (e) => { const x = e.target.closest(".juntar-parte"); if (x) { arrastando = Number(x.dataset.k); x.classList.add("arrastando"); } };
+    el.ondragover = (e) => { if (arrastando != null) e.preventDefault(); };
+    el.ondrop = (e) => {
+      const x = e.target.closest(".juntar-parte");
+      if (arrastando == null || !x) return;
+      e.preventDefault();
+      const para = Number(x.dataset.k);
+      const [v] = est.partes.splice(arrastando, 1);
+      est.partes.splice(para, 0, v);
+      arrastando = null;
+      medir(false);
+    };
+    medir(true);
+  }
+
+  // ==================================================================== EXCLUIR
+  async excluir(nome, tela) {
+    const app = this.app;
+    const r = await api("excluir_opcoes", { p: nome, tela });
+    if (!r) return;
+    const el = this.abrir({ titulo: `Excluir ${nome}?`, sub: "Tudo vai para a Lixeira do Windows: dá para restaurar depois.", tamanho: "p" });
+    const primeira = r.opcoes.find((o) => !o.vazio) || r.opcoes[0];
+    el.innerHTML = `<div class="excluir">${r.opcoes.map((o) => `<label class="opcao opcao-grande ${o.vazio ? "desligada" : ""}">
+        <input type="radio" name="modo" value="${o.modo}" ${o === primeira ? "checked" : ""} ${o.vazio ? "disabled" : ""}>
+        <span><strong>${esc(o.nome)}</strong> <span class="sub">(${esc(o.tamanho)})</span><small class="${o.perigo ? "perigo-texto" : ""}">${esc(o.texto)}</small></span></label>`).join("")}
+      <div class="aviso-amarelo escondida" data-fila></div><div data-total></div></div>
+      <footer class="janela-pe"><span class="espaco"></span><button class="botao" data-b="cancelar">Cancelar</button><button class="botao perigo" data-b="ok">${icone("lixo")} Mandar para a Lixeira</button></footer>`;
+    const mostrar = () => {
+      const o = r.opcoes.find((x) => x.modo === (el.querySelector("[name=modo]:checked") || {}).value) || primeira;
+      el.querySelector("[data-total]").textContent = o.vazio ? "Não tem nada para excluir com essa opção." : `Vai liberar ${o.tamanho} no disco.` + (o.pacotes ? ` Também vão ${o.pacotes} pacote(s) de publicação de vídeos daqui que já estão no ar (pasta publicar).` : "");
+      el.querySelector("[data-fila]").textContent = o.fila;
+      el.querySelector("[data-fila]").classList.toggle("escondida", !o.fila);
+      el.querySelector('[data-b="ok"]').disabled = o.vazio;
+      return o;
+    };
+    el.onchange = mostrar;
+    el.onclick = async (e) => {
+      const b = e.target.closest("[data-b]");
+      if (!b) return;
+      if (b.dataset.b === "cancelar") return this.fechar();
+      const o = mostrar();
+      if (o.modo === "tudo" && !(await app.dialogo.confirmar({ titulo: "Excluir o vídeo original", perigo: true, sim: "Excluir também o original",
+        texto: "Tem certeza? O vídeo original da live também vai para a Lixeira.\n\nEle ainda dá para restaurar pela Lixeira, mas só até ela ser esvaziada." }))) return;
+      b.disabled = true;
+      const x = await api("excluir", { p: nome, modo: o.modo });
+      b.disabled = false;
+      if (x) { this._fecharJa(); app.avisar(x.texto, "ok"); }
+    };
+    mostrar();
+  }
+
+  // ==================================================================== LIBERAR ESPACO
+  async espaco() {
+    const app = this.app;
+    const el = this.abrir({ titulo: "Liberar espaço", sub: "Do projeto mais antigo para o mais novo. Já vem marcado o que o Studio sugere. Nada é apagado de vez: vai para a Lixeira.", tamanho: "g" });
+    el.innerHTML = '<div class="nada" style="padding:24px"><span class="girando"></span> Medindo o espaço dos projetos...</div>';
+    const r = await api("espaco");
+    if (!r || !this.aberta) return;
+    const d = r.espaco;
+    el.innerHTML = `<div class="espaco-janela"><div class="espaco-topo">
+        <div><div class="espaco-uso ${d.passou ? "aviso" : ""}">Usando ${esc(d.total)}${d.limite ? ` de ${esc(d.limite)}` : " (sem limite)"}</div>
+        <div class="sub ${d.pouco_livre ? "aviso" : ""}">Disco: ${esc(d.livre)} livres${d.pouco_livre ? ` (menos que os ${esc(d.minimo)} do aviso: gerar um episódio longo pode não caber)` : ""}</div></div>
+        <div class="barra espaco-barra"><div class="barra-cheia" style="width:${d.pct}%"></div></div></div>
+      <div class="espaco-lista">${d.projetos.map((p) => `<section class="espaco-projeto ${p.travado ? "travado" : ""}">
+        <div class="linha"><strong>${esc(p.nome)}</strong><span class="selo selo-${p.codigo}">${esc(p.situacao)}</span><span class="espaco"></span><span class="sub">último uso: ${esc(p.ultimo_uso)}</span></div>
+        ${p.aviso ? `<div class="aviso-amarelo">${esc(p.aviso)}</div>` : ""}
+        <div class="espaco-caixas">${p.caixas.map((c) => `<label class="opcao"><input type="checkbox" data-nome="${esc(p.nome)}" data-cat="${c.cat}" ${c.marcado ? "checked" : ""} ${p.travado ? "disabled" : ""}><span>${esc(c.nome)} <span class="sub">(${esc(c.tamanho)})</span></span></label>`).join("")}</div></section>`).join("")
+        || '<div class="nada">Nenhum projeto na pasta de trabalho.</div>'}</div></div>
+      <footer class="janela-pe"><span data-total></span><span class="espaco"></span><span class="sub">O espaço só volta quando você esvaziar a Lixeira do Windows.</span>
+        <button class="botao" data-b="cancelar">Fechar</button><button class="botao perigo" data-b="ok">${icone("lixo")} Mandar para a Lixeira</button></footer>`;
+    const marcados = () => [...el.querySelectorAll("input[data-cat]:checked")].map((x) => ({ nome: x.dataset.nome, cat: x.dataset.cat }));
+    const conta = async () => {
+      const c = await api("espaco_conta", { marcados: marcados() }, { calado: true });
+      if (!c) return;
+      el.querySelector("[data-total]").textContent = c.texto;
+      el.querySelector('[data-b="ok"]').disabled = !c.livre;
+    };
+    el.onchange = conta;
+    el.onclick = async (e) => {
+      const b = e.target.closest("[data-b]");
+      if (!b) return;
+      if (b.dataset.b === "cancelar") return this.fechar();
+      const m = marcados();
+      const perigosos = [...new Set(m.filter((x) => ["original", "projeto"].includes(x.cat)).map((x) => x.nome))];
+      if (perigosos.length && !(await app.dialogo.confirmar({ titulo: "Liberar espaço", perigo: true, sim: "Continuar", lista: perigosos.slice(0, 8),
+        texto: "Vão para a Lixeira lives originais ou projetos inteiros de:\n\nDá para restaurar pela Lixeira, mas só até ela ser esvaziada." }))) return;
+      const x = await api("espaco_mandar", { marcados: m });
+      if (x) { this._fecharJa(); app.avisar("Mandando para a Lixeira... (acompanhe em Rodando agora)"); }
+    };
+    conta();
+  }
+
+  // ==================================================================== NOVA RETROSPECTIVA
+  async novaRetrospectiva() {
+    const app = this.app;
+    const r = await api("retro_lives");
+    if (!r) return;
+    const el = this.abrir({ titulo: "Nova retrospectiva", sub: "Os melhores momentos de várias lives num vídeo só. O Studio prepara as lives que faltam e o Claude escolhe os momentos.", tamanho: "m" });
+    el.innerHTML = `<div class="retro-nova">
+      <div class="abas abas-grandes" data-modos><button class="aba ativa" data-modo="lives">Lives que eu marcar</button><button class="aba" data-modo="serie" ${r.series.length ? "" : "disabled"}>Uma série</button><button class="aba" data-modo="periodo">Um período</button></div>
+      <div class="linha" data-serie-linha hidden><span class="sub">Série</span><select class="campo" data-serie>${r.series.map((s) => `<option>${esc(s)}</option>`).join("")}</select></div>
+      <div class="linha" data-periodo-linha hidden><span class="sub">De</span><input class="campo medio" type="date" data-de><span class="sub">até</span><input class="campo medio" type="date" data-ate></div>
+      <div class="retro-lives" data-lives>${r.lives.map((f) => `<label class="opcao retro-live" data-serie="${esc(f.serie)}" data-data="${esc(f.data)}"><input type="checkbox" value="${esc(f.nome)}">
+        <span><strong>${f.ep ? `Ep ${f.ep} · ` : ""}${esc(f.nome)}</strong><small>${esc([f.data, f.duracao, f.serie, f.situacao].filter(Boolean).join(" · "))}</small></span></label>`).join("") || '<div class="nada">Nenhuma live na pasta de trabalho.</div>'}</div>
+      <div class="duas-colunas"><div><label class="rotulo-campo">Duração (minutos)</label><input class="campo" data-minutos list="duracoes" value="40"><datalist id="duracoes">${r.duracoes.map((m) => `<option value="${m}">`).join("")}</datalist></div>
+        <div><label class="rotulo-campo">Nome (opcional)</label><input class="campo" data-nome placeholder="Retrospectiva"></div></div>
+      <div class="sub" data-resumo></div>
+      <div class="sub">Vídeos baixados do YouTube como fonte: no Studio de antes (Vídeos longos > Nova retrospectiva).</div></div>
+      <footer class="janela-pe"><span class="espaco"></span><button class="botao" data-b="cancelar">Cancelar</button><button class="botao principal" data-b="montar">${icone("estrela")} Montar</button></footer>`;
+    let modo = "lives";
+    const filtrar = () => {
+      el.querySelector("[data-serie-linha]").hidden = modo !== "serie";
+      el.querySelector("[data-periodo-linha]").hidden = modo !== "periodo";
+      const serie = el.querySelector("[data-serie]").value, de = el.querySelector("[data-de]").value, ate = el.querySelector("[data-ate]").value;
+      let n = 0;
+      el.querySelectorAll(".retro-live").forEach((x) => {
+        const ok = modo === "lives" || (modo === "serie" && x.dataset.serie === serie) || (modo === "periodo" && x.dataset.data && (!de || x.dataset.data >= de) && (!ate || x.dataset.data <= ate));
+        x.classList.toggle("escondida", !ok);
+        x.querySelector("input").disabled = modo !== "lives";
+        if (ok && (modo !== "lives" || x.querySelector("input").checked)) n += 1;
+      });
+      el.querySelector("[data-resumo]").textContent = `${n} live(s) escolhida(s).`;
+    };
+    el.onchange = filtrar;
+    el.onclick = async (e) => {
+      const a = e.target.closest("[data-modo]");
+      if (a) { modo = a.dataset.modo; el.querySelectorAll("[data-modo]").forEach((x) => x.classList.toggle("ativa", x === a)); return filtrar(); }
+      const b = e.target.closest("[data-b]");
+      if (!b) return;
+      if (b.dataset.b === "cancelar") return this.fechar();
+      const escolhidas = [...el.querySelectorAll(".retro-live input:checked")].map((x) => x.value);
+      const x = await api("retro_nova", { modo, escolhidas, serie: el.querySelector("[data-serie]").value, de: el.querySelector("[data-de]").value,
+        ate: el.querySelector("[data-ate]").value, minutos: el.querySelector("[data-minutos]").value, nome: el.querySelector("[data-nome]").value });
+      if (x) { this._fecharJa(); app.avisar("Montando a retrospectiva: o Studio prepara as lives que faltam e o Claude escolhe os momentos. Acompanhe em Rodando agora.", "info"); }
+    };
+    filtrar();
+  }
+
+  // ==================================================================== REVISAR A RETROSPECTIVA
+  async retrospectiva(nome) {
+    const app = this.app;
+    const r = await api("retro_abrir", { p: nome });
+    if (!r) return;
+    let d = r.retro;
+    const el = this.abrir({ titulo: `Retrospectiva: ${d.titulo_projeto}`, tamanho: "g" });
+    const desenhar = () => {
+      el.innerHTML = `<div class="retro">
+        <div class="linha"><label class="rotulo-campo">Título</label><input class="campo grande" data-titulo value="${esc(d.titulo)}"></div>
+        <div class="retro-resumo"><strong>${esc(d.resumo)}</strong> <span class="sub">· um pouco menos no vídeo: os silêncios de dentro dos clipes saem</span></div>
+        ${d.rodando ? '<div class="aviso-amarelo"><span class="girando"></span> Esta retrospectiva está sendo montada ou gerada agora (veja em Rodando agora).</div>' : ""}
+        <div class="retro-clipes">${d.clipes.map((c, k) => `<div class="retro-clipe" data-k="${k}">
+          <span class="num">${k + 1}</span>
+          <div class="retro-mini">${c.existe ? `<img loading="lazy" src="${mini(c.video, 96, 54, Math.round((c.inicio + c.fim) / 2))}" alt="">` : ""}</div>
+          <div class="retro-textos"><strong>${esc(c.rotulo)}${c.titulo ? ` · ${esc(c.titulo)}` : ""}</strong>
+            <small class="${c.capitulo ? "capitulo" : ""}">${c.capitulo ? `Capítulo: ${esc(c.capitulo)} · ` : ""}${esc(c.de)}</small></div>
+          <div class="retro-ajuste"><span class="sub">começo</span><button class="botao pequeno" data-op="ajustar" data-v="-1,0">−2</button><button class="botao pequeno" data-op="ajustar" data-v="1,0">+2</button></div>
+          <div class="retro-ajuste"><span class="sub">fim</span><button class="botao pequeno" data-op="ajustar" data-v="0,-1">−2</button><button class="botao pequeno" data-op="ajustar" data-v="0,1">+2</button></div>
+          <button class="botao fantasma icone" data-op="assistir" title="Assistir o clipe" ${c.existe ? "" : "disabled"}>${icone("tocar")}</button>
+          <button class="botao fantasma icone" data-op="capitulo" title="Nome do capítulo que começa aqui">${icone("editar")}</button>
+          ${d.sobras.length ? `<button class="botao fantasma icone" data-op="trocar" title="Trocar por outro momento">${icone("de_novo")}</button>` : ""}
+          <button class="botao fantasma icone" data-op="mover" data-v="${k - 1}" title="Subir" ${k ? "" : "disabled"}>${icone("subir")}</button>
+          <button class="botao fantasma icone" data-op="mover" data-v="${k + 1}" title="Descer" ${k + 1 < d.clipes.length ? "" : "disabled"}>${icone("descer")}</button>
+          <button class="botao fantasma icone" data-op="tirar" title="Tirar (volta para os momentos de reserva)">${icone("fechar")}</button></div>`).join("")
+          || '<div class="nada">Nenhum clipe ainda. Clique em “Montar de novo (Claude)” ou espere a montagem terminar (em Rodando agora).</div>'}</div>
+        <div class="retro-player escondida" data-player><video controls data-video></video><button class="botao" data-fechar-player>Fechar o vídeo</button></div></div>
+        <footer class="janela-pe"><span class="sub">${d.sobras.length ? `${d.sobras.length} momento(s) de reserva para trocar.` : ""}</span><span class="espaco"></span>
+          <button class="botao" data-b="montar">${icone("de_novo")} Montar de novo (Claude)</button><button class="botao" data-b="fechar">Fechar</button>
+          <button class="botao principal" data-b="gerar">${icone("tocar")} Gerar a retrospectiva</button></footer>`;
+    };
+    const mudar = async (op, k, valor) => {
+      const x = await api("retro_mudar", { p: nome, op, k, valor });
+      if (x) { d = x.retro; desenhar(); }
+    };
+    el.onchange = (e) => { if (e.target.dataset.titulo !== undefined) mudar("titulo", 0, e.target.value); };
+    el.onclick = async (e) => {
+      if (e.target.closest("[data-fechar-player]")) { const v = el.querySelector("[data-video]"); v.pause(); el.querySelector("[data-player]").classList.add("escondida"); return; }
+      const b = e.target.closest("[data-op]");
+      if (b) {
+        const k = Number(b.closest("[data-k]").dataset.k);
+        const c = d.clipes[k];
+        const op = b.dataset.op;
+        if (op === "ajustar") return mudar("ajustar", k, b.dataset.v.split(",").map(Number));
+        if (op === "mover") return mudar("mover", k, Number(b.dataset.v));
+        if (op === "tirar") return mudar("tirar", k);
+        if (op === "capitulo") {
+          const t = await app.dialogo.perguntar({ titulo: "Capítulo", texto: "Nome do capítulo que começa neste clipe (vazio = sem capítulo):", valor: c.capitulo });
+          if (t !== null) mudar("capitulo", k, t);
+          return;
+        }
+        if (op === "trocar") {
+          const s = await app.dialogo.escolher({ titulo: "Trocar por outro momento", texto: "Escolha o momento de reserva que entra no lugar deste clipe:",
+            opcoes: [{ valor: null, texto: "Cancelar" }, ...d.sobras.map((x, j) => ({ valor: String(j), texto: x }))] });
+          if (s !== null) mudar("trocar", k, Number(s));
+          return;
+        }
+        if (op === "assistir") {
+          const v = el.querySelector("[data-video]");
+          el.querySelector("[data-player]").classList.remove("escondida");
+          v.src = `${arq(c.video)}#t=${c.inicio},${c.fim}`;
+          v.play().catch(() => app.avisar("O player não conseguiu abrir este vídeo aqui. Use “Abrir a pasta”.", "aviso"));
+          return;
+        }
+      }
+      const x = e.target.closest("[data-b]");
+      if (!x) return;
+      if (x.dataset.b === "fechar") return this.fechar();
+      if (x.dataset.b === "montar") {
+        if (d.clipes.length && !(await app.dialogo.confirmar({ titulo: "Montar de novo", texto: "O Claude escolhe os momentos de novo e a lista de agora (com o que você mexeu) é trocada.\n\nMontar de novo?", sim: "Montar de novo" }))) return;
+        if (await api("retro_montar", { p: nome })) { this._fecharJa(); app.avisar("Montando de novo. Acompanhe em Rodando agora; depois abra a revisão de novo."); }
+      } else if (x.dataset.b === "gerar") {
+        const t = el.querySelector("[data-titulo]");
+        if (t && t.value !== d.titulo) await mudar("titulo", 0, t.value);
+        if (await api("retro_gerar", { p: nome })) { this._fecharJa(); app.avisar("Gerando a retrospectiva. Acompanhe em Rodando agora."); }
+      }
+    };
+    desenhar();
+  }
+
+  // ==================================================================== CONTAS DO ROBO (Reels e TikTok)
+  contasDoRobo(tela) {
+    const app = this.app;
+    const d = tela.dados;
+    if (!d) return;
+    const aj = d.ajustes;
+    const el = this.abrir({ titulo: "Contas do robô", sub: "Login de cada rede, testar sem postar e os ajustes do robô.", tamanho: "m" });
+    el.innerHTML = `<div class="contas">
+      ${["tiktok", "instagram"].map((r) => `<section class="bloco conta-bloco"><div class="bloco-topo"><h2>${esc(d.nomes[r])}</h2>
+        <span class="conta ${d.contas[r] ? "ok" : "falta"}"><i></i>${d.contas[r] ? "conectado" : "não conectado"}</span></div>
+        <div class="linha"><button class="botao principal" data-a="redes_conectar" data-rede="${r}">Conectar (entrar na conta)</button>
+        <button class="botao" data-a="redes_testar" data-rede="${r}">Testar sem postar</button></div></section>`).join("")}
+      <section class="bloco"><div class="bloco-topo"><h2>Ajustes</h2></div>
+        <div class="duas-colunas">
+          <div><label class="rotulo-campo">Navegador</label><select class="campo" data-aj="navegador">${[["auto", "Automático"], ["chrome", "Chrome"], ["msedge", "Edge"]].map(([v, t]) => `<option value="${v}" ${aj.navegador === v ? "selected" : ""}>${t}</option>`).join("")}</select></div>
+          <div><label class="rotulo-campo">Janela do robô</label><select class="campo" data-aj="janela">${[["normal", "Normal"], ["minimizada", "Minimizada"]].map(([v, t]) => `<option value="${v}" ${aj.janela === v ? "selected" : ""}>${t}</option>`).join("")}</select></div>
+          <div><label class="rotulo-campo">Modo</label><select class="campo" data-aj="modo">${[["automatico", "Automático"], ["assistido", "Assistido (você confere antes de postar)"]].map(([v, t]) => `<option value="${v}" ${aj.modo === v ? "selected" : ""}>${t}</option>`).join("")}</select></div>
+          <div><label class="rotulo-campo">Máximo por dia em cada rede</label><input class="campo" data-aj="maximo" value="${aj.maximo}"></div></div>
+        <div class="linha">${["tiktok", "instagram"].map((r) => `<label class="opcao"><input type="checkbox" data-rede-ativa="${r}" ${d.ativas.includes(r) ? "checked" : ""}><span>Postar no ${esc(d.nomes[r])}</span></label>`).join("")}</div>
+        <div class="linha"><span class="espaco"></span><button class="botao principal" data-a="salvar">Salvar os ajustes</button></div></section>
+      <div class="linha"><button class="botao" data-a="redes_navegador">Abrir o navegador do robô</button><span class="espaco"></span><button class="botao perigo-leve" data-a="apagar">${icone("lixo")} Apagar o login do robô</button></div></div>`;
+    el.onclick = async (e) => {
+      const b = e.target.closest("[data-a]");
+      if (!b) return;
+      const a = b.dataset.a;
+      if (a === "salvar") {
+        const v = (k) => el.querySelector(`[data-aj="${k}"]`).value;
+        const redes = [...el.querySelectorAll("[data-rede-ativa]:checked")].map((x) => x.dataset.redeAtiva);
+        const r = await api("redes_ajustes", { navegador: v("navegador"), janela: v("janela"), modo: v("modo"), maximo: v("maximo"), redes });
+        if (r) app.avisar(r.texto, "ok");
+      } else if (a === "apagar") {
+        if (!(await app.dialogo.confirmar({ titulo: "Apagar o login do robô", perigo: true, sim: "Apagar o login", texto: "Apagar o login do robô no TikTok e no Instagram?\n\nA pasta do navegador do robô vai para a Lixeira e as duas contas ficam desconectadas (depois é só conectar de novo)." }))) return;
+        const r = await api("redes_apagar_login");
+        if (r) { app.avisar(r.texto, "ok"); this._fecharJa(); }
+      } else {
+        const r = await api(a, { rede: b.dataset.rede || "" });
+        if (r) app.avisar("O robô abriu. Acompanhe em Rodando agora.");
+      }
+      tela.carregar();
+    };
+  }
+}
+
+window.Janelas = Janelas;

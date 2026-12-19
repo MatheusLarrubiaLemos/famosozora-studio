@@ -1,0 +1,675 @@
+// AS TELAS do Studio (1.19.0, desenho "Grafite + Foco"): Shorts e Videos longos (a lista de projetos a esquerda e o
+// cartao do projeto escolhido a direita, com a trilha de etapas e o botao laranja do proximo passo), Publicacao (a
+// fila do YouTube), Reels e TikTok (o robo), Rodando agora (as tarefas) e Configuracoes. Os dados e os botoes
+// sao os mesmos das telas antigas: vem do motor em Python (/api/lista, /api/acao: interface_web/dados.py,
+// acoes.py e paginas.py).
+"use strict";
+
+const COR_SITUACAO = { pronto: "ok", agendar: "vez", revisar: "vez", publicar: "vez", gerar: "vez", cortes: "vez",
+  transcrever: "vez", editar: "vez", retro_revisar: "vez", retro_montar: "" };
+
+function topoDaTela(titulo, sub, botoes = "") {
+  return `<header class="tela-topo"><div><h1>${esc(titulo)}</h1>${sub ? `<div class="sub" data-sub>${esc(sub)}</div>` : ""}</div>
+    <span class="espaco"></span>${botoes}</header>`;
+}
+
+function etapasHtml(etapas) {
+  return (etapas || []).map((e, i) => `${i ? '<span class="etapa-traco">—</span>' : ""}
+    <span class="etapa ${e.feito ? "feita" : ""} ${e.vez ? "vez" : ""}"><span class="etapa-bola"></span>${esc(e.nome)}${e.conta != null && e.conta !== "" ? ` <small>${esc(e.conta)}</small>` : ""}</span>`).join("");
+}
+
+// ====================================================================== SHORTS e VIDEOS LONGOS
+class TelaProjetos {
+  constructor(app, tipo) {
+    this.app = app;
+    this.tipo = tipo; // "shorts" ou "longos"
+    this.el = $(`tela-${tipo}`);
+    this.itens = [];
+    this.escolhido = null;
+    this.filtro = "";
+    this.montar();
+  }
+
+  montar() {
+    const shorts = this.tipo === "shorts";
+    const botoes = shorts
+      ? `<button class="botao" data-b="publicar_todos">${icone("enviar")} Publicar todos os prontos</button>
+         <button class="botao principal" data-b="adicionar">${icone("mais")} Adicionar live</button>`
+      : `<button class="botao" data-b="retro_nova">${icone("estrela")} Nova retrospectiva</button>
+         <button class="botao" data-b="juntar">${icone("juntar")} Juntar partes</button>
+         <button class="botao principal" data-b="adicionar">${icone("mais")} Adicionar live</button>`;
+    this.el.innerHTML = `${topoDaTela(shorts ? "Shorts" : "Vídeos longos", "", botoes)}
+      <div class="proj-corpo">
+        <section class="bloco proj-lista-bloco">
+          <div class="proj-filtro"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input type="text" placeholder="Filtrar pelo nome…" data-filtro aria-label="Filtrar"></div>
+          <div class="proj-lista" data-lista></div>
+        </section>
+        <section class="proj-detalhe" data-detalhe></section>
+      </div>`;
+    this.el.querySelector("[data-filtro]").oninput = (e) => { this.filtro = e.target.value; this.desenharLista(); };
+    this.el.querySelector(".tela-topo").onclick = (e) => {
+      const b = e.target.closest("button[data-b]");
+      if (!b) return;
+      const qual = b.dataset.b;
+      if (qual === "adicionar") this.app.adicionarLive(this.tipo === "longos");
+      else if (qual === "publicar_todos") this.app.janelas.publicarDe(api("publicar_todos"));
+      else if (qual === "juntar") this.app.janelas.juntar([]);
+      else if (qual === "retro_nova") this.app.janelas.novaRetrospectiva();
+    };
+    this.el.querySelector("[data-lista]").onclick = (e) => {
+      const linha = e.target.closest("[data-nome]");
+      if (linha) this.escolher(linha.dataset.nome);
+    };
+    this.el.querySelector("[data-detalhe]").onclick = (e) => {
+      const b = e.target.closest("button[data-acao]");
+      if (b && this.escolhido) this.fazer(b.dataset.acao, this.escolhido);
+    };
+  }
+
+  async carregar() {
+    let r;
+    try { r = await (await fetch(`/api/lista?tipo=${this.tipo}`)).json(); } catch (e) { return; }
+    this.itens = r.projetos || [];
+    const sub = this.el.querySelector("[data-sub]") || Object.assign(document.createElement("div"), { className: "sub" });
+    sub.dataset.sub = "";
+    if (!sub.parentElement) this.el.querySelector(".tela-topo div").appendChild(sub);
+    const faltam = this.itens.filter((i) => i.codigo !== "pronto").length;
+    sub.textContent = `${this.itens.length} projeto${this.itens.length === 1 ? "" : "s"}` + (faltam ? ` · ${faltam} esperando você` : "");
+    if (!this.escolhido || !this.itens.find((i) => i.nome === this.escolhido)) this.escolhido = this.itens.length ? this.itens[0].nome : null;
+    this.desenharLista();
+    this.desenharDetalhe();
+  }
+
+  escolher(nome) {
+    this.escolhido = nome;
+    this.desenharLista();
+    this.desenharDetalhe();
+  }
+
+  item(nome) { return this.itens.find((i) => i.nome === nome); }
+
+  desenharLista() {
+    const sem = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const f = sem(this.filtro.trim());
+    const lista = this.itens.filter((i) => !f || sem(i.nome).includes(f));
+    const caixa = this.el.querySelector("[data-lista]");
+    if (!this.itens.length) {
+      caixa.innerHTML = `<div class="nada" style="padding:16px">Nenhum projeto ainda. Clique em “Adicionar live”.</div>`;
+      return;
+    }
+    caixa.innerHTML = lista.map((i) => {
+      const cor = COR_SITUACAO[i.codigo] || "";
+      const numeros = this.tipo === "shorts"
+        ? `<span title="Shorts gerados / cortes">${esc(i.shorts)}</span>${i.publicados && i.publicados !== "—" ? `<span title="Publicados">${esc(i.publicados)} no ar</span>` : ""}`
+        : `<span>${esc(i.edicao || "")}</span>`;
+      const bolas = (i.etapas || []).map((e) => `<i class="${e.feito ? "feita" : e.vez ? "vez" : ""}"></i>`).join("");
+      return `<button class="proj-linha ${i.nome === this.escolhido ? "escolhida" : ""}" data-nome="${esc(i.nome)}">
+        <div class="proj-mini" style="background-image:url('/midia/capa?p=${encodeURIComponent(i.nome)}')"></div>
+        <div class="proj-textos"><strong title="${esc(i.nome)}">${esc(i.nome)}</strong>
+          <small class="sit ${cor}">${esc(i.situacao || "")}</small></div>
+        <div class="proj-direita"><div class="proj-bolas">${bolas}</div><div class="proj-numeros">${numeros}</div></div></button>`;
+    }).join("") || '<div class="nada" style="padding:16px">Nada com esse nome.</div>';
+  }
+
+  _botoesShorts(i) {
+    const b = (acao, texto, ic, ativo = true) => `<button class="botao" data-acao="${acao}" ${ativo ? "" : "disabled"}>${icone(ic)} ${esc(texto)}</button>`;
+    return [
+      b("cortes", i.codigo === "cortes" ? "Escolher os cortes" : "Pedir cortes de novo", "cortes", i.transcrito),
+      b("pedido_cortes", "Copiar o pedido para o Claude", "copiar", i.transcrito),
+      b("gerar", i.tem_shorts ? "Gerar de novo" : "Gerar os Shorts", "de_novo", i.codigo !== "transcrever" && i.codigo !== "cortes"),
+      b("revisar", "Revisar os Shorts", "legenda", i.tem_shorts),
+      b("publicar", "Publicar os Shorts", "enviar", i.tem_shorts),
+      b("link", i.link ? "Mudar o link do vídeo completo" : "Link do vídeo completo", "link"),
+      b("pasta_prontos", "Abrir a pasta dos Shorts", "pasta", i.tem_shorts),
+      b("pasta", "Abrir a pasta do projeto", "pasta"),
+      `<button class="botao perigo-leve" data-acao="excluir">${icone("lixo")} Excluir…</button>`,
+    ].join("");
+  }
+
+  _botoesLongo(i) {
+    const b = (acao, texto, ic, ativo = true) => `<button class="botao" data-acao="${acao}" ${ativo ? "" : "disabled"}>${icone(ic)} ${esc(texto)}</button>`;
+    if (i.tipo === "compilacao") {
+      return [b("retro_revisar", "Revisar a retrospectiva", "editar"), b("retro_montar", "Montar de novo (Claude)", "de_novo"),
+        b("retro_gerar", "Gerar a retrospectiva", "tocar"), b("publicar_episodio", "Publicar", "enviar", i.tem_episodio),
+        b("pasta_episodio", "Abrir a pasta do vídeo", "pasta", i.tem_episodio), b("pasta", "Abrir a pasta do projeto", "pasta"),
+        `<button class="botao perigo-leve" data-acao="excluir">${icone("lixo")} Excluir…</button>`].join("");
+    }
+    return [
+      b("editor", "Abrir no editor de vídeo", "editar", i.transcrito),
+      b("gerar_episodio", i.tem_episodio ? "Gerar o episódio de novo" : "Gerar o episódio", "tocar", i.transcrito),
+      b("previa_episodio", "Prévia de 10 minutos", "olho", i.transcrito),
+      b("publicar_episodio", "Publicar o episódio", "enviar", i.tem_episodio),
+      b("pasta_episodio", "Abrir a pasta do episódio", "pasta", i.tem_episodio),
+      b("pasta", "Abrir a pasta do projeto", "pasta"),
+      `<button class="botao perigo-leve" data-acao="excluir">${icone("lixo")} Excluir…</button>`,
+    ].join("");
+  }
+
+  desenharDetalhe() {
+    const caixa = this.el.querySelector("[data-detalhe]");
+    const i = this.item(this.escolhido);
+    if (!i) {
+      caixa.innerHTML = `<div class="passo vazio-passo"><div class="passo-texto"><div class="passo-rotulo">Começar</div>
+        <h1>Adicione uma live</h1><div class="passo-detalhe">O Studio transcreve, o Claude escolhe os melhores momentos e você só revisa.</div></div></div>`;
+      return;
+    }
+    const rodando = this.app.tarefas.rodando().filter((t) => t.projeto === i.nome);
+    const pronto = i.codigo === "pronto";
+    caixa.innerHTML = `
+      <section class="passo passo-projeto">
+        <div class="passo-texto">
+          <div class="passo-rotulo ${pronto ? "ok" : ""}">${esc(i.situacao || "")}</div>
+          <h1>${esc(i.nome)}</h1>
+          <div class="passo-etapas">${etapasHtml(i.etapas)}</div>
+          <ul class="proj-linhas">${(i.linhas || []).map((l) => `<li>${esc(l)}</li>`).join("")}</ul>
+        </div>
+        <div class="passo-botoes">
+          <button class="botao principal grande" data-acao="${esc(i.botao.acao)}">${esc(i.botao.texto)}</button>
+        </div>
+      </section>
+      ${rodando.length ? `<section class="bloco"><div class="bloco-topo"><h2>Rodando neste projeto</h2></div>
+        ${rodando.map((t) => tarefaHtml(t, false)).join("")}</section>` : ""}
+      <section class="bloco"><div class="bloco-topo"><h2>Mais ações</h2></div>
+        <div class="acoes-grade">${this.tipo === "shorts" ? this._botoesShorts(i) : this._botoesLongo(i)}</div></section>`;
+  }
+
+  /** O que cada botao faz (as mesmas perguntas da tela antiga). */
+  async fazer(acao, nome) {
+    const app = this.app;
+    const i = this.item(nome) || { nome, codigo: "", tem_shorts: false };
+    const p = nome;
+    if (acao === "transcrever" || acao === "transcrever_longo") {
+      if (await api(acao, { p })) app.avisar(`Transcrevendo “${p}”. Acompanhe em Rodando agora.`);
+    } else if (acao === "cortes") {
+      if (i.codigo !== "cortes" && i.codigo !== "transcrever" && !(await app.dialogo.confirmar({ titulo: "Pedir cortes de novo?",
+        texto: "Este vídeo já tem cortes. O Claude escolhe de novo e os cortes de agora são trocados (os Shorts já gerados continuam na pasta).",
+        sim: "Pedir de novo" }))) return;
+      const r = await api("cortes", { p }, { comAviso: true, calado: true });
+      if (r && r.aviso) {
+        const copiar = await app.dialogo.confirmar({ titulo: "Escolher os cortes", texto: r.aviso, sim: "Copiar o pedido", nao: "Fechar" });
+        if (copiar) this.fazer("pedido_cortes", p);
+      } else if (r) app.avisar("O Claude está escolhendo os cortes. Acompanhe em Rodando agora.");
+    } else if (acao === "pedido_cortes") {
+      const r = await api("pedido_cortes", { p });
+      if (r) app.dialogo.texto({ titulo: "Pedido para o Claude", texto: r.texto,
+        explicacao: r.copiado ? "Já copiei. Cole (Ctrl+V) na conversa com o Claude e, quando ele responder, salve o cortes.json na pasta do projeto." : "Copie e cole na conversa com o Claude." });
+    } else if (acao === "gerar") {
+      let refazer = false;
+      if (i.tem_shorts) {
+        const r = await app.dialogo.escolher({ titulo: "Gerar os Shorts", texto: "Este vídeo já tem Shorts gerados. O que fazer?",
+          opcoes: [{ valor: null, texto: "Cancelar" }, { valor: "faltam", texto: "Só os que faltam" }, { valor: "todos", texto: "Refazer todos", tipo: "principal" }] });
+        if (!r) return;
+        refazer = r === "todos";
+      }
+      if (await api("gerar", { p, refazer })) app.avisar("Gerando os Shorts. Acompanhe em Rodando agora.");
+    } else if (acao === "revisar") {
+      app.janelas.revisarShorts(p);
+    } else if (acao === "publicar") {
+      app.janelas.publicarDe(api("publicar", { p }));
+    } else if (acao === "link") {
+      const link = await app.dialogo.perguntar({ titulo: "Link do vídeo completo", texto: "O link do vídeo inteiro no YouTube (vai na descrição dos Shorts). Vazio = sem link.", valor: i.link || "", dica: "https://youtube.com/..." });
+      if (link !== null && (await api("link", { p, link }))) { app.avisar("Link salvo.", "ok"); this.carregar(); }
+    } else if (acao === "pasta") api("pasta", { p });
+    else if (acao === "pasta_prontos") api("pasta", { p, sub: "prontos" });
+    else if (acao === "pasta_episodio") api("pasta", { p, sub: "episodio" });
+    else if (acao === "excluir") app.janelas.excluir(p, this.tipo);
+    else if (acao === "editor") app.abrirEditor(p);
+    else if (acao === "gerar_episodio" || acao === "previa_episodio") {
+      const previa = acao === "previa_episodio";
+      if (!(await app.dialogo.confirmar({ titulo: previa ? "Prévia de 10 minutos" : "Gerar o episódio",
+        texto: previa ? "Gera só os 10 primeiros minutos, para conferir o corte e o som antes do episódio inteiro." : "Gera o episódio com a edição salva (o que sai e o que acelera). Uma live longa pode levar um tempo.",
+        sim: previa ? "Gerar a prévia" : "Gerar" }))) return;
+      if (await api(acao, { p })) app.avisar("Gerando. Acompanhe em Rodando agora.");
+    } else if (acao === "publicar_episodio") {
+      this._publicarEpisodio(p, {});
+    } else if (acao === "retro_revisar") app.janelas.retrospectiva(p);
+    else if (acao === "retro_montar") {
+      if (!(await app.dialogo.confirmar({ titulo: "Montar de novo", texto: "O Claude escolhe os momentos de novo e a lista de agora (com o que você mexeu) é trocada.\n\nMontar de novo?", sim: "Montar de novo" }))) return;
+      if (await api("retro_montar", { p })) app.avisar("Montando. Acompanhe em Rodando agora.");
+    } else if (acao === "retro_gerar") {
+      if (await api("retro_gerar", { p })) app.avisar("Gerando a retrospectiva. Acompanhe em Rodando agora.");
+    } else app.avisar("Esse botão ainda não existe.");
+  }
+
+  async _publicarEpisodio(p, extra) {
+    const app = this.app;
+    const r = await api("publicar_episodio", { p, ...extra });
+    if (!r) return;
+    if (r.tarefa && r.depois) {
+      app.avisar("O episódio ainda não tem título: o Claude está escrevendo a partir da transcrição. A revisão abre quando ele terminar.", "info");
+      app.tarefas.seguir(r.tarefa, () => this._publicarEpisodio(p, { pedir_textos: false }));
+      return;
+    }
+    if (r.pergunta) {
+      const n = r.pergunta.pergunta_shorts;
+      const junto = await app.dialogo.escolher({ titulo: "Publicar os Shorts junto?",
+        texto: `Este projeto tem ${n} Short(s) pronto(s).\n\nPublicar junto com o episódio? Assim cada Short sai com o link do vídeo longo na descrição, um por dia, depois do episódio.`,
+        opcoes: [{ valor: null, texto: "Cancelar" }, { valor: "nao", texto: "Só o episódio" }, { valor: "sim", texto: "Publicar junto", tipo: "principal" }] });
+      if (!junto) return;
+      return this._publicarEpisodio(p, { ...extra, pedir_textos: false, com_shorts: junto === "sim" });
+    }
+    if (r.revisao) app.janelas.publicar(r.revisao);
+  }
+}
+
+function tarefaHtml(t, completo = true) {
+  const pct = t.pct == null ? null : Math.round(t.pct);
+  const sit = t.situacao;
+  const botoes = !completo ? "" : sit === "rodando"
+    ? `<button class="botao" data-t="detalhes" data-id="${t.id}">${icone("olho")} Detalhes</button>
+       <button class="botao perigo-leve" data-t="parar" data-id="${t.id}">${icone("parar")} Parar</button>`
+    : `<button class="botao" data-t="detalhes" data-id="${t.id}">${icone("olho")} Detalhes</button>
+       <button class="botao fantasma" data-t="dispensar" data-id="${t.id}">${icone("fechar")} Tirar da lista</button>`;
+  const rotulo = { rodando: "", ok: "Terminou", erro: "Parou com erro", parado: "Parado" }[sit];
+  return `<div class="tarefa tarefa-${sit}" data-id="${t.id}">
+    <div class="tarefa-cabeca">
+      <div class="tarefa-numero">${sit === "rodando" && pct != null ? `<strong>${pct}%</strong>` : sit === "ok" ? `<strong class="ok">${icone("feito")}</strong>` : ""}
+        <span>${esc(sit === "rodando" ? t.falta || "" : rotulo)}</span></div>
+      <span class="espaco"></span>${botoes}</div>
+    <div class="tarefa-nome">${esc(t.titulo || t.nome)}${t.projeto ? ` <span class="sub">· ${esc(t.projeto)}</span>` : ""}</div>
+    ${sit === "rodando" ? `<div class="barra"><div class="barra-cheia ${pct == null ? "indefinida" : ""}" style="width:${pct == null ? 100 : pct}%"></div></div>` : ""}
+    <div class="tarefa-frase ${sit === "erro" ? "erro" : ""}">${esc(sit === "erro" ? t.erro : t.frase || "")}</div>
+    ${t.pergunta && completo ? `<div class="tarefa-pergunta"><span>${esc(t.pergunta)}</span><input class="campo" data-resposta="${t.id}" placeholder="Sua resposta">
+      <button class="botao principal" data-t="responder" data-id="${t.id}">Responder</button></div>` : ""}
+    <pre class="tarefa-log escondida" data-log="${t.id}"></pre></div>`;
+}
+
+// ====================================================================== RODANDO AGORA
+class TelaTarefas {
+  constructor(app) {
+    this.app = app;
+    this.el = $("tela-tarefas");
+    this.abertos = new Set();
+    this.el.innerHTML = `${topoDaTela("Rodando agora", "O que o Studio está fazendo. Pode fechar esta tela: continua rodando.")}
+      <section class="bloco" data-lista></section>`;
+    this.el.onclick = async (e) => {
+      const b = e.target.closest("button[data-t]");
+      if (!b) return;
+      const id = b.dataset.id;
+      if (b.dataset.t === "detalhes") { this.abertos.has(id) ? this.abertos.delete(id) : this.abertos.add(id); this.desenhar(); }
+      else if (b.dataset.t === "parar") {
+        if (await app.dialogo.confirmar({ titulo: "Parar a tarefa?", texto: "O que já foi feito fica; o resto para agora.", sim: "Parar", perigo: true })) await api("parar", { id });
+        app.tarefas.atualizar();
+      } else if (b.dataset.t === "dispensar") { await api("dispensar", { id }); app.tarefas.atualizar(); }
+      else if (b.dataset.t === "responder") {
+        const campo = this.el.querySelector(`[data-resposta="${id}"]`);
+        await api("responder", { id, texto: campo ? campo.value : "" });
+      }
+    };
+  }
+
+  async desenhar() {
+    const lista = this.app.tarefas.lista;
+    const caixa = this.el.querySelector("[data-lista]");
+    const digitando = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.resposta;
+    if (digitando) return; // nao apaga o que voce esta escrevendo
+    caixa.innerHTML = lista.length ? lista.map((t) => tarefaHtml(t)).join("")
+      : '<div class="nada">Nada rodando. Quando você transcrever, gerar ou publicar, o andamento aparece aqui.</div>';
+    for (const id of this.abertos) {
+      const log = caixa.querySelector(`[data-log="${id}"]`);
+      if (!log) continue;
+      log.classList.remove("escondida");
+      const d = await (await fetch(`/api/tarefa?id=${id}`)).json().catch(() => ({}));
+      log.textContent = (d.linhas || []).slice(-80).join("\n") || "(nada escrito ainda)";
+      log.scrollTop = log.scrollHeight;
+    }
+  }
+
+  carregar() { this.desenhar(); }
+}
+
+// ====================================================================== PUBLICACAO (a fila do YouTube)
+class TelaPublicacao {
+  constructor(app) {
+    this.app = app;
+    this.el = $("tela-publicacao");
+    this.itens = [];
+    this.sel = new Set();
+    this.ultimo = null;
+    this.el.innerHTML = `${topoDaTela("Publicação", "a fila do YouTube", `
+      <button class="botao" data-b="escondidos">Mostrar os escondidos</button>
+      <button class="botao" data-b="limpar">Limpar a lista</button>
+      <button class="botao perigo-leve" data-b="apagar">Apagar tudo</button>
+      <button class="botao principal" data-b="todos">${icone("enviar")} Publicar todos os Shorts prontos</button>`)}
+      <div class="sub linha-modo" data-modo></div>
+      <section class="bloco tabela-bloco"><table class="tabela"><thead><tr><th>Quando (Brasília)</th><th>Tipo</th><th>Título</th><th>Situação</th><th>Link</th></tr></thead>
+        <tbody data-corpo></tbody></table><div class="vazio-tabela escondida" data-vazio>Nada na fila ainda.<br>Revise um Short e clique em Publicar, ou use “Publicar todos os Shorts prontos”.</div></section>
+      <section class="bloco barra-selecao escondida" data-acoes></section>`;
+    this.el.querySelector(".tela-topo").onclick = (e) => this._topo(e);
+    this.el.querySelector("[data-corpo]").onclick = (e) => this._clicou(e);
+    this.el.querySelector("[data-corpo]").ondblclick = (e) => { const tr = e.target.closest("tr[data-id]"); if (tr) this._acao("fila_abrir", [tr.dataset.id]); };
+    this.el.querySelector("[data-acoes]").onclick = (e) => { const b = e.target.closest("button[data-a]"); if (b) this._acao(b.dataset.a, [...this.sel]); };
+    window.addEventListener("keydown", (e) => {
+      if (app.tela !== "publicacao" || app.ocupado()) return;
+      if (e.key === "Delete" && this.sel.size) this._acao("fila_tirar", [...this.sel]);
+      if (e.ctrlKey && e.key.toLowerCase() === "a" && e.target.tagName !== "INPUT") { e.preventDefault(); this.sel = new Set(this.itens.map((i) => i.id)); this.desenhar(); }
+    });
+  }
+
+  async carregar() {
+    const r = await api("fila", {}, { calado: true });
+    if (!r) return;
+    for (const a of r.avisos || []) this.app.avisos.mostrar(a.texto, a.tipo, [], 9);
+    this.itens = r.itens;
+    this.el.querySelector("[data-modo]").textContent = `Shorts às 12:00 (Brasília), um por dia. Vai por: ${r.modo}. Clique num vídeo para ver as opções (Ctrl ou Shift: vários).`;
+    const b = this.el.querySelector('[data-b="escondidos"]');
+    b.textContent = `Mostrar os escondidos (${r.escondidos})`;
+    b.classList.toggle("escondida", !r.escondidos);
+    this.sel = new Set([...this.sel].filter((id) => this.itens.find((i) => i.id === id)));
+    this.desenhar();
+  }
+
+  desenhar() {
+    const corpo = this.el.querySelector("[data-corpo]");
+    corpo.innerHTML = this.itens.map((i) => `<tr data-id="${i.id}" class="${this.sel.has(i.id) ? "sel" : ""} st-${i.status.replace(" ", "-")}">
+      <td class="mono">${esc(i.quando)}</td><td>${esc(i.tipo)}</td><td class="titulo">${esc(i.titulo)}</td>
+      <td><span class="selo selo-${i.status.replace(" ", "-")}">${esc(i.situacao)}</span></td>
+      <td class="link">${i.link ? `<a href="#" data-link="${esc(i.link)}">${esc(i.link.replace(/^https?:\/\//, ""))}</a>` : ""}</td></tr>`).join("");
+    this.el.querySelector("[data-vazio]").classList.toggle("escondida", this.itens.length > 0);
+    this.el.querySelector(".tabela").classList.toggle("escondida", !this.itens.length);
+    const acoes = this.el.querySelector("[data-acoes]");
+    const sel = this.itens.filter((i) => this.sel.has(i.id));
+    acoes.classList.toggle("escondida", !sel.length);
+    if (!sel.length) return;
+    const um = sel.length === 1 ? sel[0] : null;
+    const podem = sel.filter((i) => ["na fila", "enviando", "erro"].includes(i.status)).length;
+    const b = (a, texto, ic, ativo = true, cls = "") => `<button class="botao ${cls}" data-a="${a}" ${ativo ? "" : "disabled"}>${icone(ic)} ${esc(texto)}</button>`;
+    acoes.innerHTML = `<div class="bloco-topo"><h2>${um ? esc(um.titulo) : `${sel.length} vídeos selecionados`}</h2></div>
+      ${um && um.erro ? `<div class="erro-linha">Erro: ${esc(um.erro)}</div>` : ""}
+      <div class="acoes-grade">
+        ${um ? b("fila_abrir", um.link ? "Abrir no YouTube" : "Abrir o pacote", "link", !!(um.link || um.pacote)) + b("fila_assistir", "Assistir o vídeo", "tocar") + b("fila_copiar_pedido", "Copiar pedido para o Claude", "copiar", um.pacote) : ""}
+        ${b("fila_mandar_de_novo", podem > 1 ? `Mandar para o Claude de novo (${podem})` : "Mandar para o Claude de novo", "enviar", podem > 0)}
+        ${b("fila_mandar_todos", "Mandar de novo todos os com erro", "de_novo")}
+        ${um ? b("fila_agendado", "Marcar como agendado (já fiz)", "feito", um.status !== "publicado") : ""}
+        ${b("fila_publicado", sel.length > 1 ? `Marcar como publicados (${sel.length})` : "Marcar como publicado", "feito")}
+        ${b("fila_tirar", sel.length > 1 ? `Tirar da fila (${sel.length})` : "Tirar da fila", "lixo", true, "perigo-leve")}
+      </div>`;
+  }
+
+  _clicou(e) {
+    const a = e.target.closest("a[data-link]");
+    if (a) { e.preventDefault(); window.open(a.dataset.link, "_blank"); return; }
+    const tr = e.target.closest("tr[data-id]");
+    if (!tr) return;
+    const id = tr.dataset.id;
+    if (e.shiftKey && this.ultimo) {
+      const ids = this.itens.map((i) => i.id);
+      const [x, y] = [ids.indexOf(this.ultimo), ids.indexOf(id)].sort((m, n) => m - n);
+      ids.slice(x, y + 1).forEach((k) => this.sel.add(k));
+    } else if (e.ctrlKey) this.sel.has(id) ? this.sel.delete(id) : this.sel.add(id);
+    else this.sel = new Set([id]);
+    this.ultimo = id;
+    this.desenhar();
+  }
+
+  async _topo(e) {
+    const b = e.target.closest("button[data-b]");
+    if (!b) return;
+    const app = this.app;
+    if (b.dataset.b === "todos") return app.janelas.publicarDe(api("publicar_todos"));
+    if (b.dataset.b === "escondidos") { await api("fila_mostrar_escondidos"); return this.carregar(); }
+    if (b.dataset.b === "limpar") {
+      if (!(await app.dialogo.confirmar({ titulo: "Limpar a lista", texto: "Tirar da lista os vídeos agendados, no ar ou com erro?\n\nNão cancela nada no YouTube. Os que ainda estão na fila ou com o Claude continuam aparecendo, e os dias já ocupados continuam valendo para os próximos Shorts. Dá para ver de novo em “Mostrar os escondidos”.", sim: "Limpar" }))) return;
+      const r = await api("fila_limpar");
+      if (r) app.avisar(r.texto, "ok");
+    } else if (b.dataset.b === "apagar") {
+      if (!this.itens.length) return app.avisar("A fila já está vazia.");
+      if (!(await app.dialogo.confirmar({ titulo: "Apagar tudo", perigo: true, sim: "Apagar tudo",
+        texto: "Apagar de vez todos os vídeos da fila, inclusive os escondidos, os agendados e os que ainda estão na fila?\n\nNão cancela nada no YouTube: se precisar, apague o agendamento no YouTube Studio.\nOs dias desses Shorts deixam de contar como ocupados e eles somem da tela Reels e TikTok.\n\nOs pacotes de publicação vão para a Lixeira. Os vídeos em si continuam na pasta. Não dá para desfazer." }))) return;
+      const r = await api("fila_apagar_tudo");
+      if (r) app.avisar(r.texto, "ok");
+    }
+    this.carregar();
+  }
+
+  async _acao(acao, ids) {
+    const app = this.app;
+    const sel = this.itens.filter((i) => ids.includes(i.id));
+    let dados = { ids };
+    if (acao === "fila_tirar") {
+      const aviso = sel.some((i) => ["enviando", "agendado"].includes(i.status)) ? "\n\nAlgum já foi para o Claude / YouTube. Tirar da fila NÃO cancela no YouTube: se precisar, apague o agendamento no YouTube Studio." : "";
+      const nome = sel.length === 1 ? `“${sel[0].titulo}”` : `os ${sel.length} vídeos selecionados`;
+      if (!(await app.dialogo.confirmar({ titulo: "Tirar da fila", texto: `Tirar ${nome} da fila?${aviso}\n\nO vídeo e o pacote continuam na pasta.`, sim: "Tirar da fila", perigo: true }))) return;
+    } else if (acao === "fila_agendado") {
+      const link = await app.dialogo.perguntar({ titulo: "Marcar como agendado", texto: "Link do vídeo no YouTube (pode deixar vazio):", valor: sel[0] ? sel[0].link : "", sim: "Marcar" });
+      if (link === null) return;
+      dados.link = link;
+    } else if (acao === "fila_mandar_de_novo" || acao === "fila_mandar_todos") {
+      const todos = acao === "fila_mandar_todos";
+      if (!(await app.dialogo.confirmar({ titulo: "Mandar de novo", sim: "Mandar de novo",
+        texto: (todos ? "Mandar de novo todos os vídeos com erro ou parados “com o Claude...”?" : "Mandar de novo para o Claude?") + "\n\nAntes, confira no YouTube Studio se algum já não foi agendado, para não subir duas vezes." }))) return;
+      acao = "fila_mandar_de_novo";
+      dados.todos_com_erro = todos;
+    }
+    const r = await api(acao, dados);
+    if (r && r.texto) app.avisar(r.texto, "ok");
+    if (r && r.tarefa) app.avisar("Montando os pacotes de novo...", "info");
+    this.carregar();
+  }
+}
+
+// ====================================================================== REELS E TIKTOK
+class TelaRedes {
+  constructor(app) {
+    this.app = app;
+    this.el = $("tela-redes");
+    this.dados = null;
+    this.sel = new Set();
+    this.maisAntigos = false;
+    this.el.innerHTML = `${topoDaTela("Reels e TikTok", "Os Shorts que já saíram no YouTube aparecem aqui no dia em que saem.", `
+      <button class="botao" data-b="antigos">Mostrar mais antigos</button>
+      <button class="botao" data-b="escondidos">Mostrar os escondidos</button>
+      <button class="botao" data-b="contas">${icone("pessoa")} Contas do robô</button>
+      <button class="botao principal" data-b="postar">${icone("tocar")} Postar</button>`)}
+      <div class="contas-linha" data-contas></div>
+      <section class="bloco tabela-bloco"><table class="tabela"><thead><tr><th>Quando</th><th>Título</th><th>TikTok</th><th>Reels</th><th>Situação</th></tr></thead>
+        <tbody data-corpo></tbody></table><div class="vazio-tabela escondida" data-vazio></div></section>
+      <section class="bloco barra-selecao escondida" data-detalhe></section>
+      <div class="sub aviso-risco">O robô usa os sites do TikTok e do Instagram como você usaria. Isso pode ir contra as regras deles sobre automação. Com 1 post por dia o risco é baixo, mas não é zero.</div>`;
+    this.el.querySelector(".tela-topo").onclick = (e) => this._topo(e);
+    this.el.querySelector("[data-corpo]").onclick = (e) => {
+      const tr = e.target.closest("tr[data-id]");
+      if (!tr) return;
+      const id = tr.dataset.id;
+      if (e.ctrlKey) this.sel.has(id) ? this.sel.delete(id) : this.sel.add(id);
+      else this.sel = new Set([id]);
+      this.desenhar();
+    };
+    this.el.querySelector("[data-detalhe]").onclick = (e) => { const b = e.target.closest("button[data-a]"); if (b) this._acao(b.dataset.a, b.dataset.rede || ""); };
+  }
+
+  async carregar() {
+    const r = await api("redes", { mais_antigos: this.maisAntigos }, { calado: true });
+    if (!r) return;
+    this.dados = r;
+    this.sel = new Set([...this.sel].filter((id) => r.linhas.find((l) => l.id === id)));
+    this.desenhar();
+  }
+
+  linhas() { return this.dados ? this.dados.linhas : []; }
+
+  alvos() {
+    const sel = this.linhas().filter((l) => this.sel.has(l.id));
+    if (sel.length) return sel;
+    const prontas = this.linhas().filter((l) => !l.motivo);
+    return prontas.length === 1 ? prontas : [];
+  }
+
+  desenhar() {
+    const d = this.dados;
+    if (!d) return;
+    this.el.querySelector("[data-contas]").innerHTML = Object.entries(d.contas).map(([r, ok]) =>
+      `<span class="conta ${ok ? "ok" : "falta"}"><i></i>${esc(d.nomes[r])}: ${ok ? "conectado" : "não conectado"}</span>`).join("")
+      + (d.robo ? '<span class="conta rodando"><span class="girando"></span> o robô está rodando</span>' : "");
+    this.el.querySelector('[data-b="antigos"]').textContent = this.maisAntigos ? "Só os recentes" : "Mostrar mais antigos";
+    const corpo = this.el.querySelector("[data-corpo]");
+    corpo.innerHTML = d.linhas.map((l) => `<tr data-id="${l.id}" class="${this.sel.has(l.id) ? "sel" : ""} cor-${l.cor}">
+      <td class="mono">${esc(l.quando)}</td><td class="titulo">${esc(l.titulo)}</td>
+      ${["tiktok", "instagram"].map((r) => `<td><span class="selo rede-${l.redes[r].status}">${esc(l.redes[r].texto)}</span></td>`).join("")}
+      <td>${esc(l.situacao)}</td></tr>`).join("");
+    const vazio = this.el.querySelector("[data-vazio]");
+    vazio.innerHTML = `Nenhum Short saiu no YouTube nos últimos ${d.dias} dias.<br>Eles aparecem aqui sozinhos no dia em que saem.`;
+    vazio.classList.toggle("escondida", d.linhas.length > 0);
+    this.el.querySelector(".tabela").classList.toggle("escondida", !d.linhas.length);
+    // o botao laranja (o unico clique)
+    const alvos = this.alvos();
+    const nomes = d.ativas.map((r) => d.nomes[r]).join(" e ");
+    let motivo = "";
+    if (!d.tem_robo) motivo = "Falta a parte do robô. Atualize o Studio.";
+    else if (d.robo) motivo = "O robô já está rodando. Espere ele terminar.";
+    else if (!alvos.length) motivo = d.linhas.filter((l) => !l.motivo).length > 1 ? "Selecione os Shorts que quer postar." : "Nenhum Short liberado e pendente agora.";
+    else if (alvos.every((l) => l.motivo)) motivo = alvos[0].motivo;
+    const botao = this.el.querySelector('[data-b="postar"]');
+    botao.disabled = !!motivo;
+    botao.title = motivo;
+    botao.innerHTML = `${icone("tocar")} ${alvos.length === 1 && !motivo ? `Postar “${esc(alvos[0].titulo.slice(0, 28))}” no ${nomes}` : alvos.length > 1 && !motivo ? `Postar ${alvos.length} Shorts no ${nomes}` : `Postar no ${nomes}`}`;
+    // detalhe do escolhido
+    const det = this.el.querySelector("[data-detalhe]");
+    const l = d.linhas.find((x) => this.sel.has(x.id));
+    det.classList.toggle("escondida", !l);
+    if (!l) return;
+    const b = (a, texto, ic, ativo = true, rede = "") => `<button class="botao" data-a="${a}" data-rede="${rede}" ${ativo ? "" : "disabled"}>${icone(ic)} ${esc(texto)}</button>`;
+    const pode = (r) => l.liberado && l.tem_video && !d.robo && ["pendente", "erro", "precisa_login"].includes(l.redes[r].status);
+    const erros = ["tiktok", "instagram"].filter((r) => l.redes[r].erro).map((r) => `${d.nomes[r]}: ${l.redes[r].erro}`);
+    const porRede = ["tiktok", "instagram"].map((r) => {
+      const s = l.redes[r].status;
+      return [s !== "postado" ? b("redes_ja_esta", `Já está no ${d.nomes[r]}`, "feito", true, r) : "",
+        s === "conferir" || s === "postado" ? b("redes_de_novo", `Postar de novo no ${d.nomes[r]}`, "de_novo", !d.robo, r) : "",
+        s === "pulado" ? b("redes_voltar", `Voltar a postar no ${d.nomes[r]}`, "de_novo", true, r) : "",
+        ["pendente", "erro", "precisa_login"].includes(s) ? b("redes_pular", `Não postar no ${d.nomes[r]}`, "fechar", true, r) : ""].join("");
+    }).join("");
+    det.innerHTML = `<div class="bloco-topo"><h2>${esc(l.titulo)}</h2><span class="sub">${esc(l.quando)} · ${esc(l.situacao)}</span></div>
+      <div class="legenda-previa">${esc(l.legenda).replace(/\n/g, "<br>")}</div>
+      <div class="sub">${["tiktok", "instagram"].map((r) => `${d.nomes[r]} ${l.contas[r]}`).join(" · ")}${l.legenda_editada ? " · legenda mudada por você" : " · a mesma legenda do YouTube"}</div>
+      ${erros.length ? `<div class="erro-linha">${erros.map(esc).join("<br>")}</div>` : ""}
+      <div class="acoes-grade">
+        ${b("redes_so_tiktok", "Postar só no TikTok", "tocar", pode("tiktok"), "tiktok")}${b("redes_so_reels", "Postar só no Reels", "tocar", pode("instagram"), "instagram")}
+        ${b("redes_mudar_legenda", "Mudar a legenda (só TikTok e Reels)", "editar")}${b("redes_voltar_legenda", "Voltar para a legenda do YouTube", "de_novo", l.legenda_editada)}
+        ${b("redes_link", "Abrir no YouTube", "link", !!l.link)}${b("redes_assistir", "Assistir o vídeo", "tocar", l.tem_video)}${b("redes_print", "Ver o print do post / do erro", "olho")}
+        ${porRede}${b("redes_esconder", "Esconder este Short", "fechar")}</div>`;
+  }
+
+  async _topo(e) {
+    const b = e.target.closest("button[data-b]");
+    if (!b) return;
+    if (b.dataset.b === "antigos") { this.maisAntigos = !this.maisAntigos; return this.carregar(); }
+    if (b.dataset.b === "escondidos") { const r = await api("redes_mostrar_escondidos"); if (r) this.app.avisar(r.texto); return this.carregar(); }
+    if (b.dataset.b === "contas") return this.app.janelas.contasDoRobo(this);
+    if (b.dataset.b === "postar") return this.postar(this.alvos().map((l) => l.id), []);
+  }
+
+  async postar(ids, so) {
+    const app = this.app;
+    const alvos = this.linhas().filter((l) => ids.includes(l.id));
+    if (alvos.some((l) => l.situacao === "YouTube não confirmou") && !(await app.dialogo.confirmar({ titulo: "Reels e TikTok",
+      texto: "O YouTube ainda não confirmou algum desses Shorts (está “com o Claude” ou deu erro na tela Publicação).\n\nPostar no TikTok e no Reels mesmo assim?", sim: "Postar" }))) return;
+    if (alvos.length > 1 && !(await app.dialogo.confirmar({ titulo: "Reels e TikTok", texto: `Postar ${alvos.length} Shorts, um depois do outro?\n\n(Entre um e outro o robô espera 1 a 3 minutos.)`, sim: "Postar" }))) return;
+    const r = await api("redes_postar", { ids, so });
+    if (r) app.avisar("O robô começou. Acompanhe em Rodando agora.");
+    this.carregar();
+  }
+
+  async _acao(a, rede) {
+    const app = this.app;
+    const l = this.linhas().find((x) => this.sel.has(x.id));
+    if (!l) return;
+    const ids = [l.id];
+    if (a === "redes_so_tiktok" || a === "redes_so_reels") return this.postar(ids, [rede]);
+    if (a === "redes_link") return window.open(l.link, "_blank");
+    if (a === "redes_mudar_legenda") {
+      const texto = await app.dialogo.perguntar({ titulo: "Mudar a legenda (só TikTok e Reels)", texto: "Esta legenda vale só para o TikTok e o Reels (o YouTube não muda).", valor: l.legenda, multilinha: true });
+      if (texto === null) return;
+      await api("redes_legenda", { ids, texto });
+    } else if (a === "redes_de_novo") {
+      if (!(await app.dialogo.confirmar({ titulo: "Postar de novo", perigo: true, sim: "Postar de novo", texto: `Tem CERTEZA que o Short NÃO está no ${this.dados.nomes[rede]}?\n\nConfira no celular antes: se ele estiver lá, vai ficar duplicado.` }))) return;
+      await api("redes_status", { ids, rede, status: "pendente" });
+      await this.carregar();
+      return this.postar(ids, [rede]);
+    } else if (a === "redes_voltar") await api("redes_status", { ids, rede, status: "pendente" });
+    else if (a === "redes_pular") await api("redes_status", { ids, rede, status: "pulado" });
+    else await api(a, { ids, rede });
+    this.carregar();
+  }
+}
+
+// ====================================================================== CONFIGURACOES
+class TelaConfig {
+  constructor(app) {
+    this.app = app;
+    this.el = $("tela-config");
+    this.el.onclick = (e) => this._clicou(e);
+    this.el.onchange = (e) => this._mudou(e);
+  }
+
+  async carregar() {
+    const c = await api("config", {}, { calado: true });
+    if (!c) return;
+    const b = (acao, texto, extra = "") => `<button class="botao config-botao" data-c="${acao}" ${extra}>${esc(texto)}</button>`;
+    const antes = (texto) => `<button class="botao config-botao" data-c="classico" title="Abre no Studio de antes">${esc(texto)} <small>· Studio de antes</small></button>`;
+    const secao = (titulo, explica, corpo) => `<section class="bloco config-secao"><div class="bloco-topo"><h2>${esc(titulo)}</h2></div>
+      ${explica ? `<div class="sub">${esc(explica)}</div>` : ""}<div class="config-corpo">${corpo}</div></section>`;
+    const modos = Object.entries(c.modos).map(([k, t]) => `<label class="opcao"><input type="radio" name="modo" value="${k}" ${c.modo_claude === k ? "checked" : ""} data-chave="publicar_modo"><span>${esc(t)}</span></label>`).join("");
+    const caixa = (chave, texto, ligado) => `<label class="opcao"><input type="checkbox" data-chave="${chave}" ${ligado ? "checked" : ""}><span>${esc(texto)}</span></label>`;
+    const numero = (chave, texto, valor) => `<label class="linha-numero"><span>${esc(texto)}</span><input class="campo curto" data-chave="${chave}" value="${esc(String(valor))}"></label>`;
+    this.el.innerHTML = `${topoDaTela("Configurações", `Versão ${c.versao}`)}
+      <div class="config-colunas"><div class="config-coluna">
+        ${secao("Pasta de trabalho", `Vídeos e projetos em produção ficam em: ${c.pasta}`, b("abrir:trabalho", "Abrir pasta de trabalho") + antes("Mudar pasta de trabalho…") + b("abrir:outro", "Pasta do outro (final dos vídeos longos)"))}
+        ${secao("Legenda e Shorts", "", antes("Pessoas e cores da legenda") + b("maximo", `Máximo de Shorts por vídeo… (${c.maximo_shorts || "sem limite"})`) + b("abrir:vocabulario", "Vocabulário (nomes do canal)") + b("abrir:correcoes", "Correções automáticas") + b("abrir:descricao", "Descrição padrão do canal (vídeo longo)") + antes("Marcar câmera e gameplay (formato do Short)") + b("abrir:config", "Configurações avançadas (config.json)"))}
+        ${secao("Cortes automáticos (Auto-Edit)", "As regras que o editor de vídeo usa para sugerir cortes: Longo (TV) e Short (dinâmico).", antes("Cortes automáticos (predefinições)…"))}
+        ${secao("Músicas e efeitos sonoros", "", b("abrir:musicas", "Músicas de fundo (por clima)") + b("abrir:efeitos", "Efeitos sonoros"))}
+      </div><div class="config-coluna">
+        ${secao("Espaço em disco", "Uma live de 9 h vira uns 12 GB de projeto, além da própria live. Passou do limite (ou o disco ficou com pouco espaço livre), o Studio avisa no Início e mostra os arquivos mais antigos para mandar para a Lixeira. 0 = desligado.",
+          numero("limite_espaco_gb", "Limite do Studio (GB)", c.limite_espaco_gb) + numero("espaco_livre_minimo_gb", "Avisar com menos de (GB livres no disco)", c.espaco_livre_minimo_gb) + b("espaco", "Liberar espaço…"))}
+        ${secao("Claude", "Publicar no YouTube: o Claude agenda pelo YouTube Studio no seu Chrome. Nada é publicado sem você revisar e clicar em Confirmar.",
+          modos + caixa("traducao_ingles", "Pôr título e descrição em inglês como tradução no YouTube", c.ingles) + `<div class="sub config-resultado" data-resultado></div>` + b("testar", "Testar: achar o Claude neste computador") + b("abrir:publicar", "Abrir a pasta dos pacotes de postagem"))}
+        ${secao("Atualizações", `Você está na versão ${c.versao}.`, caixa("verificar_atualizacoes", "Procurar atualizações (ao abrir e de hora em hora)", c.verificar_atualizacoes) + b("atualizacao", "Procurar atualização agora") + `<div class="sub config-resultado" data-atualizacao></div>`)}
+        ${secao("Interface", "O Studio abre nesta interface. O Studio de antes continua aqui para o que ainda só existe nele (botão “Studio de antes” embaixo, na barra da esquerda).", caixa("interface_classica", "Abrir sempre no Studio de antes", c.interface_classica))}
+        ${secao("Ajuda", "", b("guia:como_usar", "Guia: COMO USAR") + b("guia:publicar", "Guia: PUBLICAR no YouTube") + b("guia:diretrizes", "Diretrizes do canal (o que o Claude segue)") + (c.instalado ? b("gpu", "Ativar placa de vídeo NVIDIA") : antes("Atualizar dependências (modo desenvolvedor)")))}
+      </div></div>`;
+  }
+
+  async _clicou(e) {
+    const b = e.target.closest("button[data-c]");
+    if (!b) return;
+    const app = this.app;
+    const [acao, qual] = b.dataset.c.split(":");
+    if (acao === "abrir") api("config_abrir", { qual });
+    else if (acao === "guia") api("config_guia", { qual });
+    else if (acao === "classico") { const r = await api("studio_classico"); if (r) app.avisar("Abrindo o Studio de antes (esta opção ainda está só lá)."); }
+    else if (acao === "espaco") app.janelas.espaco();
+    else if (acao === "gpu") { if (await api("config_gpu")) app.avisar("Ativando a placa de vídeo. Acompanhe em Rodando agora."); }
+    else if (acao === "atualizacao") {
+      const caixa = this.el.querySelector("[data-atualizacao]");
+      caixa.innerHTML = '<span class="girando"></span> Procurando...';
+      const r = await api("procurar_atualizacao");
+      if (r && r.atualizacao) { app._mostrarAtualizacao(r.atualizacao); caixa.className = "config-resultado aviso"; caixa.textContent = `${r.atualizacao.texto} Clique em “Atualizar” na barra da esquerda.`; }
+      else { caixa.className = "config-resultado ok"; caixa.textContent = "Você já está com a versão mais nova (ou a procura está desligada)."; }
+    } else if (acao === "maximo") {
+      const atual = (b.textContent.match(/\((\d+)\)/) || [])[1] || "";
+      const v = await app.dialogo.perguntar({ titulo: "Máximo de Shorts por vídeo", texto: "Teto de Shorts por vídeo (deixe vazio = sem limite).\nÉ só um teto, nunca uma meta: o Claude manda só os cortes que valem a pena.", valor: atual });
+      if (v !== null && (await api("config_salvar", { chave: "maximo_shorts", valor: v }))) this.carregar();
+    } else if (acao === "testar") {
+      const caixa = this.el.querySelector("[data-resultado]");
+      caixa.innerHTML = '<span class="girando"></span> Procurando...';
+      const r = await api("config_testar_claude");
+      caixa.className = `config-resultado ${r && r.ok ? "ok" : "aviso"}`;
+      caixa.innerHTML = r ? esc(r.texto).replace(/\n/g, "<br>") : "";
+    }
+  }
+
+  async _mudou(e) {
+    const c = e.target.dataset && e.target.dataset.chave;
+    if (!c) return;
+    const valor = e.target.type === "checkbox" ? e.target.checked : e.target.value;
+    if (await api("config_salvar", { chave: c, valor })) this.app.avisar("Salvo.", "ok");
+  }
+}
+
+window.TelaProjetos = TelaProjetos;
+window.TelaTarefas = TelaTarefas;
+window.TelaPublicacao = TelaPublicacao;
+window.TelaRedes = TelaRedes;
+window.TelaConfig = TelaConfig;
+window.tarefaHtml = tarefaHtml;
+window.etapasHtml = etapasHtml;

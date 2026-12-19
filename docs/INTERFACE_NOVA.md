@@ -37,6 +37,13 @@ Por que o pywebview:
 5. **Início, Vídeos longos e Publicação**. Início feito na 1.18.0 (layout "Grafite + Foco", cor laranja-fogo):
    abre pelo botão "Início novo (em teste)"; os passos que não são do editor ainda mandam fazer no Studio de antes.
 6. **Reels e TikTok e Configurações**.
+   **Feito na 1.19.0 (etapas 4, 5 e 6 de uma vez):** o Studio abre na interface nova. Telas Início, Shorts, Vídeos
+   longos, Publicação, Reels e TikTok, Rodando agora e Configurações, e as janelas Revisar os Shorts (legenda),
+   Revisar antes de publicar, Juntar partes, Excluir, Liberar espaço, Nova retrospectiva, Retrospectiva e Contas do
+   robô. Ainda só no Studio de antes (botão "Studio de antes" embaixo, na barra da esquerda): Pessoas e cores da
+   legenda, Marcar câmera, Predefinições do Auto-Edit, Mudar pasta de trabalho, o Lote de Shorts, a timeline da
+   legenda (mexer na palavra com o mouse, música do Short) e o resto do editor de vídeo da etapa 3. O Studio de
+   antes também é quem baixa e instala a versão nova (o botão "Atualizar" abre ele já na atualização).
 7. **Troca final**: o `main.py` abre a interface nova; o Tkinter sai. Os testes de tela passam a usar o navegador
    (Playwright) no lugar do `test_telas.py`. O instalador confere se o WebView2 está instalado.
 

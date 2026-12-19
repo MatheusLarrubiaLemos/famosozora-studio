@@ -67,6 +67,11 @@ testes/                 testes automáticos (pytest)
 | A tela Tarefa (andamento de transcrever/renderizar, sem janela preta) | `app/interface/tela_tarefa.py` |
 | A tela Início (pendências) | `app/interface/pagina_inicio.py` |
 | A tela Início da interface nova (próximo passo, Ctrl+K) | `app/interface_web/inicio.py` e `app/interface_web/web/app.js` |
+| As telas da interface nova (Shorts, Vídeos longos, Publicação, Reels e TikTok, Configurações) | `app/interface_web/web/telas.js` (tela) e `app/interface_web/paginas.py` / `dados.py` (motor) |
+| As janelas da interface nova (revisar Shorts, publicar, juntar, excluir, espaço, retrospectiva) | `app/interface_web/web/janelas.js` (tela), `legendas.py`, `paginas.py`, `extras.py` (motor) |
+| O que um botão da interface nova faz | `app/interface_web/acoes.py` (`executar`) |
+| Cores e formato das telas novas | `app/interface_web/web/estilo.css` e `telas.css` |
+| Se o Studio abre na interface nova ou na de antes | `app/main.py` |
 | A tela Configurações | `app/interface/pagina_configuracoes.py` |
 | A tela Publicação (a fila) | `app/interface/pagina_publicacao.py` |
 | A aba Reels e TikTok (lista, botão Postar, botão direito, tela ⚙ Contas) | `app/interface/pagina_redes_sociais.py` |

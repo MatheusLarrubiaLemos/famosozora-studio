@@ -1,28 +1,43 @@
-// Tela INICIO da interface nova (1.18.0: layout "Grafite + Foco") e a navegacao entre as telas. O Inicio mostra o
-// PROXIMO PASSO em destaque, o que vem DEPOIS, o que esta RODANDO AGORA, os PROXIMOS 7 DIAS e a busca rapida (Ctrl+K).
-// Os dados vem do motor em Python (/api/inicio, montado por interface_web/inicio.py) e sao lidos de novo a cada 4 s.
-// Tambem avisa o motor que a janela continua aberta (sem esse "estou aqui", ele se desliga sozinho).
+// A INTERFACE do Studio (desenho "Grafite + Foco"): a tela INICIO e a navegacao entre todas as telas (Shorts, Videos
+// longos, Publicacao, Reels e TikTok, Rodando agora, Configuracoes e o Editor; elas ficam em telas.js e as janelas
+// por cima em janelas.js). O Inicio mostra o PROXIMO PASSO em destaque, o que vem DEPOIS, o que esta RODANDO AGORA,
+// os PROXIMOS 7 DIAS e a busca rapida (Ctrl+K). Os dados vem do motor em Python (/api/inicio, interface_web/inicio.py)
+// e sao lidos de novo a cada 4 s. Tambem avisa o motor que a janela continua aberta (sem isso, ele se desliga).
 "use strict";
 
-const NOMES_MOLDURA = { electron: "Electron", tauri: "Tauri", pywebview: "pywebview" };
-const SO_NO_STUDIO = "Este passo ainda se faz no Studio de antes (a janela principal): esta tela está em teste.";
+const BOTAO_PASSO = { revisar: "Revisar", gerar: "Gerar os Shorts", cortes: "Escolher os cortes", transcrever: "Transcrever",
+  publicar: "Publicar", lote: "Retomar o lote" };
+const TELAS = ["inicio", "shorts", "longos", "publicacao", "redes", "tarefas", "config", "editor"];
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const PASSOS = [["transcrito", "Transcrito"], ["cortes", "Cortes"], ["shorts", "Shorts"], ["publicado", "Publicado"]];
 
 class App {
   constructor() {
     this.tela = "inicio";
-    const moldura = new URLSearchParams(location.search).get("moldura") || "";
-    $("moldura-nome").textContent = NOMES_MOLDURA[moldura] || "navegador";
+    this.telaAnterior = "inicio";
     this.projetoInicial = new URLSearchParams(location.search).get("p");
-        this.editor = new Editor(this);
+    this.dialogo = new Dialogo();
+    this.avisos = new Avisos();
+    this.editor = new Editor(this);
+    this.janelas = new Janelas(this);
+    this.telas = {
+      shorts: new TelaProjetos(this, "shorts"),
+      longos: new TelaProjetos(this, "longos"),
+      publicacao: new TelaPublicacao(this),
+      redes: new TelaRedes(this),
+      tarefas: new TelaTarefas(this),
+      config: new TelaConfig(this),
+    };
+    this.tarefas = new Tarefas(this);
     $("menu").onclick = (e) => {
       const b = e.target.closest(".menu-item");
-      if (!b || b.disabled || b.dataset.falso !== undefined) return;
+      if (!b || b.disabled) return;
       this.mostrarTela(b.dataset.tela);
     };
-    document.querySelectorAll("[data-falso]").forEach((b) =>
-      b.addEventListener("click", () => this.avisar("Esta tela ainda é a do Studio de antes: use a janela principal.")));
+    $("inicio-adicionar").onclick = () => this.adicionarLive(false);
+    $("studio-classico").onclick = () => api("studio_classico").then((r) => r && this.avisar(r.texto));
+    $("disco").onclick = () => this.janelas.espaco();
+    $("disco").onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); this.janelas.espaco(); } };
     this.projetos = [];
     this.inicio = null;
     this.pulados = 0; // "Pular para o proximo" anda na lista sem mudar nada nos arquivos
@@ -31,29 +46,109 @@ class App {
     this.busca = new Busca(this);
     setInterval(() => fetch("/api/ping").catch(() => {}), 5000);
     setInterval(() => { if (this.tela === "inicio" && !document.hidden) this.carregarInicio(); }, 4000);
+    // a tela aberta (Shorts, Videos longos...) e lida de novo a cada 5 s, menos com uma janela ou pergunta aberta
+    setInterval(() => {
+      const t = this.telas[this.tela];
+      if (t && t.carregar && !document.hidden && !this.ocupado() && this.tela !== "tarefas") t.carregar();
+    }, 5000);
     this.carregarInfo();
     this.carregarProjetos();
     this.carregarInicio();
+    setTimeout(() => this.aoAbrir(), 1500);
+    setInterval(() => this.procurarAtualizacao(), 60 * 60 * 1000); // o Studio fica aberto o dia todo
+  }
+
+  /** O que o Studio de antes fazia sozinho ao abrir (interface_web/abertura.py). */
+  async aoAbrir() {
+    const r = await api("abertura", {}, { calado: true });
+    if (!r) return;
+    if (r.pacotes) this.tarefas.comecou(r.pacotes);
+    if (r.atualizacao) this._mostrarAtualizacao(r.atualizacao);
+    if (r.espaco) this.avisos.mostrar(`Pouco espaço: ${r.espaco}`, "aviso", [{ texto: "Liberar espaço", fazer: () => this.janelas.espaco() }], 0);
+    if (r.novidades) this.dialogo.texto({ titulo: `Novidades do Studio ${this.versao || ""}`, texto: r.novidades });
+  }
+
+  async procurarAtualizacao() {
+    const r = await api("procurar_atualizacao", {}, { calado: true });
+    if (r && r.atualizacao && !this._atualizacao) {
+      this._mostrarAtualizacao(r.atualizacao);
+      this.avisos.mostrar(r.atualizacao.texto, "info", [{ texto: "Atualizar", fazer: () => this.atualizar() }], 0);
+    }
+  }
+
+  _mostrarAtualizacao(a) {
+    this._atualizacao = a;
+    const b = $("atualizar");
+    b.classList.remove("escondida");
+    b.title = a.texto;
+    b.querySelector("span").textContent = a.versao === "código novo" ? "Baixar código novo" : `Atualizar para ${a.versao}`;
+    b.onclick = () => this.atualizar();
+  }
+
+  async atualizar() {
+    if (this.tarefas.rodando().length && !(await this.dialogo.confirmar({ titulo: "Atualizar o Studio", sim: "Atualizar mesmo assim", perigo: true,
+      texto: "Tem tarefa rodando. Para atualizar, o Studio fecha e as tarefas param (o que já foi feito fica).\n\nAtualizar agora?" }))) return;
+    await api("parar_todas", {}, { calado: true });
+    if (await api("atualizar")) this.avisar("Abrindo a atualização... o Studio vai fechar e abrir de novo.");
   }
 
   mostrarTela(nome) {
+    if (!TELAS.includes(nome)) return;
+    if (nome !== this.tela && this.tela !== "editor") this.telaAnterior = this.tela;
     this.tela = nome;
-    for (const t of ["inicio", "editor"]) $(`tela-${t}`).classList.toggle("escondida", t !== nome);
+    for (const t of TELAS) $(`tela-${t}`).classList.toggle("escondida", t !== nome);
     document.querySelectorAll(".menu-item[data-tela]").forEach((b) => b.classList.toggle("ativo", b.dataset.tela === nome));
     if (nome === "editor") { $("menu-editor").disabled = false; requestAnimationFrame(() => this.editor.linha.medir()); }
+    else if (nome === "inicio") this.carregarInicio();
+    else if (this.telas[nome]) this.telas[nome].carregar();
   }
 
-  avisar(texto) {
-    const a = $("aviso");
-    a.textContent = texto;
-    a.classList.add("visivel");
-    clearTimeout(this._aviso);
-    this._aviso = setTimeout(() => a.classList.remove("visivel"), 2600);
+  /** Le de novo o que esta na tela (depois de uma acao ou de uma tarefa terminar). */
+  recarregar() {
+    this.carregarProjetos();
+    this.carregarInicio();
+    const t = this.telas[this.tela];
+    if (t && t.carregar) t.carregar();
+  }
+
+  /** Tem janela ou pergunta aberta? (a tela nao e redesenhada por baixo para nao perder o que voce escolheu) */
+  ocupado() {
+    return !$("janela").classList.contains("escondida") || !$("dialogo").classList.contains("escondida");
+  }
+
+  avisar(texto, tipo = "info") {
+    this.avisos.mostrar(texto, tipo);
+  }
+
+  /** "Adicionar live": escolhe o video (ou varios). Varios no Video longo podem ser partes da mesma live. */
+  async adicionarLive(longo) {
+    const r = await api("adicionar_live", { longo });
+    if (!r) return;
+    if (r.partes) {
+      const junto = await this.dialogo.escolher({ titulo: "Adicionar live", texto: `Você escolheu ${r.partes.length} vídeos. São partes da MESMA live?`,
+        opcoes: [{ valor: null, texto: "Cancelar" }, { valor: "separados", texto: "Não, são lives diferentes" }, { valor: "juntar", texto: "Sim, juntar num vídeo só", tipo: "principal" }] });
+      if (junto === "juntar") this.janelas.juntar(r.partes);
+      else if (junto === "separados") {
+        if (await api("transcrever_videos", { videos: r.partes, longo: true })) this.avisar(`Transcrevendo ${r.partes.length} vídeos, um depois do outro. Acompanhe em Rodando agora.`);
+      }
+      return;
+    }
+    if (r.tarefa) this.avisar("Transcrevendo o vídeo. Acompanhe em Rodando agora.");
+  }
+
+  /** Abre o projeto no editor de video (precisa da analise do Auto-Edit: se faltar, pergunta se quer fazer). */
+  async abrirEditor(nome) {
+    await this.carregarProjetos();
+    const p = this.projetos.find((x) => x.nome === nome);
+    if (p && p.analisado) return this.editor.abrir(p);
+    const ok = await this.dialogo.confirmar({ titulo: "Analisar a live", sim: "Analisar agora",
+      texto: `Para abrir “${nome}” no editor, o Studio precisa analisar a live antes (o som, as falas e a cópia leve do vídeo).\n\nLeva alguns minutos. Analisar agora?` });
+    if (ok && (await api("analisar", { p: nome }))) this.avisar("Analisando a live. Quando terminar, abra o editor de novo.");
   }
 
   async carregarInfo() {
     const r = await (await fetch("/api/info")).json();
-    $("versao-app").textContent = `Studio ${r.versao} · em teste`;
+    $("versao-app").textContent = `Studio ${r.versao}`;
     this.versao = r.versao;
     $("pasta-trabalho").textContent = r.pasta_trabalho;
   }
@@ -91,13 +186,20 @@ class App {
     return lista.length ? lista[this.pulados % lista.length] : null;
   }
 
-  fazer(p) {
+  /** O botao grande do Inicio: faz o mesmo que o botao principal do projeto na tela Shorts ou Videos longos. */
+  async fazer(p) {
     if (!p) return;
-    if (p.editor) {
-      const projeto = this.projetos.find((x) => x.nome === p.projeto);
-      if (projeto) return this.editor.abrir(projeto);
+    if (p.tipo === "video") {
+      if (await api("transcrever_videos", { videos: [p.video], longo: false })) this.avisar("Transcrevendo o vídeo. Acompanhe em Rodando agora.");
+      return;
     }
-    this.avisar(SO_NO_STUDIO);
+    if (p.tipo === "lote") return api("studio_classico").then((r) => r && this.avisar("O lote se retoma no Studio de antes: abrindo..."));
+    const tela = this.telas[p.tipo === "shorts" ? "shorts" : "longos"];
+    if (!tela.item(p.projeto)) await tela.carregar();
+    const i = tela.item(p.projeto);
+    const acao = i && i.botao ? i.botao.acao : p.editor ? "editor" : null;
+    if (!acao) { tela.escolhido = p.projeto; return this.mostrarTela(p.tipo === "shorts" ? "shorts" : "longos"); }
+    tela.fazer(acao, p.projeto);
   }
 
   _etapasHtml(etapas) {
@@ -113,7 +215,7 @@ class App {
     if (!p) {
       $("passo-rotulo").textContent = "Tudo em dia";
       $("passo-titulo").textContent = "Nada esperando por você";
-      $("passo-detalhe").textContent = "Adicione uma live nova no Studio para começar.";
+      $("passo-detalhe").textContent = "Clique em “Adicionar live” para começar.";
       $("passo-etapas").innerHTML = "";
       $("passo-fazer").classList.add("escondida");
     } else {
@@ -123,7 +225,7 @@ class App {
       $("passo-detalhe").textContent = p.aviso || p.detalhe || "";
       $("passo-etapas").innerHTML = this._etapasHtml(p.etapas);
       $("passo-fazer").classList.remove("escondida");
-      $("passo-fazer").textContent = p.editor ? "Abrir no editor →" : "Fazer no Studio";
+      $("passo-fazer").textContent = p.editor ? "Abrir no editor →" : `${p.botao && !/Studio/.test(p.botao) ? p.botao : BOTAO_PASSO[p.codigo] || "Começar"} →`;
     }
     // "Depois": os que vem depois do que esta em destaque
     const outros = lista.filter((x) => x !== p).slice(0, 3);
@@ -131,7 +233,7 @@ class App {
     $("depois").innerHTML = outros.length
       ? outros.map((x, k) => `<div class="item-depois"><div><strong title="${esc(x.titulo)}">${esc(x.titulo)}</strong>
           <small class="${x.aviso ? "aviso" : ""}">${esc(x.aviso || x.detalhe || "")}</small></div>
-          <button class="botao" data-depois="${k}">${x.editor ? "Abrir no editor" : esc(x.botao || "Fazer no Studio")}</button></div>`).join("")
+          <button class="botao" data-depois="${k}">${x.editor ? "Abrir no editor" : esc(BOTAO_PASSO[x.codigo] || "Abrir")}</button></div>`).join("")
       : '<div class="nada">Nada mais na fila.</div>';
     $("depois").querySelectorAll("button[data-depois]").forEach((b) => (b.onclick = () => this.fazer(outros[Number(b.dataset.depois)])));
   }
@@ -186,13 +288,13 @@ class App {
           <div><div class="cartao-nome" title="${esc(p.nome)}">${esc(p.nome)}</div>
           <div class="cartao-info">${p.shorts ? `${p.shorts} Shorts prontos` : "nenhum Short ainda"} · ${p.analisado ? "analisada" : "sem análise do Auto-Edit"}</div></div>
           <div class="trilha">${trilha}</div>
-          <button class="botao ${p.analisado ? "principal" : ""}" data-k="${k}" ${p.analisado ? "" : "disabled"}>
-            ${p.analisado ? "Abrir no editor" : "Analise no Studio para abrir aqui"}</button>
+          <button class="botao ${p.analisado ? "principal" : ""}" data-k="${k}">
+            ${p.analisado ? "Abrir no editor" : "Analisar para abrir no editor"}</button>
         </div></article>`;
     });
     if (!html.length) html.push('<div class="vazio">Nenhum projeto encontrado.</div>');
     grade.innerHTML = html.join("");
-    grade.querySelectorAll("button[data-k]").forEach((b) => (b.onclick = () => this.editor.abrir(lista[Number(b.dataset.k)])));
+    grade.querySelectorAll("button[data-k]").forEach((b) => (b.onclick = () => this.abrirEditor(lista[Number(b.dataset.k)].nome)));
   }
 }
 
@@ -229,11 +331,19 @@ class Busca {
 
   todos() {
     const app = this.app;
-    const lista = [{ texto: "Início", onde: "tela", fazer: () => app.mostrarTela("inicio") }];
+    const telas = [["inicio", "Início"], ["shorts", "Shorts"], ["longos", "Vídeos longos"], ["publicacao", "Publicação"],
+      ["redes", "Reels e TikTok"], ["tarefas", "Rodando agora"], ["config", "Configurações"]];
+    const lista = telas.map(([t, nome]) => ({ texto: nome, onde: "tela", fazer: () => app.mostrarTela(t) }));
+    const acoes = [["Adicionar live", () => app.adicionarLive(false)], ["Juntar partes de uma live", () => app.janelas.juntar([])],
+      ["Nova retrospectiva", () => app.janelas.novaRetrospectiva()], ["Liberar espaço", () => app.janelas.espaco()],
+      ["Publicar todos os Shorts prontos", () => app.janelas.publicarDe(api("publicar_todos"))],
+      ["Contas do robô (Reels e TikTok)", () => { app.mostrarTela("redes"); setTimeout(() => app.janelas.contasDoRobo(app.telas.redes), 600); }],
+      ["Abrir o Studio de antes", () => api("studio_classico")]];
+    for (const [texto, fazer] of acoes) lista.push({ texto, onde: "ação", fazer });
     for (const p of app._passos()) lista.push({ texto: p.titulo, onde: "próximo passo", fazer: () => app.fazer(p) });
     for (const p of app.projetos) {
-      lista.push({ texto: p.nome, onde: p.analisado ? "abrir no editor" : "live (sem análise)",
-                   fazer: () => (p.analisado ? app.editor.abrir(p) : app.avisar(SO_NO_STUDIO)) });
+      lista.push({ texto: p.nome, onde: "Shorts", fazer: () => { app.telas.shorts.escolhido = p.nome; app.mostrarTela("shorts"); } });
+      lista.push({ texto: p.nome, onde: p.analisado ? "abrir no editor" : "editor (precisa analisar)", fazer: () => app.abrirEditor(p.nome) });
     }
     return lista;
   }
