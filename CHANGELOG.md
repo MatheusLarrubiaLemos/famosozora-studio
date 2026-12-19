@@ -8,7 +8,7 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
-## [1.18.1] - (em andamento)
+## [1.18.1] - 2026-12-19
 
 ### Novidades
 - **O design novo ("Grafite + Foco") no Studio de sempre, não só na janela de teste.** Na 1.18.0 só a cor tinha
