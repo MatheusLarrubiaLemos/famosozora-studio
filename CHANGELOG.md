@@ -8,7 +8,15 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
-## [1.19.2] - (em andamento)
+## [1.19.2] - 2026-12-20
+
+### Novidades
+- **Medir a velocidade da transcrição neste PC:** `python -m nucleo.medir_transcricao "video.mp4"` transcreve os
+  primeiros 5 min com cada modelo e número de threads (`--modelos small,large-v3-turbo --threads logicos,fisicos`) e
+  mostra o tempo, a velocidade (minutos de áudio por minuto), quanto levaria uma live de 9 h e quanto o texto bate
+  com o da 1ª rodada. Não mexe em nenhum projeto; os textos ficam em `medicoes\` nos dados do app.
+- **O Claude (Cowork) também mede pela ponte:** ação `medir_transcricao` (`docs/AUTOMACAO.md`). O resultado fica em
+  `automacao/medicoes/` na pasta de trabalho, onde o Cowork enxerga.
 
 ### Correções
 - **O log da transcrição diz onde ela roda de verdade.** Antes aparecia sempre "Carregando o modelo large-v3-turbo na
@@ -20,14 +28,6 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
   o número de núcleos contando o Hyper-Threading (o dobro), que quase não ajuda. Agora o automático usa um por núcleo
   físico (o recomendado pelo CTranslate2) e dá para escolher em **Configurações > Transcrição** (`whisper_threads`
   no `config.json`; `0` = automático). Ver uns 50% de uso no Gerenciador de Tarefas é o esperado nesse caso.
-
-### Novidades
-- **Medir a velocidade da transcrição neste PC:** `python -m nucleo.medir_transcricao "video.mp4"` transcreve os
-  primeiros 5 min com cada modelo e número de threads (`--modelos small,large-v3-turbo --threads logicos,fisicos`) e
-  mostra o tempo, a velocidade (minutos de áudio por minuto), quanto levaria uma live de 9 h e quanto o texto bate
-  com o da 1ª rodada. Não mexe em nenhum projeto; os textos ficam em `medicoes\` nos dados do app.
-- **O Claude (Cowork) também mede pela ponte:** ação `medir_transcricao` (`docs/AUTOMACAO.md`). O resultado fica em
-  `automacao/medicoes/` na pasta de trabalho, onde o Cowork enxerga.
 
 ### Por dentro
 - `nucleo/whisper.py`: `_cuda_disponivel`, `placas_sem_suporte`, `nucleos_fisicos`, `threads_do_processador`.
