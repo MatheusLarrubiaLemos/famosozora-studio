@@ -24,13 +24,15 @@ NOMES = {"nucleo.transcrever": "Transcrever", "shorts.gerar_shorts": "Gerar Shor
          "videos_longos.editar_episodio": "Gerar o episódio", "nucleo.ativar_gpu": "Ativar a placa de vídeo",
          "videos_longos.juntar": "Juntar vídeos", "redes_sociais.postar": "Postar no TikTok e Reels",
          "redes_sociais.conectar": "Robô: conectar conta", "videos_longos.compilacao": "Montar a retrospectiva",
-         "videos_longos.gerar_compilacao": "Gerar a retrospectiva", "autoedit.analisar": "Analisar a live"}  # fmt: skip
+         "videos_longos.gerar_compilacao": "Gerar a retrospectiva", "autoedit.analisar": "Analisar a live",
+         "nucleo.medir_transcricao": "Medir a transcrição"}  # fmt: skip
 GERUNDIO = {"Transcrever": "Transcrevendo", "Gerar Shorts": "Gerando os Shorts", "Gerar o episódio": "Gerando o episódio",
             "Ativar a placa de vídeo": "Ativando a placa de vídeo", "Juntar vídeos": "Juntando os vídeos",
             "Montar a retrospectiva": "Montando a retrospectiva", "Gerar a retrospectiva": "Gerando a retrospectiva",
             "Escolher os cortes": "O Claude está escolhendo os cortes", "Analisar a live": "Analisando a live",
             "Publicar no YouTube": "Preparando a publicação", "Título do episódio": "O Claude está escrevendo o título",
-            "Liberar espaço": "Mandando para a Lixeira", "Postar no TikTok e Reels": "O robô está postando"}  # fmt: skip
+            "Liberar espaço": "Mandando para a Lixeira", "Postar no TikTok e Reels": "O robô está postando",
+            "Medir a transcrição": "Medindo a velocidade da transcrição"}  # fmt: skip
 
 _tarefas = {}  # id -> Tarefa (as que terminaram ficam ate a tela dispensar ou o Studio fechar)
 _trava = threading.Lock()

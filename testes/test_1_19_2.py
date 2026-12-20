@@ -2,6 +2,7 @@
 # placa de video e Intel/AMD (o Whisper nao usa) e escolhe as threads do processador (Configuracoes > Transcricao).
 import sys
 import types
+from pathlib import Path
 
 import pytest
 
@@ -165,3 +166,38 @@ def test_medir_de_ponta_a_ponta(tmp_path, monkeypatch, whisper_falso, capsys):
     assert all(x["texto_igual_ao_primeiro"] == 1.0 for x in r["rodadas"])
     assert (pasta / "small - 2 threads.txt").read_text(encoding="utf-8") == "oi galera"
     assert [c.extra["cpu_threads"] for c in whisper_falso] == [1, 2, 1, 2]
+
+
+# ------------------------------------------------------------------ medir pela ponte do Claude (Cowork)
+def test_medir_pela_ponte(tmp_path, monkeypatch):
+    """O Cowork pede "medir_transcricao" por arquivo: vira a tarefa do script, com o resultado na pasta de trabalho
+    (automacao/medicoes, onde o Cowork enxerga). Valores errados viram aviso, sem rodar nada."""
+    from interface_web import acoes, automacao
+    from nucleo.comum import PASTA_CANAL, PASTA_VIDEOS
+
+    PASTA_VIDEOS.mkdir(parents=True, exist_ok=True)
+    (PASTA_VIDEOS / "live.mp4").write_bytes(b"x")
+    pedidos = []
+
+    def falso(modulo, *args, projeto="", depois=None):
+        pedidos.append((modulo, [str(a) for a in args]))
+        return acoes.Tarefa("Medir a transcrição", projeto, modulo, args)
+
+    monkeypatch.setattr(acoes, "rodar_script", falso)
+    r = automacao.executar("medir_transcricao", {"video": "videos/live.mp4"})
+    assert r["ok"] and r["tarefa"] and r["resultado_em"] == "automacao/medicoes", r
+    modulo, args = pedidos[0]
+    assert modulo == "nucleo.medir_transcricao" and Path(args[0]) == PASTA_VIDEOS / "live.mp4"
+    assert args[1:] == ["--minutos", "5", "--modelos", "small,large-v3-turbo", "--threads", "logicos,fisicos",
+                        "--saida", str(PASTA_CANAL / "automacao" / "medicoes")]  # fmt: skip
+    for ruim, trecho in (({"video": "videos/nao_existe.mp4"}, "Não achei o vídeo"),
+                         ({"video": "videos/live.mp4", "minutos": "muito"}, "número"),
+                         ({"video": "videos/live.mp4", "minutos": 90}, "0.5 a 30"),
+                         ({"video": "videos/live.mp4", "modelos": "small; del"}, "modelos"),
+                         ({"video": "videos/live.mp4", "threads": "todas"}, "threads")):  # fmt: skip
+        r = automacao.executar("medir_transcricao", ruim)
+        assert not r["ok"] and trecho in r["aviso"], (ruim, r)
+    assert len(pedidos) == 1  # nenhum pedido errado rodou
+    assert "`medir_transcricao`" in (Path(__file__).resolve().parent.parent / "docs" / "AUTOMACAO.md").read_text(
+        encoding="utf-8"
+    )

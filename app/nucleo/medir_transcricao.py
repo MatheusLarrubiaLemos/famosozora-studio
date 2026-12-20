@@ -68,6 +68,7 @@ def main():
     ap.add_argument("--minutos", type=float, default=5, help="quantos minutos do começo do vídeo (padrão 5)")
     ap.add_argument("--modelos", default=cfg["modelo_cpu"], help="ex.: small,large-v3-turbo")
     ap.add_argument("--threads", default="logicos,fisicos", help="ex.: logicos,fisicos ou 4,8")
+    ap.add_argument("--saida", default="", help="pasta onde gravar (padrão: medicoes nos dados do app)")
     args = ap.parse_args()
 
     video = Path(args.video)
@@ -83,7 +84,7 @@ def main():
     print(f"Áudio pronto: {len(audio) / 16000 / 60:.1f} min.\n", flush=True)
 
     opcoes = opcoes_do_whisper(cfg)
-    pasta = DADOS_APP / "medicoes" / datetime.now().strftime("%Y-%m-%d %H-%M-%S")
+    pasta = (Path(args.saida) if args.saida else DADOS_APP / "medicoes") / datetime.now().strftime("%Y-%m-%d %H-%M-%S")
     pasta.mkdir(parents=True, exist_ok=True)
     resultados = []
     for modelo in modelos:

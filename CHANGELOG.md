@@ -26,6 +26,8 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
   primeiros 5 min com cada modelo e número de threads (`--modelos small,large-v3-turbo --threads logicos,fisicos`) e
   mostra o tempo, a velocidade (minutos de áudio por minuto), quanto levaria uma live de 9 h e quanto o texto bate
   com o da 1ª rodada. Não mexe em nenhum projeto; os textos ficam em `medicoes\` nos dados do app.
+- **O Claude (Cowork) também mede pela ponte:** ação `medir_transcricao` (`docs/AUTOMACAO.md`). O resultado fica em
+  `automacao/medicoes/` na pasta de trabalho, onde o Cowork enxerga.
 
 ### Por dentro
 - `nucleo/whisper.py`: `_cuda_disponivel`, `placas_sem_suporte`, `nucleos_fisicos`, `threads_do_processador`.
