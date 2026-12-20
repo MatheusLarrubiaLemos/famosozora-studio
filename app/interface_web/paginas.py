@@ -3,6 +3,7 @@
 # redes_sociais/*, nucleo/espaco.py); aqui so transforma em texto pronto para a tela e faz o que cada botao fazia
 # nas telas antigas (interface/pagina_publicacao.py, janela_publicar.py, pagina_redes_sociais.py,
 # pagina_configuracoes.py e janela_espaco.py). Os textos das perguntas sao os mesmos de la.
+import os
 import uuid
 from pathlib import Path
 
@@ -617,6 +618,7 @@ def acao_redes(acao: str, ids: list, dados: dict) -> dict:
 def config_da_tela() -> dict:
     from nucleo import espaco
     from nucleo.comum import APP_INSTALADO, PASTA_CANAL, com_ingles
+    from nucleo.whisper import nucleos_fisicos
     from publicacao import claude_pc
     from shorts.cortes import maximo_de_shorts
     from versao import VERSAO
@@ -628,7 +630,8 @@ def config_da_tela() -> dict:
             "modo_claude": claude_pc.modo_escolhido(), "modos": claude_pc.MODOS, "ingles": com_ingles(),
             "verificar_atualizacoes": bool(ler_ajustes().get("verificar_atualizacoes", True)),
             "interface_classica": bool(ler_ajustes().get("interface_classica")),
-            "maximo_shorts": maximo_de_shorts(cfg) or ""}  # fmt: skip
+            "maximo_shorts": maximo_de_shorts(cfg) or "", "whisper_threads": cfg.get("whisper_threads", 0),
+            "nucleos_fisicos": nucleos_fisicos(), "nucleos_logicos": os.cpu_count() or 1}  # fmt: skip
 
 
 def acao_config(acao: str, dados: dict) -> dict:
@@ -685,6 +688,11 @@ def acao_config(acao: str, dados: dict) -> dict:
             if texto and not (texto.isdigit() and int(texto) > 0):
                 raise Aviso("Use um número inteiro (ex.: 8) ou deixe vazio.")
             salvar_config({"maximo_shorts": int(texto) if texto else None})
+        elif chave == "whisper_threads":
+            texto = str(valor or "0").strip()
+            if not texto.isdigit() or int(texto) > (os.cpu_count() or 64):
+                raise Aviso(f"Use um número de 0 (automático) até {os.cpu_count() or 64}.")
+            salvar_config({"whisper_threads": int(texto)})
         elif chave == "verificar_atualizacoes":
             salvar_ajustes({"verificar_atualizacoes": bool(valor)})
         elif chave == "interface_classica":

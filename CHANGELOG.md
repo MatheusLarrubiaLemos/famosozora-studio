@@ -8,6 +8,23 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
+## [1.19.2] - (em andamento)
+
+### Correções
+- **O log da transcrição diz onde ela roda de verdade.** Antes aparecia sempre "Carregando o modelo large-v3-turbo na
+  placa de video..." (mesmo em PC sem placa NVIDIA) e só depois ele passava para o processador. Agora o Studio só
+  tenta a placa se achar uma NVIDIA (CUDA) e escreve, por exemplo, "Carregando o modelo small no processador (CPU,
+  4 threads, int8)". Com placa Intel (ex.: Iris) ou AMD, avisa que o Whisper não usa essa placa e que vai pelo
+  processador (o faster-whisper só acelera com CUDA, que é só da NVIDIA).
+- **Transcrição no processador: uma thread por núcleo de verdade e um ajuste para mudar.** Antes o Whisper usava
+  o número de núcleos contando o Hyper-Threading (o dobro), que quase não ajuda. Agora o automático usa um por núcleo
+  físico (o recomendado pelo CTranslate2) e dá para escolher em **Configurações > Transcrição** (`whisper_threads`
+  no `config.json`; `0` = automático). Ver uns 50% de uso no Gerenciador de Tarefas é o esperado nesse caso.
+
+### Por dentro
+- `nucleo/whisper.py`: `_cuda_disponivel`, `placas_sem_suporte`, `nucleos_fisicos`, `threads_do_processador`.
+  Testes: `testes/test_1_19_2.py`.
+
 ## [1.19.1] - 2026-12-20
 
 ### Novidades
