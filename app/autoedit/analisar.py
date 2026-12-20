@@ -3,6 +3,8 @@
 #   Longo: 1 versao leve (proxy) -> 2 som -> 3 imagem -> 4 miniaturas -> 5 Claude olha as cenas
 #          -> 6 Claude le a conversa -> 7 Claude escolhe os melhores momentos -> 8 decide os cortes (versoes.py)
 #   Short (so a janela do Short, sem proxy nem Claude): som -> imagem -> decide
+#   1.19.3: 2, 3 e 4 rodam AO MESMO TEMPO (so leem a versao leve, nenhuma precisa da outra), e 5, 6 e 7 tambem
+#   (cada uma faz os seus pedidos ao Claude). A tela ve uma linha so por grupo (base.em_grupo).
 # Mudar a predefinicao depois e instantaneo: sugerir() so refaz a conta com os sinais guardados.
 #
 # Uso (a tela roda escondido e le o progresso):
@@ -24,7 +26,7 @@ from autoedit import (
     sinais_video,
     trechos,
 )
-from autoedit.base import Cancelado, areas_do_projeto, pasta_analise, usar_pesos
+from autoedit.base import Cancelado, areas_do_projeto, em_grupo, pasta_analise, usar_pesos
 from nucleo.comum import carregar_config, gravar_json, ler_json, rodar
 
 ETAPAS_LONGO = 8
@@ -112,9 +114,34 @@ def gravar_no_edicao(pasta: Path, sugestoes: list, regras: dict, introducao, vid
     return dados
 
 
+def juntas(tarefas: dict, evento: threading.Event) -> dict:
+    """Roda as tarefas {nome: funcao} AO MESMO TEMPO e devolve {nome: resultado}. Se uma der erro, o evento avisa
+    as outras para pararem (parar() olha ele) e o erro sobe; Cancelado so sobe se nenhuma outra deu erro de verdade."""
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+
+    resultados, erro, cancelado = {}, None, None
+    with ThreadPoolExecutor(max_workers=len(tarefas)) as linhas:
+        futuros = {linhas.submit(f): nome for nome, f in tarefas.items()}
+        for futuro in as_completed(futuros):
+            try:
+                resultados[futuros[futuro]] = futuro.result()
+            except Cancelado as e:
+                cancelado = cancelado or e
+                evento.set()
+            except BaseException as e:  # noqa: BLE001 (o erro sobe depois que as outras pararem)
+                erro = erro or e
+                evento.set()
+    if erro is not None:
+        raise erro
+    if cancelado is not None:
+        raise cancelado
+    return resultados
+
+
 def analisar_longo(pasta: Path, usar_claude: bool = True, cancelar=None, avisar=print, pedir_cenas=None,
-                   pedir_fala=None, pedir_melhores=None) -> dict:  # fmt: skip
-    """Todas as etapas da live. Devolve {"sugestoes", "introducao", "avisos", "tempos"}."""
+                   pedir_fala=None, pedir_melhores=None, adiantada=None) -> dict:  # fmt: skip
+    """Todas as etapas da live. Devolve {"sugestoes", "introducao", "avisos", "tempos"}.
+    adiantada = proxy.VersaoLeveAdiantada que a transcricao ja comecou (a etapa 1 espera ela)."""
     pasta = Path(pasta)
     video, dur = info_projeto(pasta)
     if not video.exists():
@@ -123,7 +150,10 @@ def analisar_longo(pasta: Path, usar_claude: bool = True, cancelar=None, avisar=
     cfg = carregar_config()
     camera, jogo = areas_do_projeto(pasta, cfg)
     evento = threading.Event()
-    parar = (lambda: cancelar() or False) if cancelar else (lambda: False)
+    # parar: voce cancelou OU uma etapa que roda junto deu erro (o evento tambem para os pedidos ao Claude)
+    def parar() -> bool:
+        return bool(cancelar and cancelar()) or evento.is_set()
+
     avisos, tempos, n = [], {}, ETAPAS_LONGO
     if not camera and not jogo:
         avisos.append("A área da câmera não está marcada: o movimento é medido na imagem inteira "
@@ -137,6 +167,8 @@ def analisar_longo(pasta: Path, usar_claude: bool = True, cancelar=None, avisar=
 
     usar_pesos(PESOS_LONGO)
     try:
+        if adiantada is not None:
+            etapa("espera_versao_leve", lambda: adiantada.esperar((1, n), parar))
         return _etapas_longo(pasta, video, dur, pa, cfg, camera, jogo, evento, parar, avisos, tempos, n, etapa,
                              usar_claude, avisar, pedir_cenas, pedir_fala, pedir_melhores)  # fmt: skip
     finally:
@@ -146,25 +178,30 @@ def analisar_longo(pasta: Path, usar_claude: bool = True, cancelar=None, avisar=
 def _etapas_longo(pasta, video, dur, pa, cfg, camera, jogo, evento, parar, avisos, tempos, n, etapa, usar_claude,
                   avisar, pedir_cenas, pedir_fala, pedir_melhores) -> dict:  # fmt: skip
     px = etapa("proxy", lambda: proxy.gerar_proxy(video, pa, dur, parar, (1, n)))
-    som = etapa("som", lambda: sinais_audio.medir(px, pa, dur, cancelar=parar, etapa=(2, n)))
-    img = etapa("imagem", lambda: sinais_video.medir(px, pa, dur, camera, jogo, cancelar=parar, etapa=(3, n)))
-    etapa("miniaturas", lambda: proxy.gerar_miniaturas(px, video, pa, dur, parar, (4, n)))
+    with em_grupo("Som, imagem e miniaturas", (2, 3, 4)):
+        r = juntas({
+            "som": lambda: etapa("som", lambda: sinais_audio.medir(px, pa, dur, cancelar=parar, etapa=(2, n))),
+            "imagem": lambda: etapa("imagem", lambda: sinais_video.medir(
+                px, pa, dur, camera, jogo, cancelar=parar, etapa=(3, n), so_quadros_chave=True)),
+            "miniaturas": lambda: etapa("miniaturas", lambda: proxy.gerar_miniaturas(px, video, pa, dur, parar, (4, n))),
+        }, evento)  # fmt: skip
+    som, img = r["som"], r["imagem"]
     linha = decidir_cortes.Linha(0.0, dur, palavras_do_projeto(pasta), som, img)
     cenas = {"cenas": []}
     fala = {"papo_fora": [], "introducao": None}
     if usar_claude:
         if parar():
             raise Cancelado()
-        cenas = etapa("cenas", lambda: classificar_cenas.classificar(
-            video, px, pa, dur, linha.sem_certeza, camera, jogo, evento, avisar, (5, n), pedir_cenas))  # fmt: skip
-        if parar():
-            raise Cancelado()
-        fala = etapa("fala", lambda: classificar_fala.classificar(video, pasta, pa, evento, avisar, (6, n),
-                                                                     pedir_fala))  # fmt: skip
-        if parar():
-            raise Cancelado()
-        melhores = etapa("melhores", lambda: melhores_momentos.classificar(video, pasta, pa, evento, avisar, (7, n),
-                                                                           pedir_melhores))  # fmt: skip
+        with em_grupo("O Claude olhando a live (cenas, conversa e melhores momentos)", (5, 6, 7)):
+            r = juntas({
+                "cenas": lambda: etapa("cenas", lambda: classificar_cenas.classificar(
+                    video, px, pa, dur, linha.sem_certeza, camera, jogo, evento, avisar, (5, n), pedir_cenas)),
+                "fala": lambda: etapa("fala", lambda: classificar_fala.classificar(
+                    video, pasta, pa, evento, avisar, (6, n), pedir_fala)),
+                "melhores": lambda: etapa("melhores", lambda: melhores_momentos.classificar(
+                    video, pasta, pa, evento, avisar, (7, n), pedir_melhores)),
+            }, evento)  # fmt: skip
+        cenas, fala, melhores = r["cenas"], r["fala"], r["melhores"]
         avisos += [a for a in (cenas.get("aviso"), fala.get("aviso"), melhores.get("aviso")) if a]
     else:
         avisos.append("Análise sem o Claude: menu/loading só pela tela preta, sem 'papo fora do jogo' e sem os "
@@ -246,14 +283,14 @@ def _anotar_andamento(pasta: Path, parar: threading.Event):
         pass
 
 
-def analisar_com_andamento(pasta: Path, usar_claude: bool = True) -> dict:
+def analisar_com_andamento(pasta: Path, usar_claude: bool = True, adiantada=None) -> dict:
     """analisar_longo + o arquivo de andamento (o editor ve que esta rodando e mostra onde esta)."""
     pasta = Path(pasta)
     parar = threading.Event()
     anotador = threading.Thread(target=_anotar_andamento, args=(pasta, parar), daemon=True)
     anotador.start()
     try:
-        return analisar_longo(pasta, usar_claude=usar_claude)
+        return analisar_longo(pasta, usar_claude=usar_claude, adiantada=adiantada)
     finally:
         parar.set()
         anotador.join(5)

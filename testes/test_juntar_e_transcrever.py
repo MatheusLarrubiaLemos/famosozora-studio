@@ -40,18 +40,25 @@ def test_transcrever_da_aba_longos_ja_analisa_a_live(tmp_path, monkeypatch, caps
     from nucleo import transcrever
 
     feitos = []
-    monkeypatch.setattr(analisar, "analisar_com_andamento", lambda pasta: (feitos.append(pasta), {
+    monkeypatch.setattr(analisar, "analisar_com_andamento", lambda pasta, **k: (feitos.append(pasta), {
         "sugestoes": [{"acao": "cortar", "inicio": 0, "fim": 600}, {"acao": "manter", "inicio": 700, "fim": 800}],
         "avisos": []})[1])  # fmt: skip
     transcrever.analisar_depois(tmp_path)
     assert feitos == [tmp_path] and "1 cortes sugeridos (10 min a menos)" in capsys.readouterr().out
 
-    def quebra(pasta):
+    def quebra(pasta, **k):
         raise RuntimeError("sem placa")
 
+    class Adiantada:  # 1.19.3: a versao leve que comecou junto com a transcricao para se a analise der erro
+        parou = False
+
+        def parar(self):
+            self.parou = True
+
+    adiantada = Adiantada()
     monkeypatch.setattr(analisar, "analisar_com_andamento", quebra)
-    transcrever.analisar_depois(tmp_path)  # nao levanta erro
-    assert "A análise não terminou (sem placa)" in capsys.readouterr().out
+    transcrever.analisar_depois(tmp_path, adiantada)  # nao levanta erro
+    assert "A análise não terminou (sem placa)" in capsys.readouterr().out and adiantada.parou
 
 
 def test_andamento_da_analise(tmp_path):

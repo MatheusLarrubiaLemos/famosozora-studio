@@ -574,6 +574,7 @@ Abra em *Configurações → Configurações avançadas (config.json)* (Bloco de
 | `claude_pedidos_simultaneos` | Live longa (dividida em partes): quantas partes vão ao Claude ao mesmo tempo (`1` = uma de cada vez) | `2` |
 | `episodio_partes_simultaneas` | Quantos trechos do episódio são montados ao mesmo tempo (`1` = um de cada vez; com placa de vídeo antiga ou PC fraco, use `1`) | `2` |
 | `autoedit_versao_padrao` | Versão da edição com que o editor abre depois de analisar: `padrao`, `enxuto`, `bem_enxuto`, `melhores` ou `resumao` (dá para escolher em Configurações → Cortes automáticos) | `padrao` |
+| `autoedit_versao_leve_junto` | No **Transcrever a live** (que já analisa depois): a versão leve do editor, a parte mais demorada da análise, começa **junto** com a transcrição. `auto` = só com placa NVIDIA (sem placa, o processador já está ocupado com o Whisper); `sempre` = também no processador; `nunca` = só depois de transcrever, como era antes | `auto` |
 | `episodio_pedaco_max_s` | Trechos longos do episódio são montados em pedaços de até tantos segundos. Cada pedaço pronto fica guardado: se o Studio fechar no meio, ele continua do último pedaço (`0` = trechos inteiros) | `300` |
 | `episodios_duracao_min_min` | Live separada em vários episódios: episódio com menos que tantos **minutos** (depois dos cortes) ganha um aviso e a sugestão de juntar com o vizinho. É só aviso, não regra; não existe máximo (`0` = sem aviso) | `10` |
 | `compilacao_transicao` | Retrospectiva: segundos de escurecer/clarear entre um clipe e outro (`0` = corte seco) | `0.5` |

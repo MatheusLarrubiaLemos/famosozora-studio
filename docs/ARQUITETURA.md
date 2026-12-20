@@ -267,6 +267,14 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   uma; o editor troca com `estado.trocar_versao()` (fica só o `manual`) e grava `versao_edicao`. Editor: linha do
   tempo "como ficou" (`Timeline.definir_como_ficou`, `MapaTempo.original()` = final → original) e "Cortar mais"
   (`estado.cortar_mais`, rodadas cada vez mais rígidas só no que ficou).
+  Mais rápida (1.19.3): as etapas 2-4 (som, imagem, miniaturas) rodam juntas, e as 5-7 (Claude: cenas, conversa,
+  melhores) também (`analisar.juntas`; erro numa avisa as outras pelo `evento`). A tela vê uma linha só por grupo
+  (`base.em_grupo`; `progresso` guarda a fração de cada etapa em `_feito` e soma pelos pesos). A imagem lê só os
+  quadros-chave da versão leve (`sinais_video.medir(..., so_quadros_chave=True)`, `-skip_frame nokey`: o proxy tem um
+  a cada 0,5 s = os 2 por segundo medidos; se vierem quadros de menos, lê todos). No "Transcrever + analisar",
+  `transcrever.adiantar_versao_leve` começa o proxy numa linha de fundo junto com o Whisper
+  (`proxy.VersaoLeveAdiantada`, calada com `base.calado`; `autoedit_versao_leve_junto` = auto/sempre/nunca) e a
+  etapa 1 da análise espera ela (`tempos["espera_versao_leve"]`); se falhar, a etapa 1 faz de novo.
   Desempenho (1.11.1): `trechos.resolver` / `_sem_sobrepor` = varredura em ordem; `MapaTempo` usa bissecao;
   `decidir_cortes._sem_cortar_palavra` / `_tem_palavra` = bissecao nas palavras. Nada de laço "cada X contra todos"
   nessas contas (live de 9 h = ~80 mil palavras e milhares de sugestões). `testes/test_desempenho.py` compara com o

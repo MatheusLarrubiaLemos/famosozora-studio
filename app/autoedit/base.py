@@ -1,6 +1,8 @@
 # Pecas comuns do Auto-Edit: pasta analise\ do projeto, "assinatura" do video (para saber se o cache ainda vale),
 # area do jogo (o video menos a camera), leitura de dados crus do ffmpeg e o aviso de progresso que a tela le.
 import subprocess
+import threading
+from contextlib import contextmanager
 from pathlib import Path
 
 from nucleo.comum import carregar_config, gravar_json, ler_json
@@ -83,31 +85,85 @@ def mascara_jogo(largura: int, altura: int, camera, gameplay):
 
 _ultimo_aviso = {"t": 0.0, "linha": ""}
 _pesos = {"lista": None}  # peso de cada etapa (1.15.1): as etapas nao demoram igual
+# 1.19.3: algumas etapas rodam AO MESMO TEMPO (som + imagem + miniaturas; as 3 do Claude). Cada uma avisa a sua
+# fracao; a linha mostrada junta o grupo inteiro numa so (senao a tela ficaria pulando de uma etapa para outra).
+_feito = {}  # etapa -> fracao ja feita (0 a 1)
+_grupo = {"nome": None, "etapas": ()}  # grupo de etapas que esta rodando junto agora
+_trava = threading.Lock()
+_local = threading.local()  # .desvio = funcao(fracao): esta linha de fundo nao escreve na tela (versao leve adiantada)
 
 
 def usar_pesos(pesos):
     """Peso de cada etapa da analise (ex.: a versao leve pesa muito mais que as miniaturas). Com pesos, a linha
     ganha "| total xx%" e a tela Tarefa calcula o tempo que falta com ela (antes contava as 8 etapas como iguais e,
     na versao leve de uma live de 14 h, dizia "falta 11 h"). None = sem pesos."""
-    _pesos["lista"] = list(pesos) if pesos else None
+    with _trava:
+        _pesos["lista"] = list(pesos) if pesos else None
+        _feito.clear()
+        _grupo.update(nome=None, etapas=())
+
+
+@contextmanager
+def em_grupo(nome: str, etapas):
+    """Enquanto as etapas do grupo rodam juntas, a tela ve UMA linha: "[primeira/total] nome  xx%", com a % do
+    grupo inteiro (pela soma dos pesos)."""
+    with _trava:
+        _grupo.update(nome=nome, etapas=tuple(etapas))
+    try:
+        yield
+    finally:
+        with _trava:
+            _grupo.update(nome=None, etapas=())
+
+
+@contextmanager
+def calado(desvio):
+    """Nesta linha de fundo (thread), progresso() nao escreve nada: so entrega a fracao para desvio(fracao).
+    Usado pela versao leve feita durante a transcricao (a tela mostra a transcricao, nao as duas misturadas)."""
+    _local.desvio = desvio
+    try:
+        yield
+    finally:
+        _local.desvio = None
+
+
+def _feito_do_total(etapa: int, pesos: list) -> float:
+    """% do total: cada etapa conta o que ja fez; as que nunca avisaram contam como prontas se vem antes desta
+    (estavam guardadas) e como zero se vem depois."""
+    total = 0.0
+    for k, peso in enumerate(pesos, 1):
+        fr = _feito.get(k, 1.0 if k < etapa else 0.0)
+        total += peso * fr
+    return total / sum(pesos) * 100
 
 
 def progresso(etapa: int, total: int, nome: str, fracao: float):
     """Linha que a tela de analise le: [etapa/total] nome  xx% (no maximo umas 3 por segundo)."""
     import time
 
-    agora = time.monotonic()
-    if 0 < fracao < 1 and agora - _ultimo_aviso["t"] < 0.3:
-        return
-    _ultimo_aviso["t"] = agora
     fracao = max(0.0, min(1.0, fracao))
-    linha = f"[{etapa}/{total}] {nome}  {fracao * 100:5.1f}%"
-    pesos = _pesos["lista"]
-    if pesos and len(pesos) == total and 1 <= etapa <= total:
-        feito = (sum(pesos[: etapa - 1]) + pesos[etapa - 1] * fracao) / sum(pesos) * 100
-        linha += f"  |  total {feito:.1f}%"
-    _ultimo_aviso["linha"] = linha  # o "analisando.json" (analisar.py) mostra esta linha para o editor
-    print(linha, flush=True)
+    desvio = getattr(_local, "desvio", None)
+    if desvio is not None:
+        desvio(fracao)
+        return
+    with _trava:
+        _feito[etapa] = fracao
+        pesos = _pesos["lista"]
+        no_meio = 0 < fracao < 1  # comeco e fim de cada etapa sempre aparecem (mesmo dentro de um grupo)
+        if _grupo["nome"] and etapa in _grupo["etapas"]:
+            etapas = _grupo["etapas"]
+            pg = [pesos[k - 1] if pesos and len(pesos) == total and 1 <= k <= total else 1 for k in etapas]
+            fracao = sum(p * _feito.get(k, 0.0) for p, k in zip(pg, etapas)) / max(1e-9, sum(pg))
+            etapa, nome = min(etapas), _grupo["nome"]
+        agora = time.monotonic()
+        if no_meio and agora - _ultimo_aviso["t"] < 0.3:
+            return
+        _ultimo_aviso["t"] = agora
+        linha = f"[{etapa}/{total}] {nome}  {fracao * 100:5.1f}%"
+        if pesos and len(pesos) == total and 1 <= etapa <= total:
+            linha += f"  |  total {_feito_do_total(etapa, pesos):.1f}%"
+        _ultimo_aviso["linha"] = linha  # o "analisando.json" (analisar.py) mostra esta linha para o editor
+        print(linha, flush=True)
 
 
 def ultima_linha_de_progresso() -> str:

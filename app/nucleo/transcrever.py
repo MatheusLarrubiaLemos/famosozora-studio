@@ -220,9 +220,9 @@ def main():
         if len(videos) > 1:
             print(f"\n##### Video {k} de {len(videos)} #####")
         try:
-            pasta = transcrever_video(video)
+            pasta, adiantada = transcrever_video(video)
             if ANALISAR and pasta:
-                analisar_depois(pasta)
+                analisar_depois(pasta, adiantada)
         except Exception as e:
             if len(videos) == 1:
                 raise
@@ -241,9 +241,30 @@ def main():
         pausar_e_sair(1)
 
 
-def analisar_depois(pasta: Path):
+def adiantar_versao_leve(video: Path, pasta: Path, total: float):
+    """1.19.3: com "--analisar", a versao leve do editor (a etapa mais pesada da analise) comeca JUNTO com a
+    transcricao. Devolve a proxy.VersaoLeveAdiantada, ou None (sem placa, desligado no config ou deu erro)."""
+    if not ANALISAR:
+        return None
+    try:
+        from autoedit import proxy
+        from autoedit.base import pasta_analise
+
+        if not proxy.adiantar_durante_transcricao(CFG) or proxy.proxy_pronto(pasta_analise(pasta), video):
+            return None
+        print("A versão leve do editor (para a análise) começa agora, junto com a transcrição.\n", flush=True)
+        return proxy.VersaoLeveAdiantada(video, pasta_analise(pasta), total)
+    except Exception as e:  # nao atrapalha a transcricao: a analise faz a versao leve depois, como antes
+        from nucleo.registro import registrar
+
+        registrar("versao leve junto da transcricao", e)
+        return None
+
+
+def analisar_depois(pasta: Path, adiantada=None):
     """Analisa a live recem-transcrita (Auto-Edit) no mesmo processo: o andamento aparece na mesma tela.
-    Se der erro, a transcricao continua valendo (da para analisar depois pelo editor)."""
+    Se der erro, a transcricao continua valendo (da para analisar depois pelo editor).
+    adiantada = a versao leve que ja comecou junto com a transcricao (a analise espera ela terminar)."""
     print("\n" + "=" * 60)
     print(" Agora o Studio analisa a live para sugerir os cortes (partes paradas, sem jogo, papo fora...).")
     print(" Quando terminar, abra o editor: as sugestões já vão estar lá.")
@@ -251,7 +272,7 @@ def analisar_depois(pasta: Path):
     try:
         from autoedit.analisar import analisar_com_andamento
 
-        r = analisar_com_andamento(pasta)
+        r = analisar_com_andamento(pasta, adiantada=adiantada)
         cortes = [s for s in r["sugestoes"] if s["acao"] == "cortar"]
         print(f"\nAnálise pronta: {len(cortes)} cortes sugeridos "
               f"({sum(s['fim'] - s['inicio'] for s in cortes) / 60:.0f} min a menos). Abra o editor para revisar.")  # fmt: skip
@@ -261,13 +282,16 @@ def analisar_depois(pasta: Path):
         from nucleo.registro import registrar
 
         registrar(f"analise depois de transcrever: {pasta.name}", e)
+        if adiantada is not None:
+            adiantada.parar()
         print(f"\n[AVISO] A análise não terminou ({e}). A transcrição está salva; analise pelo editor.")
 
 
-def transcrever_video(video: Path):
+def transcrever_video(video: Path) -> tuple:
+    """(pasta do projeto, versao leve adiantada ou None). Pasta None = nao transcreveu."""
     pasta = pasta_do_projeto(video)
     if pasta is None:
-        return None
+        return None, None
     total = duracao_video(video)
     print("=" * 60)
     print(f" Video:   {video.name}")
@@ -276,8 +300,14 @@ def transcrever_video(video: Path):
     print("=" * 60 + "\n")
 
     inicio = time.time()
-    dados = transcrever_audio(video, total)
-    gravar_arquivos(pasta, video, total, dados)
+    adiantada = adiantar_versao_leve(video, pasta, total)
+    try:
+        dados = transcrever_audio(video, total)
+        gravar_arquivos(pasta, video, total, dados)
+    except BaseException:
+        if adiantada is not None:
+            adiantada.parar()  # a transcricao parou: o ffmpeg da versao leve para junto
+        raise
 
     print("\n" + "=" * 60)
     print(f" PRONTO em {tempo_txt(time.time() - inicio)}!")
@@ -287,7 +317,7 @@ def transcrever_video(video: Path):
     if not ANALISAR:
         print("\n Proximo passo: no Studio, clique em 'Pedir cortes ao Claude'.")
     print("=" * 60)
-    return pasta
+    return pasta, adiantada
 
 
 if __name__ == "__main__":

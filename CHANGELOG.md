@@ -8,6 +8,27 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
+## [1.19.3] - (em andamento)
+
+### Melhorias
+- **A análise da live ficou mais rápida, com o mesmo resultado.** O vídeo final continua sendo feito do original;
+  só mudou a ordem e o jeito de fazer as contas:
+  - **Começa junto com a transcrição:** no **Transcrever a live** (que já analisa depois), a versão leve do editor,
+    a parte mais demorada da análise, começa ao mesmo tempo que a transcrição. Na placa NVIDIA, quem grava o vídeo é
+    uma parte do chip separada da que roda o Whisper. Sem placa, continua como antes (o processador já está ocupado
+    com o Whisper). Dá para mudar em `autoedit_versao_leve_junto` no `config.json` (`auto`, `sempre` ou `nunca`).
+  - **Som, imagem e miniaturas ao mesmo tempo** (antes, uma depois da outra). A tela mostra as três numa linha só.
+  - **As três partes do Claude ao mesmo tempo** (cenas, conversa e melhores momentos), também numa linha só.
+  - **A imagem lê só as imagens que usa:** a análise olha 2 imagens por segundo, mas o ffmpeg decodificava as 30 e
+    jogava 28 fora. Agora ele lê só os quadros-chave da versão leve (que são exatamente 2 por segundo). Nos testes,
+    os cortes sugeridos saem idênticos.
+
+### Por dentro
+- `autoedit/base.py`: `em_grupo` (uma linha de andamento por grupo de etapas), `calado` (linha de fundo que não
+  escreve na tela); `progresso` soma o que cada etapa já fez. `analisar.juntas` roda etapas ao mesmo tempo.
+- `sinais_video.medir(..., so_quadros_chave=True)`; `proxy.VersaoLeveAdiantada` e `adiantar_durante_transcricao`.
+  Testes: `testes/test_1_19_3.py`.
+
 ## [1.19.2] - 2026-12-20
 
 ### Novidades

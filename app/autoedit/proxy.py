@@ -5,11 +5,14 @@
 # Tudo fica em <projeto>\analise\. Se o video original mudar, refaz.
 # A tela "Liberar espaco" pode mandar a versao leve e as miniaturas para a Lixeira (a "copia leve do editor"): o
 # editor refaz as duas sozinho quando abre a live (python -m autoedit.proxy <pasta do projeto>).
+# 1.19.3: no "Transcrever + analisar", a versao leve comeca JUNTO com a transcricao (VersaoLeveAdiantada): ela nao
+# precisa do texto, e na placa NVIDIA quem grava o video (NVENC) e uma parte do chip separada da que roda o Whisper.
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
-from autoedit.base import SEM_JANELA, Cancelado, assinatura, progresso
+from autoedit.base import SEM_JANELA, Cancelado, assinatura, calado, progresso
 from nucleo.comum import carregar_config, gravar_json, ler_json, rodar
 from nucleo.video import achar_programa, nvenc_funciona
 
@@ -180,6 +183,61 @@ def refazer_copia_leve(pasta_projeto: Path, cancelar=None):
     pa.mkdir(parents=True, exist_ok=True)
     px = gerar_proxy(video, pa, dur, cancelar, (1, 2))
     gerar_miniaturas(px, video, pa, dur, cancelar, (2, 2))
+
+
+def adiantar_durante_transcricao(cfg: dict, ffmpeg=None) -> bool:
+    """Comecar a versao leve junto com a transcricao? ("autoedit_versao_leve_junto" no config.json)
+    "auto" (padrao) = so com placa NVIDIA (sem placa, o processador ja esta ocupado com o Whisper);
+    "sempre" = tambem no processador; "nunca" = so depois de transcrever, como antes."""
+    modo = str(cfg.get("autoedit_versao_leve_junto", "auto")).strip().lower()
+    if modo in ("nunca", "false", "nao", "não", "0", "off"):
+        return False
+    if modo in ("sempre", "true", "sim", "1", "on"):
+        return True
+    return nvenc_funciona(ffmpeg or achar_programa("ffmpeg"), cfg, _args_video("nvenc"), "960x540")
+
+
+class VersaoLeveAdiantada:
+    """Faz a versao leve numa linha de fundo enquanto a transcricao roda, sem escrever na tela (a tela mostra a
+    transcricao). Depois, a etapa 1 da analise chama esperar(): mostra a % dela ate terminar."""
+
+    def __init__(self, video: Path, pasta_analise: Path, duracao: float):
+        self.video, self.pasta_analise, self.duracao = Path(video), Path(pasta_analise), duracao
+        self.pasta_analise.mkdir(parents=True, exist_ok=True)
+        self.fracao = 0.0
+        self.erro = None
+        self._parar = threading.Event()
+        self._linha = threading.Thread(target=self._rodar, daemon=True, name="versao-leve")
+        self._linha.start()
+
+    def _anotar(self, fracao: float):
+        self.fracao = fracao
+
+    def _rodar(self):
+        try:
+            with calado(self._anotar):
+                gerar_proxy(self.video, self.pasta_analise, self.duracao, self._parar.is_set)
+        except Exception as e:  # inclusive Cancelado: a etapa 1 da analise tenta de novo do jeito normal
+            self.erro = e
+
+    def rodando(self) -> bool:
+        return self._linha.is_alive()
+
+    def esperar(self, etapa=(1, 1), cancelar=None):
+        """Espera terminar, mostrando a % como etapa da analise. Se der erro, so avisa: a analise faz de novo."""
+        while self._linha.is_alive():
+            if cancelar is not None and cancelar():
+                self.parar()
+                raise Cancelado()
+            progresso(*etapa, "Versão leve para o editor", self.fracao)
+            self._linha.join(1.0)
+        if self.erro is not None and not isinstance(self.erro, Cancelado):
+            print(f"A versão leve feita durante a transcrição falhou ({self.erro}); faço de novo.", flush=True)
+
+    def parar(self):
+        """Para o ffmpeg (a transcricao deu erro ou foi cancelada)."""
+        self._parar.set()
+        self._linha.join(10)
 
 
 def main():
