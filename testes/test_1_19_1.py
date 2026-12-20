@@ -3,7 +3,6 @@
 # nome do video juntado pelo trecho comum das partes, o "juntar e transcrever" que encadeia a transcricao e a ultima
 # pasta lembrada na escolha de arquivos.
 import json
-import os
 import time
 from pathlib import Path
 
@@ -149,7 +148,7 @@ def test_caminho_do_claude_relativo_ou_absoluto(ponte):
 
     assert ponte.caminho_do_claude("videos/a.mp4") == PASTA_CANAL / "videos" / "a.mp4"
     assert ponte.caminho_do_claude("videos\\a.mp4") == PASTA_CANAL / "videos" / "a.mp4"
-    absoluto = str(Path(os.sep, "x", "a.mp4"))
+    absoluto = str(PASTA_CANAL.parent / "outra pasta" / "a.mp4")  # no Windows, com a letra do disco (C:\\...)
     assert ponte.caminho_do_claude(absoluto) == Path(absoluto)
     assert ponte.relativo(PASTA_CANAL / "shorts" / "x") == "shorts/x"
 
