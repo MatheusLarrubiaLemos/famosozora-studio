@@ -8,7 +8,7 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
-## [1.19.1] - em andamento
+## [1.19.1] - 2026-12-20
 
 ### Novidades
 - **O Claude (Cowork) faz o Studio funcionar sozinho, sem clicar na tela.** Antes o Claude precisava "enxergar" e
