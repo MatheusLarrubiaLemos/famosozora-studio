@@ -109,3 +109,59 @@ def test_threads_na_tela_de_configuracoes(config_temporaria):
             paginas.acao_config("config_salvar", {"chave": "whisper_threads", "valor": ruim})
     paginas.acao_config("config_salvar", {"chave": "whisper_threads", "valor": ""})  # vazio = automatico
     assert carregar_config()["whisper_threads"] == 0
+
+
+# ------------------------------------------------------------------ medir a velocidade da transcricao
+def test_medir_threads_e_parecido(monkeypatch):
+    from nucleo import medir_transcricao as m
+    from nucleo import whisper
+
+    monkeypatch.setattr(whisper, "nucleos_fisicos", lambda: 4)
+    monkeypatch.setattr(m.os, "cpu_count", lambda: 8)
+    assert m.threads_pedidas("logicos,fisicos") == [8, 4]
+    assert m.threads_pedidas("fisicos, 4, 6") == [4, 6]  # sem repetir
+    with pytest.raises(SystemExit):
+        m.threads_pedidas("muitas")
+    assert m.parecido("Oi galera tudo bem", "oi galera tudo bem") == 1.0
+    assert 0.5 < m.parecido("oi galera tudo bem", "oi galera tudo certo") < 1.0
+
+
+@pytest.mark.lento
+def test_medir_de_ponta_a_ponta(tmp_path, monkeypatch, whisper_falso, capsys):
+    """Video curto de verdade (ffmpeg), Whisper falso: roda o script inteiro e grava o resultado e os textos."""
+    import json
+    import shutil
+    import subprocess
+
+    from nucleo import medir_transcricao as m
+    from nucleo import transcrever, whisper
+
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        pytest.skip("ffmpeg nao encontrado")
+    video = tmp_path / "live.mp4"
+    subprocess.run([ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=f=440:d=6",
+                    "-f", "lavfi", "-i", "color=c=black:s=160x90:r=10:d=6", "-c:a", "aac", "-c:v", "libx264",
+                    "-shortest", str(video)], check=True)  # fmt: skip
+
+    class Seg:
+        text = " oi galera "
+
+    _ModeloFalso.transcribe = lambda self, audio, **k: (iter([Seg()]), None)
+    monkeypatch.setattr(whisper, "placas_sem_suporte", lambda: ["Intel(R) Iris(R) Xe Graphics"])
+    monkeypatch.setattr(m, "DADOS_APP", tmp_path / "dados")
+    monkeypatch.setattr(transcrever, "ler_vocabulario", lambda: [])
+    monkeypatch.setattr(sys, "argv", ["medir", str(video), "--minutos", "0.05", "--modelos", "tiny,small",
+                                      "--threads", "1,2"])  # fmt: skip
+    try:
+        m.main()
+    finally:
+        _ModeloFalso.transcribe = lambda self, audio, **k: (iter([]), None)
+    saida = capsys.readouterr().out
+    assert "Intel(R) Iris(R) Xe Graphics (o Whisper não usa)" in saida and "Velocidade =" in saida
+    pasta = next((tmp_path / "dados" / "medicoes").iterdir())
+    r = json.loads((pasta / "resultado.json").read_text(encoding="utf-8"))
+    assert [(x["modelo"], x["threads"]) for x in r["rodadas"]] == [("tiny", 1), ("tiny", 2), ("small", 1), ("small", 2)]
+    assert all(x["texto_igual_ao_primeiro"] == 1.0 for x in r["rodadas"])
+    assert (pasta / "small - 2 threads.txt").read_text(encoding="utf-8") == "oi galera"
+    assert [c.extra["cpu_threads"] for c in whisper_falso] == [1, 2, 1, 2]
