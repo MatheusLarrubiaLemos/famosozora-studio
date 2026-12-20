@@ -115,23 +115,29 @@ def ponto_de_corte(audio, alvo: int, margem: int, quadro: int = 1600) -> int:
     return de + int(energia.argmin()) * quadro + quadro // 2
 
 
-def transcrever_audio(video: Path, total: float) -> list:
-    """Roda o Whisper e devolve os segmentos (com o tempo de cada palavra), mostrando o progresso.
-    Desde a 1.15.1 vai em blocos de ~30 min: antes o audio inteiro ia de uma vez e, numa live juntada de 14 h, o
-    Whisper passava muito tempo preparando tudo (sem nenhuma % na tela) e usava varios GB de memoria."""
-    modelo = modelo_whisper()
-    vocab = ler_vocabulario()
-    inicio = time.time()
+def opcoes_do_whisper(cfg: dict) -> dict:
+    """As opcoes do Whisper na transcricao (o nucleo/medir_transcricao.py usa as mesmas, para medir de verdade)."""
     opcoes = dict(
-        language=CFG["idioma"],
+        language=cfg["idioma"],
         vad_filter=True,
         vad_parameters={"min_silence_duration_ms": 500},
         word_timestamps=True,
         beam_size=5,
         condition_on_previous_text=False,
     )
+    vocab = ler_vocabulario()
     if vocab:
         opcoes["hotwords"] = ", ".join(vocab)
+    return opcoes
+
+
+def transcrever_audio(video: Path, total: float) -> list:
+    """Roda o Whisper e devolve os segmentos (com o tempo de cada palavra), mostrando o progresso.
+    Desde a 1.15.1 vai em blocos de ~30 min: antes o audio inteiro ia de uma vez e, numa live juntada de 14 h, o
+    Whisper passava muito tempo preparando tudo (sem nenhuma % na tela) e usava varios GB de memoria."""
+    modelo = modelo_whisper()
+    inicio = time.time()
+    opcoes = opcoes_do_whisper(CFG)
     em_blocos = bool(total) and total > BLOCO_S + MARGEM_S
     if em_blocos:
         print(f"Live longa: vou transcrever em blocos de {BLOCO_S // 60} min (a % anda a cada frase).\n", flush=True)

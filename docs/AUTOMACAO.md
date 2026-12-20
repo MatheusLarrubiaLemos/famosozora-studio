@@ -71,6 +71,21 @@ Em `estado.json`, cada projeto (`shorts` e `videos_longos`) tem `nome` (use em `
    `{"p": "...", "edicao": {...}}`.
 3. `gerar_episodio`.
 
+### Medir a velocidade da transcrição neste PC
+Para descobrir qual modelo e quantas threads transcrevem mais rápido aqui, sem mexer em nenhum projeto.
+1. Escolha um vídeo em `videos_soltos` (de preferência uma live com bastante fala).
+2. `medir_transcricao` com `{"video": "videos/....mp4"}`. Opcional: `"minutos"` (padrão `5`), `"modelos"` (padrão
+   `"small,large-v3-turbo"`), `"threads"` (padrão `"logicos,fisicos"`; também aceita números, ex.: `"2,4,8"`).
+   Cada combinação é uma rodada: o padrão faz 4 rodadas de 5 min de áudio (de 10 a 30 min no total; na 1ª vez ele
+   ainda baixa o modelo `large-v3-turbo`, alguns GB).
+3. Espere a tarefa (`ok`). Não rode outra transcrição enquanto isso: elas disputam o processador e a medição sai errada.
+4. Leia `automacao/medicoes/<data mais nova>/resultado.json`: `rodadas` tem, para cada uma, `modelo`, `threads`,
+   `transcrever_s` (segundos), `velocidade` (minutos de áudio por minuto) e `texto_igual_ao_primeiro` (0 a 1). Os
+   textos de cada rodada estão nos `.txt` da mesma pasta: compare a qualidade lendo um trecho de cada.
+5. Conte à pessoa numa tabela: o mais rápido, quanto levaria uma live de 9 h com cada um (9 × 60 ÷ velocidade
+   minutos) e se o texto do modelo mais rápido ficou tão bom quanto o melhor. **Não mude configuração** (a ponte não
+   deixa): diga à pessoa o que pôr em *Configurações → Transcrição* (threads) ou no `config.json` (`modelo_cpu`).
+
 ### Publicar
 - `publicar` com `"p"` publica os Shorts prontos (todos, ou só `"numeros": [1, 3]`). Com `"longo": true` publica o
   episódio (`"com_shorts": true` põe os Shorts prontos junto, um por dia, depois do episódio).
@@ -94,6 +109,7 @@ Em `estado.json`, cada projeto (`shorts` e `videos_longos`) tem `nome` (use em `
 | `transcrever_videos` | `videos` (lista), `longo` (true = vídeo longo: transcreve e analisa) | transcreve vídeos sem projeto (um depois do outro) |
 | `transcrever` / `transcrever_longo` | `p` (ou `video`) | transcreve o projeto (Shorts / vídeo longo) |
 | `transcrever_tudo` | — | transcreve todos os vídeos de `videos/` que faltam |
+| `medir_transcricao` | `video`; `minutos`, `modelos`, `threads` (opcionais) | mede a velocidade da transcrição neste PC (veja acima); resultado em `automacao/medicoes/` |
 | `analisar` | `p` | análise do Auto-Edit (precisa para as versões e os melhores momentos) |
 | `pedido_cortes` / `salvar_cortes` | `p` / `p`, `cortes` | o pedido de cortes para você / grava os seus cortes |
 | `cortes` | `p` | o Studio pede os cortes ao Claude Code do PC (se tiver) |

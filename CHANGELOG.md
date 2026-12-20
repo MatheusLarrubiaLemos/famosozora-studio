@@ -21,8 +21,17 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
   físico (o recomendado pelo CTranslate2) e dá para escolher em **Configurações > Transcrição** (`whisper_threads`
   no `config.json`; `0` = automático). Ver uns 50% de uso no Gerenciador de Tarefas é o esperado nesse caso.
 
+### Novidades
+- **Medir a velocidade da transcrição neste PC:** `python -m nucleo.medir_transcricao "video.mp4"` transcreve os
+  primeiros 5 min com cada modelo e número de threads (`--modelos small,large-v3-turbo --threads logicos,fisicos`) e
+  mostra o tempo, a velocidade (minutos de áudio por minuto), quanto levaria uma live de 9 h e quanto o texto bate
+  com o da 1ª rodada. Não mexe em nenhum projeto; os textos ficam em `medicoes\` nos dados do app.
+- **O Claude (Cowork) também mede pela ponte:** ação `medir_transcricao` (`docs/AUTOMACAO.md`). O resultado fica em
+  `automacao/medicoes/` na pasta de trabalho, onde o Cowork enxerga.
+
 ### Por dentro
 - `nucleo/whisper.py`: `_cuda_disponivel`, `placas_sem_suporte`, `nucleos_fisicos`, `threads_do_processador`.
+- `transcrever.opcoes_do_whisper`: as opções do Whisper num lugar só (a medição usa as mesmas).
   Testes: `testes/test_1_19_2.py`.
 
 ## [1.19.1] - 2026-12-20

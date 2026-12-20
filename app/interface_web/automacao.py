@@ -162,6 +162,39 @@ def transcrever_videos(dados: dict) -> dict:
     return {"tarefa": acoes.transcrever_videos(videos, bool(dados.get("longo"))).id}
 
 
+PASTA_MEDICOES = "automacao/medicoes"  # o resultado da medicao fica na pasta de trabalho, onde o Cowork enxerga
+
+
+def medir_transcricao(dados: dict) -> dict:
+    """Mede a velocidade da transcricao neste PC (nucleo/medir_transcricao.py) como uma tarefa do "Rodando agora".
+    Nao mexe em nenhum projeto: o resultado vai para automacao/medicoes/<data>/resultado.json."""
+    import re
+
+    from interface_web import acoes
+
+    video = caminho_do_claude(dados.get("video") or "")
+    if not str(dados.get("video") or "").strip() or not video.is_file():
+        raise acoes.Aviso(f"Não achei o vídeo: {dados.get('video') or '(vazio)'}. Use um caminho de videos_soltos.")
+    try:
+        minutos = float(dados.get("minutos") or 5)
+    except (TypeError, ValueError):
+        raise acoes.Aviso("\"minutos\" tem que ser um número (ex.: 5).") from None
+    if not 0.5 <= minutos <= 30:
+        raise acoes.Aviso("\"minutos\" vai de 0.5 a 30 (cada rodada transcreve esse tanto).")
+    modelos = str(dados.get("modelos") or "small,large-v3-turbo").replace(" ", "")
+    threads = str(dados.get("threads") or "logicos,fisicos").replace(" ", "")
+    if not re.fullmatch(r"[a-z0-9.\-]+(,[a-z0-9.\-]+)*", modelos):
+        raise acoes.Aviso("\"modelos\": nomes separados por vírgula (ex.: small,large-v3-turbo).")
+    if not re.fullmatch(r"(\d+|fisicos|logicos)(,(\d+|fisicos|logicos))*", threads):
+        raise acoes.Aviso("\"threads\": números ou fisicos/logicos, separados por vírgula (ex.: logicos,fisicos).")
+    saida = PASTA_CANAL / PASTA_MEDICOES
+    t = acoes.rodar_script("nucleo.medir_transcricao", video, "--minutos", f"{minutos:g}", "--modelos", modelos,
+                           "--threads", threads, "--saida", saida)  # fmt: skip
+    return {"tarefa": t.id, "resultado_em": PASTA_MEDICOES,
+            "texto": "Medindo. Cada rodada transcreve o começo do vídeo; quando a tarefa terminar, leia o "
+                     "resultado.json da pasta mais nova em " + PASTA_MEDICOES + "."}  # fmt: skip
+
+
 def pedido_cortes(nome: str) -> dict:
     """Grava o pedido de cortes (regras, diretrizes e formato) para o Claude ler e responder com salvar_cortes."""
     from interface_web.acoes import Aviso, diretrizes
@@ -340,6 +373,7 @@ def executar(acao: str, dados: dict) -> dict:
                 dados.get("pasta") or "videos"))]},  # fmt: skip
             "juntar": lambda: juntar(dados),
             "transcrever_videos": lambda: transcrever_videos(dados),
+            "medir_transcricao": lambda: medir_transcricao(dados),
             "pedido_cortes": lambda: pedido_cortes(p),
             "salvar_cortes": lambda: salvar_cortes(p, dados.get("cortes")),
             "pedido_edicao": lambda: pedido_edicao(p),
