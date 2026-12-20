@@ -108,6 +108,7 @@ testes/                 testes automáticos (pytest)
 | O horário automático (12:00 de Brasília, um por dia) | `app/publicacao/horario.py` |
 | O pacote de postagem e o pedido ao Claude | `app/publicacao/pacote.py` |
 | Como o Studio acha e chama o Claude Code / Cowork | `app/publicacao/claude_pc.py` |
+| O que o Claude (Cowork) pode pedir ao Studio por arquivo (pasta `automacao`) | `app/interface_web/automacao.py` e o manual `docs/AUTOMACAO.md` |
 | Título, descrição e horário que aparecem na revisão | `app/publicacao/rascunhos.py` |
 | Pedir ao Claude sem janela (tentativas, partes ao mesmo tempo, JSON) | `app/nucleo/claude_local.py` e a janela `app/interface/janela_claude.py` |
 | Gerar cortes com o Claude (juntar partes, salvar) | `app/shorts/cortes_com_claude.py` |

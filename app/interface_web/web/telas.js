@@ -304,8 +304,40 @@ class TelaTarefas {
     const caixa = this.el.querySelector("[data-lista]");
     const digitando = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.resposta;
     if (digitando) return; // nao apaga o que voce esta escrevendo
-    caixa.innerHTML = lista.length ? lista.map((t) => tarefaHtml(t)).join("")
-      : '<div class="nada">Nada rodando. Quando você transcrever, gerar ou publicar, o andamento aparece aqui.</div>';
+    if (!lista.length) {
+      caixa.innerHTML = '<div class="nada">Nada rodando. Quando você transcrever, gerar ou publicar, o andamento aparece aqui.</div>';
+      return;
+    }
+    // 1.19.1: so troca o que mudou. Antes a lista inteira era desenhada de novo a cada 1,5 s e os botoes (Detalhes,
+    // Parar) viravam botoes novos no meio do clique: o leitor de tela e a automacao do Claude perdiam o botao.
+    const nada = caixa.querySelector(".nada");
+    if (nada) nada.remove();
+    const ids = new Set(lista.map((t) => t.id));
+    for (const velho of [...caixa.querySelectorAll(".tarefa[data-id]")]) if (!ids.has(velho.dataset.id)) velho.remove();
+    let antes = null;
+    for (const t of lista) {
+      const molde = document.createElement("template");
+      molde.innerHTML = tarefaHtml(t).trim();
+      const novo = molde.content.firstElementChild;
+      let el = caixa.querySelector(`.tarefa[data-id="${t.id}"]`);
+      const chave = `${t.situacao}|${t.pergunta || ""}`;
+      if (el && el.dataset.chave === chave) {
+        for (const parte of [".tarefa-numero", ".tarefa-nome", ".tarefa-frase"]) {
+          const a = el.querySelector(parte), b = novo.querySelector(parte);
+          if (a && b && a.innerHTML !== b.innerHTML) a.innerHTML = b.innerHTML;
+        }
+        const barra = el.querySelector(".barra"), barraNova = novo.querySelector(".barra");
+        if (barra && barraNova && barra.innerHTML !== barraNova.innerHTML) barra.innerHTML = barraNova.innerHTML;
+      } else {
+        novo.dataset.chave = chave;
+        if (el) el.replaceWith(novo); else caixa.appendChild(novo);
+        el = novo;
+      }
+      const depois = antes ? antes.nextElementSibling : caixa.firstElementChild;
+      if (depois !== el) caixa.insertBefore(el, depois);
+      antes = el;
+    }
+    for (const log of caixa.querySelectorAll("[data-log]")) log.classList.toggle("escondida", !this.abertos.has(log.dataset.log));
     for (const id of this.abertos) {
       const log = caixa.querySelector(`[data-log="${id}"]`);
       if (!log) continue;

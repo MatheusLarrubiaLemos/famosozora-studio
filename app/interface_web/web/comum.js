@@ -241,3 +241,20 @@ window.api = api;
 window.Dialogo = Dialogo;
 window.Avisos = Avisos;
 window.Tarefas = Tarefas;
+
+// ---------------------------------------------------------- nomes acessiveis (1.19.1)
+// Botao so com icone ganha o mesmo nome do "title" como aria-label: o leitor de tela e a automacao do Claude (que
+// acha os botoes pelo nome) passam a enxergar "Fechar", "Subir", "Descer"... em todas as telas, ate nas novas.
+function nomearBotoes(raiz) {
+  for (const b of raiz.querySelectorAll ? raiz.querySelectorAll("button[title]:not([aria-label])") : []) {
+    if (!b.textContent.trim()) b.setAttribute("aria-label", b.title);
+  }
+}
+new MutationObserver((mudancas) => {
+  for (const m of mudancas) for (const n of m.addedNodes) {
+    if (n.nodeType !== 1) continue;
+    if (n.matches("button[title]:not([aria-label])") && !n.textContent.trim()) n.setAttribute("aria-label", n.title);
+    nomearBotoes(n);
+  }
+}).observe(document.documentElement, { childList: true, subtree: true });
+document.addEventListener("DOMContentLoaded", () => nomearBotoes(document));

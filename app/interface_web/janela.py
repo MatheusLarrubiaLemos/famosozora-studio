@@ -2,7 +2,8 @@
 # WebView2 que ja vem no Windows. Desde a 1.19.0 e assim que o Studio abre (main.py chama abrir_studio()); o
 # motor (servidor.py) liga dentro deste processo e desliga junto com a janela. Tambem da para abrir direto no editor
 # de um projeto (o Studio de antes chama):   python -m interface_web.janela [nome do projeto]
-# Fechar com edicao sem salvar, ou com tarefa rodando, pergunta antes.
+# Fechar com edicao sem salvar, ou com tarefa rodando, pergunta antes. Enquanto a janela esta aberta, a ponte para o
+# Claude (interface_web/automacao.py) atende os pedidos da pasta automacao\.
 import sys
 from urllib.parse import quote
 
@@ -30,7 +31,7 @@ def abrir_studio(projeto: str = "", avisar: bool = False) -> bool:
     """Abre a janela e so volta quando ela fechar. False = nao conseguiu abrir (o main.py abre o Studio de antes).
     avisar=True: explica o erro numa caixinha (quando nao tem o Studio de antes para cair)."""
     from interface.tema import FUNDO
-    from interface_web import acoes, servidor
+    from interface_web import acoes, automacao, servidor
 
     try:
         import webview
@@ -41,6 +42,8 @@ def abrir_studio(projeto: str = "", avisar: bool = False) -> bool:
                          "No modo desenvolvedor, abra o “Studio (modo desenvolvedor).bat” de novo para instalar.")  # fmt: skip
         return False
     motor = servidor.iniciar()
+    if not projeto:  # so no Studio (o editor aberto pelo Studio de antes e outro processo: nao atende duas vezes)
+        automacao.iniciar()  # a ponte para o Claude (pasta automacao\ na pasta de trabalho; docs/AUTOMACAO.md)
     porta = motor.server_address[1]
     url = f"http://127.0.0.1:{porta}/" + (f"?p={quote(projeto)}" if projeto else "")
     janela = webview.create_window(TITULO, url, width=1440, height=900, min_size=(1100, 700), background_color=FUNDO)
@@ -76,6 +79,7 @@ def abrir_studio(projeto: str = "", avisar: bool = False) -> bool:
                          f"Detalhe: {e}")  # fmt: skip
     finally:
         acoes.JANELA["webview"] = None
+        automacao.desligar()
         motor.shutdown()
     return abriu
 

@@ -14,6 +14,7 @@ from interface.telas import nova_janela
 from interface.utilidades import em_segundo_plano, imagem_do_video, janela_ja_aberta, lembrar_janela, rodar_script
 from nucleo.comum import EXTENSOES_VIDEO, PASTA_VIDEOS, tempo_txt
 from nucleo.progresso import texto_tempo
+from videos_longos.juntar import nome_das_partes, ordem_natural
 
 MINI = (96, 54)  # miniatura de cada parte (deitada)
 
@@ -95,7 +96,7 @@ class JanelaJuntar:
         novos = [Path(v) for v in videos if Path(v).suffix.lower() in EXTENSOES_VIDEO and Path(v) not in self.partes]
         self.partes += sorted(novos, key=ordem_natural)
         if self.partes and not self.nome.get().strip():
-            self.nome.insert(0, nome_sugerido(self.partes[0]))
+            self.nome.insert(0, nome_das_partes(self.partes))
         self.desenhar()
         faltam = [p for p in self.partes if str(p) not in self.infos]
         if faltam:
@@ -316,24 +317,6 @@ class JanelaJuntar:
                               "info", 6)  # fmt: skip
         self.jan.destroy()
         return proc
-
-
-def ordem_natural(parte: Path):
-    """Ordem das partes ao adicionar: pelo ULTIMO numero do nome ("... - 02", "#13", "parte 3"), e nao por ordem
-    alfabetica (que punha "#13" antes de "- 01" so por causa da primeira letra). Sem numero: no fim, pelo nome."""
-    import re
-
-    numeros = re.findall(r"\d+", parte.stem)
-    return (0, int(numeros[-1]), parte.name.lower()) if numeros else (1, 0, parte.name.lower())
-
-
-def nome_sugerido(parte1: Path) -> str:
-    """'Live de sábado - parte 1' / 'Live - 01' / 'Live #13' -> 'Live de sábado (completa)'."""
-    import re
-
-    sem_numero = re.sub(r"[\s\-_]*(?:(?:parte|part|pt)\s*|[-_#]\s*)\d+\s*$", "", parte1.stem, flags=re.IGNORECASE)
-    base = sem_numero.strip(" -_") or parte1.stem
-    return f"{base} (completa)"
 
 
 def perguntar_partes(studio, videos: list):

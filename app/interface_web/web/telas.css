@@ -244,7 +244,9 @@ textarea.campo { resize: vertical; line-height: 1.5; }
 .rev-tempos .campo.curto { width: 110px; font-family: var(--mono); font-size: 13px; }
 
 /* juntar */
-.juntar-lista { display: flex; flex-direction: column; gap: 6px; background: var(--painel); border: 1px solid var(--borda); border-radius: var(--raio-g); padding: 8px; min-height: 80px; }
+.juntar-lista { display: flex; flex-direction: column; gap: 6px; background: var(--painel); border: 1px solid var(--borda); border-radius: var(--raio-g); padding: 8px; min-height: 80px; max-height: 42vh; overflow-y: auto; flex: 0 1 auto; }
+.juntar > :not(.juntar-lista) { flex-shrink: 0; } /* 1.19.1: com muitas partes a lista rola e o resto fica visivel */
+.juntar-parte { flex: none; }
 .juntar-parte { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: var(--raio); background: var(--painel-2); }
 .juntar-parte.arrastando { opacity: .5; }
 .juntar-parte img { width: 96px; height: 54px; border-radius: 6px; object-fit: cover; background: #0b0b0b; }

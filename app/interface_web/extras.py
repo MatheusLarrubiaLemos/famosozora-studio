@@ -4,7 +4,7 @@
 # processo separado pelo acoes.rodar_script e aparecem no "Rodando agora".
 from pathlib import Path
 
-from interface_web.acoes import Aviso, rodar_script, tarefas, transcrever_videos
+from interface_web.acoes import Aviso, rodar_script, tarefas
 from nucleo.comum import EXTENSOES_VIDEO, PASTA_SHORTS, ler_json, tempo_txt
 from nucleo.progresso import texto_tempo
 
@@ -16,8 +16,7 @@ _medidas = {}  # caminho -> info_video (medir uma parte chama o ffprobe: so uma 
 
 
 def medir_partes(caminhos: list) -> dict:
-    from interface.janela_juntar import nome_sugerido, ordem_natural
-    from videos_longos.juntar import info_video, todas_iguais
+    from videos_longos.juntar import info_video, nome_das_partes, ordem_natural, todas_iguais
 
     partes = [Path(c) for c in caminhos if Path(c).suffix.lower() in EXTENSOES_VIDEO and Path(c).is_file()]
     if not caminhos:
@@ -45,7 +44,7 @@ def medir_partes(caminhos: list) -> dict:
                            "parte 1 (pode levar de 30 min a algumas horas)."), True  # fmt: skip
     ordem = sorted(partes, key=ordem_natural)
     return {"partes": linhas, "resumo": resumo, "modo": modo, "lento": lento,
-            "ordem_sugerida": [str(p) for p in ordem], "nome": nome_sugerido(ordem[0]) if ordem else ""}  # fmt: skip
+            "ordem_sugerida": [str(p) for p in ordem], "nome": nome_das_partes(ordem) if ordem else ""}  # fmt: skip
 
 
 def juntar(caminhos: list, nome: str, transcrever: bool):
@@ -55,11 +54,16 @@ def juntar(caminhos: list, nome: str, transcrever: bool):
     if len(partes) < 2:
         raise Aviso("Coloque pelo menos 2 vídeos na lista.")
     saida = nome_livre(partes[0].parent, nome or "video_juntado")
-    # "Depois de juntar, transcrever e analisar": quem comeca a transcricao e a tela, quando a juncao termina (o
-    # juntar.py so junta). Ate a 1.19.0 a interface nova mandava o --transcrever e ninguem fazia nada com ele.
-    depois = (lambda: transcrever_videos([str(saida)], longo=True)) if transcrever else None
-    return rodar_script("videos_longos.juntar", saida, *partes, *(["--transcrever"] if transcrever else []),
-                        ao_terminar=depois)  # fmt: skip
+
+    def transcrever_o_juntado():  # 1.19.1: na 1.19.0 a caixinha "transcrever e analisar" nao fazia nada aqui
+        from interface_web.acoes import transcrever_videos
+
+        return transcrever_videos([str(saida)], True)
+
+    t = rodar_script("videos_longos.juntar", saida, *partes, depois=transcrever_o_juntado if transcrever else None)
+    if transcrever:
+        t.aviso_final = "Juntei. A transcrição e a análise começaram em seguida (veja em Rodando agora)."
+    return t
 
 
 # ====================================================================== retrospectiva: nova

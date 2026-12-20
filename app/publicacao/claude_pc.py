@@ -81,15 +81,20 @@ def preparar(itens: list, progresso=None) -> list:
     return itens
 
 
-def enviar(itens: list, copiar=None) -> dict:
+def enviar(itens: list, copiar=None, so_arquivo: bool = False) -> dict:
     """Manda o pedido para o Claude. copiar(texto) poe o texto na area de transferencia (a tela passa essa funcao).
+    so_arquivo=True (automacao pela pasta automacao\\): so grava o pedido; quem pediu (o Claude) le o arquivo.
     Devolve {"modo": ..., "pedido": arquivo, "aviso": texto para mostrar}. Da RuntimeError se nao der."""
     from datetime import datetime
 
     juntar_para_enviar(itens)  # todos os videos numa pasta so: voce arrasta de uma vez para o YouTube Studio
     pedido = gravar_pedido(itens)
-    modo = modo_efetivo()
-    if modo == "claude_code":
+    modo = "automacao" if so_arquivo else modo_efetivo()
+    if modo == "automacao":
+        aviso = (f"Pedido de publicação gravado em: {pedido}\nLeia esse arquivo e faça o que ele pede no YouTube "
+                 "Studio (os vídeos estão na pasta \"ENVIAR ESTES VIDEOS\"). No fim, grave o resultado.json em cada "
+                 "pacote, como o pedido explica.")  # fmt: skip
+    elif modo == "claude_code":
         claude = achar_claude_code()
         if not claude:
             raise RuntimeError("Não achei o Claude Code neste computador. Instale o Claude Code, ou escolha "

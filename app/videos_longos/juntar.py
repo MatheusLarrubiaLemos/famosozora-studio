@@ -16,6 +16,51 @@ from nucleo.comum import ARQ_ULTIMO_JUNTADO, rodar
 from nucleo.video import SEM_JANELA, achar_programa
 
 
+def ordem_natural(parte: Path):
+    """Ordem das partes ao adicionar: pelo ULTIMO numero do nome ("... - 02", "#13", "parte 3"), e nao por ordem
+    alfabetica (que punha "#13" antes de "- 01" so por causa da primeira letra). Sem numero: no fim, pelo nome."""
+    import re
+
+    numeros = re.findall(r"\d+", parte.stem)
+    return (0, int(numeros[-1]), parte.name.lower()) if numeros else (1, 0, parte.name.lower())
+
+
+def nome_sugerido(parte1: Path) -> str:
+    """'Live de sábado - parte 1' / 'Live - 01' / 'Live #13' -> 'Live de sábado (completa)'."""
+    import re
+
+    sem_numero = re.sub(r"[\s\-_]*(?:(?:parte|part|pt)\s*|[-_#]\s*)\d+\s*$", "", parte1.stem, flags=re.IGNORECASE)
+    base = sem_numero.strip(" -_") or parte1.stem
+    return f"{base} (completa)"
+def nome_das_partes(partes: list) -> str:
+    """O nome do video final a partir do que TODAS as partes tem em comum (1.19.1).
+    '01 - ESSE JOGO E BOM #1 - Crash Bandicoot' + '02 - QUE FASE #2 - Crash Bandicoot' -> 'Crash Bandicoot (completa)'.
+    Sem um trecho comum que preste (menos de 4 letras), volta para o nome da 1a parte (nome_sugerido)."""
+    import re
+
+    nomes = [Path(p).stem for p in partes]
+    if not nomes:
+        return ""
+    if len(nomes) == 1:
+        return nome_sugerido(Path(partes[0]))
+    menor = min(nomes, key=len)
+    outros = [n.lower() for n in nomes if n is not menor]
+    comum = ""
+    for tam in range(len(menor), 3, -1):  # do maior trecho para o menor: o 1o que esta em todos ganha
+        for ini in range(len(menor) - tam + 1):
+            trecho = menor[ini:ini + tam]
+            if all(trecho.lower() in o for o in outros):
+                comum = trecho
+                break
+        if comum:
+            break
+    comum = re.sub(r"^[\s\-_#|:.()]*(?:\d+\s*[\-_.|:]+)?[\s\-_#|:.()]*", "", comum)  # sem o "- 01 -" / "#" das pontas
+    comum = re.sub(r"[\s\-_#|:.(]*(?:(?:parte|part|pt)\s*)?\d*[\s\-_#|:.(]*$", "", comum, flags=re.IGNORECASE)
+    if len(re.sub(r"[^\w]", "", comum)) < 4:
+        return nome_sugerido(sorted((Path(p) for p in partes), key=ordem_natural)[0])
+    return f"{comum.strip()} (completa)"
+
+
 def info_video(arq: Path) -> dict:
     """{duracao, codec, largura, altura, fps, pix_fmt, tem_audio, assinatura} de uma parte (pelo ffprobe)."""
     ffprobe = achar_programa("ffprobe")

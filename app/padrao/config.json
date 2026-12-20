@@ -24,6 +24,5 @@
   "cor_por_falante": true,
   "transicao": "fade",
   "duracao_transicao": 0.45,
-  "mostrar_texto_gancho": false,
-  "whisper_threads": 0
+  "mostrar_texto_gancho": false
 }

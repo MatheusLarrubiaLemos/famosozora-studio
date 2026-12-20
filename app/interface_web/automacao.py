@@ -1,0 +1,464 @@
+# PONTE PARA O CLAUDE (Cowork, Claude Code ou qualquer automacao): o Studio faz as tarefas por ARQUIVOS, sem
+# ninguem precisar clicar na tela. Enquanto o Studio esta aberto, ele olha a pasta "automacao" dentro da pasta de
+# trabalho:
+#   automacao\pedidos\<qualquer nome>.json   o Claude escreve {"acao": "...", "dados": {...}}
+#   automacao\respostas\<mesmo nome>.json    o Studio responde (ok, tarefa, aviso, erros...)
+#   automacao\estado.json                    retrato de tudo (projetos, etapas, tarefas rodando), a cada 3 s
+#   automacao\para_o_claude\                 pedidos prontos (cortes, edicao) para o Claude ler
+#   automacao\LEIA-ME PARA O CLAUDE.md       o manual (gravado de novo toda vez que o Studio abre)
+# As acoes sao as mesmas dos botoes (interface_web/acoes.executar), menos as que abrem janela do Windows ou apagam
+# coisas. Mais as proprias da automacao: juntar uma pasta inteira, gravar os cortes/edicao que o Claude escolheu e
+# publicar sem a janela de revisao. Detalhes em docs/AUTOMACAO.md.
+import threading
+import time
+from datetime import datetime
+from pathlib import Path
+
+from nucleo.comum import PASTA_APP, PASTA_CANAL, PASTA_SHORTS, PASTA_VIDEOS, gravar_json, ler_json
+from nucleo.registro import registrar
+
+PASTA = PASTA_CANAL / "automacao"
+PEDIDOS = PASTA / "pedidos"
+RESPOSTAS = PASTA / "respostas"
+PARA_O_CLAUDE = PASTA / "para_o_claude"
+ESTADO = PASTA / "estado.json"
+LEIA_ME = PASTA / "LEIA-ME PARA O CLAUDE.md"
+# o manual: no app instalado os guias ficam na raiz do app; no modo desenvolvedor, na pasta docs
+MANUAIS = (PASTA_APP / "AUTOMACAO.md", PASTA_APP / "docs" / "AUTOMACAO.md")
+
+INTERVALO = 1.0  # segundos entre uma olhada e outra na pasta de pedidos
+ESTADO_A_CADA = 3.0  # segundos entre um estado.json e outro
+ESPERAR_JSON = 10.0  # pedido com JSON quebrado: espera este tanto (pode estar sendo gravado) antes de recusar
+GUARDAR_RESPOSTAS = 200  # respostas mais antigas que isso vao embora (sao so textinhos)
+
+# botoes que abrem janela do Windows, mexem na propria janela ou apagam/mudam configuracoes: pela ponte, nao
+BLOQUEADAS = {"adicionar_live", "escolher_videos", "escolher_imagem", "escolher_pasta", "atualizar",
+              "studio_classico", "assistir", "pasta", "copiar", "excluir", "parar_todas", "fila_apagar_tudo",
+              "espaco_mandar", "revisao_confirmar"}  # fmt: skip
+BLOQUEADAS_COMECO = ("config_",)
+
+_vigia = {"linha": None, "parar": None}
+
+
+# ------------------------------------------------------------------ caminhos
+def relativo(caminho) -> str:
+    """O caminho a partir da pasta de trabalho (o Cowork ve a pasta com outro endereco: assim serve para os dois)."""
+    try:
+        return Path(caminho).resolve().relative_to(PASTA_CANAL.resolve()).as_posix()
+    except (ValueError, OSError):
+        return str(caminho)
+
+
+def caminho_do_claude(texto: str) -> Path:
+    """Caminho que o Claude mandou: absoluto, ou relativo a pasta de trabalho ("videos/live 01.mp4")."""
+    texto = str(texto or "").strip().replace("\\", "/")
+    p = Path(texto)
+    return p if p.is_absolute() or (len(texto) > 1 and texto[1] == ":") else PASTA_CANAL / texto
+
+
+# ------------------------------------------------------------------ estado.json
+def videos_soltos() -> list:
+    """Os videos da pasta videos\\ (e das subpastas): o Claude escolhe daqui o que transcrever ou juntar."""
+    from nucleo.comum import EXTENSOES_VIDEO, nome_seguro
+
+    if not PASTA_VIDEOS.exists():
+        return []
+    saida = []
+    for arq in sorted(PASTA_VIDEOS.rglob("*")):
+        if arq.is_file() and arq.suffix.lower() in EXTENSOES_VIDEO:
+            saida.append({"caminho": relativo(arq), "pasta": relativo(arq.parent),
+                          "tem_projeto": (PASTA_SHORTS / nome_seguro(arq.stem)).is_dir(),
+                          "tamanho_mb": round(arq.stat().st_size / 1e6)})  # fmt: skip
+    return saida
+
+
+def _resumo_projeto(item: dict) -> dict:
+    etapas = [
+        f"{'[x]' if e['feito'] else ('[>]' if e['vez'] else '[ ]')} {e['nome']}" for e in item.get("etapas") or []
+    ]
+    return {"nome": item["nome"], "situacao": item.get("situacao", ""), "proximo_passo": item.get("codigo", ""),
+            "acao_do_proximo_passo": (item.get("botao") or {}).get("acao", ""), "etapas": etapas,
+            "pasta": relativo(PASTA_SHORTS / item["nome"])}  # fmt: skip
+
+
+def estado() -> dict:
+    from interface_web import acoes, dados
+    from versao import VERSAO
+
+    return {
+        "atualizado_em": datetime.now().isoformat(timespec="seconds"),
+        "studio_aberto": True,
+        "versao": VERSAO,
+        "pasta_de_trabalho": str(PASTA_CANAL),
+        "manual": LEIA_ME.name,
+        "tarefas": [{k: t[k] for k in ("id", "nome", "projeto", "situacao", "pct", "falta", "frase", "erro",
+                                       "pergunta", "aviso", "seguinte")} for t in acoes.tarefas()],  # fmt: skip
+        "shorts": [_resumo_projeto(i) for i in dados.lista("shorts")],
+        "videos_longos": [_resumo_projeto(i) for i in dados.lista("longos")],
+        "videos_soltos": videos_soltos(),
+    }
+
+
+def gravar_estado(aberto: bool = True):
+    try:
+        e = estado() if aberto else {**(ler_json(ESTADO, {}) or {}), "studio_aberto": False,
+                                     "atualizado_em": datetime.now().isoformat(timespec="seconds")}  # fmt: skip
+        gravar_json(ESTADO, e)
+    except Exception as erro:  # noqa: BLE001 - o estado nao pode derrubar o Studio
+        registrar("automação: não consegui gravar o estado.json", erro)
+
+
+# ------------------------------------------------------------------ as acoes proprias da automacao
+def _projeto(nome: str) -> Path:
+    from interface_web.acoes import Aviso
+
+    pasta = PASTA_SHORTS / str(nome or "")
+    if not nome or "/" in nome or "\\" in nome or not pasta.is_dir():
+        raise Aviso(f"Projeto não encontrado: {nome!r}. Veja os nomes em estado.json.")
+    return pasta
+
+
+def videos_da_pasta(pasta: Path) -> list:
+    """Os videos de uma pasta, na ordem das partes ("01", "02", "#13"... pelo numero, nao pela letra)."""
+    from nucleo.comum import EXTENSOES_VIDEO
+    from videos_longos.juntar import ordem_natural
+
+    if not pasta.is_dir():
+        return []
+    return sorted(
+        (a for a in pasta.iterdir() if a.is_file() and a.suffix.lower() in EXTENSOES_VIDEO), key=ordem_natural
+    )
+
+
+def juntar(dados: dict) -> dict:
+    """Junta as partes de uma live: "pasta" (todos os videos dela, em ordem) ou "partes" (lista, na ordem dada)."""
+    from interface_web import extras
+    from interface_web.acoes import Aviso
+    from nucleo.comum import nome_seguro
+    from videos_longos.juntar import nome_das_partes
+
+    if dados.get("pasta"):  # o video ja juntado fica na mesma pasta das partes: nao entra de novo
+        partes = [v for v in videos_da_pasta(caminho_do_claude(dados["pasta"])) if "(completa)" not in v.stem]
+    else:
+        partes = [caminho_do_claude(c) for c in dados.get("partes") or []]
+    faltando = [relativo(p) for p in partes if not p.is_file()]
+    if faltando:
+        raise Aviso("Não achei estes vídeos: " + ", ".join(faltando[:5]))
+    if len(partes) < 2:
+        raise Aviso('Para juntar, preciso de pelo menos 2 vídeos (na pasta ou na lista "partes").')
+    nome = str(dados.get("nome") or "") or nome_das_partes(partes)
+    t = extras.juntar([str(p) for p in partes], nome, bool(dados.get("transcrever", True)))
+    final = Path(t.args[0])
+    return {"tarefa": t.id, "partes": [relativo(p) for p in partes], "video_final": relativo(final),
+            "projeto": nome_seguro(final.stem),
+            "texto": "Juntando. Quando terminar, a tarefa mostra em \"seguinte\" o id da transcrição (que já analisa)."
+            if dados.get("transcrever", True) else "Juntando."}  # fmt: skip
+
+
+def transcrever_videos(dados: dict) -> dict:
+    from interface_web import acoes
+
+    videos = [str(caminho_do_claude(v)) for v in dados.get("videos") or []]
+    return {"tarefa": acoes.transcrever_videos(videos, bool(dados.get("longo"))).id}
+
+
+def pedido_cortes(nome: str) -> dict:
+    """Grava o pedido de cortes (regras, diretrizes e formato) para o Claude ler e responder com salvar_cortes."""
+    from interface_web.acoes import Aviso, diretrizes
+    from nucleo.comum import carregar_config
+    from shorts.biblioteca import categorias_com_arquivos
+    from shorts.pedido_cortes import pedido_automatico
+
+    pasta = _projeto(nome)
+    transcricao = pasta / "transcricao_para_claude.txt"
+    if not transcricao.exists():
+        raise Aviso('Esse vídeo ainda não foi transcrito. Peça a ação "transcrever" antes.')
+    arq_dir = diretrizes()
+    texto = pedido_automatico(nome, carregar_config(), categorias_com_arquivos("efeito"),
+                              arq_dir.read_text(encoding="utf-8") if arq_dir.exists() else "",
+                              f"(está no arquivo {relativo(transcricao)}, dentro da pasta de trabalho: leia o arquivo "
+                              "INTEIRO)")  # fmt: skip
+    texto += ("\n\n=== COMO ENTREGAR ===\nNão grave o cortes.json direto. Crie um arquivo em automacao/pedidos/ "
+              '(ex.: cortes-1.json) com {"acao": "salvar_cortes", "dados": {"p": ' + _json(nome) + ', "cortes": '
+              "<o JSON da resposta>}}. O Studio confere e responde em automacao/respostas/ (se tiver erro, ele diz "
+              "qual: conserte e mande de novo).\n")  # fmt: skip
+    return {"pedido": _gravar_para_o_claude(f"{nome} - cortes.txt", texto), "transcricao": relativo(transcricao)}
+
+
+def salvar_cortes(nome: str, resposta) -> dict:
+    from interface_web.acoes import Aviso
+    from nucleo.comum import carregar_config
+    from shorts.cortes import limpar_titulos
+    from shorts.cortes_com_claude import juntar as juntar_cortes
+    from shorts.cortes_com_claude import salvar_cortes as gravar_cortes
+    from shorts.cortes_com_claude import validador
+
+    pasta = _projeto(nome)
+    duracao = float((ler_json(pasta / "projeto.json", {}) or {}).get("duracao") or 0)
+    erros = validador(duracao, carregar_config())(resposta)
+    if erros:
+        raise Aviso("Os cortes têm problemas: " + "; ".join(erros[:10]))
+    cortes = juntar_cortes([resposta])
+    limpar_titulos(cortes["cortes"], nome)
+    gravar_cortes(pasta, cortes)
+    return {
+        "texto": f"{len(cortes['cortes'])} cortes gravados. Próximo passo: \"gerar\".",
+        "cortes": len(cortes["cortes"]),
+    }
+
+
+def pedido_edicao(nome: str) -> dict:
+    """Grava o pedido de edicao do video longo para o Claude ler e responder com salvar_edicao."""
+    from interface_web.acoes import Aviso, diretrizes
+    from videos_longos.pedido_edicao import info_video, pedido_automatico
+
+    pasta = _projeto(nome)
+    transcricao = pasta / "transcricao_para_claude.txt"
+    if not transcricao.exists():
+        raise Aviso('Essa live ainda não foi transcrita. Peça a ação "transcrever_longo" antes.')
+    _, duracao = info_video(pasta)
+    arq_dir = diretrizes()
+    texto = pedido_automatico(nome, duracao, arq_dir.read_text(encoding="utf-8") if arq_dir.exists() else "",
+                              f"(está no arquivo {relativo(transcricao)}, dentro da pasta de trabalho: leia o arquivo "
+                              "INTEIRO)")  # fmt: skip
+    texto += ("\n\n=== COMO ENTREGAR ===\nNão grave o edicao.json direto. Crie um arquivo em automacao/pedidos/ "
+              '(ex.: edicao-1.json) com {"acao": "salvar_edicao", "dados": {"p": ' + _json(nome) + ', "edicao": '
+              "<o JSON da resposta>}}. O Studio confere e responde em automacao/respostas/.\n")  # fmt: skip
+    return {"pedido": _gravar_para_o_claude(f"{nome} - edicao.txt", texto), "transcricao": relativo(transcricao)}
+
+
+def salvar_edicao(nome: str, resposta) -> dict:
+    from interface_web.acoes import Aviso
+    from videos_longos.edicao_com_claude import salvar_edicao as gravar_edicao
+    from videos_longos.edicao_com_claude import validador
+    from videos_longos.pedido_edicao import info_video, normalizar
+
+    pasta = _projeto(nome)
+    _, duracao = info_video(pasta)
+    erros = validador(duracao)(resposta)
+    if erros:
+        raise Aviso("A edição tem problemas: " + "; ".join(erros[:10]))
+    dados, _, avisos = normalizar(resposta, duracao)
+    gravar_edicao(pasta, dados)
+    return {"texto": "edicao.json gravado. Próximo passo: \"gerar_episodio\" (ou \"previa_episodio\").",
+            "avisos": avisos}  # fmt: skip
+
+
+def escolher_versao(nome: str, versao: str) -> dict:
+    """O mesmo que clicar numa versao no editor (Padrao, Enxuto, Melhores momentos...) e salvar: ficam os cortes
+    manuais da pessoa + as sugestoes da versao. Depois e so "gerar_episodio"."""
+    from autoedit.versoes import NOMES
+    from editor.arquivos import ler_edicao_longo
+    from interface_web import servidor
+    from interface_web.acoes import Aviso
+
+    pasta = _projeto(nome)
+    if versao not in NOMES:
+        raise Aviso(f"Versão desconhecida: {versao!r}. Use uma destas: {', '.join(NOMES)}.")
+    if not (pasta / "analise").is_dir():
+        raise Aviso("Essa live ainda não foi analisada. Peça a ação \"analisar\" antes (ou juntar/transcrever_longo, "
+                    "que já analisam).")  # fmt: skip
+    v = {x["chave"]: x for x in servidor.versoes(pasta)}[versao]
+    if v["sugestoes"] is None:
+        raise Aviso(f"A versão \"{NOMES[versao]}\" precisa dos melhores momentos da análise, que ainda não existem. "
+                    "Peça \"analisar\" de novo e espere terminar.")  # fmt: skip
+    atual = ler_edicao_longo(pasta)
+    manuais = [t for t in atual.get("trechos") or [] if isinstance(t, dict) and t.get("origem") == "manual"]
+    servidor.salvar(pasta, manuais + [dict(s) for s in v["sugestoes"]], atual.get("marcadores") or [], versao)
+    minutos = round((v["duracao_final"] or 0) / 60)
+    return {"texto": f"Versão \"{NOMES[versao]}\" gravada (o episódio fica com uns {minutos} min). Próximo passo: "
+                     "\"gerar_episodio\".", "duracao_final": v["duracao_final"]}  # fmt: skip
+
+
+def publicar(dados: dict) -> dict:
+    """Publicar sem a janela de revisao: monta o rascunho (como o botao), muda o que veio em "campos" e confirma.
+    O pedido de publicacao fica num arquivo (o Studio nao abre o app do Claude nem copia nada)."""
+    from interface_web import paginas
+    from interface_web.acoes import Aviso
+
+    p = str(dados.get("p") or "")
+    if dados.get("longo"):
+        r = paginas.revisar_longo(p, bool(dados.get("com_shorts", False)))
+    else:
+        r = paginas.revisar_shorts(p, dados.get("numeros"))
+    id_ = r.get("id")
+    if not id_:
+        raise Aviso(r.get("aviso") or "Nada para publicar nesse projeto.")
+    if dados.get("so_rascunho"):  # o Claude quer ver/mudar antes: confirma depois com "publicar_confirmar"
+        return {"revisao": r}
+    return publicar_confirmar(id_, dados.get("campos") or {})
+
+
+def publicar_confirmar(id_: str, campos: dict) -> dict:
+    from interface_web import paginas
+    from interface_web.acoes import Aviso
+
+    if id_ not in paginas._revisoes:
+        raise Aviso('Esse rascunho não existe mais (o Studio fechou?). Peça "publicar" de novo.')
+    completos = {}
+    for item in paginas._retrato_revisao(id_)["itens"]:  # o que o Claude nao mandou fica como o Studio sugeriu
+        base = {k: item[k] for k in ("titulo", "horario", "descricao", "tags", "playlist", "thumb")}
+        if item["tipo"] == "longo" and item["serie"]["nome"]:
+            base["serie"] = item["serie"]
+        mudou = (campos or {}).get(item["id"]) or {}
+        completos[item["id"]] = {**base, **(mudou if isinstance(mudou, dict) else {})}
+    r = paginas.confirmar_revisao(id_, completos, so_arquivo=True)
+    if r.get("erros"):
+        raise Aviso("Não deu para publicar: " + "; ".join(r["erros"]))
+    return {**r, "texto": "Foi para a fila. Quando a tarefa terminar, o campo \"aviso\" dela diz onde está o pedido "
+                          "de publicação (o que fazer no YouTube Studio)."}  # fmt: skip
+
+
+def _json(valor) -> str:
+    import json
+
+    return json.dumps(valor, ensure_ascii=False)
+
+
+def _gravar_para_o_claude(nome_arquivo: str, texto: str) -> str:
+    PARA_O_CLAUDE.mkdir(parents=True, exist_ok=True)
+    arq = PARA_O_CLAUDE / nome_arquivo
+    tmp = arq.with_name(arq.name + ".gravando")
+    tmp.write_text(texto, encoding="utf-8")
+    tmp.replace(arq)
+    return relativo(arq)
+
+
+def executar(acao: str, dados: dict) -> dict:
+    """Um pedido da ponte. Devolve {ok, ...} como o /api/acao (Aviso vira {ok: False, aviso})."""
+    from interface_web import acoes
+
+    p = str(dados.get("p") or "")
+    try:
+        if acao in BLOQUEADAS or acao.startswith(BLOQUEADAS_COMECO):
+            raise acoes.Aviso(f"A ação \"{acao}\" não funciona pela automação (abre janela, apaga coisas ou muda "
+                              "configuração). Peça para a pessoa fazer na tela.")  # fmt: skip
+        proprias = {
+            "estado": lambda: {"estado": estado()},
+            "tarefa": lambda: {"tarefa": acoes.detalhes(str(dados.get("id") or ""))},
+            "videos_da_pasta": lambda: {"videos": [relativo(v) for v in videos_da_pasta(caminho_do_claude(
+                dados.get("pasta") or "videos"))]},  # fmt: skip
+            "juntar": lambda: juntar(dados),
+            "transcrever_videos": lambda: transcrever_videos(dados),
+            "pedido_cortes": lambda: pedido_cortes(p),
+            "salvar_cortes": lambda: salvar_cortes(p, dados.get("cortes")),
+            "pedido_edicao": lambda: pedido_edicao(p),
+            "salvar_edicao": lambda: salvar_edicao(p, dados.get("edicao")),
+            "escolher_versao": lambda: escolher_versao(p, str(dados.get("versao") or "")),
+            "publicar": lambda: publicar(dados),
+            "publicar_confirmar": lambda: publicar_confirmar(str(dados.get("id") or ""), dados.get("campos") or {}),
+        }
+        if acao in proprias:
+            return {"ok": True, **proprias[acao]()}
+    except acoes.Aviso as e:
+        return {"ok": False, "aviso": str(e)}
+    if acao == "transcrever" and dados.get("video"):
+        dados = {**dados, "video": str(caminho_do_claude(dados["video"]))}
+    return acoes.executar(acao, dados)
+
+
+# ------------------------------------------------------------------ a vigia da pasta de pedidos
+def _responder(arq: Path, pedido, resposta: dict):
+    RESPOSTAS.mkdir(parents=True, exist_ok=True)
+    acao = pedido.get("acao") if isinstance(pedido, dict) else None
+    gravar_json(RESPOSTAS / arq.name, {"pedido": arq.stem, "acao": acao,
+                                       "respondido_em": datetime.now().isoformat(timespec="seconds"), **resposta})  # fmt: skip
+    try:
+        arq.unlink()
+    except OSError:
+        pass
+
+
+def atender(arq: Path, agora: float | None = None) -> bool:
+    """Atende um pedido. False = ainda nao (o arquivo parece estar sendo gravado)."""
+    import json
+
+    agora = time.time() if agora is None else agora
+    try:
+        pedido = json.loads(arq.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError) as e:
+        try:
+            idade = agora - arq.stat().st_mtime
+        except OSError:
+            return True
+        if idade < ESPERAR_JSON:
+            return False
+        _responder(arq, None, {"ok": False, "aviso": f"O pedido não é um JSON válido: {e}"})
+        return True
+    if not isinstance(pedido, dict) or not str(pedido.get("acao") or "").strip():
+        _responder(arq, pedido, {"ok": False, "aviso": 'O pedido precisa ser {"acao": "...", "dados": {...}}.'})
+        return True
+    dados = pedido.get("dados") if isinstance(pedido.get("dados"), dict) else {}
+    try:
+        resposta = executar(str(pedido["acao"]).strip(), dados)
+    except Exception as e:  # noqa: BLE001 - erro do programa vira resposta (o Claude ve e a pessoa tambem, no log)
+        registrar(f"automação: a ação {pedido.get('acao')} deu erro", e)
+        resposta = {"ok": False, "aviso": f"Erro do Studio: {e}"}
+    _responder(arq, pedido, resposta)
+    return True
+
+
+def _limpar_respostas():
+    antigas = sorted(RESPOSTAS.glob("*.json"), key=lambda a: a.stat().st_mtime)[:-GUARDAR_RESPOSTAS]
+    for a in antigas:
+        try:
+            a.unlink()
+        except OSError:
+            pass
+
+
+def olhar_uma_vez():
+    if not PEDIDOS.exists():
+        return
+    for arq in sorted(PEDIDOS.glob("*.json"), key=lambda a: a.stat().st_mtime):
+        atender(arq)
+
+
+def preparar_pasta():
+    for pasta in (PEDIDOS, RESPOSTAS, PARA_O_CLAUDE):
+        pasta.mkdir(parents=True, exist_ok=True)
+    try:
+        manual = next((m for m in MANUAIS if m.exists()), None)
+        if manual:
+            LEIA_ME.write_text(manual.read_text(encoding="utf-8"), encoding="utf-8")
+    except OSError as e:
+        registrar("automação: não consegui gravar o LEIA-ME", e)
+
+
+def iniciar():
+    """Liga a vigia (uma linha separada, junto com a janela do Studio). Chamar de novo nao liga outra."""
+    if _vigia["linha"] is not None and _vigia["linha"].is_alive():
+        return
+    parar = threading.Event()
+
+    def vigiar():
+        try:
+            preparar_pasta()
+            if RESPOSTAS.exists():
+                _limpar_respostas()
+        except OSError as e:
+            registrar("automação: não consegui criar a pasta automacao", e)
+            return
+        ultimo_estado = 0.0
+        while not parar.is_set():
+            try:
+                olhar_uma_vez()
+            except Exception as e:  # noqa: BLE001
+                registrar("automação: erro ao olhar os pedidos", e)
+            if time.time() - ultimo_estado >= ESTADO_A_CADA:
+                gravar_estado()
+                ultimo_estado = time.time()
+            parar.wait(INTERVALO)
+        gravar_estado(aberto=False)
+
+    _vigia["parar"] = parar
+    _vigia["linha"] = threading.Thread(target=vigiar, daemon=True, name="automacao")
+    _vigia["linha"].start()
+
+
+def desligar():
+    if _vigia["parar"] is not None:
+        _vigia["parar"].set()
+    if _vigia["linha"] is not None:
+        _vigia["linha"].join(timeout=5)
+    _vigia["linha"] = _vigia["parar"] = None

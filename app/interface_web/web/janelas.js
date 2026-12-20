@@ -351,7 +351,7 @@ class Janelas {
     const el = this.abrir({ titulo: "Juntar vídeos", sub: "Junta as partes de uma live num vídeo só. Arraste para acertar a ordem (ou use ↑ ↓).", tamanho: "m" });
     el.innerHTML = `<div class="juntar">
       <div class="juntar-lista" data-lista></div>
-      <div class="linha"><button class="botao" data-b="adicionar">${icone("mais")} Adicionar vídeos</button><button class="botao fantasma" data-b="limpar">Limpar a lista</button></div>
+      <div class="linha"><button class="botao" data-b="adicionar">${icone("mais")} Adicionar vídeos</button><button class="botao" data-b="pasta">${icone("pasta")} Adicionar uma pasta inteira</button><button class="botao fantasma" data-b="limpar">Limpar a lista</button></div>
       <label class="rotulo-campo">Nome do vídeo final</label><input class="campo" data-nome>
       <div class="juntar-resumo" data-resumo></div><div class="sub" data-modo></div>
       <label class="opcao"><input type="checkbox" data-transcrever checked><span>Depois de juntar, transcrever e analisar (para Vídeos longos)</span></label></div>
@@ -367,9 +367,9 @@ class Janelas {
       el.querySelector("[data-lista]").innerHTML = est.partes.map((c, k) => `<div class="juntar-parte" draggable="true" data-k="${k}">
         <span class="alca">≡</span><span class="num">${k + 1}</span><img loading="lazy" src="${mini(c, 96, 54)}" alt="">
         <div class="juntar-textos"><strong>${esc((por[c] || {}).nome || c.split(/[\\/]/).pop())}</strong><small>${esc((por[c] || {}).detalhe || "")}</small></div>
-        <button class="botao fantasma icone" data-mover="-1" data-k="${k}" title="Subir">${icone("subir")}</button>
-        <button class="botao fantasma icone" data-mover="1" data-k="${k}" title="Descer">${icone("descer")}</button>
-        <button class="botao fantasma icone" data-tirar="${k}" title="Tirar da lista">${icone("fechar")}</button></div>`).join("")
+        <button class="botao fantasma icone" data-mover="-1" data-k="${k}" title="Subir" aria-label="Subir a parte ${k + 1}">${icone("subir")}</button>
+        <button class="botao fantasma icone" data-mover="1" data-k="${k}" title="Descer" aria-label="Descer a parte ${k + 1}">${icone("descer")}</button>
+        <button class="botao fantasma icone" data-tirar="${k}" title="Tirar da lista" aria-label="Tirar a parte ${k + 1} da lista">${icone("fechar")}</button></div>`).join("")
         || '<div class="nada" style="padding:16px">Adicione as partes da live (2 ou mais vídeos).</div>';
       el.querySelector("[data-resumo]").textContent = r.resumo;
       el.querySelector("[data-modo]").textContent = r.modo;
@@ -384,6 +384,9 @@ class Janelas {
       if (!b) return;
       if (b.dataset.b === "adicionar") {
         const r = await api("escolher_videos");
+        if (r && r.videos.length) { est.partes = [...est.partes, ...r.videos.filter((v) => !est.partes.includes(v))]; medir(true); }
+      } else if (b.dataset.b === "pasta") {
+        const r = await api("escolher_pasta");
         if (r && r.videos.length) { est.partes = [...est.partes, ...r.videos.filter((v) => !est.partes.includes(v))]; medir(true); }
       } else if (b.dataset.b === "limpar") { est.partes = []; medir(false); }
       else if (b.dataset.b === "cancelar") this.fechar();

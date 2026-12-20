@@ -123,9 +123,10 @@ def acao_fila(acao: str, ids: list, dados: dict) -> dict:
     raise Aviso("Esse botão não existe.")
 
 
-def enviar_ao_claude(itens: list):
+def enviar_ao_claude(itens: list, so_arquivo: bool = False):
     """Monta os pacotes (pode copiar o video inteiro: roda numa linha separada) e manda o pedido ao Claude.
-    Vira uma tarefa ("Publicar no YouTube") que aparece no Rodando agora; o aviso final diz o que fazer."""
+    Vira uma tarefa ("Publicar no YouTube") que aparece no Rodando agora; o aviso final diz o que fazer.
+    so_arquivo=True (automacao): so grava o pedido, sem abrir o Claude nem copiar (o Claude ja esta trabalhando)."""
     from interface_web import acoes
     from publicacao import claude_pc, fila
 
@@ -143,7 +144,7 @@ def enviar_ao_claude(itens: list):
             raise
         copiado = {}
         try:
-            r = claude_pc.enviar(itens, copiar=lambda texto: copiado.update(texto=texto))
+            r = claude_pc.enviar(itens, copiar=lambda texto: copiado.update(texto=texto), so_arquivo=so_arquivo)
         except (RuntimeError, OSError) as e:
             for it in itens:
                 fila.atualizar(it["id"], status="erro", erro=str(e))
@@ -375,7 +376,7 @@ def proximo_da_serie(nome: str) -> dict:
     return {"episodio": int(conhecida.get("episodio") or 0) + 1, "dia": series.nome_do_dia(conhecida.get("dia"))}
 
 
-def confirmar_revisao(id_: str, campos_por_item: dict) -> dict:
+def confirmar_revisao(id_: str, campos_por_item: dict, so_arquivo: bool = False) -> dict:
     from publicacao import fila, series
     from publicacao.horario import agora, iso
     from publicacao.pacote import problemas_do_item
@@ -405,7 +406,7 @@ def confirmar_revisao(id_: str, campos_por_item: dict) -> dict:
     ligar_links_dos_shorts(itens)
     fila.adicionar(itens)
     _revisoes.pop(id_, None)
-    return {"tarefa": enviar_ao_claude(itens).id}
+    return {"tarefa": enviar_ao_claude(itens, so_arquivo).id}
 
 
 def fechar_revisao(id_: str):

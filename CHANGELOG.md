@@ -8,7 +8,7 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
-## [1.19.1] - (em andamento)
+## [1.19.2] - (em andamento)
 
 ### Correções
 - **O log da transcrição diz onde ela roda de verdade.** Antes aparecia sempre "Carregando o modelo large-v3-turbo na
@@ -20,10 +20,52 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
   o número de núcleos contando o Hyper-Threading (o dobro), que quase não ajuda. Agora o automático usa um por núcleo
   físico (o recomendado pelo CTranslate2) e dá para escolher em **Configurações > Transcrição** (`whisper_threads`
   no `config.json`; `0` = automático). Ver uns 50% de uso no Gerenciador de Tarefas é o esperado nesse caso.
-- **Juntar partes: "Depois de juntar, transcrever e analisar" voltou a funcionar.** Na interface nova (1.19.0) a
-  caixinha era lida, mas ninguém começava a transcrição quando a junção terminava (no Studio de antes era a janela
-  da tarefa que fazia isso). Agora, se a junção der certo, o vídeo juntado entra sozinho em **Transcrever** (com a
-  análise para Vídeos longos) e aparece no **Rodando agora**.
+
+### Por dentro
+- `nucleo/whisper.py`: `_cuda_disponivel`, `placas_sem_suporte`, `nucleos_fisicos`, `threads_do_processador`.
+  Testes: `testes/test_1_19_2.py`.
+
+## [1.19.1] - 2026-12-20
+
+### Novidades
+- **O Claude (Cowork) faz o Studio funcionar sozinho, sem clicar na tela.** Antes o Claude precisava "enxergar" e
+  clicar nos botões, e se perdia (foi no "Adicionar live" em vez do "Juntar partes", abria a caixa de arquivos 6
+  vezes...). Agora o Studio tem uma **ponte por arquivos**: enquanto ele está aberto, olha a pasta **`automacao`**
+  dentro da pasta de trabalho. O Claude escreve um pedido (ex.: "junte os vídeos da pasta videos/Crash e transcreva"),
+  o Studio faz e responde num arquivo, e o `automacao/estado.json` mostra tudo o que existe e o que está rodando.
+  - Dá para pedir: juntar (uma pasta inteira, na ordem 01, 02, 03...), transcrever, analisar, escolher a versão do
+    episódio (**Melhores momentos**, Resumão, Enxuto...), gerar o episódio e os Shorts, e **publicar** (sem a janela
+    de revisão; o pedido de publicação fica num arquivo para o Claude seguir no YouTube Studio).
+  - O próprio Claude do Cowork escolhe os cortes e a edição: o Studio grava o pedido com as regras e as diretrizes do
+    canal, o Claude responde, e o Studio **confere** antes de gravar (se tiver erro, diz qual).
+  - O que apaga coisas, abre janela do Windows ou muda configuração **não** funciona pela ponte (só na tela).
+  - O manual para o Claude é gravado em `automacao/LEIA-ME PARA O CLAUDE.md` (o mesmo de `docs/AUTOMACAO.md`).
+    No Cowork, é só dar acesso à pasta de trabalho, deixar o Studio aberto e pedir: *"Leia
+    automacao/LEIA-ME PARA O CLAUDE.md e faça..."*.
+- **Juntar partes: "Adicionar uma pasta inteira".** Escolhe a pasta e entram todos os vídeos dela, na ordem das partes.
+  Antes a caixa do Windows só cabia 2 ou 3 nomes compridos por vez.
+- **A caixa de escolher arquivos lembra a última pasta usada** (antes voltava sempre para `videos`).
+- **Nome do vídeo juntado pelo que as partes têm em comum:** "01 - ESSE JOGO É BOM #1 - Crash Bandicoot N. Sane
+  Trilogy" + "02 - ..." vira "Crash Bandicoot N. Sane Trilogy (completa)" (antes usava o nome da 1ª parte inteiro).
+- **"Adicionar live" com 2 ou mais vídeos pergunta se são partes da mesma live** (e oferece juntar). Antes isso só
+  acontecia em Vídeos longos; no Início ele transcrevia cada parte separada.
+
+### Correções
+- **"Depois de juntar, transcrever e analisar" não fazia nada na interface nova (1.19.0).** Juntava e parava. Agora a
+  transcrição e a análise começam sozinhas quando o juntar termina.
+- **Juntar vídeos com muitas partes:** a partir de umas 5 partes a lista ficava por cima do "Adicionar vídeos", do
+  nome do vídeo final e da caixinha de transcrever. Agora a lista rola e o resto fica sempre visível.
+- **Rodando agora:** a lista era desenhada de novo a cada 1,5 s e os botões "Detalhes" e "Parar" trocavam no meio do
+  clique (o Claude e o leitor de tela às vezes não conseguiam apertar). Agora só o número e a barra mudam.
+- Botões só com ícone (fechar, subir, descer, tirar...) ganharam nome para leitor de tela e automação.
+
+### Por dentro
+- `interface_web/automacao.py` (a ponte; liga e desliga junto com a janela do Studio, `janela.abrir_studio`).
+- `acoes.rodar_script(..., depois=)`: o passo seguinte quando a tarefa termina bem (`Tarefa.seguinte` = id dele).
+- `claude_pc.enviar(..., so_arquivo=True)` / `paginas.confirmar_revisao(..., so_arquivo=True)`: grava o pedido de
+  publicação sem abrir o app do Claude nem copiar.
+- `ordem_natural`, `nome_sugerido` e o novo `nome_das_partes` foram para `videos_longos/juntar.py` (sem tela).
+- `docs/AUTOMACAO.md` vai no instalador (`build/montar_app.ps1`). Testes: `testes/test_1_19_1.py`.
 
 ## [1.19.0] - 2026-12-19
 
