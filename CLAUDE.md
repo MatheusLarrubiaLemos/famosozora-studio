@@ -89,3 +89,5 @@ Use o comando **`/lancar-versao`** (`.claude/skills/lancar-versao/SKILL.md`): el
 - **Espaço em disco**: `nucleo/espaco.py`, limite, aviso no Início, tela "Liberar espaço", cópia leve do editor.
 - **Interface nova (o Studio abre nela desde a 1.19.0)**: telas em HTML + pywebview (`app/interface_web/`): como abre,
   `/api/acao`, tarefas, arquivos permitidos; plano e o que ainda é só do Studio de antes em `docs/INTERFACE_NOVA.md`.
+- **Automação pelo Claude (1.19.1)**: a ponte por arquivos (`interface_web/automacao.py`, pasta `automacao\` na pasta
+  de trabalho); manual para o Claude em `docs/AUTOMACAO.md`. Botão novo nas telas = pensar se a ponte precisa dele.

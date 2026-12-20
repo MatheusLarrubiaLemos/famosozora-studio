@@ -375,3 +375,19 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   agora" vem de `nucleo/rodando_agora.py`: o Studio grava `DADOS_APP\rodando_agora.json` no `auto_atualizar` (4 s,
   só enquanto roda algo) e quem lê ignora arquivo com mais de 15 s. Na tela (`web/app.js`): lê de novo a cada 4 s;
   botão do passo abre o editor novo quando `editor` = true, senão avisa que é no Studio; `Busca` = Ctrl+K.
+
+## Automação pelo Claude (1.19.1: a ponte por arquivos)
+- `interface_web/automacao.py`, ligada por `janela.abrir_studio` (só no Studio, não no editor aberto pelo Studio de
+  antes) numa linha separada; desliga quando a janela fecha (grava `studio_aberto: false`).
+- Pasta `PASTA_CANAL\automacao`: `pedidos\*.json` (`{"acao", "dados"}`; olhada a cada 1 s; JSON quebrado espera 10 s
+  antes de recusar), `respostas\<mesmo nome>.json` (guarda as 200 últimas), `estado.json` (a cada 3 s: tarefas,
+  projetos com etapas e `acao_do_proximo_passo`, `videos_soltos`), `para_o_claude\` (pedidos de cortes/edição) e
+  `LEIA-ME PARA O CLAUDE.md` (cópia de `docs/AUTOMACAO.md`, ou do `AUTOMACAO.md` na raiz do app instalado).
+- `automacao.executar`: ações próprias (`juntar` por pasta, `pedido_cortes`/`salvar_cortes` e
+  `pedido_edicao`/`salvar_edicao` com o mesmo validador do `claude -p`, `escolher_versao` = trocar a versão no editor e
+  salvar (`servidor.salvar`), `publicar`/`publicar_confirmar` com `so_arquivo`); o resto vai para `acoes.executar`,
+  menos as `BLOQUEADAS` (janela do Windows, apagar, configuração). Caminhos aceitos e devolvidos a partir da pasta de
+  trabalho (`caminho_do_claude` / `relativo`): o Cowork vê a pasta com outro endereço.
+- Tarefa encadeada: `acoes.rodar_script(..., depois=f)`; quando termina bem, `f()` começa a próxima e `Tarefa.seguinte`
+  guarda o id (o "juntar e transcrever" usa isso).
+

@@ -1,0 +1,121 @@
+# Automação do FamosoZora Studio (manual para o Claude)
+
+> Este arquivo é o manual para o **Claude** (Cowork, Claude Code ou outro) usar o Studio **sem clicar na tela**.
+> O Studio grava uma cópia dele em `automacao/LEIA-ME PARA O CLAUDE.md`, dentro da pasta de trabalho, toda vez que abre.
+> Para a pessoa: no Cowork, dê acesso à **pasta de trabalho** (normalmente `Documentos\FamosoZora`), deixe o Studio
+> **aberto** e peça, por exemplo: *"Leia automacao/LEIA-ME PARA O CLAUDE.md e faça um episódio de melhores momentos da
+> live que está em videos/Crash"*.
+
+## Regra de ouro
+
+**Não clique nas telas do Studio.** Tudo o que os botões fazem dá para pedir por arquivo, que é mais rápido e não
+erra. Clicar só se a pessoa pedir algo que não existe aqui (lista de "bloqueadas" no fim).
+
+## Como funciona
+
+Todos os caminhos são **a partir da pasta de trabalho** (a pasta onde este `automacao/` está).
+
+| Arquivo | Quem escreve | Para quê |
+|---|---|---|
+| `automacao/estado.json` | o Studio, a cada 3 s | tudo o que existe: projetos, etapas, vídeos soltos, tarefas rodando |
+| `automacao/pedidos/<nome>.json` | **você** | um pedido: `{"acao": "...", "dados": {...}}` |
+| `automacao/respostas/<nome>.json` | o Studio | a resposta do pedido de mesmo nome (o pedido some quando é atendido) |
+| `automacao/para_o_claude/` | o Studio | pedidos prontos para você ler (cortes, edição) |
+
+1. **Antes de tudo, leia `automacao/estado.json`.** Confira `"studio_aberto": true` e que `"atualizado_em"` é de agora
+   (menos de 1 minuto). Se não for, o Studio está fechado: peça para a pessoa abrir o FamosoZora Studio e espere.
+2. **Para pedir algo**, crie um arquivo `.json` novo em `automacao/pedidos/` (um nome diferente a cada pedido, ex.:
+   `001-juntar.json`, `002-versao.json`). Exemplo:
+   ```json
+   {"acao": "juntar", "dados": {"pasta": "videos/Crash Bandicoot", "transcrever": true}}
+   ```
+3. **A resposta** aparece em 1 ou 2 segundos em `automacao/respostas/<mesmo nome>.json`:
+   - `"ok": true` = deu certo. Se veio `"tarefa": "<id>"`, o trabalho começou e roda sozinho.
+   - `"ok": false` + `"aviso"` = não deu, e o aviso diz por quê, em português. Leia e corrija (ou conte à pessoa).
+4. **Para esperar uma tarefa**, leia `estado.json` → `"tarefas"`, ache pelo `id` e olhe `"situacao"`:
+   `rodando` (com `pct` e `falta`), `ok` (terminou), `erro` (veja `erro`) ou `parado`. Juntar, transcrever, analisar
+   e gerar o episódio de uma live longa **demoram** (de minutos a horas): olhe de tempos em tempos (a cada 1 a 5 min),
+   não fique lendo sem parar. Se a tarefa tiver `"pergunta"`, responda com a ação `responder`.
+5. Uma tarefa terminou e o Studio fechou/reabriu? Os projetos continuam: o `estado.json` mostra a etapa de cada um.
+
+Em `estado.json`, cada projeto (`shorts` e `videos_longos`) tem `nome` (use em `"p"`), `situacao`, `etapas`
+(`[x]` feito, `[>]` a da vez, `[ ]` falta) e `acao_do_proximo_passo`. `videos_soltos` lista os vídeos da pasta
+`videos/` (e subpastas), com `tem_projeto`.
+
+## Os caminhos certos (passo a passo)
+
+### Live em várias partes → episódio de melhores momentos
+1. `juntar` com `"pasta"` (todos os vídeos da pasta, na ordem 01, 02, 03... pelo número do nome) ou `"partes"`
+   (a lista, na ordem que você mandar). Deixe `"transcrever": true`: depois de juntar ele já transcreve e analisa.
+   **Nunca** transcreva as partes separadas: vira um projeto por parte.
+2. Espere a tarefa terminar (`ok`). A transcrição e a análise continuam em tarefas seguintes: espere o projeto aparecer
+   em `videos_longos` com a análise feita (as tarefas rodando terminarem).
+3. `escolher_versao` com `"versao": "melhores"` (ou `"resumao"`, ~15 min; `"padrao"`, `"enxuto"`, `"bem_enxuto"`).
+4. `gerar_episodio` (ou `previa_episodio` para os 10 primeiros minutos) e espere.
+5. Publicar: `publicar` com `"longo": true` (veja "Publicar").
+
+### Uma live só → Shorts
+1. Vídeo ainda sem projeto: `transcrever_videos` com `"videos": ["videos/live.mp4"]`. Já tem projeto: `transcrever`
+   com `"p"`.
+2. `pedido_cortes` com `"p"`: o Studio grava em `automacao/para_o_claude/<nome> - cortes.txt` as regras, as diretrizes
+   do canal e o formato. Leia esse arquivo **e** a transcrição (o caminho vem na resposta, em `"transcricao"`).
+3. Escolha os cortes e entregue com `salvar_cortes`: `{"p": "...", "cortes": {"cortes": [...]}}` (o JSON no formato
+   do pedido). Se vier `"ok": false`, o aviso lista os problemas: conserte e mande de novo.
+   (Se o PC tiver o Claude Code, a ação `cortes` faz o Studio pedir sozinho, sem você.)
+4. `gerar` e espere. Um Short só de novo: `renderizar` com `"n"`.
+5. Publicar: `publicar` (veja abaixo).
+
+### Vídeo longo editado pelo Claude (sem o Auto-Edit)
+1. `transcrever_longo` (ou `juntar`, se forem partes).
+2. `pedido_edicao` → leia `automacao/para_o_claude/<nome> - edicao.txt` e a transcrição → `salvar_edicao` com
+   `{"p": "...", "edicao": {...}}`.
+3. `gerar_episodio`.
+
+### Publicar
+- `publicar` com `"p"` publica os Shorts prontos (todos, ou só `"numeros": [1, 3]`). Com `"longo": true` publica o
+  episódio (`"com_shorts": true` põe os Shorts prontos junto, um por dia, depois do episódio).
+- Sem mais nada, vai com o título, a descrição, as tags e os horários que o Studio sugere (Shorts às 12:00 de
+  Brasília, um por dia). Para ver ou mudar antes: mande `"so_rascunho": true`, leia a `"revisao"` da resposta (cada
+  item tem `id`, `titulo`, `horario` como `DD/MM/AAAA HH:MM`, `descricao`, `tags`, `playlist`) e confirme com
+  `publicar_confirmar`: `{"id": "<id da revisão>", "campos": {"<id do item>": {"titulo": "..."}}}` (só o que mudar).
+- Confirmado, vira a tarefa "Publicar no YouTube". Quando ela terminar, o `"aviso"` dela diz onde está o **pedido de
+  publicação** (em `publicar/pacotes/`): leia e faça o que ele pede no YouTube Studio pelo Chrome. O Studio **não**
+  abre o app do Claude nem copia nada quando o pedido vem por aqui.
+
+## Todas as ações
+
+`"p"` = o nome do projeto, igual ao `nome` do `estado.json`. Caminhos de vídeo: a partir da pasta de trabalho.
+
+| Ação | Dados | O que faz |
+|---|---|---|
+| `estado` | — | devolve o mesmo que o `estado.json` (na hora) |
+| `videos_da_pasta` | `pasta` (padrão `videos`) | os vídeos da pasta, na ordem das partes |
+| `juntar` | `pasta` **ou** `partes`; `nome` (opcional: o Studio usa o trecho comum dos nomes + "(completa)"); `transcrever` (padrão `true`) | junta as partes num vídeo só |
+| `transcrever_videos` | `videos` (lista), `longo` (true = vídeo longo: transcreve e analisa) | transcreve vídeos sem projeto (um depois do outro) |
+| `transcrever` / `transcrever_longo` | `p` (ou `video`) | transcreve o projeto (Shorts / vídeo longo) |
+| `transcrever_tudo` | — | transcreve todos os vídeos de `videos/` que faltam |
+| `analisar` | `p` | análise do Auto-Edit (precisa para as versões e os melhores momentos) |
+| `pedido_cortes` / `salvar_cortes` | `p` / `p`, `cortes` | o pedido de cortes para você / grava os seus cortes |
+| `cortes` | `p` | o Studio pede os cortes ao Claude Code do PC (se tiver) |
+| `gerar` | `p`, `refazer` (opcional) | gera os Shorts |
+| `renderizar` | `p`, `n` | gera de novo só o Short `n` |
+| `pedido_edicao` / `salvar_edicao` | `p` / `p`, `edicao` | o pedido de edição do longo para você / grava a sua edição |
+| `escolher_versao` | `p`, `versao` (`padrao`, `enxuto`, `bem_enxuto`, `melhores`, `resumao`) | o mesmo que escolher a versão no editor e salvar |
+| `gerar_episodio` / `previa_episodio` | `p` | gera o episódio (inteiro / 10 primeiros minutos) |
+| `link` | `p`, `link` | o link do vídeo completo no YouTube (vai na descrição dos Shorts) |
+| `publicar` / `publicar_confirmar` | veja "Publicar" | põe na fila e prepara o pedido de publicação |
+| `fila` | — | a fila de publicação (situação de cada vídeo) |
+| `tarefa` | `id` | a tarefa com as últimas linhas que ela escreveu (para entender um erro) |
+| `parar` / `responder` / `dispensar` | `id` (+ `texto` no responder) | para a tarefa / responde a pergunta dela / tira da lista |
+
+**Bloqueadas pela automação** (abrem janela do Windows, apagam coisas ou mudam configuração; a pessoa faz na tela):
+`adicionar_live`, `escolher_videos`, `escolher_pasta`, `escolher_imagem`, `excluir`, `fila_apagar_tudo`,
+`espaco_mandar`, `parar_todas`, `atualizar`, `studio_classico`, `assistir`, `pasta`, `copiar`, `revisao_confirmar`
+(use `publicar_confirmar`) e as de configuração (`config_...`).
+
+## Se algo der errado
+- Pedido sem resposta depois de 1 minuto: o Studio está fechado (veja `studio_aberto` e `atualizado_em`).
+- `"Projeto não encontrado"`: copie o `nome` exatamente como está no `estado.json`.
+- Tarefa com `erro`: leia o `erro`; para mais detalhes, a ação `tarefa` com o `id`. Conte à pessoa o que aconteceu.
+- Só há o Studio de antes aberto (o de janelas cinzas): a automação só funciona na interface nova (a que abre sozinha
+  desde a 1.19.0).

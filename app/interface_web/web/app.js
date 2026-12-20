@@ -120,16 +120,16 @@ class App {
     this.avisos.mostrar(texto, tipo);
   }
 
-  /** "Adicionar live": escolhe o video (ou varios). Varios no Video longo podem ser partes da mesma live. */
+  /** "Adicionar live": escolhe o video (ou varios). Varios podem ser partes da mesma live: pergunta se junta. */
   async adicionarLive(longo) {
     const r = await api("adicionar_live", { longo });
     if (!r) return;
     if (r.partes) {
-      const junto = await this.dialogo.escolher({ titulo: "Adicionar live", texto: `Você escolheu ${r.partes.length} vídeos. São partes da MESMA live?`,
+      const junto = await this.dialogo.escolher({ titulo: "Adicionar live", texto: `Você escolheu ${r.partes.length} vídeos. São partes da MESMA live?\n\nSe forem, o certo é juntar num vídeo só antes de transcrever (é o mesmo que "Vídeos longos > Juntar partes").`,
         opcoes: [{ valor: null, texto: "Cancelar" }, { valor: "separados", texto: "Não, são lives diferentes" }, { valor: "juntar", texto: "Sim, juntar num vídeo só", tipo: "principal" }] });
       if (junto === "juntar") this.janelas.juntar(r.partes);
       else if (junto === "separados") {
-        if (await api("transcrever_videos", { videos: r.partes, longo: true })) this.avisar(`Transcrevendo ${r.partes.length} vídeos, um depois do outro. Acompanhe em Rodando agora.`);
+        if (await api("transcrever_videos", { videos: r.partes, longo })) this.avisar(`Transcrevendo ${r.partes.length} vídeos, um depois do outro. Acompanhe em Rodando agora.`);
       }
       return;
     }

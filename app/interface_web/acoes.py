@@ -74,6 +74,8 @@ class Tarefa:
         self.cancelar = threading.Event()
         self.pergunta = ""
         self.aviso_final = ""  # a frase do fim (ex.: o que fazer depois de mandar para o Claude)
+        self.depois = None  # funcao chamada quando o processo termina bem (ex.: juntar -> transcrever); devolve Tarefa
+        self.seguinte = ""  # id da tarefa que comecou depois desta (a automacao segue por ele)
 
     def escrever(self, texto: str):
         with _trava:
@@ -92,7 +94,7 @@ class Tarefa:
                 "situacao": situacao, "titulo": titulo, "frase": sub, "pct": 100 if self.fim == 0 else r["pct"],
                 "falta": r["texto_falta"] if self.fim is None else "", "erro": self.erro,
                 "pergunta": self.pergunta if self.fim is None else "", "inicio": self.inicio,
-                "aviso": self.aviso_final if self.fim == 0 else ""}  # fmt: skip
+                "aviso": self.aviso_final if self.fim == 0 else "", "seguinte": self.seguinte}  # fmt: skip
 
 
 def _ler_processo(t: Tarefa):
@@ -107,16 +109,25 @@ def _ler_processo(t: Tarefa):
         resto = (resto + texto)[-300:]
         ultima = resto.replace("\r", "\n").split("\n")[-1]
         t.pergunta = ultima.strip() if ultima.endswith(" ") and ultima.rstrip().endswith((":", "?")) else ""
-    t.fim = t.proc.wait()
-    if t.fim != 0 and not t.parado:
-        t.erro = frase_do_erro("\n".join(t.linhas[-60:]), t.fim)
+    fim = t.proc.wait()
+    if fim != 0 and not t.parado:
+        t.erro = frase_do_erro("\n".join(t.linhas[-60:]), fim)
         registrar(f"interface nova: a tarefa {t.nome} parou com erro: {t.erro}")
+    if fim == 0 and t.depois and not t.parado:  # a proxima tarefa comeca ANTES de esta aparecer como terminada
+        try:
+            t.seguinte = t.depois().id
+        except Exception as e:  # noqa: BLE001 - a tarefa em si deu certo; o aviso diz que a seguinte nao comecou
+            registrar(f"interface nova: a tarefa depois de {t.nome} não começou", e)
+            t.aviso_final = f"Pronto, mas não consegui começar o passo seguinte: {e}"
+    t.fim = fim
     _gravar_rodando()
 
 
-def rodar_script(modulo: str, *args, projeto: str = "") -> Tarefa:
-    """Roda "python -m modulo args" escondido e devolve a Tarefa (o andamento aparece no "Rodando agora")."""
+def rodar_script(modulo: str, *args, projeto: str = "", depois=None) -> Tarefa:
+    """Roda "python -m modulo args" escondido e devolve a Tarefa (o andamento aparece no "Rodando agora").
+    depois() = o passo seguinte, se este terminar bem (devolve a Tarefa nova)."""
     t = Tarefa(nome_da_tarefa(modulo, args), projeto, modulo, args)
+    t.depois = depois
     env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1", HF_HUB_DISABLE_SYMLINKS_WARNING="1")
     cmd = [str(PY_CONSOLE), "-m", modulo, *t.args]
     t.proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -470,14 +481,59 @@ def escolher_arquivos(titulo: str, tipos: str = "video", varios: bool = True, pa
     janela = JANELA["webview"]
     if janela is None:
         raise Aviso("Escolher arquivo só funciona na janela do Studio.")
-    from nucleo.comum import EXTENSOES_VIDEO, PASTA_CANAL, PASTA_VIDEOS
+    from nucleo.comum import EXTENSOES_VIDEO
 
     filtro = (("Vídeos (" + ";".join(f"*{e}" for e in sorted(EXTENSOES_VIDEO)) + ")",) if tipos == "video"
               else ("Imagens (*.png;*.jpg;*.jpeg)",))  # fmt: skip
-    inicio = pasta or str(PASTA_VIDEOS if PASTA_VIDEOS.exists() else PASTA_CANAL)
+    inicio = pasta or ultima_pasta(tipos)
     r = janela.create_file_dialog(webview.OPEN_DIALOG, directory=inicio, allow_multiple=varios,
                                   file_types=filtro + ("Todos os arquivos (*.*)",))  # fmt: skip
-    return [str(x) for x in (r or [])]
+    escolhidos = [str(x) for x in (r or [])]
+    if escolhidos:
+        lembrar_pasta(tipos, Path(escolhidos[0]).parent)
+    return escolhidos
+
+
+def ultima_pasta(tipos: str = "video") -> str:
+    """A pasta da ultima escolha (1.19.1: antes voltava sempre para a pasta videos\\)."""
+    from nucleo.comum import PASTA_CANAL, PASTA_VIDEOS, ler_ajustes
+
+    ultima = str(ler_ajustes().get(f"ultima_pasta_{tipos}") or "")
+    if ultima and Path(ultima).is_dir():
+        return ultima
+    return str(PASTA_VIDEOS if PASTA_VIDEOS.exists() else PASTA_CANAL)
+
+
+def lembrar_pasta(tipos: str, pasta: Path):
+    from nucleo.comum import salvar_ajustes
+
+    try:
+        salvar_ajustes({f"ultima_pasta_{tipos}": str(pasta)})
+    except OSError as e:
+        registrar("não consegui lembrar a última pasta", e)
+
+
+def escolher_pasta_de_videos(titulo: str = "Escolha a pasta com as partes") -> list:
+    """Escolhe uma PASTA e devolve todos os videos dela na ordem das partes (01, 02... pelo numero do nome).
+    Para muitas partes: a caixa de escolher arquivos so cabe uns poucos nomes compridos de cada vez."""
+    import webview
+
+    from videos_longos.juntar import ordem_natural
+
+    janela = JANELA["webview"]
+    if janela is None:
+        raise Aviso("Escolher pasta só funciona na janela do Studio.")
+    from nucleo.comum import EXTENSOES_VIDEO
+
+    r = janela.create_file_dialog(webview.FOLDER_DIALOG, directory=ultima_pasta("video"))
+    if not r:
+        return []
+    pasta = Path(r[0] if isinstance(r, (list, tuple)) else r)
+    lembrar_pasta("video", pasta)
+    videos = sorted((a for a in pasta.iterdir() if a.is_file() and a.suffix.lower() in EXTENSOES_VIDEO), key=ordem_natural)
+    if not videos:
+        raise Aviso(f"Não achei vídeos (mp4, mkv, mov...) na pasta {pasta.name}.")
+    return [str(v) for v in videos]
 
 
 def abrir_studio_classico(*extra: str):
@@ -536,11 +592,13 @@ def executar(acao: str, dados: dict) -> dict:
             videos = escolher_arquivos("Escolha o vídeo (ou vários)")
             if not videos:
                 return {"ok": True}
-            if dados.get("longo") and len(videos) >= 2:  # podem ser partes da mesma live: a tela pergunta
+            if len(videos) >= 2:  # podem ser partes da mesma live: a tela pergunta (1.19.1: no Início tambem)
                 return {"ok": True, "partes": videos}
             return {"ok": True, "tarefa": transcrever_videos(videos, bool(dados.get("longo"))).id}
         if acao == "transcrever_videos":
             return {"ok": True, "tarefa": transcrever_videos(dados.get("videos") or [], bool(dados.get("longo"))).id}
+        if acao == "escolher_pasta":
+            return {"ok": True, "videos": escolher_pasta_de_videos()}
         if acao == "escolher_videos":
             return {"ok": True, "videos": escolher_arquivos("Escolha os vídeos")}
         if acao == "escolher_imagem":

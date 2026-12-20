@@ -24,6 +24,11 @@ Quando você publica, o Studio abre uma **janela preta com o Claude Code** já c
 3. Quando você publica, o Studio **copia o pedido** e abre o app do Claude. Abra o Cowork, **cole (Ctrl+V) e envie**.
    - Dê ao Cowork acesso à pasta de trabalho (a pasta `publicar\` fica dentro dela), para ele achar os vídeos e gravar o `resultado.json`.
 
+### Jeito C: o Cowork faz TUDO sozinho (1.19.1)
+Com o Studio aberto e o Cowork com acesso à pasta de trabalho, o Claude pode juntar, transcrever, editar, gerar **e**
+publicar sem você clicar: peça *"Leia automacao/LEIA-ME PARA O CLAUDE.md e ..."*. Ele conversa com o Studio por
+arquivos na pasta `automacao` (o passo a passo está em `AUTOMACAO.md`).
+
 ---
 
 ## 2. Publicar Shorts
