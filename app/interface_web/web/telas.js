@@ -616,6 +616,8 @@ class TelaConfig {
       <div class="config-colunas"><div class="config-coluna">
         ${secao("Pasta de trabalho", `Vídeos e projetos em produção ficam em: ${c.pasta}`, b("abrir:trabalho", "Abrir pasta de trabalho") + antes("Mudar pasta de trabalho…") + b("abrir:outro", "Pasta do outro (final dos vídeos longos)"))}
         ${secao("Legenda e Shorts", "", antes("Pessoas e cores da legenda") + b("maximo", `Máximo de Shorts por vídeo… (${c.maximo_shorts || "sem limite"})`) + b("abrir:vocabulario", "Vocabulário (nomes do canal)") + b("abrir:correcoes", "Correções automáticas") + b("abrir:descricao", "Descrição padrão do canal (vídeo longo)") + antes("Marcar câmera e gameplay (formato do Short)") + b("abrir:config", "Configurações avançadas (config.json)"))}
+        ${secao("Transcrição", `Sem placa NVIDIA, o Whisper roda no processador. Threads: quantas partes do processador ele usa ao mesmo tempo (0 = automático: ${c.nucleos_fisicos} = um por núcleo; este PC tem ${c.nucleos_logicos} contando o Hyper-Threading). Com o automático, o Gerenciador de Tarefas costuma mostrar uns 50% de uso: é normal.`,
+          numero("whisper_threads", "Threads do processador (0 = automático)", c.whisper_threads))}
         ${secao("Cortes automáticos (Auto-Edit)", "As regras que o editor de vídeo usa para sugerir cortes: Longo (TV) e Short (dinâmico).", antes("Cortes automáticos (predefinições)…"))}
         ${secao("Músicas e efeitos sonoros", "", b("abrir:musicas", "Músicas de fundo (por clima)") + b("abrir:efeitos", "Efeitos sonoros"))}
       </div><div class="config-coluna">

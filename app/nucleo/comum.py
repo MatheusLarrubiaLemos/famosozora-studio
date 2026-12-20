@@ -160,6 +160,7 @@ def carregar_config() -> dict:
         "dispositivo": "auto",
         "modelo_gpu": "large-v3-turbo",
         "modelo_cpu": "small",
+        "whisper_threads": 0,  # threads do Whisper no processador; 0 = automatico (um por nucleo fisico)
         "modelo_precisao": "large-v3",
         "retranscrever_cortes": "auto",
         # layout

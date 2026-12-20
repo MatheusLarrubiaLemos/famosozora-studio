@@ -68,3 +68,45 @@ def test_dispositivo_cpu_nem_procura_placa(whisper_falso, monkeypatch):
     monkeypatch.setattr(whisper, "placas_sem_suporte", lambda: pytest.fail("nao devia procurar placas"))
     _, onde = whisper.carregar_whisper({**CFG, "dispositivo": "cpu"}, ["large-v3-turbo"])
     assert onde == "cpu"
+
+
+# ------------------------------------------------------------------ threads do processador
+def test_threads_automatico_e_escolhido(whisper_falso, monkeypatch, capsys):
+    import os
+
+    from nucleo import whisper
+
+    monkeypatch.setattr(whisper, "nucleos_fisicos", lambda: 4)
+    assert whisper.threads_do_processador({"whisper_threads": 0}) == 4  # automatico: um por nucleo fisico
+    assert whisper.threads_do_processador({}) == 4
+    assert whisper.threads_do_processador({"whisper_threads": "x"}) == 4  # valor estranho: automatico
+    assert whisper.threads_do_processador({"whisper_threads": 2}) == 2
+    assert whisper.threads_do_processador({"whisper_threads": 9999}) == (os.cpu_count() or 9999)  # nunca passa do PC
+
+    monkeypatch.setattr(whisper, "_cuda_disponivel", lambda: False)
+    monkeypatch.setattr(whisper, "placas_sem_suporte", lambda: [])
+    modelo, _ = whisper.carregar_whisper({**CFG, "whisper_threads": 0}, ["large-v3-turbo"])
+    assert modelo.extra["cpu_threads"] == 4
+    assert "no processador (CPU, 4 threads, int8)" in capsys.readouterr().out
+
+
+def test_nucleos_fisicos_sempre_da_um_numero():
+    from nucleo import whisper
+
+    assert whisper.nucleos_fisicos() >= 1
+
+
+def test_threads_na_tela_de_configuracoes():
+    from interface_web import paginas
+    from interface_web.acoes import Aviso
+    from nucleo.comum import carregar_config
+
+    c = paginas.config_da_tela()
+    assert c["whisper_threads"] == 0 and c["nucleos_fisicos"] >= 1 and c["nucleos_logicos"] >= 1
+    paginas.acao_config("config_salvar", {"chave": "whisper_threads", "valor": "1"})
+    assert carregar_config()["whisper_threads"] == 1
+    for ruim in ("-1", "abc", "100000"):
+        with pytest.raises(Aviso):
+            paginas.acao_config("config_salvar", {"chave": "whisper_threads", "valor": ruim})
+    paginas.acao_config("config_salvar", {"chave": "whisper_threads", "valor": ""})  # vazio = automatico
+    assert carregar_config()["whisper_threads"] == 0

@@ -16,6 +16,10 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
   tenta a placa se achar uma NVIDIA (CUDA) e escreve, por exemplo, "Carregando o modelo small no processador (CPU,
   4 threads, int8)". Com placa Intel (ex.: Iris) ou AMD, avisa que o Whisper não usa essa placa e que vai pelo
   processador (o faster-whisper só acelera com CUDA, que é só da NVIDIA).
+- **Transcrição no processador: uma thread por núcleo de verdade e um ajuste para mudar.** Antes o Whisper usava
+  o número de núcleos contando o Hyper-Threading (o dobro), que quase não ajuda. Agora o automático usa um por núcleo
+  físico (o recomendado pelo CTranslate2) e dá para escolher em **Configurações > Transcrição** (`whisper_threads`
+  no `config.json`; `0` = automático). Ver uns 50% de uso no Gerenciador de Tarefas é o esperado nesse caso.
 
 ## [1.19.0] - 2026-12-19
 

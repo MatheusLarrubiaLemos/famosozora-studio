@@ -1,5 +1,6 @@
 # Carrega o Whisper (transcricao): usa a placa de video NVIDIA (CUDA) se o PC tiver uma; senao, o processador.
 # Placa Intel (ex.: Iris) ou AMD nao acelera o faster-whisper: o log avisa e usa o processador.
+import functools
 import glob
 import os
 import site
@@ -82,6 +83,35 @@ def placas_sem_suporte() -> list[str]:
     return [n for n in nomes if not any(x in n.lower() for x in ignorar)]
 
 
+@functools.cache
+def nucleos_fisicos() -> int:
+    """Quantos nucleos de verdade o processador tem (sem contar o Hyper-Threading, que dobra o numero)."""
+    try:
+        import psutil
+
+        n = psutil.cpu_count(logical=False)
+        if n:
+            return int(n)
+    except Exception:
+        pass
+    linhas = _perguntar_windows("(Get-CimInstance Win32_Processor | Measure-Object NumberOfCores -Sum).Sum")
+    if linhas and linhas[0].isdigit() and int(linhas[0]) > 0:
+        return int(linhas[0])
+    return max(1, os.cpu_count() or 4)
+
+
+def threads_do_processador(cfg: dict) -> int:
+    """As threads do Whisper no processador: o ajuste "whisper_threads" (Configuracoes) ou, com 0 (automatico),
+    uma por nucleo fisico (o recomendado pelo CTranslate2: as threads extras do Hyper-Threading quase nao ajudam)."""
+    try:
+        escolhido = int(cfg.get("whisper_threads") or 0)
+    except (TypeError, ValueError):
+        escolhido = 0
+    if escolhido > 0:
+        return min(escolhido, max(1, os.cpu_count() or escolhido))
+    return nucleos_fisicos()
+
+
 def carregar_whisper(cfg: dict, modelos_gpu: list[str], permitir_cpu: bool = True):
     """Usa a placa NVIDIA (CUDA) se o PC tiver uma; senao, o processador.
     Retorna (modelo, 'cuda'|'cpu') ou (None, None)."""
@@ -110,7 +140,7 @@ def carregar_whisper(cfg: dict, modelos_gpu: list[str], permitir_cpu: bool = Tru
                   "usando o processador.")  # fmt: skip
     if not permitir_cpu:
         return None, None
-    threads = max(1, os.cpu_count() or 4)
+    threads = threads_do_processador(cfg)
     print(f"Carregando o modelo {cfg['modelo_cpu']} no processador (CPU, {threads} threads, int8)...")
     print("Isso é mais lento que numa placa NVIDIA.\n")
     return (

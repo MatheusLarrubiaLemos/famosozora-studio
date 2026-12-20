@@ -504,6 +504,14 @@ efeitos\
 
 Abra em *Configurações → Configurações avançadas (config.json)* (Bloco de Notas). Salve e gere de novo.
 
+**Transcrição**
+
+| Ajuste | O que faz | Padrão |
+|---|---|---|
+| `dispositivo` | `auto` = placa NVIDIA se tiver, senão o processador; `cpu` = sempre o processador; `cuda` = só a placa NVIDIA | `auto` |
+| `modelo_gpu` / `modelo_cpu` | Modelo do Whisper na placa NVIDIA / no processador (maior = texto melhor, mas mais lento) | `large-v3-turbo` / `small` |
+| `whisper_threads` | Threads do Whisper no processador (`0` = automático, um por núcleo físico). Também em *Configurações → Transcrição* | `0` |
+
 **Shorts**
 
 | Ajuste | O que faz | Padrão |
@@ -615,7 +623,9 @@ Abra em *Configurações → Configurações avançadas (config.json)* (Bloco de
 | Um vídeo do lote ficou com ❌ | Na tela do lote, selecione o vídeo e leia o erro embaixo da lista (ele diz o que fazer). Depois clique em **Tentar de novo só este**. |
 | O lote parece parado | Veja a coluna **Detalhe**: transcrever uma live longa no notebook demora. Se a barra não andar por muito tempo, clique em **Cancelar** e depois em **Gerar Shorts dos selecionados** de novo: o que já ficou pronto não é refeito. |
 | Erro numa janela preta | Tire um print e mande pro Claude. Se precisar de mais detalhes, mande também o `studio.log` (seção 12). |
-| Quero saber se a placa de vídeo está sendo usada | Na janela preta aparece **"Usando a PLACA DE VIDEO"** (legenda) e **"Codificando na: PLACA DE VIDEO (NVENC)"** (vídeo). |
+| Quero saber se a placa de vídeo está sendo usada | Nos detalhes da tarefa aparece **"Usando a PLACA DE VÍDEO"** (legenda) e **"Codificando na: PLACA DE VIDEO (NVENC)"** (vídeo). Sem NVIDIA aparece **"Carregando o modelo ... no processador (CPU, N threads, int8)"**. |
+| Meu PC tem placa Intel (Iris) ou AMD e a transcrição não usa a placa | É esperado: o Whisper só acelera em placa NVIDIA (CUDA). O log avisa e usa o processador. |
+| A transcrição usa só uns 50% do processador | Normal: o Studio usa uma thread por núcleo físico, e o Gerenciador de Tarefas conta também as do Hyper-Threading. Dá para mudar em *Configurações → Transcrição*. |
 | Aparece "Achei uma placa NVIDIA, mas ela não aceitou montar o vídeo" | O driver da NVIDIA está antigo. Funciona assim mesmo, pelo processador; atualizar o driver deixa mais rápido. |
 | Falta alguma coisa / deu erro estranho depois de atualizar | Instale de novo o `.exe` mais novo por cima (seus vídeos e projetos não são apagados). |
 | A parte de cima do Short não mostra seu rosto | **Marcar câmera e gameplay** de novo, num vídeo em que o rosto apareça. |
