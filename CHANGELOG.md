@@ -8,6 +8,15 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
+## [1.19.1] - (em andamento)
+
+### Correções
+- **O log da transcrição diz onde ela roda de verdade.** Antes aparecia sempre "Carregando o modelo large-v3-turbo na
+  placa de video..." (mesmo em PC sem placa NVIDIA) e só depois ele passava para o processador. Agora o Studio só
+  tenta a placa se achar uma NVIDIA (CUDA) e escreve, por exemplo, "Carregando o modelo small no processador (CPU,
+  4 threads, int8)". Com placa Intel (ex.: Iris) ou AMD, avisa que o Whisper não usa essa placa e que vai pelo
+  processador (o faster-whisper só acelera com CUDA, que é só da NVIDIA).
+
 ## [1.19.0] - 2026-12-19
 
 ### Novidades
