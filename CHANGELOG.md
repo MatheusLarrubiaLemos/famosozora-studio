@@ -20,6 +20,10 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
   o número de núcleos contando o Hyper-Threading (o dobro), que quase não ajuda. Agora o automático usa um por núcleo
   físico (o recomendado pelo CTranslate2) e dá para escolher em **Configurações > Transcrição** (`whisper_threads`
   no `config.json`; `0` = automático). Ver uns 50% de uso no Gerenciador de Tarefas é o esperado nesse caso.
+- **Juntar partes: "Depois de juntar, transcrever e analisar" voltou a funcionar.** Na interface nova (1.19.0) a
+  caixinha era lida, mas ninguém começava a transcrição quando a junção terminava (no Studio de antes era a janela
+  da tarefa que fazia isso). Agora, se a junção der certo, o vídeo juntado entra sozinho em **Transcrever** (com a
+  análise para Vídeos longos) e aparece no **Rodando agora**.
 
 ## [1.19.0] - 2026-12-19
 

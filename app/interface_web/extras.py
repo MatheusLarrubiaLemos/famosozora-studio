@@ -4,7 +4,7 @@
 # processo separado pelo acoes.rodar_script e aparecem no "Rodando agora".
 from pathlib import Path
 
-from interface_web.acoes import Aviso, rodar_script, tarefas
+from interface_web.acoes import Aviso, rodar_script, tarefas, transcrever_videos
 from nucleo.comum import EXTENSOES_VIDEO, PASTA_SHORTS, ler_json, tempo_txt
 from nucleo.progresso import texto_tempo
 
@@ -55,7 +55,11 @@ def juntar(caminhos: list, nome: str, transcrever: bool):
     if len(partes) < 2:
         raise Aviso("Coloque pelo menos 2 vídeos na lista.")
     saida = nome_livre(partes[0].parent, nome or "video_juntado")
-    return rodar_script("videos_longos.juntar", saida, *partes, *(["--transcrever"] if transcrever else []))
+    # "Depois de juntar, transcrever e analisar": quem comeca a transcricao e a tela, quando a juncao termina (o
+    # juntar.py so junta). Ate a 1.19.0 a interface nova mandava o --transcrever e ninguem fazia nada com ele.
+    depois = (lambda: transcrever_videos([str(saida)], longo=True)) if transcrever else None
+    return rodar_script("videos_longos.juntar", saida, *partes, *(["--transcrever"] if transcrever else []),
+                        ao_terminar=depois)  # fmt: skip
 
 
 # ====================================================================== retrospectiva: nova

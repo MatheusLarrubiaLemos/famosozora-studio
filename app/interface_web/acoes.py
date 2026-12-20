@@ -74,6 +74,7 @@ class Tarefa:
         self.cancelar = threading.Event()
         self.pergunta = ""
         self.aviso_final = ""  # a frase do fim (ex.: o que fazer depois de mandar para o Claude)
+        self.ao_terminar = None  # o passo seguinte, se o processo terminar sem erro (rodar_script)
 
     def escrever(self, texto: str):
         with _trava:
@@ -112,11 +113,18 @@ def _ler_processo(t: Tarefa):
         t.erro = frase_do_erro("\n".join(t.linhas[-60:]), t.fim)
         registrar(f"interface nova: a tarefa {t.nome} parou com erro: {t.erro}")
     _gravar_rodando()
+    if t.fim == 0 and not t.parado and t.ao_terminar:  # o passo seguinte (ex.: transcrever o video juntado)
+        try:
+            t.ao_terminar()
+        except Exception as e:  # noqa: BLE001 - o passo seguinte falhar nao derruba o que ja terminou
+            registrar(f"interface nova: o passo depois de {t.nome} nao comecou", e)
 
 
-def rodar_script(modulo: str, *args, projeto: str = "") -> Tarefa:
-    """Roda "python -m modulo args" escondido e devolve a Tarefa (o andamento aparece no "Rodando agora")."""
+def rodar_script(modulo: str, *args, projeto: str = "", ao_terminar=None) -> Tarefa:
+    """Roda "python -m modulo args" escondido e devolve a Tarefa (o andamento aparece no "Rodando agora").
+    ao_terminar(): chamado se o processo terminar sem erro (e sem voce parar), ex.: transcrever depois de juntar."""
     t = Tarefa(nome_da_tarefa(modulo, args), projeto, modulo, args)
+    t.ao_terminar = ao_terminar
     env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1", HF_HUB_DISABLE_SYMLINKS_WARNING="1")
     cmd = [str(PY_CONSOLE), "-m", modulo, *t.args]
     t.proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,

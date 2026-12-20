@@ -110,3 +110,73 @@ def test_threads_na_tela_de_configuracoes():
             paginas.acao_config("config_salvar", {"chave": "whisper_threads", "valor": ruim})
     paginas.acao_config("config_salvar", {"chave": "whisper_threads", "valor": ""})  # vazio = automatico
     assert carregar_config()["whisper_threads"] == 0
+
+
+# ------------------------------------------------------------------ Juntar partes -> transcrever (interface nova)
+def _esperar_tarefa(t, segundos=120):
+    import time
+
+    limite = time.time() + segundos
+    while t.fim is None and time.time() < limite:
+        time.sleep(0.2)
+    assert t.fim is not None, "a tarefa nao terminou a tempo"
+
+
+@pytest.mark.lento
+@pytest.mark.parametrize("marcada", [True, False])
+def test_juntar_com_a_caixinha_marcada_transcreve_depois(tmp_path, monkeypatch, marcada):
+    """2 videos curtos de verdade (ffmpeg): juntar pela interface nova e, com a caixinha marcada, a transcricao (com
+    a analise) comeca sozinha com o video juntado. Desmarcada, nao transcreve."""
+    import shutil
+    import subprocess
+    import time
+
+    from interface_web import extras
+
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        pytest.skip("ffmpeg nao encontrado")
+    partes = []
+    for n, cor in enumerate(("red", "blue"), 1):
+        arq = tmp_path / f"live parte {n}.mp4"
+        subprocess.run([ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i",
+                        f"color=c={cor}:s=320x180:r=25:d=2", "-f", "lavfi", "-i", "sine=f=440:d=2",
+                        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", str(arq)],
+                       check=True)  # fmt: skip
+        partes.append(str(arq))
+
+    pedidos = []
+    monkeypatch.setattr(extras, "transcrever_videos", lambda videos, longo: pedidos.append((videos, longo)))
+    t = extras.juntar(partes, "live completa", transcrever=marcada)
+    _esperar_tarefa(t)
+    assert t.fim == 0, "\n".join(t.linhas[-20:])
+    saida = tmp_path / "live completa.mp4"
+    assert saida.exists() and saida.stat().st_size > 0
+    time.sleep(0.3)  # o passo seguinte roda logo depois de a tarefa marcar o fim
+    assert pedidos == ([([str(saida)], True)] if marcada else [])
+
+
+def test_passo_seguinte_so_quando_termina_sem_erro(monkeypatch):
+    """O ao_terminar so roda se o processo terminou bem (e nao foi parado); se ele falhar, nada quebra."""
+    import sys as _sys
+
+    from interface_web import acoes
+
+    feitos = []
+    monkeypatch.setattr(acoes, "PY_CONSOLE", _sys.executable)
+    import time
+
+    # "python -m this" termina bem; um modulo que nao existe termina com erro
+    for modulo, esperado in (("this", ["ok"]), ("modulo_que_nao_existe_1191", [])):
+        feitos.clear()
+        t = acoes.rodar_script(modulo, ao_terminar=lambda: feitos.append("ok"))
+        _esperar_tarefa(t, 30)
+        time.sleep(0.2)
+        assert feitos == esperado
+
+    def quebra():
+        raise RuntimeError("sem video")
+
+    t = acoes.rodar_script("this", ao_terminar=quebra)
+    _esperar_tarefa(t, 30)
+    assert t.fim == 0 and not t.erro  # o erro do passo seguinte vai para o log, a tarefa continua "pronta"

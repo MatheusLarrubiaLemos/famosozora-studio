@@ -347,6 +347,8 @@ Atualize este arquivo quando mudar algo importante na estrutura.
 - **Tarefas:** `acoes.rodar_script` (Popen dos mesmos módulos de sempre, progresso por `nucleo.progresso.Andamento`)
   e `acoes.rodar_funcao` (linha separada). `GET /api/tarefas` (a tela lê a cada 1,5 s: `comum.js` `Tarefas`), que
   também grava o `rodando_agora.json`. Pergunta de um script (ex.: "substituir?") vai para a tela e volta por `responder`.
+  `rodar_script(..., ao_terminar=f)` chama `f()` quando o processo termina sem erro (e sem ser parado): é assim que o
+  "Juntar partes" começa a transcrição (`extras.juntar`; o `juntar.py` só junta e ignora o `--transcrever`).
 - **Listas:** `GET /api/lista?tipo=shorts|longos` (`dados.py`, etapas e botão principal de cada projeto).
 - **Arquivos para a tela:** `/midia/arq?c=` (com Range) e `/midia/mini?c=&l=&a=&s=` só entregam arquivos de dentro
   da pasta de trabalho / publicar ou o vídeo original de um projeto (`acoes._arquivo_permitido`). `/midia/capa` sem
