@@ -8,6 +8,24 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
+## [1.20.0] - (em andamento)
+
+Motor de **melhores momentos de série** (plano em fases; nada disto vai para a `main` antes do "pode lançar").
+
+### Por dentro
+- **Fase 0 — reproduzir e medir o defeito do "Melhores momentos" de playlist.** Nada no Studio mudou ainda; só
+  entraram ferramentas de teste:
+  - `testes/amostra_playlist.py`: uma playlist de amostra (3 episódios já "publicados", cada um com intro falada,
+    gameplay com 3 picos, despedida e um outro de 8 s com música, em que o Whisper "inventa" um "Obrigado por
+    assistir"). Cada parte tem uma cor num canto do vídeo, para saber de onde veio cada segundo do vídeo final.
+  - `testes/medir_playlist.py`: roda o fluxo de hoje inteiro (Juntar partes → analisar → versão "Melhores
+    momentos" → gerar o episódio) e escreve o relatório (`python testes/medir_playlist.py 600 sinais`).
+  - `testes/test_1_20_0.py`: testes que PROVAM cada defeito (intro protegida no começo, intros/outros de cada
+    episódio sem o Claude, pedido que não proíbe nada, episódios colados, palavra cortada ao meio, ordem e duração
+    fixas). Quando uma fase consertar um defeito, o teste dele passa a conferir o jeito certo.
+  - Relatório: `docs/relatorios/DIAGNOSTICO-1.20.0-fase0.md`.
+- O título da seção **1.19.3** tinha sumido deste arquivo na 1.19.4 (o texto dela ficava embaixo da 1.19.4); voltou.
+
 ## [1.19.4] - 2026-12-21
 
 ### Melhorias
@@ -20,7 +38,7 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
 - A mesma medição confirmou a mudança da 1.19.2: com uma thread por núcleo físico (10 neste PC) a transcrição foi de
   28% a 35% mais rápida que com 12 (contando o Hyper-Threading), com o mesmo texto.
 
-
+## [1.19.3] - 2026-12-20
 
 ### Melhorias
 - **A análise da live ficou mais rápida, com o mesmo resultado.** O vídeo final continua sendo feito do original;
