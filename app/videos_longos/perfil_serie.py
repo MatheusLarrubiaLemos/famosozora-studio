@@ -1,0 +1,105 @@
+# PERFIL DE SERIE (1.20.0, Fase 1B): o que muda de uma serie para outra nos melhores momentos de serie (o jogo, o
+# genero, palavras de intro/despedida proprias do jogo, clima da musica, duracao alvo, Top 10, legenda queimada,
+# modelo de titulo, cor de destaque). A identidade do canal (fonte, cores, cartela) NAO fica aqui: e igual em todas.
+# Cada perfil e um arquivo na pasta de trabalho: perfis_series\<nome da serie>.json.
+# Serie nova = copia do perfil padrao do canal (perfis_series\_padrao.json, se voce criou um; senao o que vem com o
+# app em padrao\perfil_serie_padrao.json). Da para reaproveitar o perfil de outra serie (criar(..., base=outra)).
+import json
+from pathlib import Path
+
+from nucleo.comum import PASTA_CANAL, PASTA_PADRAO, gravar_json, ler_json, nome_seguro
+
+PASTA = PASTA_CANAL / "perfis_series"
+ARQ_PADRAO_APP = PASTA_PADRAO / "perfil_serie_padrao.json"
+NOME_PADRAO_CANAL = "_padrao"  # perfis_series\_padrao.json = o padrao do canal (opcional)
+MODOS_MUSICA = ("pontual", "cama")
+LISTAS = ("palavras_intro", "palavras_despedida", "clima_musica")
+
+
+def padrao() -> dict:
+    """O perfil que uma serie nova copia: o padrao do canal (se existir) por cima do que vem com o app."""
+    base = ler_json(ARQ_PADRAO_APP, {}) or {}
+    canal = ler_json(arquivo(NOME_PADRAO_CANAL), {}) or {}
+    return normalizar({**base, **(canal if isinstance(canal, dict) else {})})
+
+
+def arquivo(nome: str) -> Path:
+    return PASTA / f"{nome_seguro(str(nome or '').strip()) or NOME_PADRAO_CANAL}.json"
+
+
+def normalizar(dados: dict) -> dict:
+    """Confere os campos (o arquivo pode ter sido editado a mao): o que estiver errado volta para o padrao do app."""
+    base = ler_json(ARQ_PADRAO_APP, {}) or {}
+    out = dict(base)
+    for chave, valor in (dados or {}).items():
+        if chave not in base:
+            out[chave] = valor  # campo novo de uma versao futura: guarda como esta
+            continue
+        if chave in LISTAS:
+            if isinstance(valor, str):
+                valor = [v.strip() for v in valor.split(",")]
+            if isinstance(valor, list):
+                out[chave] = [str(v).strip() for v in valor if str(v).strip()]
+        elif chave in ("top10", "legenda_queimada"):
+            out[chave] = bool(valor)
+        elif chave == "musica_modo":
+            out[chave] = valor if valor in MODOS_MUSICA else base[chave]
+        elif chave == "duracao_alvo_min":
+            try:
+                out[chave] = None if valor in (None, "", 0) else max(5.0, min(240.0, float(valor)))
+            except (TypeError, ValueError):
+                out[chave] = None
+        else:
+            out[chave] = "" if valor is None else str(valor).strip()
+    return out
+
+
+def existe(nome: str) -> bool:
+    return arquivo(nome).exists()
+
+
+def carregar(nome: str) -> dict:
+    """O perfil da serie (se ainda nao existe: o padrao, com o nome da serie; NAO grava nada)."""
+    dados = ler_json(arquivo(nome), None)
+    if not isinstance(dados, dict):
+        return {**padrao(), "nome": str(nome or "").strip()}
+    return normalizar(dados)
+
+
+def salvar(nome: str, dados: dict) -> Path:
+    PASTA.mkdir(parents=True, exist_ok=True)
+    arq = arquivo(nome)
+    gravar_json(arq, {**normalizar(dados), "nome": str(nome or "").strip()})
+    return arq
+
+
+def criar(nome: str, base: str = "") -> dict:
+    """Perfil de uma serie nova: copia o de 'base' (outra serie, para reaproveitar) ou o padrao do canal.
+    Se a serie ja tem perfil, devolve o dela (nunca escreve por cima)."""
+    if existe(nome):
+        return carregar(nome)
+    modelo = carregar(base) if base and existe(base) else padrao()
+    salvar(nome, modelo)
+    return carregar(nome)
+
+
+def listar() -> list:
+    """Os nomes das series que tem perfil (sem o padrao do canal)."""
+    if not PASTA.exists():
+        return []
+    nomes = []
+    for arq in sorted(PASTA.glob("*.json")):
+        if arq.stem == NOME_PADRAO_CANAL:
+            continue
+        try:
+            nomes.append(str(json.loads(arq.read_text(encoding="utf-8")).get("nome") or arq.stem))
+        except (OSError, ValueError):
+            continue
+    return sorted(nomes, key=str.lower)
+
+
+def titulo(perfil: dict, serie: str, ingles: bool = False) -> str:
+    """O titulo pelo modelo do perfil ({JOGO} = o jogo do perfil ou o nome da serie)."""
+    jogo = (perfil.get("jogo") or serie or "").strip().upper()
+    modelo = perfil.get("modelo_titulo_en" if ingles else "modelo_titulo") or "{JOGO}"
+    return modelo.replace("{JOGO}", jogo).replace("{SERIE}", str(serie or "").strip())

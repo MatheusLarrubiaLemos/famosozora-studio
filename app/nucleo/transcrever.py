@@ -171,8 +171,10 @@ def transcrever_audio(video: Path, total: float) -> list:
                 for w in (s.words or [])
                 if w.word.strip()
             ]
+            # nsp / lp (1.20.0): o quanto o Whisper acha que NAO tem voz e a confianca dele (filtro de alucinacao)
             dados.append({"inicio": round(ini_s, 3), "fim": round(fim_s, 3), "texto": s.text.strip(),
-                          "palavras": palavras})  # fmt: skip
+                          "palavras": palavras, "nsp": round(float(getattr(s, "no_speech_prob", 0) or 0), 3),
+                          "lp": round(float(getattr(s, "avg_logprob", 0) or 0), 3)})  # fmt: skip
             pct = (fim_s / total * 100) if total else 0
             decorrido = time.time() - inicio
             resta = (decorrido / fim_s * (total - fim_s)) if fim_s > 0 and total else 0
@@ -189,6 +191,9 @@ def transcrever_audio(video: Path, total: float) -> list:
 
 def gravar_arquivos(pasta: Path, video: Path, total: float, dados: list):
     """transcricao.json, legenda .srt do video completo, texto para o Claude e projeto.json."""
+    from videos_longos.juntar import ler_partes, marca_de_episodio
+
+    partes = ler_partes(video)
     gravar_json(pasta / "transcricao.json", {"segmentos": dados})
 
     with open(pasta / "legenda_video_completo.srt", "w", encoding="utf-8") as f:
@@ -198,7 +203,11 @@ def gravar_arquivos(pasta: Path, video: Path, total: float, dados: list):
     with open(pasta / "transcricao_para_claude.txt", "w", encoding="utf-8") as f:
         f.write(f"VIDEO: {video.name}\nDURACAO: {tempo_txt(total)}\n")
         f.write("Formato: [inicio-fim] fala\n\n")
+        # 1.20.0: video feito pelo "Juntar partes" de episodios: marca onde cada episodio comeca
+        marcas = list(partes)
         for s in dados:
+            while marcas and float(marcas[0]["inicio"]) <= s["inicio"] + 0.01:
+                f.write(marca_de_episodio(marcas.pop(0)) + "\n")
             f.write(f"[{tempo_txt(s['inicio'])}-{tempo_txt(s['fim'])}] {s['texto']}\n")
 
     projeto = ler_json(pasta / "projeto.json", {}) or {}
@@ -210,6 +219,8 @@ def gravar_arquivos(pasta: Path, video: Path, total: float, dados: list):
             "idioma": CFG["idioma"],
         }
     )
+    if partes:  # 1.20.0: onde cada episodio comeca e termina no video juntado
+        projeto["partes"] = partes
     gravar_json(pasta / "projeto.json", projeto)
 
 

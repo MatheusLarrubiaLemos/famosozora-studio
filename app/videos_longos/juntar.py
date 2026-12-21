@@ -6,7 +6,10 @@
 # Os originais nunca sao tocados; o arquivo final nunca sobrescreve outro; se der erro ou for cancelado, so o
 # arquivo NOVO (incompleto) e apagado. No fim anota o video criado em ultimo_video_juntado.txt (o "Transcrever"
 # abre na pasta dele).
+# 1.20.0: grava tambem "<video final>.partes.json" com onde cada parte (episodio) comeca e termina no video juntado;
+# o Transcrever le esse arquivo, guarda as divisas no projeto.json e marca cada episodio na transcricao.
 # Uso: python -m videos_longos.juntar <arquivo final.mp4> <parte 1> <parte 2> ... (a tela e interface/janela_juntar.py)
+import re
 import subprocess
 import sys
 import tempfile
@@ -59,6 +62,64 @@ def nome_das_partes(partes: list) -> str:
     if len(re.sub(r"[^\w]", "", comum)) < 4:
         return nome_sugerido(sorted((Path(p) for p in partes), key=ordem_natural)[0])
     return f"{comum.strip()} (completa)"
+
+
+_NUMERO_NA_FRENTE = re.compile(r"^\s*(\d{1,4})\s*[-–—._)]\s*(.+)$")
+
+
+def episodio_do_nome(nome: str) -> tuple:
+    """(numero, titulo) pelo nome do arquivo da skill de playlist: "01 - Começando a aventura #1 - Série" ->
+    (1, "Começando a aventura #1 - Série"). Sem numero na frente: (None, nome)."""
+    achou = _NUMERO_NA_FRENTE.match(str(nome or ""))
+    if achou:
+        return int(achou.group(1)), achou.group(2).strip()
+    return None, str(nome or "").strip()
+
+
+def titulos_limpos(titulos: list) -> list:
+    """Os titulos sem o que se repete em TODOS (" - Crash Bandicoot" no fim) e sem o "#12" do numero."""
+    limpos = [re.sub(r"\s*#\s*\d+\b", "", t).strip(" -–|") for t in titulos]
+    if len(limpos) > 1:
+        fim = limpos[0]
+        while fim and not all(t.endswith(fim) for t in limpos):
+            fim = fim[1:]
+        if len(fim.strip(" -–|")) >= 3 and all(len(t) > len(fim) for t in limpos):
+            limpos = [t[: len(t) - len(fim)].strip(" -–|") for t in limpos]
+    return [lim or t for lim, t in zip(limpos, titulos)]
+
+
+def arq_partes(video: Path) -> Path:
+    return Path(video).with_name(Path(video).name + ".partes.json")
+
+
+def partes_do_juntado(partes: list, infos: list) -> list:
+    """[{arquivo, ep, titulo, inicio, fim}] de cada parte no video juntado (pela duracao de cada uma)."""
+    numeros = [episodio_do_nome(Path(p).stem) for p in partes]
+    titulos = titulos_limpos([t for _, t in numeros])
+    out, pos = [], 0.0
+    for k, (p, i) in enumerate(zip(partes, infos)):
+        ep = numeros[k][0] or k + 1
+        out.append({"arquivo": Path(p).name, "ep": ep, "titulo": titulos[k], "inicio": round(pos, 3),
+                    "fim": round(pos + i["duracao"], 3)})  # fmt: skip
+        pos += i["duracao"]
+    return out
+
+
+def ler_partes(video: Path) -> list:
+    """As partes gravadas pelo juntar ao lado do video (vazio = nao foi juntado pelo Studio, ou uma parte so)."""
+    import json
+
+    try:
+        dados = json.loads(arq_partes(video).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    partes = [p for p in (dados.get("partes") if isinstance(dados, dict) else None) or [] if isinstance(p, dict)]
+    return partes if len(partes) > 1 else []
+
+
+def marca_de_episodio(parte: dict) -> str:
+    titulo = str(parte.get("titulo") or "").strip()
+    return f"[=== EPISÓDIO {parte.get('ep')}" + (f": {titulo}" if titulo else "") + " ===]"
 
 
 def info_video(arq: Path) -> dict:
@@ -176,6 +237,12 @@ def juntar(saida: Path, partes: list) -> Path:
             raise RuntimeError(f"O ffmpeg parou com erro (código {proc.returncode}). Os originais não foram "
                                "alterados.\n" + "\n".join(erro))  # fmt: skip
     print("\r Juntando  100%", flush=True)
+    try:
+        from nucleo.comum import gravar_json
+
+        gravar_json(arq_partes(saida), {"video": saida.name, "partes": partes_do_juntado(partes, infos)})
+    except OSError as e:
+        print(f"[AVISO] Não consegui anotar onde cada parte começa ({e}).")
     try:
         ARQ_ULTIMO_JUNTADO.parent.mkdir(parents=True, exist_ok=True)
         ARQ_ULTIMO_JUNTADO.write_text(str(saida), encoding="utf-8")

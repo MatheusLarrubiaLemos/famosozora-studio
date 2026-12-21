@@ -191,7 +191,9 @@ def gravar_transcricao(pasta_projeto: Path, video: Path, palavras: list, duracao
     linhas = [f"VIDEO: {Path(video).name}", f"DURACAO: {tempo_txt(duracao)}", "Formato: [inicio-fim] fala", ""]
     linhas += [f"[{tempo_txt(s['inicio'])}-{tempo_txt(s['fim'])}] {s['texto']}" for s in segs]
     (pasta_projeto / "transcricao_para_claude.txt").write_text("\n".join(linhas) + "\n", encoding="utf-8")
-    projeto = {"video": str(video), "duracao": duracao, "camera_area": CAMERA_AREA}
+    arq = pasta_projeto / "projeto.json"
+    projeto = json.loads(arq.read_text(encoding="utf-8")) if arq.exists() else {}  # como o Transcrever: so atualiza
+    projeto.update({"video": str(video), "duracao": duracao, "camera_area": CAMERA_AREA})
     (pasta_projeto / "projeto.json").write_text(json.dumps(projeto, ensure_ascii=False), encoding="utf-8")
 
 

@@ -91,3 +91,5 @@ Use o comando **`/lancar-versao`** (`.claude/skills/lancar-versao/SKILL.md`): el
   `/api/acao`, tarefas, arquivos permitidos; plano e o que ainda é só do Studio de antes em `docs/INTERFACE_NOVA.md`.
 - **Automação pelo Claude (1.19.1)**: a ponte por arquivos (`interface_web/automacao.py`, pasta `automacao\` na pasta
   de trabalho); manual para o Claude em `docs/AUTOMACAO.md`. Botão novo nas telas = pensar se a ponte precisa dele.
+- **Melhores momentos de série (1.20.0)**: projeto `melhores_serie` (um episódio = uma fonte), perfil por série,
+  divisas do Juntar, outro e alucinação; nunca "Juntar + versão Melhores" para playlist de episódios publicados.

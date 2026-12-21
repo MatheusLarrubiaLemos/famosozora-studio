@@ -303,6 +303,40 @@ def escolher_versao(nome: str, versao: str) -> dict:
                      "\"gerar_episodio\".", "duracao_final": v["duracao_final"]}  # fmt: skip
 
 
+def melhores_momentos_serie(dados: dict) -> dict:
+    """Melhores momentos de uma SERIE (1.20.0) a partir da pasta da playlist baixada (01 - titulo.mp4, 02 - ...).
+    "fazer": "analisar" prepara cada episodio (transcreve, tira o outro, marca o que o Whisper inventou) numa tarefa;
+    o andamento fica em automacao/resultados/<projeto>.json. "gerar" vem nas proximas fases."""
+    from interface_web import acoes
+    from interface_web.acoes import Aviso
+    from videos_longos import serie_melhores
+
+    pasta = caminho_do_claude(dados.get("pasta") or "")
+    if not str(dados.get("pasta") or "").strip() or not pasta.is_dir():
+        raise Aviso(f"Não achei a pasta da playlist: {dados.get('pasta') or '(vazio)'}.")
+    eps = serie_melhores.episodios_da_pasta(pasta)
+    if not eps:
+        raise Aviso("Essa pasta não tem vídeos de episódios (01 - título.mp4, 02 - ...).")
+    serie = str(dados.get("serie") or "").strip() or pasta.name
+    fazer = str(dados.get("fazer") or "analisar")
+    if fazer == "gerar":
+        raise Aviso("\"gerar\" ainda não existe nesta versão em teste (vem nas próximas fases da 1.20.0). "
+                    "Por enquanto use \"analisar\".")  # fmt: skip
+    if fazer != "analisar":
+        raise Aviso('"fazer" precisa ser "analisar" ou "gerar".')
+    args = [pasta, "--serie", serie]
+    if str(dados.get("perfil") or "").strip():
+        args += ["--perfil", str(dados["perfil"]).strip()]
+    if dados.get("top10") is False:
+        args.append("--sem-top10")
+    projeto = serie_melhores.pasta_da_serie(serie)
+    t = acoes.rodar_script("videos_longos.serie_melhores", *args, projeto=projeto.name)
+    return {"tarefa": t.id, "projeto": projeto.name, "episodios": [{"ep": e["ep"], "titulo": e["titulo"],
+            "arquivo": e["video"].name} for e in eps],
+            "resultado_em": relativo(serie_melhores.PASTA_RESULTADOS / f"{projeto.name}.json"),
+            "texto": f"Preparando {len(eps)} episódio(s). Acompanhe a tarefa ou o arquivo de resultado."}  # fmt: skip
+
+
 def publicar(dados: dict) -> dict:
     """Publicar sem a janela de revisao: monta o rascunho (como o botao), muda o que veio em "campos" e confirma.
     O pedido de publicacao fica num arquivo (o Studio nao abre o app do Claude nem copia nada)."""
@@ -379,6 +413,7 @@ def executar(acao: str, dados: dict) -> dict:
             "pedido_edicao": lambda: pedido_edicao(p),
             "salvar_edicao": lambda: salvar_edicao(p, dados.get("edicao")),
             "escolher_versao": lambda: escolher_versao(p, str(dados.get("versao") or "")),
+            "melhores_momentos_serie": lambda: melhores_momentos_serie(dados),
             "publicar": lambda: publicar(dados),
             "publicar_confirmar": lambda: publicar_confirmar(str(dados.get("id") or ""), dados.get("campos") or {}),
         }

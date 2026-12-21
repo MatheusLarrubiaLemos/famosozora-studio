@@ -238,7 +238,8 @@ def dividir_transcricao(texto: str, limite: int = LIMITE_PARTE) -> list:
 
 def intervalo_da_parte(parte: str) -> tuple:
     """(inicio, fim) em texto, da primeira e da ultima fala da parte. Ex.: ('00:00:00', '01:12:30')."""
-    falas = [linha for linha in parte.splitlines() if linha.startswith("[") and "-" in linha]
+    falas = [linha for linha in parte.splitlines() if linha.startswith("[") and "-" in linha
+             and not linha.startswith("[===")]  # fmt: skip  (1.20.0: "[=== EPISÓDIO 3 ===]" nao e fala)
     if not falas:
         return ("?", "?")
     ini = falas[0][1:].split("-")[0]

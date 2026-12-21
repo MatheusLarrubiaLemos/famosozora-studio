@@ -111,3 +111,73 @@ def comando_com_outro(ffmpeg: str, video: Path, ini: float, n_quadros: int, fps:
            "-r", fps_txt, "-video_track_timescale", str(escala), "-an", str(base.with_suffix(".mp4")),
            "-map", "[a]", "-vn", "-c:a", "pcm_s16le", str(base.with_suffix(".wav"))]  # fmt: skip
     return cmd, total_q, float(total)
+
+
+# ------------------------------------------------------------------ achar o outro no fim de um episodio publicado
+# (1.20.0, Fase 1D) Os episodios baixados do canal ja tem o outro no fim. Para os melhores momentos de serie, o
+# Studio acha onde ele comeca comparando o "desenho" do volume (a envoltoria) dos ultimos segundos do episodio com
+# o do outro do canal. Achou = o episodio "acaba" ali. Nao achou = usa os ultimos "duracao do outro + 2 s" e avisa.
+PASSO_ENVOLTORIA = 0.05  # segundos por ponto da envoltoria
+OLHAR_NO_FIM = 40.0  # quantos segundos do fim do episodio olhar
+PARECIDO_MINIMO = 0.75  # correlacao minima (0 a 1) para dizer "e o outro"
+FOLGA_SEM_ACHAR = 2.0  # sem achar: corta "duracao do outro" + isto
+
+
+def envoltoria(video: Path, inicio: float = 0.0, duracao: float | None = None, passo: float = PASSO_ENVOLTORIA):
+    """O volume (em dB) do audio a cada 'passo' segundos (numpy). Vazio se o video nao tem audio."""
+    import numpy as np
+
+    from nucleo.video import achar_programa
+
+    taxa = 8000
+    cmd = [achar_programa("ffmpeg"), "-v", "error", "-nostdin", "-ss", f"{max(0.0, inicio):.3f}"]
+    if duracao is not None:
+        cmd += ["-t", f"{duracao:.3f}"]
+    cmd += ["-i", str(video), "-vn", "-ac", "1", "-ar", str(taxa), "-f", "s16le", "-"]
+    r = subprocess.run(cmd, capture_output=True, creationflags=SEM_JANELA)
+    amostras = np.frombuffer(r.stdout, dtype=np.int16).astype(np.float32) / 32768.0
+    n = int(round(taxa * passo))
+    if len(amostras) < n:
+        return np.zeros(0, dtype=np.float32)
+    blocos = amostras[: len(amostras) // n * n].reshape(-1, n)
+    return (20 * np.log10(np.sqrt((blocos**2).mean(axis=1)) + 1e-5)).astype(np.float32)
+
+
+def onde_comeca(fim_do_episodio, env_outro) -> tuple:
+    """(posicao em pontos, correlacao) do melhor encaixe do outro dentro do fim do episodio. (None, 0) = nao cabe."""
+    import numpy as np
+
+    n = len(env_outro)
+    if n < 10 or len(fim_do_episodio) < n:
+        return None, 0.0
+    janelas = np.lib.stride_tricks.sliding_window_view(fim_do_episodio, n)
+    a = janelas - janelas.mean(axis=1, keepdims=True)
+    b = env_outro - env_outro.mean()
+    denom = np.sqrt((a**2).sum(axis=1) * (b**2).sum())
+    corr = np.where(denom > 1e-6, (a @ b) / np.maximum(denom, 1e-6), 0.0)
+    k = int(np.argmax(corr))
+    return k, float(corr[k])
+
+
+def achar_no_fim(video: Path, duracao: float, outro: Path | None = None, info: dict | None = None) -> dict:
+    """Onde o outro do canal comeca no fim do episodio. Devolve {"fim_util", "outro_inicio", "achou", "parecido",
+    "aviso"}. fim_util = ate onde o episodio vale (sem o outro)."""
+    outro = outro if outro is not None else achar_outro()
+    if outro is None:
+        return {"fim_util": duracao, "outro_inicio": None, "achou": False, "parecido": 0.0,
+                "aviso": "A pasta outro está vazia: não deu para tirar o outro do fim dos episódios."}  # fmt: skip
+    info = info if info is not None else info_outro(outro)
+    d_outro = float((info or {}).get("duracao") or 0)
+    if d_outro <= 0:
+        return {"fim_util": duracao, "outro_inicio": None, "achou": False, "parecido": 0.0,
+                "aviso": "Não consegui abrir o vídeo do outro: o outro dos episódios não foi tirado."}  # fmt: skip
+    olhar = min(duracao, max(OLHAR_NO_FIM, d_outro + 10))
+    comeco = max(0.0, duracao - olhar)
+    k, parecido = onde_comeca(envoltoria(video, comeco), envoltoria(outro))
+    if k is not None and parecido >= PARECIDO_MINIMO:
+        inicio = round(comeco + k * PASSO_ENVOLTORIA, 2)
+        return {"fim_util": inicio, "outro_inicio": inicio, "achou": True, "parecido": round(parecido, 3), "aviso": ""}
+    fim = round(max(0.0, duracao - d_outro - FOLGA_SEM_ACHAR), 2)
+    return {"fim_util": fim, "outro_inicio": None, "achou": False, "parecido": round(parecido, 3),
+            "aviso": f"Não achei o outro no fim do vídeo (parecido {parecido:.0%}): tirei os últimos "
+                     f"{d_outro + FOLGA_SEM_ACHAR:.0f} s por garantia."}  # fmt: skip

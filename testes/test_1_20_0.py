@@ -138,13 +138,13 @@ def test_ponta_a_ponta_hoje_sem_o_claude(tmp_path):
     assert tipos.count("despedida") == 3 and tipos.count("outro") == 3, tipos
     assert tipos.index("outro") < len(tipos) - 1  # um outro no MEIO do video
     assert res["video_por_tipo"]["outro"] > 3 * ap.OUTRO  # os do meio + o do canal no fim
-    # o juntar nao guarda onde cada episodio comeca, e a transcricao juntada nao marca episodio
-    from pathlib import Path
+    # CONSERTADO na Fase 1C: o juntar agora guarda onde cada episodio comeca (o Transcrever marca na transcricao;
+    # aqui a transcricao e falsa). Mas a versao "Melhores momentos" ainda nao usa isso: o defeito continua.
+    from videos_longos.juntar import ler_partes
 
-    texto = (Path(res["projeto"]) / "transcricao_para_claude.txt").read_text(encoding="utf-8")
-    assert "EPISÓDIO" not in texto
     serie = next((tmp_path / "Área de Trabalho").iterdir())
-    assert sorted(f.suffix for f in serie.iterdir()) == [".mp4"] * 4  # 3 episodios + o "(completa)", nada mais
+    completa = next(f for f in serie.glob("*.mp4") if "(completa)" in f.stem)
+    assert [(p["ep"], p["inicio"]) for p in ler_partes(completa)] == [(1, 0.0), (2, 180.0), (3, 360.0)]
     print("\n" + medir_playlist.relatorio(res))
 
 
@@ -158,3 +158,199 @@ def test_ponta_a_ponta_hoje_com_um_claude_perfeito(tmp_path):
     assert res["video_trechos"][0][2] == "intro" and res["video_trechos"][0][1] >= ap.INTRO - 0.5
     assert res["palavras_cortadas"] > 0
     print("\n" + medir_playlist.relatorio(res))
+
+
+# ================================================================== FASE 1: serie de fontes e perfil por serie
+def test_perfil_da_serie_copia_o_padrao_edita_e_reaproveita(tmp_path, monkeypatch):
+    from videos_longos import perfil_serie as ps
+
+    monkeypatch.setattr(ps, "PASTA", tmp_path / "perfis_series")
+    novo = ps.criar("Crash Bandicoot")
+    assert novo["nome"] == "Crash Bandicoot" and novo["top10"] is True and novo["legenda_queimada"] is False
+    assert novo["musica_modo"] == "pontual" and ps.listar() == ["Crash Bandicoot"]
+    ps.salvar("Crash Bandicoot", {**novo, "jogo": "Crash", "genero": "plataforma", "palavras_intro": "oi, olá",
+                                  "duracao_alvo_min": "60", "musica_modo": "qualquer"})  # fmt: skip
+    editado = ps.carregar("Crash Bandicoot")
+    assert editado["palavras_intro"] == ["oi", "olá"] and editado["duracao_alvo_min"] == 60.0
+    assert editado["musica_modo"] == "pontual"  # valor errado volta para o padrao
+    assert ps.criar("Crash Bandicoot")["jogo"] == "Crash"  # ja existe: nunca escreve por cima
+    # o padrao do canal (perfis_series\_padrao.json) vale para as series novas
+    ps.salvar("_padrao", {"genero": "terror", "top10": False})
+    assert ps.criar("Outlast")["genero"] == "terror" and ps.carregar("Outlast")["top10"] is False
+    assert ps.listar() == ["Crash Bandicoot", "Outlast"]
+    assert ps.titulo(editado, "Crash Bandicoot") == "CRASH: OS MOMENTOS MAIS INSANOS DA SÉRIE"
+
+
+def test_numero_e_titulo_do_episodio_pelo_nome_do_arquivo():
+    from videos_longos.juntar import episodio_do_nome, titulos_limpos
+
+    assert episodio_do_nome("01 - ESSE JOGO É BOM #1 - Crash Bandicoot") == (1, "ESSE JOGO É BOM #1 - Crash Bandicoot")
+    assert episodio_do_nome("Live de sábado") == (None, "Live de sábado")
+    titulos = ["ESSE JOGO É BOM #1 - Crash Bandicoot", "QUE FASE DIFÍCIL #2 - Crash Bandicoot"]
+    assert titulos_limpos(titulos) == ["ESSE JOGO É BOM", "QUE FASE DIFÍCIL"]
+    assert titulos_limpos(["Sozinho #3"]) == ["Sozinho"]
+
+
+def test_episodios_da_pasta_da_playlist(tmp_path):
+    from videos_longos import serie_melhores as sm
+
+    pasta = tmp_path / "Crash"
+    pasta.mkdir()
+    for nome in ("02 - QUE FASE #2 - Crash.mp4", "10 - O FIM #10 - Crash.mp4", "01 - COMEÇOU #1 - Crash.mp4",
+                 "Crash (completa).mp4", "notas.txt"):  # fmt: skip
+        (pasta / nome).write_bytes(b"x")
+    eps = sm.episodios_da_pasta(pasta)
+    assert [(e["ep"], e["titulo"]) for e in eps] == [(1, "COMEÇOU"), (2, "QUE FASE"), (10, "O FIM")]
+
+
+def test_projeto_do_episodio_aproveita_o_mesmo_episodio(tmp_path, monkeypatch):
+    import json
+
+    from videos_longos import serie_melhores as sm
+
+    monkeypatch.setattr(sm, "PASTA_SHORTS", tmp_path / "shorts")
+    a, b, c = tmp_path / "a" / "01 - X.mp4", tmp_path / "b" / "01 - X.mp4", tmp_path / "c" / "01 - X.mp4"
+    for arq, conteudo in ((a, b"123"), (b, b"123"), (c, b"outro video")):
+        arq.parent.mkdir()
+        arq.write_bytes(conteudo)
+    pasta = sm.projeto_do_episodio(a)
+    pasta.mkdir(parents=True)
+    (pasta / "projeto.json").write_text(json.dumps({"video": str(a)}), encoding="utf-8")
+    assert sm.projeto_do_episodio(a) == pasta
+    assert sm.projeto_do_episodio(b) == pasta  # a mesma copia em outra pasta: aproveita
+    assert sm.projeto_do_episodio(c).name == "01 - X (2)"  # outro video com o mesmo nome: nao mistura
+
+
+def test_alucinacao_do_whisper():
+    from autoedit import alucinacao
+
+    segs = [{"inicio": 0, "fim": 5, "texto": "fala galera bom dia"},
+            {"inicio": 5.2, "fim": 7, "texto": "muito obrigado por assistir se inscreve"},  # despedida de verdade
+            {"inicio": 12, "fim": 14, "texto": "Obrigado por assistir!"},  # sozinha, em cima da musica do outro
+            {"inicio": 20, "fim": 22, "texto": "Legendas pela comunidade Amara.org", "nsp": 0.8},
+            {"inicio": 30, "fim": 31, "texto": "obrigado", "nsp": 0.1, "lp": -0.3},  # agradecendo o chat
+            {"inicio": 31.5, "fim": 33, "texto": "valeu demais pessoal"},
+            {"inicio": 40, "fim": 41, "texto": "Thank you."}, {"inicio": 41, "fim": 42, "texto": "Thank you."},
+            {"inicio": 42, "fim": 43, "texto": "Thank you."}]  # fmt: skip
+    achou = alucinacao.marcar(segs)
+    assert [a["inicio"] for a in achou] == [12, 20, 40, 41, 42], achou
+    assert "repetida" in achou[-1]["motivo"] and "não ouviu voz" in achou[1]["motivo"]
+
+
+def test_juntar_grava_as_divisas_e_a_transcricao_marca_cada_episodio(tmp_path):
+    import json
+
+    from videos_longos import juntar
+
+    partes = [tmp_path / "01 - Começo #1 - Série.mp4", tmp_path / "02 - A ponte #2 - Série.mp4"]
+    divisas = juntar.partes_do_juntado(partes, [{"duracao": 180.0}, {"duracao": 175.5}])
+    assert divisas == [{"arquivo": partes[0].name, "ep": 1, "titulo": "Começo", "inicio": 0.0, "fim": 180.0},
+                       {"arquivo": partes[1].name, "ep": 2, "titulo": "A ponte", "inicio": 180.0, "fim": 355.5}]  # fmt: skip
+    video = tmp_path / "Série (completa).mp4"
+    assert juntar.ler_partes(video) == []
+    juntar.arq_partes(video).write_text(json.dumps({"partes": divisas}), encoding="utf-8")
+    assert juntar.ler_partes(video) == divisas
+    from nucleo import transcrever  # so a parte que grava os arquivos (o Whisper nao roda)
+
+    segs = [{"inicio": 1.0, "fim": 3.0, "texto": "fala galera", "palavras": []},
+            {"inicio": 181.0, "fim": 183.0, "texto": "fala galera de novo", "palavras": []}]  # fmt: skip
+    pasta = tmp_path / "projeto"
+    pasta.mkdir()
+    transcrever.gravar_arquivos(pasta, video, 355.5, segs)
+    texto = (pasta / "transcricao_para_claude.txt").read_text(encoding="utf-8").splitlines()
+    i1, i2 = texto.index("[=== EPISÓDIO 1: Começo ===]"), texto.index("[=== EPISÓDIO 2: A ponte ===]")
+    assert texto[i1 + 1].endswith("fala galera") and texto[i2 + 1].endswith("fala galera de novo")
+    assert json.loads((pasta / "projeto.json").read_text(encoding="utf-8"))["partes"] == divisas
+    from nucleo.claude_local import intervalo_da_parte
+
+    assert intervalo_da_parte("\n".join(texto[4:]))[0] == "00:00:01"  # a marca nao e confundida com fala
+
+
+def test_outro_pela_envoltoria_do_audio():
+    import numpy as np
+
+    from videos_longos import outro
+
+    rng = np.random.default_rng(1)
+    env_outro = rng.normal(-20, 6, 160).astype(np.float32)  # 8 s com o "desenho" do volume da musica
+    fim = np.concatenate([rng.normal(-30, 6, 500), env_outro + 1.5, rng.normal(-60, 1, 40)]).astype(np.float32)
+    k, parecido = outro.onde_comeca(fim, env_outro)
+    assert k == 500 and parecido > 0.99
+    k, parecido = outro.onde_comeca(rng.normal(-30, 6, 700).astype(np.float32), env_outro)
+    assert parecido < outro.PARECIDO_MINIMO  # sem o outro: nao "acha" nada
+    assert outro.onde_comeca(env_outro[:50], env_outro) == (None, 0.0)  # o fim e menor que o outro
+
+
+@pytest.mark.lento
+def test_ponta_a_ponta_projeto_de_serie_prepara_cada_episodio(tmp_path):
+    """A pasta da playlist vira o projeto da serie: numero e titulo de cada episodio, o outro achado no fim de cada
+    um (pelo audio), a frase inventada pelo Whisper marcada, o resultado para a ponte e o cache por episodio."""
+    import json
+    import subprocess
+
+    from nucleo.comum import PASTA_OUTRO, PASTA_SHORTS
+    from videos_longos import serie_melhores as sm
+
+    pl = ap.gerar_playlist(tmp_path, 3, 120.0)
+    PASTA_OUTRO.mkdir(parents=True, exist_ok=True)
+    outro = PASTA_OUTRO / "outro.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{120 - ap.OUTRO}", "-i", str(pl["arquivos"][0]), "-t",
+                    f"{ap.OUTRO}", "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", str(outro)],
+                   check=True)  # fmt: skip
+    pasta = sm.criar(pl["pasta"], "Série de Teste")
+    for f in sm.fontes(pasta):  # a transcricao (falsa) de cada episodio: o Whisper nao roda aqui
+        sm.anotar_episodio(f, "Série de Teste")
+        ap.gravar_transcricao(f["pasta"], f["video"], ap.palavras_do_episodio(120.0), 120.0)
+    r = sm.analisar(pasta)
+    projeto = json.loads((pasta / "projeto.json").read_text(encoding="utf-8"))
+    assert projeto["tipo"] == "melhores_serie" and projeto["perfil"] == "Série de Teste"
+    assert [(f["ep"], f["titulo_ep"]) for f in projeto["fontes"]] == list(enumerate(ap.TITULOS, 1))
+    for e in r["episodios"]:
+        assert e["outro_achado"] and abs(e["fim_util"] - (120 - ap.OUTRO)) < 0.6, e
+        assert e["alucinacoes"] == 1  # o "Obrigado por assistir" em cima da musica do outro
+    assert all(abs(f["fim_util"] - (120 - ap.OUTRO)) < 0.6 for f in projeto["fontes"])
+    resultado = json.loads((sm.PASTA_RESULTADOS / f"{pasta.name}.json").read_text(encoding="utf-8"))
+    assert resultado["pct"] == 100 and len(resultado["episodios"]) == 3 and not resultado["avisos"]
+    ep1 = json.loads((PASTA_SHORTS / projeto["fontes"][0]["projeto"] / "projeto.json").read_text(encoding="utf-8"))
+    assert ep1["serie"] == {"nome": "Série de Teste", "episodio": 1} and ep1["fonte_baixada"]
+    # outra serie com os mesmos episodios: aproveita o que ja foi feito (nao mede o audio de novo)
+    pasta2 = sm.criar(pl["pasta"], "Outra Série", perfil="Série de Teste")
+    assert [f["projeto"] for f in sm.fontes(pasta2)] == [f["projeto"] for f in projeto["fontes"]]
+    from videos_longos import outro as outro_mod
+
+    original, outro_mod.achar_no_fim = outro_mod.achar_no_fim, None  # se chamar, quebra
+    try:
+        r2 = sm.analisar(pasta2)
+    finally:
+        outro_mod.achar_no_fim = original
+    assert [e["fim_util"] for e in r2["episodios"]] == [e["fim_util"] for e in r["episodios"]]
+    # sem o outro na pasta nao da para saber o tamanho dele: nao corta nada e avisa
+    outro.unlink()
+    achado = outro_mod.achar_no_fim(sm.fontes(pasta)[0]["video"], 120.0)
+    assert not achado["achou"] and achado["fim_util"] == 120.0 and "outro está vazia" in achado["aviso"]
+
+
+def test_ponte_melhores_momentos_serie(tmp_path, monkeypatch):
+    from interface_web import acoes, automacao
+
+    chamadas = []
+
+    class Falsa:
+        id = "t1"
+
+    monkeypatch.setattr(acoes, "rodar_script", lambda modulo, *args, **k: chamadas.append((modulo, args, k)) or Falsa)
+    pasta = tmp_path / "Crash"
+    pasta.mkdir()
+    (pasta / "01 - COMEÇOU #1 - Crash.mp4").write_bytes(b"x")
+    (pasta / "02 - QUE FASE #2 - Crash.mp4").write_bytes(b"x")
+    r = automacao.executar("melhores_momentos_serie", {"pasta": str(pasta), "serie": "Crash", "top10": False})
+    assert r["ok"] and r["tarefa"] == "t1" and r["projeto"] == "Crash - melhores momentos"
+    assert [e["titulo"] for e in r["episodios"]] == ["COMEÇOU", "QUE FASE"]
+    modulo, args, k = chamadas[0]
+    assert modulo == "videos_longos.serie_melhores" and "--sem-top10" in args and "Crash" in args
+    assert r["resultado_em"].endswith("automacao/resultados/Crash - melhores momentos.json")
+    assert "ainda não existe" in automacao.executar("melhores_momentos_serie", {"pasta": str(pasta),
+                                                                                  "fazer": "gerar"})["aviso"]  # fmt: skip
+    assert not automacao.executar("melhores_momentos_serie", {"pasta": str(tmp_path / "nada")})["ok"]
+    manual = (ap.Path(__file__).resolve().parent.parent / "docs" / "AUTOMACAO.md").read_text(encoding="utf-8")
+    assert "`melhores_momentos_serie`" in manual and "Nunca use `juntar` + `escolher_versao`" in manual

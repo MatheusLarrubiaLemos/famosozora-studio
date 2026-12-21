@@ -16,7 +16,9 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   `correcoes.txt`, `censura.txt`. `carregar_config()` = padrões no código + `padrao/config.json` + o deste PC.
 - **Pasta de trabalho** (`PASTA_CANAL`, escolhida no Studio; padrão `Documentos\FamosoZora`, descartável):
   `videos\` (lives), `shorts\<projeto>\` (um por vídeo), `outro\` (final dos episódios), `publicar\` (pacotes para o
-  Claude publicar), `configuracoes\` (`fila_publicacao.json`, `lote.json`).
+  Claude publicar), `configuracoes\` (`fila_publicacao.json`, `lote.json`), `perfis_series\<série>.json` (perfil
+  de cada série dos melhores momentos de série; `_padrao.json` = o padrão do canal, opcional),
+  `automacao\resultados\` (andamento dos melhores momentos de série para a ponte).
 - **Projeto** = `shorts\<nome_seguro(nome do vídeo)>\`: `projeto.json` (vídeo, duração, `limpo_em`,
   `link_video_completo`, `episodio_publicado`, `serie`), `transcricao.json` (segmentos com palavras `{i, f, p}`),
   `transcricao_para_claude.txt`, `legenda_video_completo.srt`, `cortes.json` (versão 3; `cortes_anterior.json`,
@@ -399,3 +401,27 @@ Atualize este arquivo quando mudar algo importante na estrutura.
 - Tarefa encadeada: `acoes.rodar_script(..., depois=f)`; quando termina bem, `f()` começa a próxima e `Tarefa.seguinte`
   guarda o id (o "juntar e transcrever" usa isso).
 
+
+## Melhores momentos de série (1.20.0, em construção)
+Plano completo nas fases da 1.20.0 (CHANGELOG). O diagnóstico do jeito antigo está em
+`docs/relatorios/DIAGNOSTICO-1.20.0-fase0.md`.
+- **Por que existe:** o "Juntar partes" + versão "Melhores momentos" tratava a playlist como uma live só e misturava
+  intro, despedida e outro de todos os episódios. Aqui cada episódio é uma **fonte separada**.
+- `videos_longos/serie_melhores.py`: projeto `shorts\<Série> - melhores momentos\` com `projeto.json`
+  `{"tipo": "melhores_serie", "serie", "perfil", "pasta_playlist", "top10", "fontes": [{arquivo, ep, titulo_ep,
+  duracao, projeto, fim_util}]}`. A pasta da playlist é a da skill (`01 - título.mp4`; o `(completa).mp4` é
+  ignorado); número e título saem do nome (`juntar.episodio_do_nome` / `titulos_limpos`).
+- Cada episódio é um projeto leve `shorts\<nome do arquivo>\` (`projeto_do_episodio`: mesmo nome + mesmo tamanho =
+  o mesmo episódio, aproveita; tamanho diferente = `" (2)"`). O preparo (`preparar_episodio`) transcreve se falta,
+  acha o outro do canal no fim (`outro.achar_no_fim`: correlação da envoltória de volume dos últimos 40 s com a do
+  `outro\`; não achou = últimos "outro + 2 s" e aviso) e marca as frases inventadas pelo Whisper
+  (`autoedit/alucinacao.py`). Fica em `analise\episodio_serie.json` (cache: vídeo, outro e transcrição).
+- `videos_longos/perfil_serie.py`: perfil por série (jogo, gênero, palavras de intro/despedida, clima da música,
+  duração alvo, Top 10, legenda queimada, modelo de título, cor de destaque). Série nova copia o padrão
+  (`padrao/perfil_serie_padrao.json` + `perfis_series\_padrao.json`).
+- O `juntar` grava `<vídeo final>.partes.json` (`[{arquivo, ep, titulo, inicio, fim}]`); o Transcrever copia para o
+  `projeto.json` (`partes`) e escreve `[=== EPISÓDIO N: título ===]` na transcrição para o Claude.
+- A transcrição guarda `nsp` (no_speech_prob) e `lp` (avg_logprob) por segmento (filtro de alucinação).
+- Ponte: `melhores_momentos_serie` (`fazer: "analisar"`) roda `python -m videos_longos.serie_melhores` e grava o
+  andamento em `automacao\resultados\<projeto>.json`.
+- Testes: `testes/test_1_20_0.py`, amostra `testes/amostra_playlist.py`, medição `testes/medir_playlist.py`.

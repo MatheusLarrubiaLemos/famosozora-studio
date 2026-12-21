@@ -24,6 +24,25 @@ Motor de **melhores momentos de série** (plano em fases; nada disto vai para a 
     episódio sem o Claude, pedido que não proíbe nada, episódios colados, palavra cortada ao meio, ordem e duração
     fixas). Quando uma fase consertar um defeito, o teste dele passa a conferir o jeito certo.
   - Relatório: `docs/relatorios/DIAGNOSTICO-1.20.0-fase0.md`.
+- **Fase 1 — série de fontes e perfil por série** (ainda sem tela: pela ponte do Claude):
+  - **Projeto de série** (`videos_longos/serie_melhores.py`): a pasta da playlist (`01 - título.mp4`, `02 - ...`)
+    vira um projeto "melhores momentos de série" em que **cada episódio é uma fonte separada**, com o número e o
+    título tirados do nome do arquivo (o `(completa).mp4` é ignorado). Nada de juntar tudo num vídeo só.
+  - **Perfil por série** (`perfis_series\<série>.json` na pasta de trabalho): jogo, gênero, palavras de intro e de
+    despedida do jogo, clima da música, duração alvo, Top 10, legenda queimada, modelo de título e cor de destaque.
+    Série nova copia o perfil padrão do canal; dá para reaproveitar o perfil de outra série.
+  - **Tira o outro do canal de cada episódio baixado:** o Studio compara o "desenho" do volume do fim do episódio
+    com o do seu `outro\` e acha onde ele começa. Se não achar, tira os últimos "duração do outro + 2 s" e avisa.
+  - **Filtro de alucinação do Whisper:** "Obrigado por assistir", "Legendas pela comunidade Amara.org" e parecidas,
+    quando estão sozinhas, repetidas ou o Whisper mesmo duvida, ficam marcadas (vão virar zona proibida na Fase 2).
+    A transcrição passa a guardar o quanto o Whisper achou que não tinha voz e a confiança dele em cada frase.
+  - **O Juntar partes grava onde cada parte começa e termina** (`<vídeo>.partes.json`), e o Transcrever marca
+    `[=== EPISÓDIO N: título ===]` na transcrição para o Claude.
+  - **Aproveita o que já foi feito:** cada episódio é um projeto leve próprio. Se o mesmo episódio já foi preparado
+    (para outra série, ou o mesmo arquivo em outra pasta), o Studio não transcreve nem mede de novo.
+  - **Ponte do Claude:** ação nova `melhores_momentos_serie` (`"fazer": "analisar"`); o andamento fica em
+    `automacao/resultados/`. O `docs/AUTOMACAO.md` avisa para **nunca** usar Juntar + versão Melhores numa playlist
+    de episódios já publicados. O `"gerar"` vem nas próximas fases.
 - O título da seção **1.19.3** tinha sumido deste arquivo na 1.19.4 (o texto dela ficava embaixo da 1.19.4); voltou.
 
 ## [1.19.4] - 2026-12-21

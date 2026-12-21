@@ -1,0 +1,244 @@
+# MELHORES MOMENTOS DE SERIE (1.20.0): o projeto de uma serie inteira, feito da pasta que a skill de playlist cria
+# (<Area de Trabalho>\<Nome da playlist>\01 - titulo.mp4, 02 - ...). Diferente do "Juntar partes" + versao
+# "Melhores momentos" (que tratava a playlist como UMA live e misturava intro, despedida e outro de todos os
+# episodios), aqui cada episodio e uma FONTE separada, com o seu numero, titulo e o fim sem o outro do canal.
+# Fase 1 (esta): o projeto (tipo "melhores_serie") e o preparo de cada episodio:
+#   transcrever (se falta) -> achar o outro do canal no fim (videos_longos/outro.py) -> marcar as frases que o
+#   Whisper inventou (autoedit/alucinacao.py). Cada episodio e um projeto leve proprio em shorts\<nome do arquivo>\:
+#   se o mesmo episodio ja foi preparado (para outra serie ou outro video), aproveita (cache por episodio).
+# As proximas fases (zonas proibidas, momentos, roteiro, render) usam o que fica aqui.
+#   projeto.json da serie: {"tipo": "melhores_serie", "nome", "serie", "perfil", "pasta_playlist", "top10",
+#                           "fontes": [{arquivo, ep, titulo_ep, duracao, projeto, fim_util}]}
+#
+# Uso: python -m videos_longos.serie_melhores <pasta da playlist> --serie "<nome>" [--perfil "<nome>"] [--sem-top10]
+import sys
+from datetime import datetime
+from pathlib import Path
+
+from autoedit.base import assinatura, cache_valido, gravar_cache, pasta_analise
+from nucleo.comum import EXTENSOES_VIDEO, PASTA_CANAL, PASTA_SHORTS, gravar_json, ler_json, nome_seguro, rodar
+
+TIPO = "melhores_serie"
+VERSAO_PREPARO = 1  # muda quando o preparo de um episodio mudar (refaz o analise\episodio_serie.json)
+ARQ_PREPARO = "episodio_serie.json"  # em <projeto do episodio>\analise\: o fim sem o outro e as alucinacoes
+PASTA_RESULTADOS = PASTA_CANAL / "automacao" / "resultados"  # o andamento para o Claude (ponte) ler
+
+
+# ------------------------------------------------------------------ a pasta da playlist
+def episodios_da_pasta(pasta: Path) -> list:
+    """[{video, ep, titulo}] dos videos da pasta, em ordem de episodio. O "<Nome> (completa).mp4" (feito pelo
+    Juntar partes) fica de fora. O numero e o titulo saem do nome do arquivo ("01 - titulo.mp4")."""
+    from videos_longos.juntar import episodio_do_nome, ordem_natural, titulos_limpos
+
+    pasta = Path(pasta)
+    if not pasta.is_dir():
+        return []
+    videos = sorted((f for f in pasta.iterdir() if f.is_file() and f.suffix.lower() in EXTENSOES_VIDEO
+                     and "(completa)" not in f.stem.lower() and not f.name.startswith(("_", "."))),
+                    key=ordem_natural)  # fmt: skip
+    nomes = [episodio_do_nome(v.stem) for v in videos]
+    titulos = titulos_limpos([t for _, t in nomes])
+    out = [{"video": v, "ep": n or k, "titulo": t} for k, (v, (n, _), t) in enumerate(zip(videos, nomes, titulos), 1)]
+    return sorted(out, key=lambda e: e["ep"])
+
+
+def projeto_do_episodio(video: Path) -> Path:
+    """A pasta do projeto leve do episodio (cache por episodio): shorts\\<nome do arquivo>\\. Se ja existe um
+    projeto desse nome feito de OUTRO arquivo com o MESMO tamanho, e o mesmo episodio copiado em outra pasta:
+    aproveita. Tamanho diferente = outro video: ganha " (2)", " (3)"... (nunca mistura)."""
+    video = Path(video)
+    base = nome_seguro(video.stem) or "episodio"
+    k = 1
+    while True:
+        pasta = PASTA_SHORTS / (base if k == 1 else f"{base} ({k})")
+        anterior = (ler_json(pasta / "projeto.json", {}) or {}).get("video")
+        if not anterior:
+            return pasta
+        try:
+            if Path(anterior).resolve() == video.resolve():
+                return pasta
+        except OSError:
+            pass
+        if assinatura(Path(anterior))["tamanho"] in (0, assinatura(video)["tamanho"]):
+            return pasta  # o mesmo episodio (ou o arquivo antigo sumiu): aproveita a transcricao e a analise
+        k += 1
+
+
+# ------------------------------------------------------------------ o projeto da serie
+def pasta_da_serie(serie: str) -> Path:
+    return PASTA_SHORTS / nome_seguro(f"{str(serie or '').strip() or 'Série'} - melhores momentos")
+
+
+def e_serie(pasta: Path) -> bool:
+    return (ler_json(Path(pasta) / "projeto.json", {}) or {}).get("tipo") == TIPO
+
+
+def criar(pasta_playlist: Path, serie: str, perfil: str = "", top10: bool | None = None) -> Path:
+    """Cria (ou atualiza) o projeto da serie com os episodios da pasta. Cria tambem o perfil da serie (copia do
+    padrao do canal) se ele ainda nao existe. Devolve a pasta do projeto."""
+    from nucleo.video import duracao_video
+    from videos_longos import perfil_serie
+
+    serie = str(serie or "").strip() or Path(pasta_playlist).name
+    eps = episodios_da_pasta(pasta_playlist)
+    if not eps:
+        raise RuntimeError(f"Não achei vídeos na pasta {pasta_playlist}.")
+    nome_perfil = str(perfil or "").strip() or serie
+    dados_perfil = perfil_serie.criar(nome_perfil)  # perfil de outra serie = reaproveita; novo = copia do padrao
+    pasta = pasta_da_serie(serie)
+    atual = ler_json(pasta / "projeto.json", {}) or {}
+    if atual and atual.get("tipo") != TIPO:
+        raise RuntimeError(f"Já existe um projeto '{pasta.name}' que não é de melhores momentos de série.")
+    antigas = {f.get("arquivo"): f for f in atual.get("fontes") or [] if isinstance(f, dict)}
+    fontes = []
+    for e in eps:
+        velha = antigas.get(e["video"].name) or {}
+        fontes.append({**velha, "arquivo": e["video"].name, "ep": e["ep"], "titulo_ep": e["titulo"],
+                       "duracao": round(duracao_video(e["video"]) or float(velha.get("duracao") or 0), 3),
+                       "projeto": projeto_do_episodio(e["video"]).name})  # fmt: skip
+    pasta.mkdir(parents=True, exist_ok=True)
+    gravar_json(pasta / "projeto.json", {
+        **atual, "tipo": TIPO, "nome": f"{serie} - melhores momentos", "serie": serie, "perfil": nome_perfil,
+        "pasta_playlist": str(Path(pasta_playlist).resolve()),
+        "top10": bool(dados_perfil.get("top10", True)) if top10 is None else bool(top10), "fontes": fontes,
+        "criado_em": atual.get("criado_em") or datetime.now().isoformat(timespec="seconds"),
+        "atualizado_em": datetime.now().isoformat(timespec="seconds")})  # fmt: skip
+    return pasta
+
+
+def fontes(pasta: Path) -> list:
+    """As fontes do projeto da serie, com o caminho do video ("video") e a pasta do projeto do episodio."""
+    projeto = ler_json(Path(pasta) / "projeto.json", {}) or {}
+    base = Path(str(projeto.get("pasta_playlist") or ""))
+    return [{**f, "video": base / f["arquivo"], "pasta": PASTA_SHORTS / f["projeto"]}
+            for f in projeto.get("fontes") or [] if isinstance(f, dict) and f.get("arquivo")]  # fmt: skip
+
+
+# ------------------------------------------------------------------ preparar cada episodio
+def anotar_episodio(fonte: dict, serie: str):
+    """projeto.json do episodio: o video, "fonte_baixada" e a serie/numero (sem apagar o que ja tinha)."""
+    pasta = Path(fonte["pasta"])
+    pasta.mkdir(parents=True, exist_ok=True)
+    projeto = ler_json(pasta / "projeto.json", {}) or {}
+    novo = not projeto
+    projeto["video"] = str(Path(fonte["video"]).resolve())
+    if novo or projeto.get("fonte_baixada"):
+        projeto["fonte_baixada"] = True
+    projeto["serie"] = {"nome": serie, "episodio": int(fonte["ep"])}
+    if not projeto.get("duracao") and fonte.get("duracao"):
+        projeto["duracao"] = fonte["duracao"]
+    gravar_json(pasta / "projeto.json", projeto)
+
+
+def preparar_episodio(fonte: dict, outro=None, info_outro=None) -> dict:
+    """Transcreve (se falta), acha o outro no fim e marca as alucinacoes. Guarda em analise\\episodio_serie.json
+    (cache: so refaz se o video, o outro ou esta versao mudarem). Devolve {fim_util, outro, alucinacoes, aviso}."""
+    from autoedit import alucinacao
+    from videos_longos import outro as outro_mod
+    from videos_longos.preparar_fontes import transcrever_se_falta
+
+    pasta, video = Path(fonte["pasta"]), Path(fonte["video"])
+    if not video.exists():
+        raise RuntimeError(f"não achei o vídeo: {video}")
+    transcrever_se_falta(pasta, video)
+    outro = outro if outro is not None else outro_mod.achar_outro()
+    arq_trans = pasta / "transcricao.json"
+    ajustes = {"outro": assinatura(outro) if outro else None,
+               "transcricao": int(arq_trans.stat().st_mtime) if arq_trans.exists() else 0}  # fmt: skip
+    arq = pasta_analise(pasta) / ARQ_PREPARO
+    pronto = cache_valido(arq, video, VERSAO_PREPARO, ajustes)
+    if pronto:
+        print("Episódio já preparado antes: aproveitei.", flush=True)
+        return pronto
+    duracao = float(fonte.get("duracao") or 0)
+    if not duracao:
+        from nucleo.video import duracao_video
+
+        duracao = duracao_video(video)
+    achado = outro_mod.achar_no_fim(video, duracao, outro, info_outro)
+    segs = (ler_json(arq_trans, {}) or {}).get("segmentos") or []
+    alucinacoes = alucinacao.marcar(segs)
+    dados = {"duracao": duracao, "fim_util": achado["fim_util"], "outro": achado, "alucinacoes": alucinacoes,
+             "aviso": achado["aviso"]}  # fmt: skip
+    gravar_cache(arq, video, VERSAO_PREPARO, dados, ajustes)
+    return {"versao": VERSAO_PREPARO, **dados}
+
+
+def _resultado(pasta: Path, dados: dict):
+    """automacao\\resultados\\<projeto da serie>.json: o andamento e o resultado, para o Claude (ponte) ler."""
+    try:
+        PASTA_RESULTADOS.mkdir(parents=True, exist_ok=True)
+        gravar_json(PASTA_RESULTADOS / f"{Path(pasta).name}.json",
+                    {"atualizado_em": datetime.now().isoformat(timespec="seconds"), **dados})  # fmt: skip
+    except OSError:
+        pass
+
+
+def analisar(pasta: Path) -> dict:
+    """Prepara todos os episodios da serie (um erro num episodio nao para os outros). Devolve o resultado."""
+    from nucleo.registro import registrar
+    from videos_longos import outro as outro_mod
+
+    pasta = Path(pasta)
+    projeto = ler_json(pasta / "projeto.json", {}) or {}
+    serie = str(projeto.get("serie") or "")
+    lista = fontes(pasta)
+    outro = outro_mod.achar_outro()
+    info = outro_mod.info_outro(outro) if outro else None
+    n = len(lista) + 1
+    base = {"serie": serie, "projeto": pasta.name, "perfil": projeto.get("perfil"), "fazer": "analisar",
+            "duracao_calculada": None, "arquivos": []}  # fmt: skip
+    episodios, avisos = [], []
+    for k, f in enumerate(lista, 1):
+        print(f"[{k}/{n}] Episódio {f['ep']}: {f['titulo_ep']}", flush=True)
+        _resultado(pasta, {**base, "etapa": f"preparando o episódio {f['ep']} de {len(lista)}",
+                           "pct": round(100 * (k - 1) / n), "episodios": episodios, "avisos": avisos})  # fmt: skip
+        try:
+            anotar_episodio(f, serie)
+            r = preparar_episodio(f, outro, info)
+            f["fim_util"] = r["fim_util"]
+            item = {"ep": f["ep"], "titulo": f["titulo_ep"], "duracao": r["duracao"], "fim_util": r["fim_util"],
+                    "outro_achado": r["outro"]["achou"], "alucinacoes": len(r["alucinacoes"]), "aviso": r["aviso"]}  # fmt: skip
+            if r["aviso"]:
+                print(f"[AVISO] Episódio {f['ep']}: {r['aviso']}", flush=True)
+                avisos.append(f"Episódio {f['ep']}: {r['aviso']}")
+        except Exception as e:  # noqa: BLE001 - um episodio com erro fica de fora; os outros seguem
+            registrar(f"melhores momentos de série: episódio {f['ep']}", e)
+            print(f"[ERRO] Episódio {f['ep']}: {e}\n       Ele fica de fora; sigo com os outros.", flush=True)
+            item = {"ep": f["ep"], "titulo": f["titulo_ep"], "erro": str(e)}
+            avisos.append(f"Episódio {f['ep']} ficou de fora: {e}")
+        episodios.append(item)
+    print(f"[{n}/{n}] Guardando", flush=True)
+    projeto["fontes"] = [{k: v for k, v in f.items() if k not in ("video", "pasta")} for f in lista]
+    gravar_json(pasta / "projeto.json", projeto)
+    resultado = {**base, "etapa": "episódios preparados (as próximas etapas vêm nas próximas fases da 1.20.0)",
+                 "pct": 100, "episodios": episodios, "avisos": avisos}  # fmt: skip
+    _resultado(pasta, resultado)
+    return resultado
+
+
+def ler_argumentos(args: list) -> dict:
+    if not args or args[0].startswith("--"):
+        raise SystemExit('Uso: serie_melhores <pasta da playlist> --serie "<nome>" [--perfil "<nome>"] [--sem-top10]')
+
+    def valor(opcao):
+        return args[args.index(opcao) + 1] if opcao in args and args.index(opcao) + 1 < len(args) else ""
+
+    return {"pasta": Path(args[0]), "serie": valor("--serie"), "perfil": valor("--perfil"),
+            "top10": False if "--sem-top10" in args else None}  # fmt: skip
+
+
+def main():
+    a = ler_argumentos(sys.argv[1:])
+    pasta = criar(a["pasta"], a["serie"], a["perfil"], a["top10"])
+    r = analisar(pasta)
+    prontos = [e for e in r["episodios"] if "erro" not in e]
+    print("\n" + "=" * 60)
+    print(f" {len(prontos)} de {len(r['episodios'])} episódio(s) preparados: {pasta.name}")
+    for aviso in r["avisos"]:
+        print(f" [AVISO] {aviso}")
+    print("=" * 60)
+
+
+if __name__ == "__main__":
+    rodar(main)

@@ -54,6 +54,17 @@ Em `estado.json`, cada projeto (`shorts` e `videos_longos`) tem `nome` (use em `
 4. `gerar_episodio` (ou `previa_episodio` para os 10 primeiros minutos) e espere.
 5. Publicar: `publicar` com `"longo": true` (veja "Publicar").
 
+### Playlist de episódios já publicados → melhores momentos da série (1.20.0, em construção)
+**Nunca use `juntar` + `escolher_versao` "melhores" para uma playlist de episódios já editados**: cada episódio
+publicado tem intro, despedida e outro, e o Studio não sabe onde um termina e o outro começa (sai tudo no meio do
+vídeo).
+1. `melhores_momentos_serie` com `{"pasta": "<pasta da playlist>", "serie": "<nome>", "fazer": "analisar"}`
+   (opcional: `"perfil"` = o perfil de outra série para reaproveitar; `"top10": false`). A pasta é a que a skill de
+   playlist cria: `01 - título.mp4`, `02 - ...` (o `(completa).mp4`, se existir, é ignorado).
+2. Ele prepara cada episódio: transcreve (se falta), acha o outro do canal no fim e marca as frases que o Whisper
+   inventou. Acompanhe a tarefa e `automacao/resultados/<projeto>.json` (`etapa`, `pct`, `episodios`, `avisos`).
+3. `"fazer": "gerar"` ainda não existe: vem nas próximas fases da 1.20.0.
+
 ### Uma live só → Shorts
 1. Vídeo ainda sem projeto: `transcrever_videos` com `"videos": ["videos/live.mp4"]`. Já tem projeto: `transcrever`
    com `"p"`.
@@ -116,6 +127,7 @@ Para descobrir qual modelo e quantas threads transcrevem mais rápido aqui, sem 
 | `gerar` | `p`, `refazer` (opcional) | gera os Shorts |
 | `renderizar` | `p`, `n` | gera de novo só o Short `n` |
 | `pedido_edicao` / `salvar_edicao` | `p` / `p`, `edicao` | o pedido de edição do longo para você / grava a sua edição |
+| `melhores_momentos_serie` | `pasta`, `serie`, `fazer` (`analisar`), `perfil`, `top10` (opcionais) | melhores momentos de uma série a partir da pasta da playlist (veja acima) |
 | `escolher_versao` | `p`, `versao` (`padrao`, `enxuto`, `bem_enxuto`, `melhores`, `resumao`) | o mesmo que escolher a versão no editor e salvar |
 | `gerar_episodio` / `previa_episodio` | `p` | gera o episódio (inteiro / 10 primeiros minutos) |
 | `link` | `p`, `link` | o link do vídeo completo no YouTube (vai na descrição dos Shorts) |
