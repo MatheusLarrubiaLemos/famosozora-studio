@@ -61,8 +61,11 @@ vídeo).
 1. `melhores_momentos_serie` com `{"pasta": "<pasta da playlist>", "serie": "<nome>", "fazer": "analisar"}`
    (opcional: `"perfil"` = o perfil de outra série para reaproveitar; `"top10": false`). A pasta é a que a skill de
    playlist cria: `01 - título.mp4`, `02 - ...` (o `(completa).mp4`, se existir, é ignorado).
-2. Ele prepara cada episódio: transcreve (se falta), acha o outro do canal no fim e marca as frases que o Whisper
-   inventou. Acompanhe a tarefa e `automacao/resultados/<projeto>.json` (`etapa`, `pct`, `episodios`, `avisos`).
+2. Ele prepara cada episódio: transcreve (se falta), acha o outro do canal no fim, marca as frases que o Whisper
+   inventou e as zonas proibidas (intro, despedida, outro) e pede ao Claude do PC os momentos de cada episódio
+   (até 2 episódios ao mesmo tempo; sem o Claude Code, pelos picos de volume e de voz). Acompanhe a tarefa e
+   `automacao/resultados/<projeto>.json` (`etapa`, `pct`, `avisos`, `episodios` com `momentos`, `fonte_momentos`,
+   `nota_media` e `zonas`).
 3. `"fazer": "gerar"` ainda não existe: vem nas próximas fases da 1.20.0.
 
 ### Uma live só → Shorts

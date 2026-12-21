@@ -307,15 +307,17 @@ def test_outro_pela_envoltoria_do_audio():
 
 
 @pytest.mark.lento
-def test_ponta_a_ponta_projeto_de_serie_prepara_cada_episodio(tmp_path):
+def test_ponta_a_ponta_projeto_de_serie_prepara_cada_episodio(tmp_path, monkeypatch):
     """A pasta da playlist vira o projeto da serie: numero e titulo de cada episodio, o outro achado no fim de cada
     um (pelo audio), a frase inventada pelo Whisper marcada, o resultado para a ponte e o cache por episodio."""
     import json
     import subprocess
 
+    from nucleo import claude_local
     from nucleo.comum import PASTA_OUTRO, PASTA_SHORTS
     from videos_longos import serie_melhores as sm
 
+    monkeypatch.setattr(claude_local, "disponivel", lambda: False)  # Fase 3: momentos pelos sinais (sem o Claude)
     pl = ap.gerar_playlist(tmp_path, 3, 120.0)
     PASTA_OUTRO.mkdir(parents=True, exist_ok=True)
     outro = PASTA_OUTRO / "outro.mp4"
@@ -335,9 +337,11 @@ def test_ponta_a_ponta_projeto_de_serie_prepara_cada_episodio(tmp_path):
         assert e["alucinacoes"] == 1  # o "Obrigado por assistir" em cima da musica do outro
         assert set(e["zonas"]) == {"intro", "despedida", "outro", "alucinacao"}, e["zonas"]  # Fase 2
         assert e["zonas"]["outro"] == pytest.approx(ap.OUTRO, abs=0.6) and e["zonas"]["intro"] >= ap.INTRO
+        assert e["momentos"] >= 1 and e["fonte_momentos"] == "sinais"  # Fase 3 (o som.json medido de verdade)
     assert all(abs(f["fim_util"] - (120 - ap.OUTRO)) < 0.6 for f in projeto["fontes"])
     resultado = json.loads((sm.PASTA_RESULTADOS / f"{pasta.name}.json").read_text(encoding="utf-8"))
-    assert resultado["pct"] == 100 and len(resultado["episodios"]) == 3 and not resultado["avisos"]
+    assert resultado["pct"] == 100 and len(resultado["episodios"]) == 3
+    assert all("Sem o Claude Code" in a for a in resultado["avisos"]), resultado["avisos"]
     ep1 = json.loads((PASTA_SHORTS / projeto["fontes"][0]["projeto"] / "projeto.json").read_text(encoding="utf-8"))
     assert ep1["serie"] == {"nome": "Série de Teste", "episodio": 1} and ep1["fonte_baixada"]
     # outra serie com os mesmos episodios: aproveita o que ja foi feito (nao mede o audio de novo)
@@ -453,3 +457,159 @@ def test_editor_nao_protege_a_intro_nos_melhores_momentos():
     assert e.protegidos() == [(0, 10)]
     e.versao = "melhores"
     assert e.protegidos() == []
+
+
+# ------------------------------------------------------------------ Fase 3: pedido novo de momentos (momentos_v2)
+
+def _episodio_de_amostra(pasta, dur=600.0, picos_altos=True):
+    """Um projeto leve de episodio (1 episodio da amostra): transcricao e um som.json falso (sem ffmpeg), com o
+    volume alto nos picos e na intro (a intro e barulhenta, mas e zona proibida)."""
+    from autoedit import sinais_audio
+    from autoedit.base import PASSO, gravar_cache, pasta_analise
+
+    s = ap.serie(1, dur)
+    video = pasta / "ep.mp4"
+    ap.gravar_transcricao(pasta, video, s["palavras"], dur)
+    vol = [0.30] * int(dur / PASSO)
+    for t, a, b, _ in s["partes"]:
+        if (t == "pico" and picos_altos) or t == "intro":
+            for k in range(int(a / PASSO), int(b / PASSO)):
+                vol[k] = 0.95
+    gravar_cache(pasta_analise(pasta) / "som.json", video, sinais_audio.VERSAO, {"volume": vol, "passo": PASSO})
+    return s, video
+
+
+def _resposta_boa(s):
+    momentos = []
+    for k, (_t, a, b, _) in enumerate([p for p in s["partes"] if p[0] == "pico"], 1):
+        momentos.append({"inicio_setup": a - 8, "pico": a + 6, "fim_reacao": b + 4, "nota": 10 - k, "tipo": "fail",
+                         "clima": "engracado", "titulo": f"pico {k}", "contexto_tela": "", "tentativas": [],
+                         "reacao_forte": True, "progresso": k == 3, "por_que": "explode de raiva"})  # fmt: skip
+    return {"trechos_nao_usar": [{"inicio": 200, "fim": 230, "tipo": "papo"}], "momentos": momentos}
+
+
+def test_pedido_v2_leva_o_manual_as_zonas_os_picos_e_o_perfil():
+    from autoedit import momentos_v2 as mv
+
+    zonas = [{"inicio": 0, "fim": 23, "tipo": "intro"}, {"inicio": 572, "fim": 600, "tipo": "despedida"}]
+    perfil = {"nome": "Série X", "jogo": "Crash Bandicoot", "genero": "plataforma"}
+    texto = mv.pedido("[00:00:01-00:00:12] fala galera", {"ep": 3, "titulo": "A ponte"}, perfil, zonas,
+                      [(160.0, 0.9), (320.5, 0.5)], 3600.0)  # fmt: skip
+    for pedaco in ("### B3.", "### B4.", "Setup", "Crash Bandicoot", "plataforma",
+                   "Episódio 3: A ponte", "00:00:00 a 00:00:23: intro", "00:09:32 a 00:10:00: despedida",
+                   "00:02:40 (100%)", "00:05:20 (56%)", "de 6 a 10 candidatos", "inicio_setup", "trechos_nao_usar",
+                   "por_que_longo", "fala galera"):  # fmt: skip
+        assert pedaco in texto, pedaco
+    assert "B5" not in texto and "### B6" not in texto  # so as secoes B3 e B4
+
+
+def test_validador_v2_confere_o_arco_a_duracao_as_zonas_e_as_listas():
+    from autoedit import momentos_v2 as mv
+
+    zonas = [{"inicio": 0, "fim": 20, "tipo": "intro"}]
+    validar = mv.validador(600.0, zonas, cfg={})
+
+    def m(**x):
+        base = {"inicio_setup": 100, "pico": 110, "fim_reacao": 130, "nota": 8, "tipo": "clutch", "clima": "epico",
+                "titulo": "t", "por_que": "p"}  # fmt: skip
+        return {**base, **x}
+
+    assert validar({"momentos": [m()], "trechos_nao_usar": []}) == []
+    assert validar({"momentos": [m(inicio_setup="00:01:40", pico="00:01:50", fim_reacao="00:02:10")]}) == []
+    erros = lambda *ms, t=(): " | ".join(validar({"momentos": list(ms), "trechos_nao_usar": list(t)}))  # noqa: E731
+    assert "inicio_setup < pico < fim_reacao" in erros(m(pico=140))
+    assert "o mínimo é 12" in erros(m(fim_reacao=105, pico=103))
+    assert "explique" in erros(m(fim_reacao=200))
+    assert erros(m(fim_reacao=200, por_que_longo="o chefe inteiro")) == ""
+    assert "zona proibida intro" in erros(m(inicio_setup=10, pico=25, fim_reacao=40))
+    assert erros(m(inicio_setup=18.5, pico=25, fim_reacao=40)) == ""  # encostar 1,5 s pode: a borda recua
+    assert "zona proibida papo" in erros(m(), t=[{"inicio": 105, "fim": 125, "tipo": "papo"}])
+    assert "se sobrepõem" in erros(m(), m(inicio_setup=120, pico=130, fim_reacao=150))
+    assert "tipo precisa" in erros(m(tipo="legal")) and "clima precisa" in erros(m(clima="feliz"))
+    assert "nota" in erros(m(nota=11)) and "titulo" in erros(m(titulo=" "))
+    assert "30 letras" in erros(m(contexto_tela="x" * 31))
+    assert "dentro do momento" in erros(m(tentativas=[{"inicio": 50, "fim": 60}]))
+    assert "trecho_nao_usar 1: tipo" in erros(m(), t=[{"inicio": 300, "fim": 310, "tipo": "chato"}])
+    assert "fora do episódio" in erros(m(inicio_setup=590, pico=600, fim_reacao=620))
+
+
+def test_momentos_v2_com_o_claude(tmp_path, monkeypatch):
+    """Um pedido por episodio, com o validador; a resposta vira momentos com id, as bordas recuam para fora das
+    zonas (as do Claude tambem), fica guardado e nao pergunta de novo."""
+    from autoedit import momentos_v2 as mv
+    from autoedit import zonas as zn
+
+    s, video = _episodio_de_amostra(tmp_path)
+    pedidos = []
+
+    def claude(pedido, validar):
+        pedidos.append(pedido)
+        ruim = {"momentos": [{"inicio_setup": 5, "pico": 10, "fim_reacao": 30, "nota": 9, "tipo": "fail",
+                              "clima": "engracado", "titulo": "intro", "por_que": "x"}]}  # fmt: skip
+        assert any("zona proibida intro" in e for e in validar(ruim))  # o pedir_json pediria de novo
+        r = _resposta_boa(s)
+        assert validar(r) == []
+        return r
+
+    r = mv.marcar(tmp_path, video, 600.0, {"ep": 2, "titulo": "A fase da ponte"}, {"jogo": "Jogo"}, pedir=claude)
+    assert len(pedidos) == 1 and "Episódio 2: A fase da ponte" in pedidos[0]
+    assert r["fonte"] == "claude" and not r["aviso"]
+    assert [m["id"] for m in r["momentos"]] == ["ep02_01", "ep02_02", "ep02_03"]
+    assert [m["nota"] for m in r["momentos"]] == [9, 8, 7] and r["momentos"][2]["progresso"]
+    tipos = {z["tipo"] for z in zn.guardadas(tmp_path)}
+    assert {"intro", "despedida", "papo"} <= tipos  # o trecho_nao_usar do Claude virou zona
+    assert zn.segundos_em_zona([(m["inicio"], m["fim"]) for m in r["momentos"]], zn.guardadas(tmp_path)) == 0
+    assert mv.guardados(tmp_path) == r["momentos"]
+    r2 = mv.marcar(tmp_path, video, 600.0, {"ep": 2}, {"jogo": "Jogo"}, pedir=lambda *a: 1 / 0)  # do cache
+    assert r2["momentos"] == r["momentos"]
+
+
+def test_momentos_v2_claude_falhou_fica_pelos_sinais(tmp_path):
+    from autoedit import momentos_v2 as mv
+
+    _s, video = _episodio_de_amostra(tmp_path)
+
+    def claude(pedido, validar):
+        raise RuntimeError("O Claude mandou a resposta com problemas duas vezes")
+
+    r = mv.marcar(tmp_path, video, 600.0, {"ep": 1}, {}, pedir=claude)
+    assert r["fonte"] == "sinais" and "picos de volume" in r["aviso"] and r["momentos"]
+
+
+def test_momentos_v2_sem_o_claude_pelos_picos_e_nunca_na_intro(tmp_path, monkeypatch):
+    """Sem o Claude: os picos de volume e de voz viram momentos (a intro, mesmo barulhenta, nunca entra), e falar
+    muito sem gritar nao da nota alta. Quando o Claude aparece, pede de novo."""
+    from autoedit import momentos_v2 as mv
+    from autoedit import zonas as zn
+    from nucleo import claude_local
+
+    s, video = _episodio_de_amostra(tmp_path)
+    monkeypatch.setattr(claude_local, "disponivel", lambda: False)
+    r = mv.marcar(tmp_path, video, 600.0, {"ep": 1}, {})
+    assert r["fonte"] == "sinais" and "Sem o Claude Code" in r["aviso"]
+    melhores = sorted(r["momentos"], key=lambda m: -m["nota"])[:3]
+    picos = [(a, b) for t, a, b, _ in s["partes"] if t == "pico"]
+    assert all(any(a - 1 <= m["pico"] <= b + 1 for a, b in picos) for m in melhores), melhores
+    assert all(m["nota"] >= 9 for m in melhores)
+    assert zn.segundos_em_zona([(m["inicio"], m["fim"]) for m in r["momentos"]], zn.guardadas(tmp_path)) == 0
+    assert all(m["fim"] - m["inicio"] >= 12 for m in r["momentos"])
+    chamou = []
+    monkeypatch.setattr(claude_local, "disponivel", lambda: True)
+    r2 = mv.marcar(tmp_path, video, 600.0, {"ep": 1}, {}, pedir=lambda p, v: chamou.append(1) or _resposta_boa(s))
+    assert chamou and r2["fonte"] == "claude"
+
+
+def test_momentos_pelos_sinais_quantidade_de_fala_nao_e_nota():
+    """Muita fala baixinha (sem pico) perde para um grito curto."""
+    from autoedit import momentos_v2 as mv
+    from autoedit.base import PASSO
+
+    vol = [0.3] * int(600 / PASSO)
+    for k in range(int(300 / PASSO), int(304 / PASSO)):
+        vol[k] = 0.95  # um grito de 4 s
+    falas = [(t, t + 0.4) for t in [x * 0.5 for x in range(200, 560)]]  # fala sem parar de 100 a 280 s, baixa
+    falas += [(300.0, 304.0)]
+    r = mv.pelos_sinais(vol, falas, 600.0, cfg={})
+    melhor = max(r, key=lambda m: m["nota"])
+    assert 299 <= melhor["pico"] <= 305 and melhor["nota"] == 10
+    assert all(m["nota"] < 5 for m in r if not 290 <= m["pico"] <= 310)

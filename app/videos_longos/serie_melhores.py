@@ -6,12 +6,14 @@
 #   transcrever (se falta) -> achar o outro do canal no fim (videos_longos/outro.py) -> marcar as frases que o
 #   Whisper inventou (autoedit/alucinacao.py). Cada episodio e um projeto leve proprio em shorts\<nome do arquivo>\:
 #   se o mesmo episodio ja foi preparado (para outra serie ou outro video), aproveita (cache por episodio).
-# As proximas fases (zonas proibidas, momentos, roteiro, render) usam o que fica aqui.
+# Fase 2: as zonas proibidas de cada episodio (autoedit/zonas.py). Fase 3: o Claude marca os momentos de cada
+# episodio (autoedit/momentos_v2.py), ate 2 ao mesmo tempo. As proximas fases (roteiro, render) usam o que fica aqui.
 #   projeto.json da serie: {"tipo": "melhores_serie", "nome", "serie", "perfil", "pasta_playlist", "top10",
 #                           "fontes": [{arquivo, ep, titulo_ep, duracao, projeto, fim_util}]}
 #
 # Uso: python -m videos_longos.serie_melhores <pasta da playlist> --serie "<nome>" [--perfil "<nome>"] [--sem-top10]
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
@@ -174,9 +176,46 @@ def _resultado(pasta: Path, dados: dict):
         pass
 
 
-def analisar(pasta: Path) -> dict:
-    """Prepara todos os episodios da serie (um erro num episodio nao para os outros). Devolve o resultado."""
-    from autoedit import zonas
+def _marcar_momentos(prontos: list, perfil: dict, pedir=None) -> None:
+    """Fase 3: o Claude marca os momentos de cada episodio, ate 2 episodios ao mesmo tempo. Completa cada item
+    (momentos, fonte, zonas; aviso_momentos se algo deu errado). Um episodio com erro nao para os outros."""
+    from autoedit import momentos_v2
+    from autoedit import zonas as zn
+    from nucleo import claude_local
+    from nucleo.comum import carregar_config
+    from nucleo.registro import registrar
+
+    cfg = carregar_config()
+
+    def um(f, r, item):
+        try:
+            m = momentos_v2.marcar(f["pasta"], f["video"], r["duracao"], {"ep": f["ep"], "titulo": f["titulo_ep"]},
+                                   perfil, pedir=pedir, cfg=cfg)  # fmt: skip
+        except claude_local.Cancelado:
+            raise
+        except Exception as e:  # noqa: BLE001 - um episodio com erro fica sem momentos; os outros seguem
+            registrar(f"melhores momentos de série: momentos do episódio {f['ep']}", e)
+            item["aviso_momentos"] = f"não consegui marcar os momentos ({e})"
+            return
+        z = zn.guardadas(f["pasta"])
+        item.update({"momentos": len(m["momentos"]), "fonte_momentos": m["fonte"],
+                     "nota_media": round(sum(x["nota"] for x in m["momentos"]) / len(m["momentos"]), 1)
+                     if m["momentos"] else None,
+                     "zonas": {t: round(sum(x["fim"] - x["inicio"] for x in z if x["tipo"] == t), 1)
+                               for t in sorted({x["tipo"] for x in z})}})  # fmt: skip
+        if m.get("aviso"):
+            item["aviso_momentos"] = m["aviso"]
+        print(f"   Episódio {f['ep']}: {len(m['momentos'])} momento(s) ({m['fonte']})", flush=True)
+
+    juntos = max(1, min(2, claude_local.simultaneos(cfg)))
+    with ThreadPoolExecutor(max_workers=juntos) as linhas:
+        for futuro in [linhas.submit(um, *x) for x in prontos]:
+            futuro.result()
+
+
+def analisar(pasta: Path, pedir=None) -> dict:
+    """Prepara todos os episodios da serie e marca os momentos de cada um (um erro num episodio nao para os
+    outros). pedir = o Claude de teste (pedir(pedido, validar)). Devolve o resultado."""
     from nucleo.registro import registrar
     from videos_longos import outro as outro_mod
     from videos_longos import perfil_serie
@@ -188,10 +227,10 @@ def analisar(pasta: Path) -> dict:
     lista = fontes(pasta)
     outro = outro_mod.achar_outro()
     info = outro_mod.info_outro(outro) if outro else None
-    n = len(lista) + 1
+    n = len(lista) + 2
     base = {"serie": serie, "projeto": pasta.name, "perfil": projeto.get("perfil"), "fazer": "analisar",
             "duracao_calculada": None, "arquivos": []}  # fmt: skip
-    episodios, avisos = [], []
+    episodios, avisos, prontos = [], [], []
     for k, f in enumerate(lista, 1):
         print(f"[{k}/{n}] Episódio {f['ep']}: {f['titulo_ep']}", flush=True)
         _resultado(pasta, {**base, "etapa": f"preparando o episódio {f['ep']} de {len(lista)}",
@@ -199,12 +238,11 @@ def analisar(pasta: Path) -> dict:
         try:
             anotar_episodio(f, serie)
             r = preparar_episodio(f, outro, info)
-            z = zonas.calcular(f["pasta"], r["duracao"], perfil)["zonas"]
             f["fim_util"] = r["fim_util"]
             item = {"ep": f["ep"], "titulo": f["titulo_ep"], "duracao": r["duracao"], "fim_util": r["fim_util"],
-                    "outro_achado": r["outro"]["achou"], "alucinacoes": len(r["alucinacoes"]), "aviso": r["aviso"],
-                    "zonas": {t: round(sum(x["fim"] - x["inicio"] for x in z if x["tipo"] == t), 1)
-                              for t in sorted({x["tipo"] for x in z})}}  # fmt: skip
+                    "outro_achado": r["outro"]["achou"], "alucinacoes": len(r["alucinacoes"]),
+                    "aviso": r["aviso"]}  # fmt: skip
+            prontos.append((f, r, item))
             if r["aviso"]:
                 print(f"[AVISO] Episódio {f['ep']}: {r['aviso']}", flush=True)
                 avisos.append(f"Episódio {f['ep']}: {r['aviso']}")
@@ -214,10 +252,15 @@ def analisar(pasta: Path) -> dict:
             item = {"ep": f["ep"], "titulo": f["titulo_ep"], "erro": str(e)}
             avisos.append(f"Episódio {f['ep']} ficou de fora: {e}")
         episodios.append(item)
+    print(f"[{n - 1}/{n}] O Claude marcando os momentos de cada episódio", flush=True)
+    _resultado(pasta, {**base, "etapa": "marcando os momentos de cada episódio", "pct": round(100 * (n - 2) / n),
+                       "episodios": episodios, "avisos": avisos})  # fmt: skip
+    _marcar_momentos(prontos, perfil, pedir)
+    avisos += [f"Episódio {i['ep']}: {i['aviso_momentos']}" for _f, _r, i in prontos if i.get("aviso_momentos")]
     print(f"[{n}/{n}] Guardando", flush=True)
     projeto["fontes"] = [{k: v for k, v in f.items() if k not in ("video", "pasta")} for f in lista]
     gravar_json(pasta / "projeto.json", projeto)
-    resultado = {**base, "etapa": "episódios preparados (as próximas etapas vêm nas próximas fases da 1.20.0)",
+    resultado = {**base, "etapa": "momentos marcados (o roteiro e o render vêm nas próximas fases da 1.20.0)",
                  "pct": 100, "episodios": episodios, "avisos": avisos}  # fmt: skip
     _resultado(pasta, resultado)
     return resultado

@@ -249,7 +249,12 @@ def carregar_config() -> dict:
         "episodio_contexto_depois": 1.0,  # segundos que ficam depois de parar de falar
         "episodio_acao_sensibilidade": 8.0,  # dB acima do som normal do jogo que contam como acao
         "episodio_partes_simultaneas": 2,  # trechos do episodio montados ao mesmo tempo (1 = um de cada vez)
-        # melhores momentos de serie (1.20.0): palavras de intro/despedida A MAIS (alem das de sempre)
+        # melhores momentos de serie (1.20.0): modelos do Claude por tarefa e tamanho de cada momento (s)
+        "mm_modelo_momentos": "sonnet",  # marca os momentos de cada episodio
+        "mm_modelo_roteiro": "opus",  # monta o roteiro da serie (Fase 4)
+        "mm_momento_min": 12,
+        "mm_momento_max": 90,
+        # palavras de intro/despedida A MAIS (alem das de sempre)
         "mm_palavras_intro": [],
         "mm_palavras_despedida": [],
         "autoedit_versao_padrao": "padrao",  # versao que o editor abre depois da analise (padrao, enxuto, melhores...)

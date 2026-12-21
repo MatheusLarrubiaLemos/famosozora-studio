@@ -55,6 +55,21 @@ Motor de **melhores momentos de série** (plano em fases; nada disto vai para a 
   - As zonas são calculadas na análise de toda live e no preparo de cada episódio da série.
   - Resultado: o jeito antigo (Juntar + Melhores, sem o Claude) já não põe intro, despedida nem outro no meio do
     vídeo. Os testes que provavam os defeitos viraram testes de que estão consertados; `test_versoes.py` atualizado.
+- **Fase 3 — pedido novo de momentos** (`autoedit/momentos_v2.py`):
+  - **Um pedido ao Claude por episódio** da série, com a transcrição dele, os 30 maiores picos de volume, as zonas
+    proibidas, o jogo e o gênero do perfil e as regras do manual do editor (seções B3 e B4).
+  - Cada momento volta com o **arco completo** (começo da situação → lance → fim da reação), nota, tipo (fail,
+    clutch, susto...), clima (engraçado, épico...), título, contexto para a tela e o porquê. O Claude também diz
+    os trechos que não devem entrar, e eles viram zonas proibidas.
+  - **Conferência da resposta:** começo < lance < fim, de 12 a 90 s (mais só explicando), fora das zonas, sem um
+    momento em cima do outro e com tipo/clima das listas. Se vier errado, o Studio pede de novo mostrando os erros.
+  - Pede de 6 a 10 candidatos por hora de episódio (mais do que vai usar: a Fase 4 escolhe).
+  - **Modelo por tarefa:** `mm_modelo_momentos` (`sonnet`) marca os momentos; `mm_modelo_roteiro` (`opus`) vai
+    montar o roteiro na Fase 4. Até 2 episódios ao mesmo tempo. (Na tela de Configurações entram na Fase 10.)
+  - **Sem o Claude Code** (ou se ele falhar): a nota vem dos picos de volume e da força da voz, não de quanto se
+    fala, e nunca dentro das zonas.
+  - Novo `docs/MANUAL MELHORES MOMENTOS.md` (o manual do editor do plano), que vai dentro dos pedidos e no
+    instalador.
 - O título da seção **1.19.3** tinha sumido deste arquivo na 1.19.4 (o texto dela ficava embaixo da 1.19.4); voltou.
 
 ## [1.19.4] - 2026-12-21

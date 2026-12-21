@@ -430,4 +430,12 @@ Plano completo nas fases da 1.20.0 (CHANGELOG). O diagnóstico do jeito antigo e
   em `analisar._etapas_longo` e no `serie_melhores.analisar`. `melhores_momentos.escolher` usa `zonas.encaixar`
   (recua a borda, some se < 12 s) e não junta momentos por cima de zona. Melhores/Resumão não têm protegidos
   (`trechos.VERSOES_SEM_PROTEGIDOS`): vale para versões, plano do episódio, editor e servidor da interface.
+- `autoedit/momentos_v2.py` (Fase 3): um pedido ao Claude por episódio (`mm_modelo_momentos`) com a transcrição,
+  os 30 maiores picos do `som.json` (medido sem o VAD se falta), as zonas da regra, jogo/gênero do perfil e as seções
+  B3 e B4 do `docs/MANUAL MELHORES MOMENTOS.md` (lido do arquivo: `secoes_do_manual`; o instalador leva o manual).
+  `validador(duracao, zonas)` confere arco, duração, zonas, sobreposição e listas (o `pedir_json` pede de novo).
+  Os `trechos_nao_usar` viram zonas (`zonas.calcular(..., trechos_nao_usar)`). Saída `analise\momentos_v2.json`
+  `{ep, momentos: [{id "ep03_01", inicio, pico, fim, nota, tipo, clima, titulo, contexto_tela, tentativas,
+  reacao_forte, progresso, por_que}], trechos_nao_usar, fonte}`. Sem o Claude (ou se ele falhar): `pelos_sinais`
+  (volume + energia da voz, não quantidade de fala). O `serie_melhores.analisar` marca até 2 episódios juntos.
 - Testes: `testes/test_1_20_0.py`, amostra `testes/amostra_playlist.py`, medição `testes/medir_playlist.py`.

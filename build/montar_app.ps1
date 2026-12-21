@@ -81,8 +81,8 @@ foreach ($categoria in "risada", "impacto", "falha", "suspense", "vitoria", "tra
 }
 if (-not (Test-Path "$app\musicas\geral\idle_zora_01.m4a")) { throw "as musicas nao foram copiadas com as subpastas" }
 # so os guias vao no app (os relatorios de docs\relatorios ficam so no GitHub)
-# redes sociais (1.12.0): + REDES SOCIAIS.md
-Copy-Item (Join-Path $raiz "docs\COMO USAR.md"), (Join-Path $raiz "docs\DIRETRIZES DO CANAL.md"), (Join-Path $raiz "docs\PUBLICAR.md"), (Join-Path $raiz "docs\REDES SOCIAIS.md"), (Join-Path $raiz "docs\AUTOMACAO.md") $app
+# redes sociais (1.12.0): + REDES SOCIAIS.md; melhores momentos de serie (1.20.0): + MANUAL MELHORES MOMENTOS.md
+Copy-Item (Join-Path $raiz "docs\COMO USAR.md"), (Join-Path $raiz "docs\DIRETRIZES DO CANAL.md"), (Join-Path $raiz "docs\PUBLICAR.md"), (Join-Path $raiz "docs\REDES SOCIAIS.md"), (Join-Path $raiz "docs\AUTOMACAO.md"), (Join-Path $raiz "docs\MANUAL MELHORES MOMENTOS.md") $app
 Copy-Item (Join-Path $raiz "CHANGELOG.md") $app
 Copy-Item (Join-Path $PSScriptRoot "icone.ico") $app
 Set-Content -Path "$app\ferramentas\APP_INSTALADO" -Value "Instalado pelo instalador do FamosoZora Studio $versao"
