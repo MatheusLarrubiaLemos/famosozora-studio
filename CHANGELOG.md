@@ -70,6 +70,23 @@ Motor de **melhores momentos de série** (plano em fases; nada disto vai para a 
     fala, e nunca dentro das zonas.
   - Novo `docs/MANUAL MELHORES MOMENTOS.md` (o manual do editor do plano), que vai dentro dos pedidos e no
     instalador.
+- **Fase 4 — duração, seleção e roteiro** (`videos_longos/roteiro_melhores.py`):
+  - **O material manda na duração:** 2 min de vídeo por hora de gameplay (sem contar intro, despedida e outro),
+    nunca mais que a soma dos momentos bons (nota 7+). Mínimo de 20 min só se houver material. Acima de 2 h, o
+    Studio propõe Parte 1 / Parte 2 por episódios seguidos. O perfil da série pode fixar a duração.
+  - **Pré-seleção:** de 1 a 5 momentos por episódio, no máximo 25% do vídeo para um episódio só e o dobro do
+    tempo do vídeo em candidatos. Episódio sem momento bom fica de fora, com aviso.
+  - **Roteiro pelo Claude** (`mm_modelo_roteiro`, com as regras B1, B2, B6, B7 e B9 do manual): ordem, um bloco por
+    episódio com cartela "EP 3 · título", clímax, efeitos, música, Top 10, título e descrição (PT e EN),
+    capítulos, ideias de thumb e Shorts. **A ordem dele vale.**
+  - **Conferência do roteiro:** começa e termina com nota 8+, cada bloco abre com nota 7+, episódios em ordem,
+    no máximo 1 momento sem progresso por bloco, tetos de efeitos (flash livre em série de terror; texto de impacto
+    desligado), duração perto do alvo. Se vier errado, pede de novo com os erros.
+  - **Sem o Claude:** o Studio monta um roteiro mais simples com as mesmas regras.
+  - Capítulos calculados pelo Studio (um por episódio, o 1º em 00:00, cada um com 10 s ou mais).
+  - A abertura com trailer (`mm_abertura`) existe, desligada, e avisa que as diretrizes não querem gancho.
+  - O "analisar" da ponte agora vai até o roteiro e devolve a duração calculada.
+  - Título sem modelo no perfil usa o modelo padrão do canal.
 - O título da seção **1.19.3** tinha sumido deste arquivo na 1.19.4 (o texto dela ficava embaixo da 1.19.4); voltou.
 
 ## [1.19.4] - 2026-12-21

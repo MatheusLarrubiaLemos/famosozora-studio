@@ -65,7 +65,9 @@ vídeo).
    inventou e as zonas proibidas (intro, despedida, outro) e pede ao Claude do PC os momentos de cada episódio
    (até 2 episódios ao mesmo tempo; sem o Claude Code, pelos picos de volume e de voz). Acompanhe a tarefa e
    `automacao/resultados/<projeto>.json` (`etapa`, `pct`, `avisos`, `episodios` com `momentos`, `fonte_momentos`,
-   `nota_media` e `zonas`).
+   `nota_media` e `zonas`). No fim monta o roteiro (`roteiro.json` na pasta do projeto da série): o resultado traz
+   `duracao_calculada` (segundos do vídeo final) e `roteiro` (`duracao` = "material bom: 1h12 · alvo: 58 min",
+   `momentos`, `partes`, `titulo`, `arquivo`).
 3. `"fazer": "gerar"` ainda não existe: vem nas próximas fases da 1.20.0.
 
 ### Uma live só → Shorts

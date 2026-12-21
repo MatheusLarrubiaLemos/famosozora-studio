@@ -579,6 +579,13 @@ Abra em *Configurações → Configurações avançadas (config.json)* (Bloco de
 | `episodios_duracao_min_min` | Live separada em vários episódios: episódio com menos que tantos **minutos** (depois dos cortes) ganha um aviso e a sugestão de juntar com o vizinho. É só aviso, não regra; não existe máximo (`0` = sem aviso) | `10` |
 | `mm_modelo_momentos` / `mm_modelo_roteiro` | Melhores momentos de série: modelo do Claude que marca os momentos de cada episódio / que monta o roteiro da série | `sonnet` / `opus` |
 | `mm_momento_min` / `mm_momento_max` | Melhores momentos de série: segundos mínimos e máximos de cada momento (passar do máximo só se o Claude explicar por quê) | `12` / `90` |
+| `mm_min_por_hora` | Melhores momentos de série: minutos de vídeo por hora de gameplay (de 1 a 3). O material bom limita: nunca passa da soma dos momentos de nota alta | `2` |
+| `mm_nota_minima` / `mm_piso_min` / `mm_teto_parte` | Nota mínima do "material bom" / duração mínima em minutos (só se houver material) / acima de tantos minutos o vídeo vira Parte 1 e Parte 2 | `7` / `20` / `120` |
+| `mm_por_ep_max` / `mm_teto_por_ep` | Na pré-seleção: até tantos momentos por episódio / no máximo esta fração do vídeo para um episódio só | `5` / `0.25` |
+| `mm_abertura` / `mm_ordem_por_episodio` | `direto` (começa no 1º momento forte) ou `trailer` (as diretrizes dizem que vídeo longo não tem gancho) / episódios em ordem, um bloco por episódio | `direto` / `true` |
+| `mm_cartela_duracao` / `mm_respiro` | Segundos da cartela "EP 3 · título" / do respiro entre dois momentos | `1.2` / `0.7` |
+| `mm_teto_flash_min` / `mm_teto_camera_min` / `mm_teto_zoom_min` | Efeitos: 1 flash a cada tantos minutos (série de terror: livre) / câmera em destaque / zoom | `15` / `3` / `1` |
+| `mm_texto_impacto` / `mm_top10` / `mm_shorts_nota` | Texto grande de impacto ("NOCAUTE!") / Top 10 da série (o perfil da série manda) / nota para um momento virar Short | `false` / `true` / `9` |
 | `mm_palavras_intro` / `mm_palavras_despedida` | Melhores momentos: palavras a mais que marcam a intro (começo do episódio) e a despedida (fim). Ex.: `["fala galera"]`. Somam com as do Studio e as do perfil da série | `[]` / `[]` |
 | `compilacao_transicao` | Retrospectiva: segundos de escurecer/clarear entre um clipe e outro (`0` = corte seco) | `0.5` |
 

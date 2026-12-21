@@ -422,7 +422,7 @@ Plano completo nas fases da 1.20.0 (CHANGELOG). O diagnóstico do jeito antigo e
 - O `juntar` grava `<vídeo final>.partes.json` (`[{arquivo, ep, titulo, inicio, fim}]`); o Transcrever copia para o
   `projeto.json` (`partes`) e escreve `[=== EPISÓDIO N: título ===]` na transcrição para o Claude.
 - A transcrição guarda `nsp` (no_speech_prob) e `lp` (avg_logprob) por segmento (filtro de alucinação).
-- Ponte: `melhores_momentos_serie` (`fazer: "analisar"`) roda `python -m videos_longos.serie_melhores` e grava o
+- Ponte: `melhores_momentos_serie` (`fazer: "analisar"`: preparo + zonas + momentos + roteiro) roda `python -m videos_longos.serie_melhores` e grava o
   andamento em `automacao\resultados\<projeto>.json`.
 - `autoedit/zonas.py` (Fase 2): zonas proibidas `analise\zonas.json` `{versao, zonas: [{inicio, fim, tipo, fonte,
   confianca}], episodios}` (tipos: intro, despedida, outro, alucinacao, menu...). Intro só encostada no começo do
@@ -438,4 +438,11 @@ Plano completo nas fases da 1.20.0 (CHANGELOG). O diagnóstico do jeito antigo e
   `{ep, momentos: [{id "ep03_01", inicio, pico, fim, nota, tipo, clima, titulo, contexto_tela, tentativas,
   reacao_forte, progresso, por_que}], trechos_nao_usar, fonte}`. Sem o Claude (ou se ele falhar): `pelos_sinais`
   (volume + energia da voz, não quantidade de fala). O `serie_melhores.analisar` marca até 2 episódios juntos.
+- `videos_longos/roteiro_melhores.py` (Fase 4): `duracao_alvo` (horas de gameplay fora das zonas × `mm_min_por_hora`,
+  limitado pelo material de nota ≥ `mm_nota_minima`, piso `mm_piso_min` só com material, `mm_teto_parte` → partes),
+  `pre_selecionar` (melhor de cada episódio se for bom, depois por nota até 2× o alvo, `mm_por_ep_max` e
+  `mm_teto_por_ep`), `dividir_em_partes` (episódios seguidos), `pedido` (regras B1/B2/B6/B7/B9, `mm_modelo_roteiro`),
+  `validador` e `pelo_studio` (sem o Claude). `montar` grava `<projeto da série>\roteiro.json` `{fonte, duracao,
+  partes, candidatos, ordem, blocos, climax, efeitos, musica, top10, titulo(_en), descricao(_en), capitulos,
+  thumbs, shorts, linha_do_tempo, duracao_video, avisos}`. **A ordem do roteiro vale** (o render não reordena).
 - Testes: `testes/test_1_20_0.py`, amostra `testes/amostra_playlist.py`, medição `testes/medir_playlist.py`.

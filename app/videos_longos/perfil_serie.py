@@ -101,5 +101,6 @@ def listar() -> list:
 def titulo(perfil: dict, serie: str, ingles: bool = False) -> str:
     """O titulo pelo modelo do perfil ({JOGO} = o jogo do perfil ou o nome da serie)."""
     jogo = (perfil.get("jogo") or serie or "").strip().upper()
-    modelo = perfil.get("modelo_titulo_en" if ingles else "modelo_titulo") or "{JOGO}"
+    chave = "modelo_titulo_en" if ingles else "modelo_titulo"
+    modelo = perfil.get(chave) or padrao().get(chave) or "{JOGO}"
     return modelo.replace("{JOGO}", jogo).replace("{SERIE}", str(serie or "").strip())

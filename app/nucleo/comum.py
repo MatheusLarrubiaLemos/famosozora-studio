@@ -254,6 +254,22 @@ def carregar_config() -> dict:
         "mm_modelo_roteiro": "opus",  # monta o roteiro da serie (Fase 4)
         "mm_momento_min": 12,
         "mm_momento_max": 90,
+        "mm_min_por_hora": 2,  # minutos de video por hora de gameplay (1 a 3); o material bom limita
+        "mm_nota_minima": 7,  # nota minima do "material bom"
+        "mm_piso_min": 20,  # duracao minima (min), so se houver material
+        "mm_teto_parte": 120,  # acima disso (min) o video vira Parte 1 / Parte 2
+        "mm_por_ep_max": 5,  # momentos por episodio na pre-selecao
+        "mm_teto_por_ep": 0.25,  # no maximo 25% do video de um episodio so
+        "mm_abertura": "direto",  # direto (padrao) ou trailer (as diretrizes dizem que video longo nao tem gancho)
+        "mm_ordem_por_episodio": True,
+        "mm_cartela_duracao": 1.2,
+        "mm_respiro": 0.7,
+        "mm_teto_flash_min": 15,  # 1 flash a cada 15 min
+        "mm_teto_camera_min": 3,  # camera em destaque: 1 a cada 3 min
+        "mm_teto_zoom_min": 1,  # zoom: 1 por minuto
+        "mm_texto_impacto": False,
+        "mm_top10": True,
+        "mm_shorts_nota": 9,  # nota a partir da qual o momento vira Short
         # palavras de intro/despedida A MAIS (alem das de sempre)
         "mm_palavras_intro": [],
         "mm_palavras_despedida": [],

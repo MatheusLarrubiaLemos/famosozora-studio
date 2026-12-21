@@ -342,6 +342,8 @@ def test_ponta_a_ponta_projeto_de_serie_prepara_cada_episodio(tmp_path, monkeypa
     resultado = json.loads((sm.PASTA_RESULTADOS / f"{pasta.name}.json").read_text(encoding="utf-8"))
     assert resultado["pct"] == 100 and len(resultado["episodios"]) == 3
     assert all("Sem o Claude Code" in a for a in resultado["avisos"]), resultado["avisos"]
+    assert resultado["roteiro"]["fonte"] == "studio" and resultado["roteiro"]["momentos"] >= 1  # Fase 4
+    assert resultado["duracao_calculada"] > 0 and (pasta / "roteiro.json").exists()
     ep1 = json.loads((PASTA_SHORTS / projeto["fontes"][0]["projeto"] / "projeto.json").read_text(encoding="utf-8"))
     assert ep1["serie"] == {"nome": "Série de Teste", "episodio": 1} and ep1["fonte_baixada"]
     # outra serie com os mesmos episodios: aproveita o que ja foi feito (nao mede o audio de novo)
@@ -613,3 +615,155 @@ def test_momentos_pelos_sinais_quantidade_de_fala_nao_e_nota():
     melhor = max(r, key=lambda m: m["nota"])
     assert 299 <= melhor["pico"] <= 305 and melhor["nota"] == 10
     assert all(m["nota"] < 5 for m in r if not 290 <= m["pico"] <= 310)
+
+
+# ------------------------------------------------------------------ Fase 4: duracao, pre-selecao e roteiro
+
+def _momentos_serie(n_eps=6, por_ep=6, dur=40.0, fraco=None):
+    """Momentos falsos de uma serie: em cada episodio, notas 9, 8, 7, 6, 5, 4 espalhadas no tempo."""
+    out = []
+    for ep in range(1, n_eps + 1):
+        for k in range(por_ep):
+            nota = 3.0 if ep == fraco else float(9 - (k * 5) % por_ep)
+            a = 60.0 + k * 200
+            out.append({"id": f"ep{ep:02d}_{k + 1:02d}", "ep": ep, "inicio": a, "pico": a + 25, "fim": a + dur,
+                        "nota": nota, "tipo": "fail", "clima": "engracado" if k % 2 else "epico",
+                        "titulo": f"m{ep}.{k}", "progresso": k != 1, "reacao_forte": nota >= 8,
+                        "por_que": "porque sim"})  # fmt: skip
+    return out
+
+
+def test_roteiro_duracao_o_material_manda():
+    from videos_longos import roteiro_melhores as rm
+
+    conf = rm.config_roteiro({}, {})
+    bom = [{"inicio": 0, "fim": 600, "nota": 8}] * 3  # 30 min de material bom
+    assert rm.duracao_alvo(bom, 10, conf)["alvo"] == 20 * 60  # 10 h x 2 min
+    assert rm.duracao_alvo(bom, 3, conf)["alvo"] == 20 * 60  # 6 min sobe para o piso de 20 (tem material)
+    pouco = [{"inicio": 0, "fim": 600, "nota": 8}, {"inicio": 0, "fim": 900, "nota": 5}]  # 10 min bons
+    assert rm.duracao_alvo(pouco, 3, conf)["alvo"] == 6 * 60  # sem material, sem piso
+    assert rm.duracao_alvo(pouco, 30, conf)["alvo"] == 10 * 60  # nunca passa do material bom
+    muito = [{"inicio": 0, "fim": 3600, "nota": 9}] * 4
+    d = rm.duracao_alvo(muito, 70, conf)
+    assert d["alvo"] == 140 * 60 and d["partes_sugeridas"] == 2
+    assert d["texto"] == "material bom: 4h00 · alvo: 2h20 · 2 partes"
+    assert rm.duracao_alvo(muito, 70, rm.config_roteiro({}, {"duracao_alvo_min": 45}))["alvo"] == 45 * 60
+    assert rm.config_roteiro({"mm_min_por_hora": 9}, {})["min_por_hora"] == 3  # maximo 3
+    eps = [{"duracao": 3600, "fim_util": 3590, "zonas": [{"inicio": 0, "fim": 30, "tipo": "intro"},
+                                                         {"inicio": 3560, "fim": 3600, "tipo": "despedida"}]}]
+    assert rm.horas_de_gameplay(eps) == pytest.approx((3590 - 30 - 30) / 3600)
+
+
+def test_roteiro_pre_selecao_cota_por_episodio_e_episodio_fraco():
+    from collections import Counter
+
+    from videos_longos import roteiro_melhores as rm
+
+    conf = rm.config_roteiro({}, {})
+    momentos = _momentos_serie(n_eps=8, por_ep=8, fraco=4)
+    cand, avisos = rm.pre_selecionar(momentos, 12 * 60.0, conf)
+    por_ep = Counter(m["ep"] for m in cand)
+    assert 4 not in por_ep and any("Episódio 4" in a for a in avisos)
+    assert all(1 <= por_ep[ep] <= 5 for ep in (1, 2, 3, 5, 6, 7, 8))
+    total = sum(m["fim"] - m["inicio"] for m in cand)
+    assert 1.5 * 12 * 60 <= total <= 2 * 12 * 60 + 40
+    assert all(sum(m["fim"] - m["inicio"] for m in cand if m["ep"] == ep) <= 0.25 * 2 * 12 * 60 for ep in por_ep)
+    assert cand == sorted(cand, key=lambda m: (m["ep"], m["inicio"]))
+    partes = rm.dividir_em_partes(cand, 250 * 60.0, conf)  # 250 min > 120: 3 partes por arco
+    assert len(partes) == 3 and partes[0]["de_ep"] == 1 and partes[-1]["ate_ep"] == 8
+    assert all(a["ate_ep"] < b["de_ep"] for a, b in zip(partes, partes[1:]))
+
+
+def test_roteiro_validador_e_o_roteiro_do_studio():
+    from videos_longos import roteiro_melhores as rm
+
+    conf = rm.config_roteiro({}, {"jogo": "Jogo"})
+    cand, _ = rm.pre_selecionar(_momentos_serie(), 8 * 60.0, conf)
+    titulos = {ep: f"título {ep}" for ep in range(1, 7)}
+    r = rm.pelo_studio(cand, 8 * 60.0, titulos, {"jogo": "Jogo"}, "Série", conf)
+    validar = rm.validador(cand, 8 * 60.0, conf)
+    assert validar(r) == [], validar(r)
+    por_id = {m["id"]: m for m in cand}
+    assert por_id[r["ordem"][0]]["nota"] >= 8 and por_id[r["ordem"][-1]]["nota"] >= 8
+    assert r["blocos"][0]["cartela"] == "EP 1 · título 1" and r["titulo"] == "JOGO: OS MOMENTOS MAIS INSANOS DA SÉRIE"
+    assert [t["posicao"] for t in r["top10"]] == list(range(1, 11))
+
+    def erros(**troca):
+        return " | ".join(validar({**r, **troca}))
+
+    o = r["ordem"]
+    fraco = next(m["id"] for m in cand if m["ep"] == 1 and m["nota"] < 8)
+    assert "abra com um de nota 8" in erros(ordem=[fraco] + [i for i in o if i != fraco])
+    blocos = rm.blocos_da_ordem(o, por_id)
+    trocado = [i for _, ids in [blocos[1], blocos[0]] + blocos[2:] for i in ids]
+    assert "episódios precisam vir em ordem" in erros(ordem=trocado)
+    assert "não estão nos candidatos" in erros(ordem=o + ["ep99_01"])
+    assert "repete" in erros(ordem=o + o[-1:])
+    assert "flash passa do teto" in erros(efeitos=[{"id": o[0], "tipo": "flash", "tempo": 1}] * 2)
+    assert "texto passa do teto" in erros(efeitos=[{"id": o[0], "tipo": "texto", "tempo": 1}])
+    terror = rm.config_roteiro({}, {"genero": "terror"})
+    assert not [e for e in rm.validador(cand, 8 * 60.0, terror)({**r, "efeitos": [{"id": o[0], "tipo": "flash",
+                                                                                  "tempo": 1}] * 5}) if "flash" in e]
+    assert "top10" in erros(top10=r["top10"][:9])
+    assert "capitulos" in erros(capitulos=[])
+    assert "abre_com" in erros(blocos=[{**r["blocos"][0], "abre_com": "x"}] + r["blocos"][1:])
+    assert "somam" in erros(ordem=o[:2])
+    musica_ruim = [{"id_ou_cartela": "cartela:42", "inicio_rel": 0, "fim_rel": 5, "clima": "epico", "motivo": "x"}]
+    assert "musica 1" in erros(musica=musica_ruim)
+
+
+def _serie_com_momentos(tmp_path, n_eps=4):
+    from autoedit import momentos_v2 as mv
+    from nucleo.comum import gravar_json
+
+    eps, todos = [], _momentos_serie(n_eps=n_eps)
+    for ep in range(1, n_eps + 1):
+        pasta = tmp_path / f"ep{ep}"
+        (pasta / "analise").mkdir(parents=True)
+        gravar_json(pasta / "analise" / mv.ARQUIVO, {"momentos": [m for m in todos if m["ep"] == ep]})
+        gravar_json(pasta / "analise" / "zonas.json", {"zonas": [{"inicio": 0, "fim": 20, "tipo": "intro"}]})
+        eps.append({"ep": ep, "titulo": f"título {ep}", "pasta": pasta, "duracao": 3600.0, "fim_util": 3590.0})
+    return eps
+
+
+def test_roteiro_montar_com_o_claude_a_ordem_dele_vale(tmp_path):
+    import json
+
+    from videos_longos import roteiro_melhores as rm
+
+    eps = _serie_com_momentos(tmp_path)
+    pedidos = []
+
+    def claude(pedido, validar):
+        pedidos.append(pedido)
+        conf = rm.config_roteiro({}, {})
+        cand = [ln.split(" | ")[0] for ln in pedido.split("Candidatos")[1].splitlines()[1:] if " | EP " in ln]
+        assert cand and validar({"ordem": ["nao_existe"]})
+        por_id = {m["id"]: m for e in eps for m in json.loads((e["pasta"] / "analise" / "momentos_v2.json")
+                                                               .read_text(encoding="utf-8"))["momentos"]}  # fmt: skip
+        r = rm.pelo_studio([por_id[i] for i in cand], 8 * 60.0, {}, {}, "S", conf)
+        # o Claude poe o 2o momento antes do 1o no ultimo bloco (o climax no fim): vale do jeito que ele mandou
+        assert validar(r) == [], validar(r)
+        r["titulo"] = "TÍTULO DO CLAUDE"
+        return r
+
+    r = rm.montar(tmp_path, eps, {"jogo": "Jogo"}, "Série", pedir=claude, cfg={})
+    assert len(pedidos) == 1 and "### B1." in pedidos[0] and "### B9." in pedidos[0] and "### B3." not in pedidos[0]
+    assert r["fonte"] == "claude" and r["titulo"] == "TÍTULO DO CLAUDE"
+    guardado = rm.guardado(tmp_path)
+    assert guardado["ordem"] == r["ordem"] and [x["id"] for x in r["linha_do_tempo"]] == r["ordem"]
+    assert r["capitulos"][0]["tempo"] == 0 and len(r["capitulos"]) == len(r["blocos"])
+    assert all(b["tempo"] - a["tempo"] >= 10 for a, b in zip(r["capitulos"], r["capitulos"][1:]))
+    linha = r["linha_do_tempo"]
+    assert linha[0]["cartela"] and linha[0]["inicio_video"] == pytest.approx(1.2)
+    assert r["duracao_video"] == linha[-1]["fim_video"] and r["duracao"]["horas"] == pytest.approx(4 * 3570 / 3600, abs=0.01)
+
+
+def test_roteiro_montar_sem_o_claude(tmp_path, monkeypatch):
+    from nucleo import claude_local
+    from videos_longos import roteiro_melhores as rm
+
+    monkeypatch.setattr(claude_local, "disponivel", lambda: False)
+    r = rm.montar(tmp_path, _serie_com_momentos(tmp_path), {}, "Série", cfg={"mm_abertura": "trailer"})
+    assert r["fonte"] == "studio" and r["ordem"] and any("Sem o Claude Code" in a for a in r["avisos"])
+    assert any("trailer" in a for a in r["avisos"])

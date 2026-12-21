@@ -7,7 +7,8 @@
 #   Whisper inventou (autoedit/alucinacao.py). Cada episodio e um projeto leve proprio em shorts\<nome do arquivo>\:
 #   se o mesmo episodio ja foi preparado (para outra serie ou outro video), aproveita (cache por episodio).
 # Fase 2: as zonas proibidas de cada episodio (autoedit/zonas.py). Fase 3: o Claude marca os momentos de cada
-# episodio (autoedit/momentos_v2.py), ate 2 ao mesmo tempo. As proximas fases (roteiro, render) usam o que fica aqui.
+# episodio (autoedit/momentos_v2.py), ate 2 ao mesmo tempo. Fase 4: o roteiro (videos_longos/roteiro_melhores.py,
+# roteiro.json na pasta da serie). As proximas fases (render) usam o que fica aqui.
 #   projeto.json da serie: {"tipo": "melhores_serie", "nome", "serie", "perfil", "pasta_playlist", "top10",
 #                           "fontes": [{arquivo, ep, titulo_ep, duracao, projeto, fim_util}]}
 #
@@ -213,12 +214,13 @@ def _marcar_momentos(prontos: list, perfil: dict, pedir=None) -> None:
             futuro.result()
 
 
-def analisar(pasta: Path, pedir=None) -> dict:
+def analisar(pasta: Path, pedir=None, pedir_roteiro=None) -> dict:
     """Prepara todos os episodios da serie e marca os momentos de cada um (um erro num episodio nao para os
-    outros). pedir = o Claude de teste (pedir(pedido, validar)). Devolve o resultado."""
+    outros) e monta o roteiro (Fase 4). pedir / pedir_roteiro = o Claude de teste (pedir(pedido, validar)).
+    Devolve o resultado."""
     from nucleo.registro import registrar
     from videos_longos import outro as outro_mod
-    from videos_longos import perfil_serie
+    from videos_longos import perfil_serie, roteiro_melhores
 
     pasta = Path(pasta)
     projeto = ler_json(pasta / "projeto.json", {}) or {}
@@ -227,7 +229,7 @@ def analisar(pasta: Path, pedir=None) -> dict:
     lista = fontes(pasta)
     outro = outro_mod.achar_outro()
     info = outro_mod.info_outro(outro) if outro else None
-    n = len(lista) + 2
+    n = len(lista) + 3
     base = {"serie": serie, "projeto": pasta.name, "perfil": projeto.get("perfil"), "fazer": "analisar",
             "duracao_calculada": None, "arquivos": []}  # fmt: skip
     episodios, avisos, prontos = [], [], []
@@ -252,15 +254,27 @@ def analisar(pasta: Path, pedir=None) -> dict:
             item = {"ep": f["ep"], "titulo": f["titulo_ep"], "erro": str(e)}
             avisos.append(f"Episódio {f['ep']} ficou de fora: {e}")
         episodios.append(item)
-    print(f"[{n - 1}/{n}] O Claude marcando os momentos de cada episódio", flush=True)
-    _resultado(pasta, {**base, "etapa": "marcando os momentos de cada episódio", "pct": round(100 * (n - 2) / n),
+    print(f"[{n - 2}/{n}] O Claude marcando os momentos de cada episódio", flush=True)
+    _resultado(pasta, {**base, "etapa": "marcando os momentos de cada episódio", "pct": round(100 * (n - 3) / n),
                        "episodios": episodios, "avisos": avisos})  # fmt: skip
     _marcar_momentos(prontos, perfil, pedir)
     avisos += [f"Episódio {i['ep']}: {i['aviso_momentos']}" for _f, _r, i in prontos if i.get("aviso_momentos")]
+    print(f"[{n - 1}/{n}] O Claude montando o roteiro", flush=True)
+    _resultado(pasta, {**base, "etapa": "montando o roteiro", "pct": round(100 * (n - 2) / n),
+                       "episodios": episodios, "avisos": avisos})  # fmt: skip
+    roteiro = roteiro_melhores.montar(
+        pasta, [{"ep": f["ep"], "titulo": f["titulo_ep"], "pasta": f["pasta"], "duracao": r["duracao"],
+                 "fim_util": r["fim_util"]} for f, r, _i in prontos], perfil, serie, pedir=pedir_roteiro)  # fmt: skip
+    avisos += roteiro.get("avisos") or []
+    base["duracao_calculada"] = roteiro.get("duracao_video")
+    base["roteiro"] = {"fonte": roteiro.get("fonte"), "duracao": (roteiro.get("duracao") or {}).get("texto"),
+                       "momentos": len(roteiro.get("ordem") or []), "partes": roteiro.get("partes") or [],
+                       "titulo": roteiro.get("titulo"), "arquivo": str(pasta / roteiro_melhores.ARQUIVO)}  # fmt: skip
+    print(f"   {base['roteiro']['duracao']} · {base['roteiro']['momentos']} momento(s) no roteiro", flush=True)
     print(f"[{n}/{n}] Guardando", flush=True)
     projeto["fontes"] = [{k: v for k, v in f.items() if k not in ("video", "pasta")} for f in lista]
     gravar_json(pasta / "projeto.json", projeto)
-    resultado = {**base, "etapa": "momentos marcados (o roteiro e o render vêm nas próximas fases da 1.20.0)",
+    resultado = {**base, "etapa": "roteiro pronto (o render vem nas próximas fases da 1.20.0)",
                  "pct": 100, "episodios": episodios, "avisos": avisos}  # fmt: skip
     _resultado(pasta, resultado)
     return resultado
