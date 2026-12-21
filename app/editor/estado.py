@@ -76,6 +76,8 @@ class EstadoEditor:
 
     # ---------------------------------------------------------- contas
     def protegidos(self) -> list:
+        if self.versao in tr.VERSOES_SEM_PROTEGIDOS:  # 1.20.0: nos melhores momentos nada e protegido
+            return []
         out = list(self.protegidos_extra)
         if self.introducao:
             out.append((self.introducao["inicio"], self.introducao["fim"]))

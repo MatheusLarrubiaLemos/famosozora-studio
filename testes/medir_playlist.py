@@ -77,9 +77,16 @@ def medir(base: Path, n_eps: int = 3, dur_ep: float = 180.0, claude: str = "sina
     juntar.juntar(saida, sorted(pl["arquivos"], key=juntar.ordem_natural))
     tempos["juntar"] = round(time.monotonic() - t, 1)
 
+    PASTA_OUTRO.mkdir(parents=True, exist_ok=True)
+    outro = PASTA_OUTRO / "outro.mp4"
+    if not outro.exists():  # o outro do canal = o do fim de cada episodio; fica na pasta outro\\ antes de analisar
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{dur_ep - ap.OUTRO}", "-i", str(pl["arquivos"][0]),
+                        "-t", f"{ap.OUTRO}", "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", str(outro)],
+                       check=True)  # fmt: skip
     nome = f"serie_{int(dur_ep)}s_{claude}"
     proj = PASTA_SHORTS / nome
-    ap.gravar_transcricao(proj, saida, pl["palavras"], pl["duracao"])
+    # como o Transcrever: com as divisas que o Juntar gravou (1.20.0)
+    ap.gravar_transcricao(proj, saida, pl["palavras"], pl["duracao"], juntar.ler_partes(saida))
     intro1 = next((a, b) for tipo, a, b, _ in pl["partes"] if tipo == "intro")
 
     def fala(pedido, validar):  # o Claude acha "o trecho em que o streamer apresenta o episodio": o do ep. 1
@@ -116,12 +123,6 @@ def medir(base: Path, n_eps: int = 3, dur_ep: float = 180.0, claude: str = "sina
            "pedido_melhores": _pedido_de_hoje()}  # fmt: skip
     if not gerar_video:
         return res
-    PASTA_OUTRO.mkdir(parents=True, exist_ok=True)
-    outro = PASTA_OUTRO / "outro.mp4"
-    if not outro.exists():  # o outro do canal = o mesmo que ja esta no fim de cada episodio publicado
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{dur_ep - ap.OUTRO}", "-i", str(pl["arquivos"][0]),
-                        "-t", f"{ap.OUTRO}", "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", str(outro)],
-                       check=True)  # fmt: skip
     t = time.monotonic()
     env = dict(os.environ, PYTHONIOENCODING="utf-8")
     g = subprocess.run([sys.executable, "-m", "videos_longos.editar_episodio", str(proj)], cwd=RAIZ / "app", env=env,

@@ -43,6 +43,18 @@ Motor de **melhores momentos de série** (plano em fases; nada disto vai para a 
   - **Ponte do Claude:** ação nova `melhores_momentos_serie` (`"fazer": "analisar"`); o andamento fica em
     `automacao/resultados/`. O `docs/AUTOMACAO.md` avisa para **nunca** usar Juntar + versão Melhores numa playlist
     de episódios já publicados. O `"gerar"` vem nas próximas fases.
+- **Fase 2 — zonas proibidas** (o que nunca entra nos melhores momentos):
+  - **Novo `autoedit/zonas.py`:** marca intro, despedida, outro do canal, frases inventadas pelo Whisper e telas de
+    menu/carregamento. A intro só vale se encostar no começo do episódio, a despedida só no fim (palavras do canal +
+    do perfil da série + `mm_palavras_intro`/`mm_palavras_despedida` do `config.json`). Num vídeo juntado, acha o
+    outro de cada episódio no meio. Fica em `analise\zonas.json`.
+  - **A intro não é mais "protegida" nas versões Melhores momentos e Resumão** (antes ela abria o vídeo sempre).
+    Nas outras versões (Padrão, Enxuto, Bem enxuto) continua protegida, como antes.
+  - Momento que encosta numa zona **recua a borda**; se sobrar menos de 12 s, sai. Dois momentos perto não se
+    juntam mais "por cima" de uma zona (o `JUNTAR_SE_PERTO` puxava intro e outro para dentro).
+  - As zonas são calculadas na análise de toda live e no preparo de cada episódio da série.
+  - Resultado: o jeito antigo (Juntar + Melhores, sem o Claude) já não põe intro, despedida nem outro no meio do
+    vídeo. Os testes que provavam os defeitos viraram testes de que estão consertados; `test_versoes.py` atualizado.
 - O título da seção **1.19.3** tinha sumido deste arquivo na 1.19.4 (o texto dela ficava embaixo da 1.19.4); voltou.
 
 ## [1.19.4] - 2026-12-21

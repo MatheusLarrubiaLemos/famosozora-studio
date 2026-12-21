@@ -698,7 +698,12 @@ def regras_da_edicao(dados: dict) -> dict:
 
 
 def protegidos_da_edicao(dados: dict) -> list:
-    """[(a, b)] que sugestao automatica nao corta: a introducao do episodio e o que o Claude mandou manter."""
+    """[(a, b)] que sugestao automatica nao corta: a introducao do episodio e o que o Claude mandou manter.
+    Nos melhores momentos (1.20.0): nada."""
+    from autoedit.trechos import VERSOES_SEM_PROTEGIDOS
+
+    if dados.get("versao_edicao") in VERSOES_SEM_PROTEGIDOS:
+        return []
     out = list(momentos_para_manter(dados))
     intro = dados.get("introducao")
     if isinstance(intro, dict):

@@ -2,7 +2,7 @@
 # FASE 0: estes testes PROVAM os defeitos do jeito de hoje ("Juntar partes" + versao "Melhores momentos" numa
 # playlist de episodios ja publicados), com a playlist de amostra (testes/amostra_playlist.py). Eles passam
 # porque o defeito EXISTE: quando cada fase consertar um defeito, o teste dele muda para conferir o jeito certo
-# (ex.: Fase 2 -> "a intro NUNCA entra nos melhores momentos").
+# (ex.: Fase 2 -> "a intro NUNCA entra nos melhores momentos"). Os consertados se chamam test_consertado_*.
 from fractions import Fraction
 
 import amostra_playlist as ap
@@ -29,6 +29,21 @@ def _momentos_dos_picos(serie: dict) -> list:
     return out
 
 
+def _zonas_da_serie(serie: dict) -> list:
+    """As zonas como o Studio calcula: a regra (palavras de intro/despedida) em cada episodio + o outro achado no fim
+    de cada um (no de ponta a ponta ele e achado pelo audio) + as frases inventadas."""
+    from autoedit import alucinacao
+    from autoedit import zonas as zn
+
+    segs = ap.segmentos(serie["palavras"])
+    out = []
+    for e in serie["eps"]:
+        out += zn.pela_regra(segs, e["inicio"], e["fim"])
+    out += [zn._zona(a, b, "outro", "sinais") for t, a, b, _ in serie["partes"] if t == "outro"]
+    out += [zn._zona(x["inicio"], x["fim"], "alucinacao", "preparo") for x in alucinacao.marcar(segs)]
+    return zn.juntar(out)
+
+
 def test_amostra_da_playlist_tem_as_partes_certas():
     s = ap.serie(3, 180.0)
     assert s["duracao"] == 540 and [e["inicio"] for e in s["eps"]] == [0, 180, 360]
@@ -41,32 +56,38 @@ def test_amostra_da_playlist_tem_as_partes_certas():
     assert ap.cor_mais_perto((225, 40, 35)) == "intro" and ap.cor_mais_perto((120, 130, 125)) == "jogo"
 
 
-def test_defeito_a_intro_do_ep1_e_protegida_e_vai_para_o_comeco():
-    """A intro achada pela leitura da conversa vira 'protegido' e entra ANTES de tudo (mesmo com notas altas)."""
+def test_consertado_a_intro_nunca_entra_nos_melhores_momentos():
+    """Fase 2: nos melhores momentos a intro nao e mais 'protegida' (antes abria o video e nao podia ser cortada)."""
     from autoedit import melhores_momentos as mm
     from autoedit import trechos as tr
+    from videos_longos.pedido_edicao import protegidos_da_edicao
 
     s = ap.serie(3, DUR_EP)
     intro = next((a, b) for t, a, b, _ in s["partes"] if t == "intro")
-    ficam = mm.escolher(_momentos_dos_picos(s), mm.alvo_automatico(s["duracao"]), s["duracao"], [intro])
-    assert ficam[0] == intro
-    # e o corte automatico "fora dos melhores" nao pode cortar ali
-    cortes = tr.normalizar([{**c, "inicio": 0.0, "fim": 100.0} for c in mm.cortes_fora(ficam, s["duracao"])[:1]])
-    assert tr.resolver(cortes, s["duracao"], [intro])[0][0] == intro[1]
+    ficam = mm.escolher(
+        _momentos_dos_picos(s), mm.alvo_automatico(s["duracao"]), s["duracao"], zonas=_zonas_da_serie(s)
+    )
+    assert _entra(ficam, *intro) == 0
+    dados = {"introducao": {"inicio": intro[0], "fim": intro[1]}, "versao_edicao": "melhores"}
+    assert protegidos_da_edicao(dados) == [] and tr.protegidos_da_versao("melhores", [intro]) == []
+    assert protegidos_da_edicao({**dados, "versao_edicao": "padrao"}) == [intro]  # episodio normal: continua
 
 
-def test_defeito_sem_o_claude_entram_as_intros_e_os_outros_de_cada_episodio():
-    """Sem o Claude, a nota e pela quantidade de fala por minuto: a intro (muita fala) ganha dos picos."""
+def test_consertado_sem_o_claude_nao_entra_intro_despedida_nem_outro():
+    """Fase 2: as zonas proibidas recortam os 'momentos' (sem o Claude: minutos com mais fala) e eles nunca colam
+    dois episodios."""
     from autoedit import melhores_momentos as mm
+    from autoedit import zonas as zn
 
     s = ap.serie(3, DUR_EP)
     palavras = [(w["i"], w["f"]) for w in s["palavras"]]
-    ficam = mm.escolher(mm.pelos_sinais(palavras, s["duracao"]), mm.alvo_automatico(s["duracao"]), s["duracao"])
-    for _t, a, b, ep in _zonas(s, ("intro",)):
-        assert _entra(ficam, a, b) == pytest.approx(b - a), f"a intro do ep {ep} inteira entrou"
-    assert sum(_entra(ficam, a, b) for t, a, b, _ in _zonas(s, ("outro",))) > 0  # pedacos do outro no meio
-    picos = _zonas(s, ("pico",))
-    assert sum(_entra(ficam, a, b) for _, a, b, _ in picos) < sum(b - a for _, a, b, _ in picos)  # e sobra pico
+    zonas = _zonas_da_serie(s)
+    ficam = mm.escolher(mm.pelos_sinais(palavras, s["duracao"]), mm.alvo_automatico(s["duracao"]), s["duracao"],
+                        zonas=zonas)  # fmt: skip
+    for t, a, b, ep in _zonas(s):
+        assert _entra(ficam, a, b) == 0, f"{t} do ep {ep} entrou"
+    assert zn.segundos_em_zona(ficam, zonas) == 0
+    assert all(any(e["inicio"] <= a and b <= e["fim"] for e in s["eps"]) for a, b in ficam)  # nenhum cruza episodio
 
 
 def test_defeito_o_pedido_nao_proibe_intro_despedida_nem_outro():
@@ -80,16 +101,21 @@ def test_defeito_o_pedido_nao_proibe_intro_despedida_nem_outro():
     assert not mm.validar({"momentos": [{"inicio": "00:02:52", "fim": "00:03:00", "nota": 8}]})
 
 
-def test_defeito_juntar_se_perto_cola_dois_episodios():
-    """Dois momentos a menos de 8 s um do outro viram um so, mesmo de episodios diferentes: o outro do ep 1 e o
-    comeco do ep 2 entram no meio."""
+def test_consertado_juntar_se_perto_nao_cola_dois_episodios():
+    """Fase 2: dois momentos a menos de 8 s viram um so, MENOS quando ha uma zona no meio (o outro do ep 1 e a
+    intro do ep 2): ai continuam separados, e o pedaco dentro da zona sai."""
     from autoedit import melhores_momentos as mm
 
     s = ap.serie(3, 180.0)
     fim1 = s["eps"][0]["fim"]
     momentos = [{"inicio": fim1 - 20, "fim": fim1 - 4, "nota": 9}, {"inicio": fim1 + 2, "fim": fim1 + 30, "nota": 9}]
-    ficam = mm.escolher(momentos, 600, s["duracao"])
-    assert len(ficam) == 1 and ficam[0][0] < fim1 - 8 < fim1 < ficam[0][1]
+    assert len(mm.escolher(momentos, 600, s["duracao"])) == 1  # sem zonas (live comum): junta, como antes
+    zonas = _zonas_da_serie(s)
+    ficam = mm.escolher(momentos, 600, s["duracao"], zonas=zonas)
+    assert all(b <= fim1 - ap.OUTRO or a >= fim1 for a, b in ficam), ficam
+    from autoedit import zonas as zn
+
+    assert zn.segundos_em_zona(ficam, zonas) == 0
 
 
 def test_defeito_ordem_sempre_cronologica_e_sem_capitulos():
@@ -128,16 +154,15 @@ def test_defeito_duracao_alvo_fixa_em_8_por_cento():
 # ------------------------------------------------------------------ de ponta a ponta (ffmpeg de verdade)
 @pytest.mark.lento
 def test_ponta_a_ponta_hoje_sem_o_claude(tmp_path):
-    """Fluxo de hoje inteiro, com o video final conferido pela cor: intros, despedidas e outros de TODOS os
-    episodios aparecem, e o outro do canal entra de novo no fim."""
+    """Fluxo antigo inteiro (Juntar + versao Melhores), com o video final conferido pela cor. Antes da Fase 2
+    entravam intro, despedida e outro de TODOS os episodios; agora so gameplay, e o outro do canal uma vez, no fim."""
     import medir_playlist
 
     res = medir_playlist.medir(tmp_path, 3, 180.0, "sinais")
     tipos = [t for _, _, t in res["video_trechos"]]
-    assert tipos[0] == "intro" and tipos.count("intro") == 3, tipos
-    assert tipos.count("despedida") == 3 and tipos.count("outro") == 3, tipos
-    assert tipos.index("outro") < len(tipos) - 1  # um outro no MEIO do video
-    assert res["video_por_tipo"]["outro"] > 3 * ap.OUTRO  # os do meio + o do canal no fim
+    assert tipos == ["jogo", "outro"], res["video_trechos"]
+    assert res["video_por_tipo"]["intro"] == 0 and res["video_por_tipo"]["despedida"] == 0
+    assert res["video_por_tipo"]["outro"] <= ap.OUTRO  # so o do canal, no fim
     # CONSERTADO na Fase 1C: o juntar agora guarda onde cada episodio comeca (o Transcrever marca na transcricao;
     # aqui a transcricao e falsa). Mas a versao "Melhores momentos" ainda nao usa isso: o defeito continua.
     from videos_longos.juntar import ler_partes
@@ -150,12 +175,12 @@ def test_ponta_a_ponta_hoje_sem_o_claude(tmp_path):
 
 @pytest.mark.lento
 def test_ponta_a_ponta_hoje_com_um_claude_perfeito(tmp_path):
-    """Mesmo com um 'Claude' que so marca os picos de verdade, a intro do ep. 1 abre o video e as bordas cortam
-    palavras ao meio."""
+    """Com um 'Claude' que so marca os picos de verdade: a intro do ep. 1 abria o video (consertado na Fase 2) e as
+    bordas cortam palavras ao meio (ainda: Fase 5)."""
     import medir_playlist
 
     res = medir_playlist.medir(tmp_path, 3, 180.0, "claude_falso")
-    assert res["video_trechos"][0][2] == "intro" and res["video_trechos"][0][1] >= ap.INTRO - 0.5
+    assert res["video_trechos"][0][2] == "jogo"  # CONSERTADO na Fase 2: a intro do ep. 1 nao abre mais o video
     assert res["palavras_cortadas"] > 0
     print("\n" + medir_playlist.relatorio(res))
 
@@ -308,6 +333,8 @@ def test_ponta_a_ponta_projeto_de_serie_prepara_cada_episodio(tmp_path):
     for e in r["episodios"]:
         assert e["outro_achado"] and abs(e["fim_util"] - (120 - ap.OUTRO)) < 0.6, e
         assert e["alucinacoes"] == 1  # o "Obrigado por assistir" em cima da musica do outro
+        assert set(e["zonas"]) == {"intro", "despedida", "outro", "alucinacao"}, e["zonas"]  # Fase 2
+        assert e["zonas"]["outro"] == pytest.approx(ap.OUTRO, abs=0.6) and e["zonas"]["intro"] >= ap.INTRO
     assert all(abs(f["fim_util"] - (120 - ap.OUTRO)) < 0.6 for f in projeto["fontes"])
     resultado = json.loads((sm.PASTA_RESULTADOS / f"{pasta.name}.json").read_text(encoding="utf-8"))
     assert resultado["pct"] == 100 and len(resultado["episodios"]) == 3 and not resultado["avisos"]
@@ -354,3 +381,75 @@ def test_ponte_melhores_momentos_serie(tmp_path, monkeypatch):
     assert not automacao.executar("melhores_momentos_serie", {"pasta": str(tmp_path / "nada")})["ok"]
     manual = (ap.Path(__file__).resolve().parent.parent / "docs" / "AUTOMACAO.md").read_text(encoding="utf-8")
     assert "`melhores_momentos_serie`" in manual and "Nunca use `juntar` + `escolher_versao`" in manual
+
+
+# ================================================================== FASE 2: zonas proibidas
+def test_zonas_pela_regra_so_no_comeco_e_no_fim_do_episodio():
+    from autoedit import zonas as zn
+
+    segs = [{"inicio": 2, "fim": 6, "texto": "Fala galera, bom dia!"},
+            {"inicio": 20, "fim": 25, "texto": "hoje a gente vai jogar a fase da ponte"},  # emenda com a 1a
+            {"inicio": 900, "fim": 903, "texto": "fala galera do chat"},  # no meio do episodio: nao e intro
+            {"inicio": 1500, "fim": 1504, "texto": "What's up guys"},  # no meio: nao
+            {"inicio": 1770, "fim": 1775, "texto": "é isso galera, se inscreve no canal"},
+            {"inicio": 1780, "fim": 1784, "texto": "see you next time"},
+            {"inicio": 1786, "fim": 1788, "texto": "bora zerar"}]  # fmt: skip
+    zonas = zn.pela_regra(segs, 0.0, 1800.0)
+    assert [(z["tipo"], z["inicio"], z["fim"]) for z in zonas] == [("intro", 0.0, 28.0), ("despedida", 1767.0, 1800.0)]
+    # palavra propria do jogo (perfil): "bora zerar" no fim vira despedida tambem
+    assert zn.pela_regra(segs[-1:], 0.0, 1800.0, {"palavras_despedida": ["bora zerar"]})[0]["tipo"] == "despedida"
+    # um episodio dentro de um video juntado (comeca em 1800): a regra olha o comeco DELE
+    assert zn.pela_regra([{"inicio": 1802, "fim": 1805, "texto": "fala galera"}], 1800.0, 3600.0)[0]["inicio"] == 1800
+
+
+def test_zona_e_dura_o_momento_recua_ou_sai():
+    from autoedit import zonas as zn
+
+    zonas = [{"inicio": 0, "fim": 28, "tipo": "intro"}, {"inicio": 100, "fim": 104, "tipo": "alucinacao"}]
+    assert zn.encaixar(20, 60, zonas) == (28.5, 60)  # borda recuada com 0,5 s de folga
+    assert zn.encaixar(10, 38, zonas) is None  # sobrou 9,5 s (< 12 s): sai
+    assert zn.encaixar(90, 130, zonas) == (104.5, 130)  # zona no meio: fica o maior pedaco
+    assert zn.encaixar(40, 60, zonas) == (40, 60)
+    assert zn.entre(95, 110, zonas) and not zn.entre(40, 90, zonas)
+    assert zn.do_claude([{"inicio": 5, "fim": 9, "tipo": "loading"}, {"inicio": 9, "fim": 3}]) == [
+        {"inicio": 5.0, "fim": 9.0, "tipo": "loading", "fonte": "claude", "confianca": "media"}]  # fmt: skip
+    cenas = [{"tempo": 50, "tipo": "menu", "confianca": "alta"}, {"tempo": 60, "tipo": "menu", "confianca": "alta"},
+             {"tempo": 70, "tipo": "gameplay", "confianca": "alta"}]  # fmt: skip
+    assert [(z["inicio"], z["fim"], z["tipo"]) for z in zn.pelos_sinais(cenas)] == [(50, 70, "menu")]
+
+
+def test_zonas_do_projeto_juntado_e_a_versao_melhores(tmp_path):
+    """Projeto de video juntado (com as "partes" do Juntar): zonas por episodio, gravadas em analise\\zonas.json;
+    a versao Melhores momentos usa elas e a intro protegida nao entra mais."""
+    import json
+
+    from autoedit import versoes
+    from autoedit import zonas as zn
+
+    s = ap.serie(3, 180.0)
+    partes = [{"ep": e["ep"], "titulo": e["titulo"], "inicio": e["inicio"], "fim": e["fim"]} for e in s["eps"]]
+    ap.gravar_transcricao(tmp_path, tmp_path / "v.mp4", s["palavras"], s["duracao"], partes)
+    dados = zn.calcular(tmp_path, s["duracao"])
+    assert len(dados["episodios"]) == 3 and zn.guardadas(tmp_path) == dados["zonas"]
+    tipos = [(z["tipo"], round(z["inicio"])) for z in dados["zonas"] if z["tipo"] != "alucinacao"]
+    assert tipos == [("intro", 0), ("despedida", 152), ("intro", 180), ("despedida", 332), ("intro", 360),
+                     ("despedida", 512)], tipos  # fmt: skip
+    assert len([z for z in dados["zonas"] if z["tipo"] == "alucinacao"]) == 3  # o "Obrigado por assistir"
+    # versao Melhores momentos com um "momento" em cima da intro do ep 2 e a intro do ep 1 "protegida"
+    momentos = [{"inicio": 178, "fim": 230, "nota": 10}, {"inicio": 40, "fim": 70, "nota": 9}]
+    (tmp_path / "analise" / "melhores.json").write_text(json.dumps({"momentos": momentos}), encoding="utf-8")
+    sug = versoes.sugestoes(tmp_path, "melhores", s["duracao"], protegidos=[(0, 20)], base=[])
+    fica = [(a, b) for a, b in zip([0.0] + [x["fim"] for x in sug], [x["inicio"] for x in sug] + [s["duracao"]])
+            if b - a > 0.5]  # fmt: skip
+    assert _entra(fica, 0, 20) == 0 and _entra(fica, 180, 200) == 0 and _entra(fica, 172, 180) == 0
+    assert _entra(fica, 205, 228) > 20 and _entra(fica, 40, 70) > 25
+
+
+def test_editor_nao_protege_a_intro_nos_melhores_momentos():
+    from autoedit import predefinicoes
+    from editor.estado import EstadoEditor
+
+    e = EstadoEditor("longo", 100.0, predefinicoes.da("longo"), introducao={"inicio": 0, "fim": 10})
+    assert e.protegidos() == [(0, 10)]
+    e.versao = "melhores"
+    assert e.protegidos() == []

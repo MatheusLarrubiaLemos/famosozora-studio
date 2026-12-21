@@ -208,8 +208,15 @@ def _etapas_longo(pasta, video, dur, pa, cfg, camera, jogo, evento, parar, aviso
                       "melhores momentos.")  # fmt: skip
     # as sugestoes que entram no edicao.json: as da versao padrao (Configuracoes; "padrao" se nao tiver escolhido).
     # O editor mostra as outras versoes com a duracao de cada uma, para trocar na hora.
-    from autoedit import versoes
+    from autoedit import versoes, zonas
 
+    try:  # 1.20.0: zonas proibidas dos melhores momentos (intro, despedida, outro, menu, frases inventadas)
+        zonas.calcular(pasta, dur, video=video)
+    except Exception as e:  # noqa: BLE001 - sem as zonas a analise continua (os melhores momentos ficam sem elas)
+        from nucleo.registro import registrar
+
+        registrar("análise: não consegui calcular as zonas proibidas", e)
+        avisos.append(f"Não consegui marcar as zonas proibidas (intro, despedida...): {e}")
     versao = str(cfg.get("autoedit_versao_padrao") or versoes.PADRAO)
     intro = fala.get("introducao")
     protegidos = [(intro["inicio"], intro["fim"])] if intro else []

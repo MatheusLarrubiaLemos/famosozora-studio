@@ -176,11 +176,14 @@ def _resultado(pasta: Path, dados: dict):
 
 def analisar(pasta: Path) -> dict:
     """Prepara todos os episodios da serie (um erro num episodio nao para os outros). Devolve o resultado."""
+    from autoedit import zonas
     from nucleo.registro import registrar
     from videos_longos import outro as outro_mod
+    from videos_longos import perfil_serie
 
     pasta = Path(pasta)
     projeto = ler_json(pasta / "projeto.json", {}) or {}
+    perfil = perfil_serie.carregar(str(projeto.get("perfil") or projeto.get("serie") or ""))
     serie = str(projeto.get("serie") or "")
     lista = fontes(pasta)
     outro = outro_mod.achar_outro()
@@ -196,9 +199,12 @@ def analisar(pasta: Path) -> dict:
         try:
             anotar_episodio(f, serie)
             r = preparar_episodio(f, outro, info)
+            z = zonas.calcular(f["pasta"], r["duracao"], perfil)["zonas"]
             f["fim_util"] = r["fim_util"]
             item = {"ep": f["ep"], "titulo": f["titulo_ep"], "duracao": r["duracao"], "fim_util": r["fim_util"],
-                    "outro_achado": r["outro"]["achou"], "alucinacoes": len(r["alucinacoes"]), "aviso": r["aviso"]}  # fmt: skip
+                    "outro_achado": r["outro"]["achou"], "alucinacoes": len(r["alucinacoes"]), "aviso": r["aviso"],
+                    "zonas": {t: round(sum(x["fim"] - x["inicio"] for x in z if x["tipo"] == t), 1)
+                              for t in sorted({x["tipo"] for x in z})}}  # fmt: skip
             if r["aviso"]:
                 print(f"[AVISO] Episódio {f['ep']}: {r['aviso']}", flush=True)
                 avisos.append(f"Episódio {f['ep']}: {r['aviso']}")

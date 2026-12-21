@@ -17,8 +17,12 @@ def test_melhores_momentos_escolhe_pelas_notas_com_contexto():
     cortes = mm.cortes_fora(ficam, 3600)
     assert [(c["inicio"], c["fim"]) for c in cortes] == [(0.0, 98.0), (161.5, 1998.0), (2151.5, 3600.0)]
     assert all(c["motivo"] == "fora_melhores" and c["acao"] == "cortar" for c in cortes)
-    # a introducao (protegida) entra sempre
-    assert mm.escolher(momentos, 100, 3600, protegidos=[(10, 40)])[0] == (10, 40)
+    # 1.20.0: a introducao NUNCA entra nos melhores momentos (antes ela era "protegida" e abria o video)
+    assert all(b <= 10 or a >= 40 for a, b in mm.escolher(momentos, 100, 3600))
+    from autoedit import trechos as tr
+
+    assert tr.protegidos_da_versao("melhores", [(10, 40)]) == [] and tr.protegidos_da_versao("resumao", [(1, 2)]) == []
+    assert tr.protegidos_da_versao("padrao", [(10, 40)]) == [(10, 40)]  # no episodio normal continua protegida
     assert mm.alvo_automatico(9 * 3600) == 9 * 3600 * 0.08  # 9 h -> ~43 min
     assert mm.alvo_automatico(60 * 60) == 10 * 60  # live curta: no minimo 10 min
 

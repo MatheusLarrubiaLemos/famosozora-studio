@@ -159,9 +159,11 @@ def onde_comeca(fim_do_episodio, env_outro) -> tuple:
     return k, float(corr[k])
 
 
-def achar_no_fim(video: Path, duracao: float, outro: Path | None = None, info: dict | None = None) -> dict:
+def achar_no_fim(video: Path, duracao: float, outro: Path | None = None, info: dict | None = None,
+                 inicio: float = 0.0) -> dict:  # fmt: skip
     """Onde o outro do canal comeca no fim do episodio. Devolve {"fim_util", "outro_inicio", "achou", "parecido",
-    "aviso"}. fim_util = ate onde o episodio vale (sem o outro)."""
+    "aviso"}. fim_util = ate onde o episodio vale (sem o outro). duracao = onde o episodio acaba no arquivo;
+    inicio = onde ele comeca (video juntado: cada episodio e um pedaco do arquivo)."""
     outro = outro if outro is not None else achar_outro()
     if outro is None:
         return {"fim_util": duracao, "outro_inicio": None, "achou": False, "parecido": 0.0,
@@ -171,13 +173,13 @@ def achar_no_fim(video: Path, duracao: float, outro: Path | None = None, info: d
     if d_outro <= 0:
         return {"fim_util": duracao, "outro_inicio": None, "achou": False, "parecido": 0.0,
                 "aviso": "Não consegui abrir o vídeo do outro: o outro dos episódios não foi tirado."}  # fmt: skip
-    olhar = min(duracao, max(OLHAR_NO_FIM, d_outro + 10))
-    comeco = max(0.0, duracao - olhar)
-    k, parecido = onde_comeca(envoltoria(video, comeco), envoltoria(outro))
+    olhar = min(duracao - inicio, max(OLHAR_NO_FIM, d_outro + 10))
+    comeco = max(inicio, duracao - olhar)
+    k, parecido = onde_comeca(envoltoria(video, comeco, duracao - comeco), envoltoria(outro))
     if k is not None and parecido >= PARECIDO_MINIMO:
         inicio = round(comeco + k * PASSO_ENVOLTORIA, 2)
         return {"fim_util": inicio, "outro_inicio": inicio, "achou": True, "parecido": round(parecido, 3), "aviso": ""}
-    fim = round(max(0.0, duracao - d_outro - FOLGA_SEM_ACHAR), 2)
+    fim = round(max(inicio, duracao - d_outro - FOLGA_SEM_ACHAR), 2)
     return {"fim_util": fim, "outro_inicio": None, "achou": False, "parecido": round(parecido, 3),
             "aviso": f"Não achei o outro no fim do vídeo (parecido {parecido:.0%}): tirei os últimos "
                      f"{d_outro + FOLGA_SEM_ACHAR:.0f} s por garantia."}  # fmt: skip

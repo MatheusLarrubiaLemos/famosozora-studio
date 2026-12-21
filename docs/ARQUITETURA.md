@@ -424,4 +424,10 @@ Plano completo nas fases da 1.20.0 (CHANGELOG). O diagnóstico do jeito antigo e
 - A transcrição guarda `nsp` (no_speech_prob) e `lp` (avg_logprob) por segmento (filtro de alucinação).
 - Ponte: `melhores_momentos_serie` (`fazer: "analisar"`) roda `python -m videos_longos.serie_melhores` e grava o
   andamento em `automacao\resultados\<projeto>.json`.
+- `autoedit/zonas.py` (Fase 2): zonas proibidas `analise\zonas.json` `{versao, zonas: [{inicio, fim, tipo, fonte,
+  confianca}], episodios}` (tipos: intro, despedida, outro, alucinacao, menu...). Intro só encostada no começo do
+  episódio, despedida só no fim; outro de cada episódio pelo preparo ou, no vídeo juntado, por correlação. Calculadas
+  em `analisar._etapas_longo` e no `serie_melhores.analisar`. `melhores_momentos.escolher` usa `zonas.encaixar`
+  (recua a borda, some se < 12 s) e não junta momentos por cima de zona. Melhores/Resumão não têm protegidos
+  (`trechos.VERSOES_SEM_PROTEGIDOS`): vale para versões, plano do episódio, editor e servidor da interface.
 - Testes: `testes/test_1_20_0.py`, amostra `testes/amostra_playlist.py`, medição `testes/medir_playlist.py`.

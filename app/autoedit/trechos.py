@@ -13,6 +13,15 @@ NOMES_MOTIVO = {"silencio": "silêncio", "sem_jogo": "sem jogo", "sem_acao": "se
                 "duvida": "dúvida", "fora_melhores": "fora dos melhores", "manual": "manual"}  # fmt: skip
 
 
+# 1.20.0: nos MELHORES MOMENTOS nada e "protegido" (antes a introducao era: ela abria o video e o corte automatico
+# nao podia tirar). Nas outras versoes (o episodio normal) a introducao continua protegida.
+VERSOES_SEM_PROTEGIDOS = ("melhores", "resumao")
+
+
+def protegidos_da_versao(versao, protegidos) -> list:
+    return [] if versao in VERSOES_SEM_PROTEGIDOS else list(protegidos or [])
+
+
 def prioridade(t: dict) -> int:
     """O que voce decidiu (manual ou sugestao revisada) vale mais que a sugestao automatica."""
     return 2 if t.get("origem") == "manual" or t.get("revisado") else 1

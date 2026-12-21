@@ -78,7 +78,10 @@ def listar_projetos() -> list:
 
 
 def protegidos(dados: dict) -> list:
-    """[(a, b)] que sugestao automatica nao corta: a introducao e o que o Claude mandou manter."""
+    """[(a, b)] que sugestao automatica nao corta: a introducao e o que o Claude mandou manter.
+    Nos melhores momentos (1.20.0): nada."""
+    if dados.get("versao_edicao") in tr.VERSOES_SEM_PROTEGIDOS:
+        return []
     out = []
     intro = dados.get("introducao")
     if isinstance(intro, dict):

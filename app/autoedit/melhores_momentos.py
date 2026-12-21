@@ -131,10 +131,13 @@ def alvo_automatico(duracao: float) -> float:
     return min(45 * 60.0, max(10 * 60.0, duracao * 0.08))
 
 
-def escolher(momentos: list, alvo: float, duracao: float, protegidos=()) -> list:
+def escolher(momentos: list, alvo: float, duracao: float, protegidos=(), zonas=()) -> list:
     """Os momentos que entram (das notas mais altas para baixo, ate dar o tempo 'alvo'), na ordem do video, com a
-    folga de contexto e juntando os que ficaram perto. Os 'protegidos' (introducao...) entram sempre.
-    Devolve [(inicio, fim)]."""
+    folga de contexto e juntando os que ficaram perto. Os 'protegidos' entram sempre (desde a 1.20.0 a versao
+    Melhores momentos nao manda nenhum). zonas = as zonas proibidas (autoedit/zonas.py): o momento recua a borda
+    ou sai, e dois momentos com uma zona no meio nunca viram um so. Devolve [(inicio, fim)]."""
+    from autoedit import zonas as zn
+
     escolhidos, total = [], 0.0
     for a, b in protegidos:
         escolhidos.append((max(0.0, a), min(duracao, b)))
@@ -143,6 +146,11 @@ def escolher(momentos: list, alvo: float, duracao: float, protegidos=()) -> list
         if total >= alvo:
             break
         a, b = max(0.0, m["inicio"] - CONTEXTO_ANTES), min(duracao, m["fim"] + CONTEXTO_DEPOIS)
+        if zonas:
+            dentro = zn.encaixar(a, b, zonas, min(zn.MOMENTO_MINIMO, max(3.0, b - a - 0.01)))
+            if dentro is None:
+                continue
+            a, b = dentro
         if b - a > alvo * 0.6 and escolhidos:  # um momento enorme nao come o video inteiro
             continue
         if escolhidos and total + (b - a) > alvo * 1.15:  # passaria muito do tempo: tenta os menores
@@ -151,7 +159,7 @@ def escolher(momentos: list, alvo: float, duracao: float, protegidos=()) -> list
         total += b - a
     juntos = []
     for a, b in sorted(escolhidos):
-        if juntos and a - juntos[-1][1] <= JUNTAR_SE_PERTO:
+        if juntos and a - juntos[-1][1] <= JUNTAR_SE_PERTO and not zn.entre(juntos[-1][1], a, zonas):
             juntos[-1] = (juntos[-1][0], max(juntos[-1][1], b))
         else:
             juntos.append((a, b))

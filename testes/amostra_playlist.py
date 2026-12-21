@@ -19,7 +19,8 @@ CORES = {"intro": (230, 30, 30), "jogo": (128, 128, 128), "pico": (128, 128, 128
 TITULOS = ["Começando a aventura", "A fase da ponte", "O chefe final"]
 
 FRASE_INTRO = ("fala galera bom dia sejam muito bem vindos a mais um episódio hoje a gente vai continuar a série "
-               "e eu tô muito animado então bora lá começar")  # fmt: skip
+               "e eu tô muito animado então bora lá começar que hoje promete muito eu vi que vem uma fase "
+               "bem difícil aí pela frente")  # fmt: skip
 FRASE_DESPEDIDA = ("é isso galera muito obrigado por assistir se inscreve no canal deixa o like ativa o sininho "
                    "e até o próximo episódio tchau")  # fmt: skip
 FRASE_OUTRO = "Obrigado por assistir"  # o Whisper inventa isto em cima da musica do outro
@@ -173,7 +174,16 @@ def gerar_playlist(pasta: Path, n_eps: int = 3, dur_ep: float = 180.0, nome: str
     return {"pasta": destino, "arquivos": arquivos, "dur_ep": dur_ep, **serie(n_eps, dur_ep)}
 
 
-def gravar_transcricao(pasta_projeto: Path, video: Path, palavras: list, duracao: float):
+def segmentos(palavras: list) -> list:
+    """Os segmentos da transcricao falsa (um por frase), como o transcricao.json."""
+    out = []
+    for a, b in _frases(palavras, juntar=0.5):
+        ws = [w for w in palavras if a <= w["i"] < b + 1e-6]
+        out.append({"inicio": a, "fim": b, "texto": " ".join(w["p"] for w in ws), "palavras": ws})
+    return out
+
+
+def gravar_transcricao(pasta_projeto: Path, video: Path, palavras: list, duracao: float, partes=()):
     """Os arquivos que o Transcrever grava (transcricao.json, transcricao_para_claude.txt, projeto.json), com a
     transcricao falsa: um segmento por frase."""
     import json
@@ -182,18 +192,23 @@ def gravar_transcricao(pasta_projeto: Path, video: Path, palavras: list, duracao
 
     pasta_projeto = Path(pasta_projeto)
     pasta_projeto.mkdir(parents=True, exist_ok=True)
-    segs = []
-    for a, b in _frases(palavras, juntar=0.5):
-        ws = [w for w in palavras if a <= w["i"] < b + 1e-6]
-        segs.append({"inicio": a, "fim": b, "texto": " ".join(w["p"] for w in ws), "palavras": ws})
+    segs = segmentos(palavras)
     (pasta_projeto / "transcricao.json").write_text(json.dumps({"segmentos": segs}, ensure_ascii=False),
                                                    encoding="utf-8")  # fmt: skip
     linhas = [f"VIDEO: {Path(video).name}", f"DURACAO: {tempo_txt(duracao)}", "Formato: [inicio-fim] fala", ""]
-    linhas += [f"[{tempo_txt(s['inicio'])}-{tempo_txt(s['fim'])}] {s['texto']}" for s in segs]
+    from videos_longos.juntar import marca_de_episodio
+
+    marcas = list(partes)  # video juntado: marca cada episodio, como o Transcrever
+    for s in segs:
+        while marcas and float(marcas[0]["inicio"]) <= s["inicio"] + 0.01:
+            linhas.append(marca_de_episodio(marcas.pop(0)))
+        linhas.append(f"[{tempo_txt(s['inicio'])}-{tempo_txt(s['fim'])}] {s['texto']}")
     (pasta_projeto / "transcricao_para_claude.txt").write_text("\n".join(linhas) + "\n", encoding="utf-8")
     arq = pasta_projeto / "projeto.json"
     projeto = json.loads(arq.read_text(encoding="utf-8")) if arq.exists() else {}  # como o Transcrever: so atualiza
     projeto.update({"video": str(video), "duracao": duracao, "camera_area": CAMERA_AREA})
+    if partes:
+        projeto["partes"] = list(partes)
     (pasta_projeto / "projeto.json").write_text(json.dumps(projeto, ensure_ascii=False), encoding="utf-8")
 
 

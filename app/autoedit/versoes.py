@@ -6,6 +6,8 @@
 #   Melhores momentos  -> so os melhores trechos que o Claude escolheu (~8% da live, entre 10 e 45 min)
 #   Resumao            -> so os melhores dos melhores (~15 min)
 # Nos melhores momentos, dentro de cada momento ainda saem os silencios mortos (regras do Padrao).
+# 1.20.0: nos melhores momentos a introducao NAO e mais protegida, e nenhum momento entra nas zonas proibidas
+# (intro, despedida, outro, menu...; autoedit/zonas.py).
 from pathlib import Path
 
 from autoedit import melhores_momentos, predefinicoes
@@ -46,8 +48,11 @@ def sugestoes(pasta: Path, versao: str, duracao: float, protegidos=(), momentos=
     momentos = melhores_momentos.guardados(pasta) if momentos is None else momentos
     if momentos is None:
         return None
+    from autoedit import zonas as zn
+
     padrao = base if base is not None else _decidir(pasta, PADRAO, duracao, linha, papo)
-    ficam = melhores_momentos.escolher(momentos, alvo(versao, duracao), duracao, protegidos)
+    # 1.20.0: sem "protegidos" (a intro nao entra mais sozinha) e longe das zonas proibidas (intro, despedida...)
+    ficam = melhores_momentos.escolher(momentos, alvo(versao, duracao), duracao, zonas=zn.guardadas(pasta))
     dentro = [s for s in padrao if any(a <= (s["inicio"] + s["fim"]) / 2 < b for a, b in ficam)]
     return sorted(melhores_momentos.cortes_fora(ficam, duracao) + dentro, key=lambda s: (s["inicio"], s["fim"]))
 
@@ -71,5 +76,6 @@ def todas(pasta: Path, duracao: float, protegidos=(), sinais=None, palavras=None
         s = sugestoes(pasta, versao, duracao, protegidos, momentos, base, linha, papo)
         if versao == PADRAO:
             base = s
-        out[versao] = (s, duracao_final(s, duracao, protegidos) if s is not None else None)
+        prot = tr.protegidos_da_versao(versao, protegidos)
+        out[versao] = (s, duracao_final(s, duracao, prot) if s is not None else None)
     return out

@@ -249,6 +249,9 @@ def carregar_config() -> dict:
         "episodio_contexto_depois": 1.0,  # segundos que ficam depois de parar de falar
         "episodio_acao_sensibilidade": 8.0,  # dB acima do som normal do jogo que contam como acao
         "episodio_partes_simultaneas": 2,  # trechos do episodio montados ao mesmo tempo (1 = um de cada vez)
+        # melhores momentos de serie (1.20.0): palavras de intro/despedida A MAIS (alem das de sempre)
+        "mm_palavras_intro": [],
+        "mm_palavras_despedida": [],
         "autoedit_versao_padrao": "padrao",  # versao que o editor abre depois da analise (padrao, enxuto, melhores...)
         # versao leve do editor junto com a transcricao ("Transcrever + analisar"): auto = so com placa NVIDIA
         "autoedit_versao_leve_junto": "auto",  # auto, sempre ou nunca
