@@ -2,7 +2,7 @@
   "idioma": "pt",
   "dispositivo": "auto",
   "modelo_gpu": "large-v3-turbo",
-  "modelo_cpu": "small",
+  "modelo_cpu": "large-v3-turbo",
   "layout": "camera",
   "palavras_por_legenda": 3,
   "legenda_maiuscula": true,

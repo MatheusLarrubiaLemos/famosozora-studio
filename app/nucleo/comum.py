@@ -95,6 +95,27 @@ def preparar_pasta_outro():
         leia.write_text(LEIA_ME_OUTRO, encoding="utf-8")
 
 
+# Os modelos do Whisper que a tela Configuracoes > Transcricao oferece para o processador
+MODELOS_CPU = {"large-v3-turbo": "Melhor texto (large-v3-turbo)", "small": "Mais rápido (small)"}
+
+
+def migrar_modelo_cpu():
+    """1.19.4: o modelo do processador passou de "small" para "large-v3-turbo" (o small pulava trechos inteiros da
+    fala). O config.json deste PC foi copiado do padrao antigo com "small": troca uma vez so, se a pessoa nunca
+    escolheu o modelo na tela (escolheu = "modelo_cpu_escolhido")."""
+    if ler_ajustes().get("migracao_modelo_cpu"):
+        return
+    arq = PASTA_CONFIG / "config.json"
+    try:
+        atual = json.loads(arq.read_text(encoding="utf-8")) if arq.exists() else {}
+    except Exception:
+        return  # config com erro: nao mexe (o carregar_config ja avisa)
+    if atual.get("modelo_cpu") == "small" and not atual.get("modelo_cpu_escolhido"):
+        atual["modelo_cpu"] = "large-v3-turbo"
+        gravar_json(arq, atual)
+    salvar_ajustes({"migracao_modelo_cpu": "1.19.4"})
+
+
 def preparar_configuracoes():
     """App instalado: cria a pasta de configuracoes deste PC, aproveitando as que ficavam na pasta de trabalho.
     No modo desenvolvedor nao faz nada: as configuracoes sao as da pasta do GitHub (app\\padrao)."""
@@ -120,6 +141,7 @@ def preparar_configuracoes():
                 "# O que vem com o programa (do GitHub) ja esta valendo e nao precisa repetir.\n",
                 encoding="utf-8",
             )
+    migrar_modelo_cpu()
     musicas_antigas = PASTA_SHORTS / "musicas"  # ate a 1.2.0 as musicas ficavam na pasta de trabalho
     if musicas_antigas.exists():
         do_app = {m.name.lower() for m in PASTA_MUSICAS_APP.glob("*")}
@@ -159,7 +181,7 @@ def carregar_config() -> dict:
         "idioma": "pt",
         "dispositivo": "auto",
         "modelo_gpu": "large-v3-turbo",
-        "modelo_cpu": "small",
+        "modelo_cpu": "large-v3-turbo",  # ate a 1.19.3 era "small" (mais rapido, mas pulava trechos da fala)
         "whisper_threads": 0,  # threads do Whisper no processador; 0 = automatico (um por nucleo fisico)
         "modelo_precisao": "large-v3",
         "retranscrever_cortes": "auto",
