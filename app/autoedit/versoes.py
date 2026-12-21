@@ -52,9 +52,30 @@ def sugestoes(pasta: Path, versao: str, duracao: float, protegidos=(), momentos=
 
     padrao = base if base is not None else _decidir(pasta, PADRAO, duracao, linha, papo)
     # 1.20.0: sem "protegidos" (a intro nao entra mais sozinha) e longe das zonas proibidas (intro, despedida...)
-    ficam = melhores_momentos.escolher(momentos, alvo(versao, duracao), duracao, zonas=zn.guardadas(pasta))
+    ficam = melhores_momentos.escolher(momentos, alvo(versao, duracao), duracao, zonas=zn.guardadas(pasta),
+                                       divisas=zn.divisas(pasta))  # fmt: skip
+    ficam = _nas_fronteiras(pasta, ficam, duracao)
     dentro = [s for s in padrao if any(a <= (s["inicio"] + s["fim"]) / 2 < b for a, b in ficam)]
     return sorted(melhores_momentos.cortes_fora(ficam, duracao) + dentro, key=lambda s: (s["inicio"], s["fim"]))
+
+
+def _nas_fronteiras(pasta: Path, ficam: list, duracao: float) -> list:
+    """1.20.0 (Fase 5): o comeco e o fim de cada momento na fronteira de palavra ou silencio (sem pausa a ate 1 s,
+    o momento estende). Sem transcricao: ficam como estao."""
+    from autoedit import bordas
+    from videos_longos.pedido_edicao import carregar_palavras
+
+    palavras = carregar_palavras(pasta)
+    if not palavras:
+        return ficam
+    p = bordas.Pausas(palavras)
+    out = []
+    for a, b in (bordas.ajustar(a, b, p, duracao) for a, b in ficam):
+        if out and a <= out[-1][1]:
+            out[-1] = (out[-1][0], max(out[-1][1], b))
+        else:
+            out.append((a, b))
+    return out
 
 
 def duracao_final(sugestoes_da_versao: list, duracao: float, protegidos=()) -> float:

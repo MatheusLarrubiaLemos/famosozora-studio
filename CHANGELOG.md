@@ -87,6 +87,17 @@ Motor de **melhores momentos de série** (plano em fases; nada disto vai para a 
   - A abertura com trailer (`mm_abertura`) existe, desligada, e avisa que as diretrizes não querem gancho.
   - O "analisar" da ponte agora vai até o roteiro e devolve a duração calculada.
   - Título sem modelo no perfil usa o modelo padrão do canal.
+- **Fase 5 — bordas e cortes finos** (`autoedit/bordas.py`):
+  - **Nunca mais começa ou termina no meio de uma palavra:** cada borda vai para a pausa mais perto (até 1 s). No
+    meio de uma fala sem pausa, o momento estende até a próxima pausa (começa antes / termina depois).
+  - Borda que já está numa pausa fica onde está (o setup e a reação sem fala também são jogo).
+  - Vale para os momentos da série, para as versões Melhores momentos e Resumão do Auto-Edit e para um
+    `edicao.json` já gravado do jeito antigo (os cortes "fora dos melhores" do episódio).
+  - Dois momentos perto **de episódios diferentes** não viram um só (num vídeo juntado).
+  - Predefinição nova **"Melhores (TV)"**: dentro de cada momento, só sai espera de verdade (3 s ou mais sem fala e
+    sem ação); pausas naturais ficam.
+  - `mm_jl_cut` (0,3 s) e `mm_respiro` (0,7 s) guardados para o render da Fase 6.
+  - Os testes que provavam o defeito das bordas viraram testes de que ele está consertado.
 - O título da seção **1.19.3** tinha sumido deste arquivo na 1.19.4 (o texto dela ficava embaixo da 1.19.4); voltou.
 
 ## [1.19.4] - 2026-12-21

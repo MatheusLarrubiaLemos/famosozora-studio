@@ -583,7 +583,7 @@ Abra em *Configurações → Configurações avançadas (config.json)* (Bloco de
 | `mm_nota_minima` / `mm_piso_min` / `mm_teto_parte` | Nota mínima do "material bom" / duração mínima em minutos (só se houver material) / acima de tantos minutos o vídeo vira Parte 1 e Parte 2 | `7` / `20` / `120` |
 | `mm_por_ep_max` / `mm_teto_por_ep` | Na pré-seleção: até tantos momentos por episódio / no máximo esta fração do vídeo para um episódio só | `5` / `0.25` |
 | `mm_abertura` / `mm_ordem_por_episodio` | `direto` (começa no 1º momento forte) ou `trailer` (as diretrizes dizem que vídeo longo não tem gancho) / episódios em ordem, um bloco por episódio | `direto` / `true` |
-| `mm_cartela_duracao` / `mm_respiro` | Segundos da cartela "EP 3 · título" / do respiro entre dois momentos | `1.2` / `0.7` |
+| `mm_cartela_duracao` / `mm_respiro` / `mm_jl_cut` | Segundos da cartela "EP 3 · título" / do respiro entre dois momentos / do som de um momento que continua por cima do próximo (L-cut) | `1.2` / `0.7` / `0.3` |
 | `mm_teto_flash_min` / `mm_teto_camera_min` / `mm_teto_zoom_min` | Efeitos: 1 flash a cada tantos minutos (série de terror: livre) / câmera em destaque / zoom | `15` / `3` / `1` |
 | `mm_texto_impacto` / `mm_top10` / `mm_shorts_nota` | Texto grande de impacto ("NOCAUTE!") / Top 10 da série (o perfil da série manda) / nota para um momento virar Short | `false` / `true` / `9` |
 | `mm_palavras_intro` / `mm_palavras_despedida` | Melhores momentos: palavras a mais que marcam a intro (começo do episódio) e a despedida (fim). Ex.: `["fala galera"]`. Somam com as do Studio e as do perfil da série | `[]` / `[]` |

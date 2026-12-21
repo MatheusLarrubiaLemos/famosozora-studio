@@ -128,20 +128,23 @@ def test_defeito_ordem_sempre_cronologica_e_sem_capitulos():
     assert not any("titulo" in c or "capitulo" in str(c) for c in mm.cortes_fora([(98, 141.5)], 1800))
 
 
-def test_defeito_borda_dos_melhores_corta_palavra_ao_meio():
-    """As bordas 'fora_melhores' viram quadro sem ir para o silencio: o video comeca/termina no meio da palavra."""
+def test_consertado_borda_dos_melhores_nao_corta_palavra():
+    """Fase 5: as bordas 'fora_melhores' vao para a fronteira de palavra ou silencio (antes o video comecava e
+    terminava no meio da palavra). Vale tambem para um edicao.json ja gravado do jeito antigo."""
+    from autoedit import bordas as bd
     from autoedit import melhores_momentos as mm
     from videos_longos.pedido_edicao import montar_plano
 
     s = ap.serie(1, 180.0)
     palavras = [(w["i"], w["f"]) for w in s["palavras"]]
     ficam = mm.escolher(_momentos_dos_picos(s), 600, s["duracao"])
+    assert any(bd.corta_palavra(t, palavras) for a, b in ficam for t in (a, b))  # do jeito antigo, cortaria
     dados = {"cortes": [], "trechos": mm.cortes_fora(ficam, s["duracao"])}
     fps = Fraction(30)
     plano = montar_plano(dados, s["duracao"], fps, palavras, {"episodio_ajuste_silencio": 2.0})
     bordas = [float(Fraction(q) / fps) for q, n in plano["trechos"]]
     bordas += [float(Fraction(q + n) / fps) for q, n in plano["trechos"]]
-    assert any(i < t < f for t in bordas for i, f in palavras), "nenhuma borda no meio de palavra"
+    assert not [t for t in bordas if bd.corta_palavra(t, palavras)], "borda no meio de palavra"
 
 
 def test_defeito_duracao_alvo_fixa_em_8_por_cento():
@@ -176,12 +179,12 @@ def test_ponta_a_ponta_hoje_sem_o_claude(tmp_path):
 @pytest.mark.lento
 def test_ponta_a_ponta_hoje_com_um_claude_perfeito(tmp_path):
     """Com um 'Claude' que so marca os picos de verdade: a intro do ep. 1 abria o video (consertado na Fase 2) e as
-    bordas cortam palavras ao meio (ainda: Fase 5)."""
+    bordas cortavam palavras ao meio (consertado na Fase 5)."""
     import medir_playlist
 
     res = medir_playlist.medir(tmp_path, 3, 180.0, "claude_falso")
     assert res["video_trechos"][0][2] == "jogo"  # CONSERTADO na Fase 2: a intro do ep. 1 nao abre mais o video
-    assert res["palavras_cortadas"] > 0
+    assert res["palavras_cortadas"] == 0  # CONSERTADO na Fase 5
     print("\n" + medir_playlist.relatorio(res))
 
 
@@ -767,3 +770,65 @@ def test_roteiro_montar_sem_o_claude(tmp_path, monkeypatch):
     r = rm.montar(tmp_path, _serie_com_momentos(tmp_path), {}, "Série", cfg={"mm_abertura": "trailer"})
     assert r["fonte"] == "studio" and r["ordem"] and any("Sem o Claude Code" in a for a in r["avisos"])
     assert any("trailer" in a for a in r["avisos"])
+
+
+# ------------------------------------------------------------------ Fase 5: bordas e cortes finos
+
+def test_bordas_na_fronteira_de_palavra_ou_estende():
+    from autoedit import bordas as bd
+
+    # frase continua de 10 a 14 s (palavras emendadas), pausa de 14 a 16 s, outra frase de 16 a 30 s sem pausa
+    palavras = [(10 + k * 0.5, 10.45 + k * 0.5) for k in range(8)] + [(16 + k * 0.5, 16.48 + k * 0.5)
+                                                                       for k in range(28)]  # fmt: skip
+    p = bd.Pausas(palavras)
+    assert bd.inicio(15.0, p) == pytest.approx(15.0)  # ja numa pausa: fica (setup sem fala tambem e jogo)
+    assert bd.inicio(15.99, p) == pytest.approx(15.95)  # ...so longe da palavra
+    assert bd.fim(15.0, p) == pytest.approx(15.0) and bd.fim(16.0, p) == pytest.approx(15.95)
+    assert bd.inicio(16.6, p) == pytest.approx(15.7)  # no meio da fala: a pausa a ate 1 s (antes)
+    assert bd.fim(13.2, p) == pytest.approx(14.25)  # no meio da fala: a pausa a ate 1 s (depois)
+    assert bd.inicio(22.1, p) == pytest.approx(15.7)  # sem pausa a 1 s: estende (comeca antes)
+    assert bd.fim(23.0, p) == pytest.approx(30.28)  # sem pausa a 1 s: estende (termina depois)
+    for t in (11.2, 13.3, 16.6, 22.1, 25.3):
+        assert not bd.corta_palavra(bd.inicio(t, p), palavras) and not bd.corta_palavra(bd.fim(t, p), palavras)
+    longe = bd.Pausas([(k * 0.5, k * 0.5 + 0.48) for k in range(100)])  # 50 s de fala sem pausa: nao estende
+    assert bd.inicio(30.1, longe) == 30.0 and bd.fim(30.1, longe) == pytest.approx(30.48)  # so a palavra
+    assert bd.ajustar(0.0, 30.1, longe, 30.1) == (0.0, 30.1)  # comeco e fim do video ficam
+
+
+def test_juntar_se_perto_nao_junta_episodios_diferentes():
+    from autoedit import melhores_momentos as mm
+
+    momentos = [{"inicio": 150, "fim": 176, "nota": 9}, {"inicio": 181, "fim": 200, "nota": 9}]
+    assert len(mm.escolher(momentos, 600, 600)) == 1
+    assert mm.escolher(momentos, 600, 600, divisas=[180.0]) == [(148.0, 177.5), (179.0, 201.5)]
+
+
+def test_zonas_divisas_do_video_juntado(tmp_path):
+    from autoedit import zonas as zn
+
+    s = ap.serie(3, 180.0)
+    partes = [{"ep": e["ep"], "titulo": e["titulo"], "inicio": e["inicio"], "fim": e["fim"]} for e in s["eps"]]
+    ap.gravar_transcricao(tmp_path, tmp_path / "v.mp4", s["palavras"], s["duracao"], partes)
+    zn.calcular(tmp_path, s["duracao"])
+    assert zn.divisas(tmp_path) == [180.0, 360.0] and zn.divisas(tmp_path / "nada") == []
+
+
+def test_predefinicao_melhores_tv_so_tira_espera_de_verdade():
+    from autoedit import predefinicoes
+
+    r = predefinicoes.da("melhores")
+    assert r["nome"] == "Melhores (TV)" and r["silencio_min"] == 3.0 and r["silencio_so_sem_acao"]
+    assert r["sem_acao_min"] == 3.0 and r["nao_cortar_palavra"] and "melhores" in predefinicoes.TIPOS
+
+
+def test_momentos_v2_bordas_na_fronteira(tmp_path, monkeypatch):
+    from autoedit import bordas as bd
+    from autoedit import momentos_v2 as mv
+    from nucleo import claude_local
+
+    s, video = _episodio_de_amostra(tmp_path)
+    monkeypatch.setattr(claude_local, "disponivel", lambda: True)
+    r = mv.marcar(tmp_path, video, 600.0, {"ep": 1}, {}, pedir=lambda p, v: _resposta_boa(s))
+    palavras = [(w["i"], w["f"]) for w in s["palavras"]]
+    assert r["momentos"] and not [m for m in r["momentos"] if bd.corta_palavra(m["inicio"], palavras)
+                                  or bd.corta_palavra(m["fim"], palavras)]  # fmt: skip

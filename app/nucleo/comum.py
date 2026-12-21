@@ -263,7 +263,8 @@ def carregar_config() -> dict:
         "mm_abertura": "direto",  # direto (padrao) ou trailer (as diretrizes dizem que video longo nao tem gancho)
         "mm_ordem_por_episodio": True,
         "mm_cartela_duracao": 1.2,
-        "mm_respiro": 0.7,
+        "mm_respiro": 0.7,  # segundos de respiro entre dois momentos
+        "mm_jl_cut": 0.3,  # o som do momento anterior entra 0,3 s por cima do proximo (L-cut; render da Fase 6)
         "mm_teto_flash_min": 15,  # 1 flash a cada 15 min
         "mm_teto_camera_min": 3,  # camera em destaque: 1 a cada 3 min
         "mm_teto_zoom_min": 1,  # zoom: 1 por minuto

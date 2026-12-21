@@ -344,6 +344,20 @@ def com_ids(momentos: list, ep: int) -> list:
     return [{"id": f"ep{int(ep):02d}_{k:02d}", "ep": int(ep), **m} for k, m in enumerate(momentos, 1)]
 
 
+def nas_fronteiras(momentos: list, palavras: list, duracao: float) -> list:
+    """Fase 5: comeco e fim de cada momento na fronteira de palavra ou silencio (autoedit/bordas.py)."""
+    from autoedit import bordas
+
+    if not palavras:
+        return momentos
+    p = bordas.Pausas(palavras)
+    out = []
+    for m in momentos:
+        a, b = bordas.ajustar(m["inicio"], m["fim"], p, duracao)
+        out.append({**m, "inicio": round(a, 3), "fim": round(b, 3)})
+    return out
+
+
 def fora_das_zonas(momentos: list, zonas: list, cfg: dict | None = None) -> list:
     """Recua as bordas de cada momento para fora das zonas finais (regra + Claude); sai se ficar curto demais."""
     minimo = config_momentos(cfg)["minimo"]
@@ -413,7 +427,8 @@ def marcar(pasta: Path, video: Path, duracao: float, episodio: dict, perfil: dic
     zonas_finais = zn.calcular(pasta, duracao, perfil, trechos)["zonas"]
     if fonte == "sinais":
         momentos = pelos_sinais(vol, palavras_do_projeto(pasta), duracao, zonas_finais, cfg)
-    momentos = com_ids(fora_das_zonas(momentos, zonas_finais, cfg), ep)
+    momentos = com_ids(fora_das_zonas(nas_fronteiras(momentos, palavras_do_projeto(pasta), duracao), zonas_finais,
+                                      cfg), ep)  # fmt: skip
     dados = {"ep": ep, "momentos": momentos, "trechos_nao_usar": trechos, "fonte": fonte, "aviso": aviso}
     gravar_cache(arq, video, VERSAO, dados, ajustes)
     return {"versao": VERSAO, "ajustes": ajustes, **dados}

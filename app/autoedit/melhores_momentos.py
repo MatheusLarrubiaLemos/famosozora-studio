@@ -5,6 +5,7 @@
 # (instantaneo: da para trocar entre "~40 min" e "~15 min" sem perguntar de novo ao Claude).
 # Sem o Claude Code no PC: escolhe pelos sinais (onde mais se fala e o som e mais alto), bem mais simples.
 import threading
+from bisect import bisect_right
 from pathlib import Path
 
 from autoedit.base import cache_valido, gravar_cache, progresso
@@ -131,11 +132,12 @@ def alvo_automatico(duracao: float) -> float:
     return min(45 * 60.0, max(10 * 60.0, duracao * 0.08))
 
 
-def escolher(momentos: list, alvo: float, duracao: float, protegidos=(), zonas=()) -> list:
+def escolher(momentos: list, alvo: float, duracao: float, protegidos=(), zonas=(), divisas=()) -> list:
     """Os momentos que entram (das notas mais altas para baixo, ate dar o tempo 'alvo'), na ordem do video, com a
     folga de contexto e juntando os que ficaram perto. Os 'protegidos' entram sempre (desde a 1.20.0 a versao
     Melhores momentos nao manda nenhum). zonas = as zonas proibidas (autoedit/zonas.py): o momento recua a borda
-    ou sai, e dois momentos com uma zona no meio nunca viram um so. Devolve [(inicio, fim)]."""
+    ou sai, e dois momentos com uma zona no meio nunca viram um so. divisas = onde cada episodio comeca (video
+    juntado): dois momentos de episodios diferentes nunca viram um so. Devolve [(inicio, fim)]."""
     from autoedit import zonas as zn
 
     escolhidos, total = [], 0.0
@@ -157,9 +159,11 @@ def escolher(momentos: list, alvo: float, duracao: float, protegidos=(), zonas=(
             continue
         escolhidos.append((a, b))
         total += b - a
-    juntos = []
+    juntos, divisas = [], sorted(float(d) for d in divisas)
     for a, b in sorted(escolhidos):
-        if juntos and a - juntos[-1][1] <= JUNTAR_SE_PERTO and not zn.entre(juntos[-1][1], a, zonas):
+        perto = juntos and a - juntos[-1][1] <= JUNTAR_SE_PERTO
+        mesmo_ep = not juntos or bisect_right(divisas, sum(juntos[-1]) / 2) == bisect_right(divisas, (a + b) / 2)
+        if perto and mesmo_ep and not zn.entre(juntos[-1][1], a, zonas):
             juntos[-1] = (juntos[-1][0], max(juntos[-1][1], b))
         else:
             juntos.append((a, b))

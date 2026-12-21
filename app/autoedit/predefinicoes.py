@@ -1,4 +1,5 @@
-# Predefinicoes de corte do Auto-Edit: "Longo (TV)" e "Short (dinamico)".
+# Predefinicoes de corte do Auto-Edit: "Longo (TV)", "Short (dinamico)" e (1.20.0) "Melhores (TV)", a de DENTRO de
+# cada momento dos melhores momentos de serie: so sai espera de verdade (3 s ou mais sem fala e sem acao).
 # As de fabrica estao em FABRICA (e em padrao/predefinicoes_corte.json, que vai para o GitHub). As mudadas na tela
 # Configuracoes > "Cortes automaticos" ficam em PASTA_CONFIG/predefinicoes_corte.json (no app instalado, so deste PC).
 # Cada predefinicao tem versao: mudar uma regra aumenta a versao, e o edicao.json guarda com qual foi feito.
@@ -9,7 +10,7 @@ from nucleo.comum import PASTA_CONFIG, PASTA_PADRAO, gravar_json
 
 ARQUIVO = "predefinicoes_corte.json"
 VERSAO_ARQUIVO = 1
-TIPOS = ("longo", "short")
+TIPOS = ("longo", "short", "melhores")
 
 FABRICA = {
     "longo": {
@@ -46,6 +47,27 @@ FABRICA = {
         "nao_cortar_palavra": True,
         "ima_troca_cena": 0.3,
         "crossfade_ms": 30,
+        "corte_grande": 30.0,
+        "fade_corte_grande": 0.0,
+        "acelerar_em_vez_de_cortar": False,
+        "acelerar_velocidade": 2.0,
+        "acelerar_motivos": ["sem_acao"],
+        "volume_baixo": 0.25,
+        "movimento_baixo": 0.012,
+    },
+    "melhores": {
+        "nome": "Melhores (TV)",
+        "silencio_min": 3.0,  # dentro do momento: so espera de 3 s ou mais sai...
+        "silencio_so_sem_acao": True,  # ...e so se tambem nao tiver acao (pausa natural e clutch silencioso ficam)
+        "sem_jogo_min": 3.0,
+        "sem_acao_min": 3.0,
+        "margem_antes": 0.5,
+        "margem_depois": 1.0,
+        "trecho_minimo": 2.0,
+        "juntar_menor_que": 1.5,
+        "nao_cortar_palavra": True,
+        "ima_troca_cena": 0.5,
+        "crossfade_ms": 60,
         "corte_grande": 30.0,
         "fade_corte_grande": 0.0,
         "acelerar_em_vez_de_cortar": False,

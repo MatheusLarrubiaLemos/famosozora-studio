@@ -585,7 +585,7 @@ def montar_plano(dados: dict, duracao: float, fps: Fraction, palavras=None, cfg=
         a, b = max(0, _q(c["ini_aj"], fps)), min(total_q, _q(c["fim_aj"], fps))
         if b > a:
             sai.append((a, b, "claude"))
-    resolvidos = trechos_resolvidos(dados, duracao)
+    resolvidos = trechos_resolvidos(_melhores_nas_fronteiras(dados, palavras, duracao), duracao)
     for a, b, acao_t, _ in resolvidos:
         if acao_t == "cortar":
             qa, qb = max(0, _q(a, fps)), min(total_q, _q(b, fps))
@@ -651,6 +651,30 @@ def montar_plano(dados: dict, duracao: float, fps: Fraction, palavras=None, cfg=
         "dur_final": float(quadros / fps),
     }
     return restringir(plano, intervalo) if intervalo else plano
+
+
+def _melhores_nas_fronteiras(dados: dict, palavras, duracao: float) -> dict:
+    """1.20.0 (Fase 5): os cortes "fora dos melhores" com as bordas na fronteira de palavra ou silencio (antes
+    cortavam palavra ao meio). O corte [a, b): 'a' e o fim do momento que fica antes, 'b' o comeco do proximo."""
+    from autoedit import bordas
+
+    lista = dados.get("trechos") or []
+    if not palavras or not any((t or {}).get("motivo") == "fora_melhores" for t in lista):
+        return dados
+    p = bordas.Pausas(palavras)
+    novos = []
+    for t in lista:
+        if (t or {}).get("motivo") == "fora_melhores" and t.get("origem") != "manual":
+            try:
+                a, b = float(t["inicio"]), float(t["fim"])
+            except (KeyError, TypeError, ValueError):
+                novos.append(t)
+                continue
+            na = a if a <= 0.05 else bordas.fim(a, p)
+            nb = b if b >= duracao - 0.05 else bordas.inicio(b, p)
+            t = {**t, "inicio": round(na, 3), "fim": round(nb, 3)} if nb > na else t
+        novos.append(t)
+    return {**dados, "trechos": novos}
 
 
 def restringir(plano: dict, intervalo) -> dict:

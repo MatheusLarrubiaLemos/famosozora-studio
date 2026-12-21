@@ -445,4 +445,10 @@ Plano completo nas fases da 1.20.0 (CHANGELOG). O diagnóstico do jeito antigo e
   `validador` e `pelo_studio` (sem o Claude). `montar` grava `<projeto da série>\roteiro.json` `{fonte, duracao,
   partes, candidatos, ordem, blocos, climax, efeitos, musica, top10, titulo(_en), descricao(_en), capitulos,
   thumbs, shorts, linha_do_tempo, duracao_video, avisos}`. **A ordem do roteiro vale** (o render não reordena).
+- `autoedit/bordas.py` (Fase 5): borda de momento na fronteira de palavra ou silêncio (`Pausas` + busca binária).
+  Já numa pausa: fica (setup/reação sem fala é jogo), a 0,05 s da palavra; no meio da fala: a pausa a até 1 s; sem
+  pausa: estende até 8 s; mais que isso, só até a ponta da palavra. Usado no `momentos_v2`, nas versões Melhores e
+  Resumão (`versoes._nas_fronteiras`) e nos cortes `fora_melhores` de um `edicao.json` já gravado
+  (`pedido_edicao._melhores_nas_fronteiras`). `melhores_momentos.escolher(divisas=)` não junta episódios diferentes
+  (`zonas.divisas`). Predefinição `melhores` ("Melhores (TV)") para dentro de cada momento.
 - Testes: `testes/test_1_20_0.py`, amostra `testes/amostra_playlist.py`, medição `testes/medir_playlist.py`.

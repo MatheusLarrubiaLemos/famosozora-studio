@@ -199,6 +199,13 @@ def guardadas(pasta: Path) -> list:
     return [z for z in (dados or {}).get("zonas") or [] if isinstance(z, dict)] if isinstance(dados, dict) else []
 
 
+def divisas(pasta: Path) -> list:
+    """Onde cada episodio comeca (menos o 1o), pelo zonas.json: [] = um episodio so."""
+    dados = ler_json(Path(pasta) / "analise" / ARQUIVO, None)
+    eps = (dados or {}).get("episodios") or [] if isinstance(dados, dict) else []
+    return [float(e["inicio"]) for e in eps[1:] if isinstance(e, dict) and "inicio" in e]
+
+
 def encaixar(a: float, b: float, zonas: list, minimo: float = MOMENTO_MINIMO) -> tuple | None:
     """O momento [a, b) fora das zonas: recua as bordas (FOLGA_BORDA) e, se uma zona cair no meio, fica o maior
     pedaco. None = sobrou menos que 'minimo'."""
