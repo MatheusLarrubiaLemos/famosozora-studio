@@ -617,7 +617,7 @@ def acao_redes(acao: str, ids: list, dados: dict) -> dict:
 # ====================================================================== CONFIGURACOES
 def config_da_tela() -> dict:
     from nucleo import espaco
-    from nucleo.comum import APP_INSTALADO, PASTA_CANAL, com_ingles
+    from nucleo.comum import APP_INSTALADO, MODELOS_CPU, PASTA_CANAL, com_ingles
     from nucleo.whisper import nucleos_fisicos
     from publicacao import claude_pc
     from shorts.cortes import maximo_de_shorts
@@ -630,7 +630,8 @@ def config_da_tela() -> dict:
             "modo_claude": claude_pc.modo_escolhido(), "modos": claude_pc.MODOS, "ingles": com_ingles(),
             "verificar_atualizacoes": bool(ler_ajustes().get("verificar_atualizacoes", True)),
             "interface_classica": bool(ler_ajustes().get("interface_classica")),
-            "maximo_shorts": maximo_de_shorts(cfg) or "", "whisper_threads": cfg.get("whisper_threads", 0),
+            "maximo_shorts": maximo_de_shorts(cfg) or "", "whisper_threads": cfg.get("whisper_threads", 0), "modelo_cpu": cfg.get("modelo_cpu"),
+            "modelos_cpu": MODELOS_CPU,
             "nucleos_fisicos": nucleos_fisicos(), "nucleos_logicos": os.cpu_count() or 1}  # fmt: skip
 
 
@@ -688,6 +689,12 @@ def acao_config(acao: str, dados: dict) -> dict:
             if texto and not (texto.isdigit() and int(texto) > 0):
                 raise Aviso("Use um número inteiro (ex.: 8) ou deixe vazio.")
             salvar_config({"maximo_shorts": int(texto) if texto else None})
+        elif chave == "modelo_cpu":
+            from nucleo.comum import MODELOS_CPU
+
+            if valor not in MODELOS_CPU:
+                raise Aviso("Esse modelo não existe.")
+            salvar_config({"modelo_cpu": valor, "modelo_cpu_escolhido": True})
         elif chave == "whisper_threads":
             texto = str(valor or "0").strip()
             if not texto.isdigit() or int(texto) > (os.cpu_count() or 64):

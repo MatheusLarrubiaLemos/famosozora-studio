@@ -509,7 +509,7 @@ Abra em *Configurações → Configurações avançadas (config.json)* (Bloco de
 | Ajuste | O que faz | Padrão |
 |---|---|---|
 | `dispositivo` | `auto` = placa NVIDIA se tiver, senão o processador; `cpu` = sempre o processador; `cuda` = só a placa NVIDIA | `auto` |
-| `modelo_gpu` / `modelo_cpu` | Modelo do Whisper na placa NVIDIA / no processador (maior = texto melhor, mas mais lento) | `large-v3-turbo` / `small` |
+| `modelo_gpu` / `modelo_cpu` | Modelo do Whisper na placa NVIDIA / no processador (`small` = mais rápido, mas erra mais e pode pular trechos da fala). O do processador também em *Configurações → Transcrição* | `large-v3-turbo` / `large-v3-turbo` (até a 1.19.3 era `small`) |
 | `whisper_threads` | Threads do Whisper no processador (`0` = automático, um por núcleo físico). Também em *Configurações → Transcrição* | `0` |
 
 **Shorts**

@@ -8,7 +8,19 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
-## [1.19.3] - 2026-12-20
+## [1.19.4] - (em andamento)
+
+### Melhorias
+- **Transcrição no processador com o modelo `large-v3-turbo` (antes `small`).** Medido no PC do canal (5 min de uma
+  live): o `small` pulou um trecho inteiro da fala e errou nomes ("barrel todos" em vez de "Battle Toads"); o texto
+  dele bateu só 52% com o do `large-v3-turbo`, que errou bem menos. O turbo demora mais, mas o Claude escolhe os
+  cortes e a edição lendo esse texto. Quem ainda estava com o `small` do padrão antigo passa para o turbo sozinho
+  (uma vez, ao abrir o Studio); quem escolheu o modelo na tela continua com o seu.
+- **Configurações > Transcrição: escolher o modelo** ("Melhor texto" ou "Mais rápido"), sem abrir o `config.json`.
+- A mesma medição confirmou a mudança da 1.19.2: com uma thread por núcleo físico (10 neste PC) a transcrição foi de
+  28% a 35% mais rápida que com 12 (contando o Hyper-Threading), com o mesmo texto.
+
+
 
 ### Melhorias
 - **A análise da live ficou mais rápida, com o mesmo resultado.** O vídeo final continua sendo feito do original;
