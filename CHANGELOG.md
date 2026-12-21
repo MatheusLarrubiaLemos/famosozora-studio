@@ -8,7 +8,7 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
-## [1.19.4] - (em andamento)
+## [1.19.4] - 2026-12-21
 
 ### Melhorias
 - **Transcrição no processador com o modelo `large-v3-turbo` (antes `small`).** Medido no PC do canal (5 min de uma
