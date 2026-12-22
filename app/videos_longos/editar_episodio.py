@@ -343,15 +343,42 @@ def render_lista(ffmpeg, video, partes, fps, temp: Path, cod, prog: Progresso, o
     return bases
 
 
-def juntar(ffmpeg, bases, temp: Path, saida: Path, capitulos_txt: str | None = None):
-    """Junta as partes sem recodificar o video; o audio PCM vira AAC uma vez so."""
+def _lista(bases, sufixo: str, arq: Path) -> Path:
+    def linha(f: Path) -> str:
+        return "file '" + f.as_posix().replace("'", "'\\''") + "'\n"  # aspas no nome da pasta
 
-    def linha(arq: Path) -> str:
-        return "file '" + arq.as_posix().replace("'", "'\\''") + "'\n"  # aspas no nome da pasta
+    arq.write_text("".join(linha(b.with_suffix(sufixo)) for b in bases), encoding="utf-8")
+    return arq
 
-    lv, la = temp / "lista_video.txt", temp / "lista_audio.txt"
-    lv.write_text("".join(linha(b.with_suffix(".mp4")) for b in bases), encoding="utf-8")
-    la.write_text("".join(linha(b.with_suffix(".wav")) for b in bases), encoding="utf-8")
+
+def entrada_do_som(bases, temp: Path) -> list:
+    """O som de todas as partes, em ordem, como UMA entrada do ffmpeg."""
+    return ["-f", "concat", "-safe", "0", "-i", str(_lista(bases, ".wav", temp / "lista_audio.txt"))]
+
+
+def som_no_volume_final(ffmpeg, bases, temp: Path) -> Path | None:
+    """"episodio_normalizar" (1.20.0): o som do episodio em -14 LUFS (o padrao do YouTube), com um ganho so, sem
+    achatar. Se algo der errado, None: o episodio sai com o som como estava (e avisa)."""
+    from videos_longos import mixagem_longo as mix
+
+    cfg = carregar_config()
+    if not cfg.get("episodio_normalizar", True):
+        return None
+    print("Acertando o volume final (padrão do YouTube)...")
+    destino = temp / "som_final.m4a"
+    try:
+        m = mix.finalizar(ffmpeg, entrada_do_som(bases, temp), None, destino, *mix.config_final(cfg))
+    except (RuntimeError, OSError) as e:
+        print(f"[AVISO] não consegui acertar o volume ({e}); o som vai como estava.")
+        return None
+    if not m["ok"]:
+        print(f"[AVISO] o volume final ficou em {m['i']} LUFS (o alvo é -14).")
+    return destino
+
+
+def juntar(ffmpeg, bases, temp: Path, saida: Path, capitulos_txt: str | None = None, som: Path | None = None):
+    """Junta as partes sem recodificar o video; o audio PCM vira AAC uma vez so. som = o audio ja pronto (.m4a)."""
+    lv = _lista(bases, ".mp4", temp / "lista_video.txt")
     cmd = [
         ffmpeg,
         "-hide_banner",
@@ -365,12 +392,7 @@ def juntar(ffmpeg, bases, temp: Path, saida: Path, capitulos_txt: str | None = N
         "0",
         "-i",
         str(lv),
-        "-f",
-        "concat",
-        "-safe",
-        "0",
-        "-i",
-        str(la),
+        *(["-i", str(som)] if som else entrada_do_som(bases, temp)),
     ]
     if capitulos_txt:
         meta = temp / "capitulos.txt"
@@ -383,10 +405,7 @@ def juntar(ffmpeg, bases, temp: Path, saida: Path, capitulos_txt: str | None = N
         "1:a:0",
         "-c:v",
         "copy",
-        "-c:a",
-        "aac",
-        "-b:a",
-        "192k",
+        *(["-c:a", "copy"] if som else ["-c:a", "aac", "-b:a", "192k"]),
         "-movflags",
         "+faststart",
         str(saida),
@@ -786,7 +805,8 @@ def modo_episodio(ctx: dict):
     nome = (nome_seguro(titulo, 90) if titulo else f"{pasta.name} - episodio") + ".mp4"
     meta = metadados_capitulos(caps, dur_total, titulo) if caps else None
     temp_saida = pasta_ep / "_gerando_episodio.mp4"
-    if juntar(ctx["ffmpeg"], bases, ctx["temp"], temp_saida, meta) != 0 or not temp_saida.exists():
+    som = som_no_volume_final(ctx["ffmpeg"], bases, ctx["temp"])
+    if juntar(ctx["ffmpeg"], bases, ctx["temp"], temp_saida, meta, som=som) != 0 or not temp_saida.exists():
         print("[ERRO] não consegui juntar o episódio. Os temporários ficaram em", ctx["temp"])
         pausar_e_sair(1)
     destino = pasta_ep / nome

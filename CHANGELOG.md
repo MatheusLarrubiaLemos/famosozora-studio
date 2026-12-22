@@ -112,6 +112,17 @@ Motor de **melhores momentos de série** (plano em fases; nada disto vai para a 
   - Consertos nas fases anteriores, achados ao gerar o primeiro vídeo: a borda no meio de uma palavra ao lado de uma
     pausa longa pulava a pausa inteira e o momento perdia até 8 s ou sumia (Fase 5); e o roteiro sem o Claude podia
     deixar um episódio bom de fora (Fase 4: agora o melhor de cada episódio entra primeiro).
+- **Fase 7 — trilha e volume** (`videos_longos/mixagem_longo.py`):
+  - **Música só na hora certa** (modo `pontual`, o padrão): na cartela, no clímax, nas montagens e na ação sem fala,
+    entre 10% e 25% do vídeo. Nunca começa no meio de uma frase. Os modos `cama` (o vídeo todo) e `nenhuma` existem.
+  - **A música abaixa quando você fala** (pelos tempos das palavras, não pelo volume) e **some na hora da piada**.
+  - **Escolha da faixa:** pelo clima, sem repetir em menos de 20 min e evitando as das 3 últimas séries
+    (`musicas_usadas.json`, na pasta de trabalho). Pasta do clima vazia: usa a `geral` e avisa.
+  - **Volume final no padrão do YouTube** (−14 LUFS, pico até −1,5 dBTP), medido no fim. Cada momento recebe UM ganho
+    só: o silêncio antes do grito continua silêncio.
+  - O **episódio normal** também sai nesse volume (`episodio_normalizar`; `false` = como era antes).
+  - Diferente do plano, de propósito: o `loudnorm` do ffmpeg ficou de fora (com gritos, ele troca sozinho para o modo
+    que achata o som) e o `sidechaincompress` também (voz e jogo estão na mesma faixa: ele abaixaria a música na ação).
 - O título da seção **1.19.3** tinha sumido deste arquivo na 1.19.4 (o texto dela ficava embaixo da 1.19.4); voltou.
 
 ## [1.19.4] - 2026-12-21

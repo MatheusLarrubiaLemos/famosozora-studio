@@ -458,4 +458,9 @@ Plano completo nas fases da 1.20.0 (CHANGELOG). O diagnóstico do jeito antigo e
   `.ok` = pronta, por isso continua de onde parou), e junta com `editar_episodio.juntar`. O ffmpeg roda DENTRO da
   pasta das peças (o `.ass` vai só pelo nome: o `:` do disco quebra o filtro no Windows). Saída
   `video\<título>.mp4` + `melhores.json` (capítulos com os tempos finais). Selo no canto longe da câmera do episódio.
+- `videos_longos/mixagem_longo.py` (Fase 7): `mapa` / `no_video` / `palavras_no_video` levam os tempos do episódio para
+  o vídeo final; `janelas_pontuais` / `janelas_da_cama` decidem onde a música toca; `escolher_faixas` qual faixa;
+  `gravar_trilha` escreve a trilha inteira num `.raw` temporário; `finalizar` mede, dá um ganho só, limita e confere.
+  O nivelamento por momento é em `render_melhores.nivelar` (medidas em `_temp\pecas\volumes.json`). O episódio normal
+  usa `finalizar` por `editar_episodio.som_no_volume_final`.
 - Testes: `testes/test_1_20_0.py`, amostra `testes/amostra_playlist.py`, medição `testes/medir_playlist.py`.

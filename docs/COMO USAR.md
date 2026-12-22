@@ -586,6 +586,10 @@ Abra em *Configurações → Configurações avançadas (config.json)* (Bloco de
 | `mm_cartela_duracao` / `mm_respiro` / `mm_jl_cut` | Segundos da cartela "EP 3 · título" / do respiro entre dois momentos / do som de um momento que continua por cima do próximo (L-cut) | `1.2` / `0.7` / `0.3` |
 | `mm_teto_flash_min` / `mm_teto_camera_min` / `mm_teto_zoom_min` | Efeitos: 1 flash a cada tantos minutos (série de terror: livre) / câmera em destaque / zoom | `15` / `3` / `1` |
 | `mm_texto_impacto` / `mm_top10` / `mm_shorts_nota` | Texto grande de impacto ("NOCAUTE!") / Top 10 da série (o perfil da série manda) / nota para um momento virar Short | `false` / `true` / `9` |
+| `mm_musica_modo` / `mm_musica_fracao` | Trilha: `pontual` (cartela, clímax, montagem e ação sem fala), `cama` (o vídeo todo) ou `nenhuma` / quanto do vídeo tem música no modo pontual | `"pontual"` / `[0.10, 0.25]` |
+| `mm_musica_db_fala` / `mm_musica_db_acao` | Volume da música em relação à voz: quando tem fala / na ação sem fala (mais negativo = mais baixa) | `-22` / `-12` |
+| `mm_musica_min_faixa` / `mm_musica_crossfade` / `mm_musica_sem_repetir_min` | Modo cama: segundos mínimos de cada faixa / troca suave / minutos até a mesma faixa poder voltar | `28` / `2.0` / `20` |
+| `episodio_normalizar` / `alvo_lufs` / `teto_tp` | Volume final dos vídeos longos no padrão do YouTube (sem achatar o som): liga ou desliga / volume (LUFS) / pico máximo (dBTP) | `true` / `-14` / `-1.5` |
 | `mm_palavras_intro` / `mm_palavras_despedida` | Melhores momentos: palavras a mais que marcam a intro (começo do episódio) e a despedida (fim). Ex.: `["fala galera"]`. Somam com as do Studio e as do perfil da série | `[]` / `[]` |
 | `compilacao_transicao` | Retrospectiva: segundos de escurecer/clarear entre um clipe e outro (`0` = corte seco) | `0.5` |
 

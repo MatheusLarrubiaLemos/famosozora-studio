@@ -271,6 +271,16 @@ def carregar_config() -> dict:
         "mm_texto_impacto": False,
         "mm_top10": True,
         "mm_shorts_nota": 9,  # nota a partir da qual o momento vira Short
+        "mm_musica_modo": "pontual",  # pontual (cartela, climax, montagem, acao sem fala), cama (o tempo todo) ou nenhuma
+        "mm_musica_fracao": [0.10, 0.25],  # quanto do video tem musica no modo pontual
+        "mm_musica_db_fala": -22,  # musica quando tem fala (dB em relacao a voz)
+        "mm_musica_db_acao": -12,  # musica na acao sem fala
+        "mm_musica_min_faixa": 28,  # modo cama: cada faixa fica pelo menos isso (s)
+        "mm_musica_crossfade": 2.0,
+        "mm_musica_sem_repetir_min": 20,  # a mesma faixa so volta depois disso (min), se houver outra
+        "episodio_normalizar": True,  # volume final do video longo no padrao do YouTube, sem achatar o som
+        "alvo_lufs": -14,
+        "teto_tp": -1.5,
         # palavras de intro/despedida A MAIS (alem das de sempre)
         "mm_palavras_intro": [],
         "mm_palavras_despedida": [],

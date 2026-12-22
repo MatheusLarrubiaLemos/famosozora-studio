@@ -21,7 +21,7 @@ from pathlib import Path
 
 from nucleo.comum import carregar_config, gravar_json, ler_json, nome_seguro, rodar, tempo_txt
 
-VERSAO = 1  # muda quando o jeito de montar uma peca mudar (refaz todas)
+VERSAO = 2  # muda quando o jeito de montar uma peca mudar (refaz todas)
 TAXA = 48000
 FADE = 0.015  # fade de audio nas pontas de uma peca que nao emenda direto na proxima (tira o estalo)
 PASTA_VIDEO = "video"
@@ -98,7 +98,7 @@ def planejar(roteiro: dict, fontes: dict, ident: dict, cfg: dict, sinais: dict |
             j = round(min(J, (m["b"] - m["a"]) / 3, (depois["b"] - depois["a"]) / 3), 3)
             meio = float(ident["whip"] if trans == "whip" else ident["flash"]) / 2 if trans in ("whip", "flash") else 0
             cauda, depois["_cabeca"] = j, j
-            emenda = {"tipo": "emenda", "trans": trans, "ep": m["ep"], "video_a": m["video"], "a": round(m["b"] - j, 3),
+            emenda = {"tipo": "emenda", "trans": trans, "id_a": m["id"], "id_b": depois["id"], "ep": m["ep"], "video_a": m["video"], "a": round(m["b"] - j, 3),
                       "video_b": depois["video"], "b": round(depois["a"], 3), "j": j, "meio": round(meio, 3),
                       "lcut": float(ident["lcut"]) if trans == "lcut" else 0.0, "dur": 2 * j}  # fmt: skip
         x, y = m["a"] + cabeca, m["b"] - cauda
@@ -181,12 +181,16 @@ def _saida_video(cod_args: list, fps: Fraction, n: int, destino: Path) -> list:
 
 def _audio_final(amostras: int, fade_in: bool, fade_out: bool) -> str:
     dur = amostras / TAXA
-    af = f"aresample={TAXA},aformat=sample_fmts=s16:channel_layouts=stereo,apad,atrim=end_sample={amostras}"
+    af = f"aresample={TAXA},aformat=sample_fmts=flt:channel_layouts=stereo,apad,atrim=end_sample={amostras}"
     if fade_in:
         af += f",afade=t=in:st=0:d={FADE}"
     if fade_out:
         af += f",afade=t=out:st={max(0.0, dur - FADE):.4f}:d={FADE}"
     return af
+
+
+def _ganho(db) -> str:
+    return f"volume={float(db):.1f}dB," if db else ""
 
 
 def comando(peca: dict, ffmpeg: str, base: Path, ctx: dict) -> list:
@@ -202,8 +206,8 @@ def comando(peca: dict, ffmpeg: str, base: Path, ctx: dict) -> list:
         return topo + ["-ss", f"{peca['a']:.6f}", "-t", f"{peca['dur'] + 1:.3f}", "-i", peca["video"],
                        "-filter_complex", f"[0:v]{_escala(L, A, fps)},subtitles={selo},format=yuv420p[v]",
                        "-map", "[v]", *_saida_video(ctx["cod_args"], fps, n, mp4),
-                       "-map", "0:a:0", "-vn", "-af", _audio_final(amostras, peca["fade_in"], peca["fade_out"]),
-                       "-c:a", "pcm_s16le", str(wav)]  # fmt: skip
+                       "-map", "0:a:0", "-vn", "-af", _ganho(peca.get("ganho")) + _audio_final(amostras, peca["fade_in"], peca["fade_out"]),
+                       "-c:a", "pcm_f32le", str(wav)]  # fmt: skip
     if peca["tipo"] == "emenda":
         from videos_longos import transicoes
 
@@ -215,8 +219,10 @@ def comando(peca: dict, ffmpeg: str, base: Path, ctx: dict) -> list:
         esc = _escala(L, A, fps)
         filtros = (f"[0:v]trim=duration={dur_a_v:.4f},setpts=PTS-STARTPTS,{esc}[va];"
                    f"[1:v]trim=duration={dur_b:.4f},setpts=PTS-STARTPTS,{esc}[vb];"
-                   f"[0:a]atrim=duration={dur_a_s:.4f},asetpts=PTS-STARTPTS,aresample={TAXA}[aa];"
-                   f"[1:a]atrim=duration={dur_b:.4f},asetpts=PTS-STARTPTS,aresample={TAXA}[ab];"
+                   f"[0:a]atrim=duration={dur_a_s:.4f},asetpts=PTS-STARTPTS,"
+                   f"{_ganho(peca.get('ganho_a'))}aresample={TAXA},aformat=channel_layouts=stereo[aa];"
+                   f"[1:a]atrim=duration={dur_b:.4f},asetpts=PTS-STARTPTS,"
+                   f"{_ganho(peca.get('ganho_b'))}aresample={TAXA},aformat=channel_layouts=stereo[ab];"
                    f"{video.replace('[v]', '[vj]')};[vj]subtitles={selo},format=yuv420p[v];{audio.replace('[a]', '[aj]')}")
         entradas = ["-ss", f"{peca['a']:.6f}", "-t", f"{dur_a_s + 1:.3f}", "-i", peca["video_a"],
                     "-ss", f"{max(0.0, peca['b'] - meio):.6f}", "-t", f"{dur_b + 1:.3f}", "-i", peca["video_b"]]
@@ -232,7 +238,7 @@ def comando(peca: dict, ffmpeg: str, base: Path, ctx: dict) -> list:
         filtros += f";{fim_audio}{_audio_final(amostras, False, False)}[a]"
         return topo + entradas + ["-filter_complex", filtros, "-map", "[v]",
                                   *_saida_video(ctx["cod_args"], fps, n, mp4), "-map", "[a]", "-vn",
-                                  "-c:a", "pcm_s16le", str(wav)]  # fmt: skip
+                                  "-c:a", "pcm_f32le", str(wav)]  # fmt: skip
     # cartela: o 1o quadro do bloco (extraido antes em <base>.png) parado, desfocado, com o texto
     from videos_longos import transicoes
 
@@ -251,7 +257,7 @@ def comando(peca: dict, ffmpeg: str, base: Path, ctx: dict) -> list:
         fim_audio = "[1:a]"
     filtros += f";{fim_audio}{_audio_final(amostras, False, True)}[a]"
     return topo + entradas + ["-filter_complex", filtros, "-map", "[v]", *_saida_video(ctx["cod_args"], fps, n, mp4),
-                              "-map", "[a]", "-vn", "-c:a", "pcm_s16le", str(wav)]  # fmt: skip
+                              "-map", "[a]", "-vn", "-c:a", "pcm_f32le", str(wav)]  # fmt: skip
 
 
 def _quadro_da_cartela(ffmpeg: str, peca: dict, base: Path, ctx: dict) -> int:
@@ -259,6 +265,36 @@ def _quadro_da_cartela(ffmpeg: str, peca: dict, base: Path, ctx: dict) -> int:
            peca["video"], "-frames:v", "1", "-vf", _escala(ctx["largura"], ctx["altura"], ctx["fps"]),
            str(base.with_suffix(".png"))]  # fmt: skip
     return _rodar(cmd, base.parent)
+
+
+def nivelar(ffmpeg: str, pecas: list, temp: Path):
+    """Um ganho so por momento (a media em -16 LUFS), igual em todas as pecas dele. As medidas ficam guardadas."""
+    from videos_longos import mixagem_longo
+
+    limites = {}
+    for p in pecas:
+        for i, video, a, b in ([(p["id"], p["video"], p["a"], p["b"])] if p["tipo"] == "trecho" else
+                               [(p["id_a"], p["video_a"], p["a"], p["a"] + p["j"]),
+                                (p["id_b"], p["video_b"], p["b"], p["b"] + p["j"])] if p["tipo"] == "emenda" else []):
+            x = limites.setdefault(i, [video, a, b])
+            x[1], x[2] = min(x[1], a), max(x[2], b)
+    arq = temp / "volumes.json"
+    guardado = ler_json(arq, {}) or {}
+
+    def um(i):
+        video, a, b = limites[i]
+        k = f"{video}|{Path(video).stat().st_size}|{a:.2f}|{b:.2f}"
+        return i, k, guardado[k] if k in guardado else mixagem_longo.ganho_do_clipe(ffmpeg, video, a, b)
+
+    with ThreadPoolExecutor(max_workers=4) as linhas:
+        medidos = list(linhas.map(um, limites))
+    gravar_json(arq, {k: g for _i, k, g in medidos})
+    ganhos = {i: g for i, _k, g in medidos}
+    for p in pecas:
+        if p["tipo"] == "trecho":
+            p["ganho"] = ganhos[p["id"]]
+        elif p["tipo"] == "emenda":
+            p["ganho_a"], p["ganho_b"] = ganhos[p["id_a"]], ganhos[p["id_b"]]
 
 
 def som_de_transicao(fontes_sinais: dict, ident: dict) -> tuple:
@@ -304,6 +340,30 @@ def _sinais(fonte: dict) -> dict:
             "passo": float(som.get("passo") or PASSO)}  # fmt: skip
 
 
+def _mixar(ffmpeg, bases, pecas, inicios, roteiro, sinais, cfg, perfil, serie, temp, avisos) -> tuple:
+    """A trilha + o volume final (videos_longos/mixagem_longo.py). (arquivo de som, medida, janelas de musica)."""
+    from videos_longos import editar_episodio as ee
+    from videos_longos import mixagem_longo as mix
+
+    print("Mixando o som (trilha e volume final)...", flush=True)
+    plano = mix.planejar(roteiro, pecas, inicios, {ep: s["palavras"] for ep, s in sinais.items()}, cfg, perfil, serie)
+    avisos += plano["avisos"]
+    cru, som = temp / "trilha.raw", temp / "som_final.m4a"
+    try:
+        tocou = bool(plano["janelas"]) and mix.gravar_trilha(ffmpeg, plano["janelas"], plano["conversa"],
+                                                             plano["piadas"], plano["conf"], inicios[-1], cru)
+        medida = mix.finalizar(ffmpeg, ee.entrada_do_som(bases, temp), cru if tocou else None, som,
+                               *mix.config_final(cfg))  # fmt: skip
+    finally:
+        cru.unlink(missing_ok=True)
+    if not medida["ok"]:
+        avisos.append(f"O volume final ficou em {medida['i']} LUFS (pico {medida['tp']} dBTP), fora do padrão do "
+                      "YouTube (-14 LUFS): confira o som.")  # fmt: skip
+    if tocou:
+        mix.registrar_usadas(serie, plano["janelas"])
+    return som, medida, plano["janelas"] if tocou else []
+
+
 def gerar(pasta: Path, cod: str | None = None) -> dict:
     """Renderiza o video da serie pelo roteiro.json. Devolve {arquivo, duracao, capitulos, avisos}."""
     from autoedit import zonas as zn
@@ -342,6 +402,7 @@ def gerar(pasta: Path, cod: str | None = None) -> dict:
     for ep in usados:
         (temp / f"selo_ep{int(ep):03d}.ass").write_text(
             transicoes.ass_selo(ep, 3600 * 6, largura, altura, ident, lado[ep]), encoding="utf-8")
+    nivelar(ffmpeg, pecas, temp)
     extra = {"l": largura, "a": altura, "fps": str(fps), "cod": cod, "ident": ident,
              "som": [str(som[0]), som[1]] if som else None}  # fmt: skip
     bases = [temp / chave(p, {**extra, "lado": lado[p["ep"]]}) for p in pecas]
@@ -384,10 +445,13 @@ def gerar(pasta: Path, cod: str | None = None) -> dict:
     saida = pasta / PASTA_VIDEO / f"{nome_seguro(titulo)}.mp4"
     saida.parent.mkdir(parents=True, exist_ok=True)
     meta = metadados_capitulos([(c["tempo"], c["titulo"], None) for c in caps], duracao, titulo)
-    if ee.juntar(ffmpeg, bases, temp, saida, meta) != 0:
+    som_final, medida, trilha = _mixar(ffmpeg, bases, pecas, inicios, roteiro, sinais, cfg, perfil,
+                                       str(projeto.get("serie") or pasta.name), temp, avisos)  # fmt: skip
+    if ee.juntar(ffmpeg, bases, temp, saida, meta, som=som_final) != 0:
         raise RuntimeError("Não consegui juntar as peças do vídeo.")
     dados = {"arquivo": str(saida), "titulo": titulo, "titulo_en": roteiro.get("titulo_en"), "duracao": round(duracao, 2),
-             "capitulos": caps, "pecas": len(pecas), "avisos": avisos,
+             "capitulos": caps, "pecas": len(pecas), "avisos": avisos, "volume": medida,
+             "musica": [{**x, "inicio": round(x["inicio"], 2), "fim": round(x["fim"], 2)} for x in trilha],
              "momentos": [{"id": p["id"], "inicio_video": round(t, 2)} for p, t in zip(pecas, inicios)
                           if p["tipo"] == "trecho" and not p.get("espera_antes")]}  # fmt: skip
     gravar_json(pasta / ARQ_FINAL, dados)

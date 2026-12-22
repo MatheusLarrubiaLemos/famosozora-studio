@@ -972,8 +972,119 @@ def test_ponta_a_ponta_render_da_serie(tmp_path, monkeypatch):
     cores = [tuple(quadros[k : k + 3]) for k in range(0, len(quadros), 3)]
     tipos = [ap.cor_mais_perto(c) for c in cores]
     assert not {"intro", "despedida", "outro"} & set(tipos), tipos
+    from videos_longos import mixagem_longo as mix
+
+    volume = mix.medir("ffmpeg", ["-i", str(arq)])
+    assert volume["i"] == pytest.approx(-14, abs=1) and volume["tp"] <= -1.0, volume
+    assert res["musica"] and res["musica"][0]["motivo"] == "cartela" and mix.ARQ_USADAS.exists()
     selo = (pasta / "_temp" / "pecas" / "selo_ep001.ass").read_text(encoding="utf-8")
     assert ",9," in selo.split("Style: Selo")[1].splitlines()[0]  # camera na esquerda em cima: selo na direita
     antes = {p: p.stat().st_mtime_ns for p in (pasta / "_temp" / "pecas").glob("*.mp4")}
     r.gerar(pasta, cod="x264")
     assert antes == {p: p.stat().st_mtime_ns for p in (pasta / "_temp" / "pecas").glob("*.mp4")}
+
+
+# ------------------------------------------------------------------ Fase 7: trilha e mixagem
+def _video_montado(n=8, dur=40.0):
+    """Roteiro com 2 blocos e as pecas (sem emenda) de um video de n momentos; palavras so na 1a metade de cada um."""
+    cands, ordem, pecas, inicios, t = [], [], [], [], 0.0
+    for k in range(n):
+        ep, i = 1 + k // (n // 2), f"m{k}"
+        cands.append({"id": i, "ep": ep, "inicio": 100.0 * k, "fim": 100.0 * k + dur, "pico": 100.0 * k + 15,
+                      "nota": 9, "clima": "epico", "tipo": "risada" if k == 0 else "clutch"})  # fmt: skip
+        ordem.append(i)
+        if k % (n // 2) == 0:
+            pecas.append({"tipo": "cartela", "ep": ep, "dur": 1.2})
+            inicios.append(t)
+            t += 1.2
+        pecas.append({"tipo": "trecho", "ep": ep, "id": i, "a": 100.0 * k, "b": 100.0 * k + dur, "dur": dur})
+        inicios.append(t)
+        t += dur
+    palavras = {ep: [(100.0 * k + 0.5 * x, 100.0 * k + 0.5 * x + 0.4) for k in range(n) if 1 + k // (n // 2) == ep
+                     for x in range(40)] for ep in (1, 2)}  # fmt: skip
+    rot = {"candidatos": cands, "ordem": ordem, "climax": ["m5"], "musica": [],
+           "blocos": [{"ep": 1, "clima_musica": "engracado"}, {"ep": 2, "clima_musica": "tenso"}]}  # fmt: skip
+    return rot, pecas, [*inicios, t], palavras
+
+
+def test_trilha_pontual_fica_no_teto_e_nunca_comeca_no_meio_da_frase():
+    from videos_longos import mixagem_longo as mix
+
+    rot, pecas, inicios, palavras = _video_montado()
+    conf = mix.config_mix({}, {})
+    assert conf["modo"] == "pontual"
+    linhas = mix.mapa(pecas, inicios)
+    ws = mix.palavras_no_video(linhas, palavras)
+    assert mix.no_video(linhas, "m5", 515.0) == pytest.approx(1.2 * 2 + 40 * 5 + 15)
+    janelas, _ = mix.janelas_pontuais(rot, pecas, inicios, linhas, ws, conf)
+    total = sum(x["fim"] - x["inicio"] for x in janelas)
+    assert 0.10 * inicios[-1] <= total <= 0.25 * inicios[-1] + 0.01
+    motivos = [x["motivo"] for x in janelas]
+    assert motivos.count("cartela") == 2 and "climax" in motivos
+    assert all(b["inicio"] >= a["fim"] for a, b in zip(janelas, janelas[1:]))
+    frases = mix.falas(ws, 0.35)
+    for x in janelas:
+        assert x["motivo"] == "cartela" or not any(a < x["inicio"] < b for a, b in frases)
+
+
+def test_trilha_abaixa_na_fala_e_some_na_piada():
+    from videos_longos import mixagem_longo as mix
+
+    conf = mix.config_mix({}, {})
+    pontos = mix.pontos_do_volume(10.0, 40.0, [(15.0, 20.0)], [30.0], conf)
+    c = mix.curva(pontos, 10.0, 3000, 100)
+
+    def db(t):
+        import math
+
+        v = float(c[int((t - 10) * 100)])
+        return 20 * math.log10(v) if v > 1e-6 else -200
+
+    assert db(13) == pytest.approx(-12, abs=0.1) and db(17) == pytest.approx(-22, abs=0.1)
+    assert db(20.9) == pytest.approx(-12, abs=0.1)  # voltou em 0,8 s
+    assert db(29.75) < -100 and db(31.4) < -100 and db(33) == pytest.approx(-12, abs=0.1)
+    assert db(10) < -100 and db(39.98) < -30  # entra e sai com fade
+
+
+def test_trilha_cama_so_troca_quando_o_clima_muda():
+    from videos_longos import mixagem_longo as mix
+
+    rot, pecas, inicios, _ = _video_montado()
+    j = mix.janelas_da_cama(rot, mix.mapa(pecas, inicios), mix.config_mix({}, {"musica_modo": "cama"}))
+    assert [x["clima"] for x in j] == ["engracado", "tenso"] and j[0]["inicio"] == 0 and j[-1]["fim"] == inicios[-1]
+
+
+def test_trilha_escolhe_faixa_sem_repetir_e_avisa_pasta_vazia(monkeypatch):
+    from shorts import biblioteca
+    from videos_longos import mixagem_longo as mix
+
+    monkeypatch.setattr(biblioteca, "listar", lambda tipo: {
+        "epico": {f"epico/{n}.mp3": n for n in "abc"}, "geral": {"geral/g.mp3": "g"}})  # fmt: skip
+    js = [{"inicio": 100.0 * k, "fim": 100.0 * k + 10, "clima": c, "motivo": "climax"}
+          for k, c in enumerate(["epico", "epico", "tenso"])]  # fmt: skip
+    out, avisos = mix.escolher_faixas(js, mix.config_mix({}, {}), "S", [{"serie": "outra", "faixas": ["epico/a.mp3"]}])
+    assert {x["faixa"] for x in out[:2]} == {"epico/b.mp3", "epico/c.mp3"}  # a da outra serie fica de fora
+    assert out[2]["faixa"] == "geral/g.mp3" and "tenso" in avisos[0]
+
+
+@pytest.mark.lento
+def test_volume_final_sem_achatar_a_dinamica(tmp_path):
+    """Trecho baixo + grito: o final fica em -14 LUFS, o pico abaixo de -1 dBTP e a diferenca entre os dois fica."""
+    import re
+    import subprocess
+
+    from videos_longos import mixagem_longo as mix
+
+    wav = tmp_path / "a.wav"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i",
+                    "aevalsrc='sin(2*PI*300*t)*if(lt(mod(t,10),7),0.02,0.35)':s=48000:d=60", str(wav)], check=True)  # fmt: skip
+    m = mix.finalizar("ffmpeg", ["-i", str(wav)], None, tmp_path / "f.m4a")
+    assert m["ok"] and m["i"] == pytest.approx(-14, abs=1) and m["tp"] <= -1
+
+    def rms(arq, a, d):
+        t = subprocess.run(["ffmpeg", "-hide_banner", "-ss", str(a), "-t", str(d), "-i", str(arq), "-af", "volumedetect",
+                            "-f", "null", "-"], capture_output=True, text=True).stderr  # fmt: skip
+        return float(re.search(r"mean_volume: (-?[\d.]+)", t).group(1))
+
+    antes = rms(wav, 17.5, 2) - rms(wav, 12, 3)
+    assert rms(tmp_path / "f.m4a", 17.5, 2) - rms(tmp_path / "f.m4a", 12, 3) == pytest.approx(antes, abs=3)
