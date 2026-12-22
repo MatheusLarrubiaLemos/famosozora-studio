@@ -84,7 +84,7 @@ class AbaVideosLongos(AbaProjetos):
 
     def itens_do_menu(self, i: dict) -> list:
         if i.get("tipo") == "melhores_serie":  # a revisao da serie so existe na interface nova (1.20.0)
-            return [(tema.com_icone("editar", "Revisar a série (na interface nova)"), self.serie_na_tela_nova),
+            return [(tema.com_icone("editar", "Revisar os momentos (na interface nova)"), self.serie_na_tela_nova),
                     None, (tema.com_icone("pasta", "Abrir a pasta"), self.abrir_pasta)]  # fmt: skip
         if i.get("tipo") == "compilacao":
             return [(tema.com_icone("editar", "Revisar a retrospectiva (lista de clipes)"), self.revisar_retrospectiva),
@@ -122,7 +122,10 @@ class AbaVideosLongos(AbaProjetos):
         if i.get("tipo") == "compilacao":
             return ("retrospectiva", STATUS.get(i.get("proximo_longo", ""), ""))
         if i.get("tipo") == "melhores_serie":
-            return ("série", STATUS.get(i.get("proximo_longo", ""), ""))
+            from nucleo.etapas import e_do_ano
+
+            situacao = STATUS.get(i.get("proximo_longo", ""), "")
+            return ("retrospectiva", situacao.replace("Série:", "Retrospectiva:")) if e_do_ano(i) else ("série", situacao)
         if i.get("fonte_baixada"):
             return ("baixada", STATUS.get(i.get("proximo_longo", ""), "Preparando"))
         quem = (i.get("numeros_longo") or {}).get("quem_editou") or texto_edicao(i["pasta"])

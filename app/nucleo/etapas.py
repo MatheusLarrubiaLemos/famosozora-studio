@@ -262,6 +262,11 @@ def etapas_compilacao(info: dict, numeros: dict) -> list:
 
 
 # ------------------------------------------------------------------ melhores momentos de serie (1.20.0)
+def e_do_ano(info: dict) -> bool:
+    """O projeto e a retrospectiva do ano (1.21.0: usa o motor da serie, com um bloco por jogo)?"""
+    return info.get("tipo") == "melhores_serie" and (info.get("projeto") or {}).get("modo") == "retrospectiva"
+
+
 def numeros_serie(info: dict) -> dict:
     """{serie, fontes, momentos, duracao, resumo, videos, gerado, gerado_atual, agendados, titulo} do projeto de serie.
     gerado_atual = os videos gerados sao os do roteiro de agora (a revisao nao mudou nada depois)."""
@@ -274,7 +279,9 @@ def numeros_serie(info: dict) -> dict:
     escolher = duas_duracoes.falta_escolher(videos)  # as duas duracoes prontas: o dono assiste e escolhe
     pub = projeto.get("episodios_publicados") if isinstance(projeto.get("episodios_publicados"), dict) else {}
     horarios = sorted(str(p.get("horario")) for p in pub.values() if isinstance(p, dict) and p.get("horario"))
+    jogos = {str(f.get("jogo") or "").strip().lower() for f in projeto.get("fontes") or [] if isinstance(f, dict)}
     return {"serie": True, "fontes": len(projeto.get("fontes") or []), "momentos": len(roteiro.get("ordem") or []),
+            "do_ano": str(projeto.get("ano") or "") if e_do_ano(info) else "", "jogos": len(jogos - {""}),
             "analisada": bool(roteiro), "duracao": roteiro.get("duracao_video") or 0,
             "resumo": (roteiro.get("duracao") or {}).get("texto") or "", "titulo": str(roteiro.get("titulo") or ""),
             "videos": [str(v.get("rotulo") or "") for v in videos], "gerado": bool(videos),

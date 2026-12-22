@@ -91,7 +91,8 @@ ordem do vídeo), `reservas`, `episodios` (com as zonas proibidas) e `resumo` (a
 | `ajustar` | momento | `[começo, fim]` em segundos para somar (ex.: `[-2, 0]` começa 2 s antes) |
 | `efeito` | momento | `camera`, `zoom`, `flash` ou `lento` (liga e desliga) |
 | `short` | momento | — (liga e desliga a sugestão de Short) |
-| `cartela` / `clima` | número do episódio | o texto / o clima da música |
+| `cartela` / `clima` | número do episódio (na retrospectiva, o do bloco) | o texto / o clima da música |
+| `agradecimento` | — | a frase do fim da retrospectiva (vazio = sem frase) |
 | `titulo` / `desfazer` | — | o título / — |
 
 **Várias séries de uma vez:** `serie_pasta` com `"pasta"` (uma pasta com várias playlists dentro) lista o que achou;
@@ -101,6 +102,22 @@ Elas são analisadas uma depois da outra.
 **Depois de publicada:** `serie_retencao` com `"p"` devolve o pedido (`texto`) para ler o gráfico de retenção no YouTube
 Studio e gravar `retencao.json`; com ele gravado, `serie_aprender` descobre em qual momento caiu cada queda e guarda
 no `aprendizado_melhores.json` (vai nos pedidos das próximas séries).
+
+### As lives do ano inteiro → retrospectiva (1.21.0)
+1. `retrospectiva_do_ano` com `{"fazer": "lives", "ano": "2026"}` (opcional: `"pastas": ["D:/lives antigas"]` para
+   procurar em outros lugares além da pasta de trabalho). Devolve cada live que está no PC: `arquivo`, `nome`, `projeto`,
+   `jogo`, `data`, `data_certa`, `situacao`. `sem_video` = projetos cujo vídeo já foi apagado (não dá para usar).
+2. **Confira as datas e os jogos com a pessoa.** `data_certa: false` é só a data do arquivo no Windows (pode ser o dia do
+   download). Se você tiver o navegador dela, a data de cada live está no YouTube Studio (Conteúdo > Ao vivo). O jogo vira
+   o bloco e o selo "Jogo · mês" do vídeo: errado, fica errado na tela.
+3. `{"fazer": "criar", "ano": "2026", "lives": [{"arquivo": "...", "jogo": "...", "data": "2026-03-14"}]}` cria o projeto e
+   começa a análise (escuta tudo e transcreve só o que promete: pode levar horas). Opcionais: `nome`, `duracao_min` (vazio
+   = o Studio decide, de 30 a 60 min), `agradecimento` (a frase do fim; `""` = sem frase) e `top10`. Sem saber a data de
+   uma live, mande `"data_certa": false`: ela entra sem o mês.
+4. Acompanhe a tarefa e `automacao/resultados/<projeto>.json`. Depois, revise com `serie_abrir` / `serie_mudar`, igual à
+   série (os momentos trazem `rotulo` = "Jogo · mês" e `bloco`; em `cartela` e `clima`, o `id` é o número do bloco; `op`
+   `agradecimento` muda a frase do fim).
+5. `{"fazer": "gerar", "p": "<projeto>"}` confere o checklist e gera o vídeo (`mesmo_assim` e `so`, como na série).
 
 ### Uma live só → Shorts
 1. Vídeo ainda sem projeto: `transcrever_videos` com `"videos": ["videos/live.mp4"]`. Já tem projeto: `transcrever`
@@ -173,6 +190,7 @@ Para descobrir qual modelo e quantas threads transcrevem mais rápido aqui, sem 
 | `renderizar` | `p`, `n` | gera de novo só o Short `n` |
 | `pedido_edicao` / `salvar_edicao` | `p` / `p`, `edicao` | o pedido de edição do longo para você / grava a sua edição |
 | `melhores_momentos_serie` | `pasta`, `serie`, `fazer` (`analisar` ou `gerar`), `perfil`, `top10`, `so`, `mesmo_assim`, `comparar` (opcionais) | melhores momentos de uma série a partir da pasta da playlist (veja acima) |
+| `retrospectiva_do_ano` | `fazer` (`lives`, `criar` ou `gerar`), `ano`, `pastas`, `lives`, `nome`, `duracao_min`, `agradecimento`, `top10`, `p`, `so`, `mesmo_assim` | a retrospectiva do ano (veja acima) |
 | `serie_abrir` / `serie_mudar` / `serie_checklist` | `p` (+ `op`, `id`, `valor` no mudar) | ver, mudar e conferir o roteiro da série |
 | `serie_pasta` / `serie_nova` / `serie_analisar` | `pasta` / `series`, `perfil`, `top10` / `p` | achar playlists, pôr na fila, analisar de novo |
 | `serie_perfil` | `p` (+ `perfil` para mudar) | o jogo, a música e as frases de intro/despedida da série |
@@ -190,7 +208,7 @@ Para descobrir qual modelo e quantas threads transcrevem mais rápido aqui, sem 
 | `parar` / `responder` / `dispensar` | `id` (+ `texto` no responder) | para a tarefa / responde a pergunta dela / tira da lista |
 
 **Bloqueadas pela automação** (abrem janela do Windows, apagam coisas ou mudam configuração; a pessoa faz na tela):
-`adicionar_live`, `escolher_videos`, `escolher_pasta`, `escolher_imagem`, `excluir`, `fila_apagar_tudo`,
+`adicionar_live`, `escolher_videos`, `escolher_pasta`, `retro_pasta`, `escolher_imagem`, `excluir`, `fila_apagar_tudo`,
 `espaco_mandar`, `parar_todas`, `atualizar`, `studio_classico`, `assistir`, `pasta`, `copiar`, `revisao_confirmar`
 (use `publicar_confirmar`) e as de configuração (`config_...`).
 

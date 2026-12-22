@@ -1,6 +1,7 @@
 # MELHORES MOMENTOS DE SERIE nas telas novas (1.20.0, Fase 10): criar (uma ou varias series na fila), revisar o
 # roteiro (tirar, por, trocar, mover, ajustar, efeitos), o checklist antes de gerar, o perfil e a retencao.
-# As contas ficam em videos_longos/revisao_serie.py; a tela, em web/serie.js.
+# As contas ficam em videos_longos/revisao_serie.py; a tela, em web/serie.js. 1.21.0: a retrospectiva do ano usa a mesma
+# revisao (projeto com "modo": "retrospectiva"; ela e criada em interface_web/retrospectiva.py).
 from datetime import datetime
 from pathlib import Path
 
@@ -8,9 +9,10 @@ from interface_web.acoes import Aviso, copiar, escolher_pasta, rodar_script, tar
 from nucleo.comum import PASTA_CANAL, PASTA_SHORTS, gravar_json, tempo_txt
 from videos_longos import revisao_serie as rev
 from videos_longos import roteiro_melhores as rm
+from videos_longos import roteiro_retrospectiva as rr
 from videos_longos import serie_melhores as sm
 
-MODULOS = ("videos_longos.serie_melhores", "videos_longos.render_melhores")
+MODULOS = ("videos_longos.serie_melhores", "videos_longos.render_melhores", "videos_longos.retrospectiva")
 CAMPOS_PERFIL = ("jogo", "genero", "musica_modo", "clima_musica", "duracao_alvo_min", "top10", "legenda_queimada",
                  "palavras_intro", "palavras_despedida", "modelo_titulo", "modelo_titulo_en")  # fmt: skip
 
@@ -25,7 +27,7 @@ def _pasta(nome: str) -> Path:
 def _roteiro(pasta: Path) -> dict:
     dados = rm.guardado(pasta)
     if not dados:
-        raise Aviso("Ainda não tem roteiro: analise a série antes (ou espere a análise terminar, em Rodando agora).")
+        raise Aviso("Ainda não tem roteiro: analise antes (ou espere a análise terminar, em Rodando agora).")
     return dados
 
 
@@ -36,7 +38,7 @@ def _rodando(nome: str) -> bool:
 
 def _livre(nome: str):
     if _rodando(nome):
-        raise Aviso("Esta série está sendo analisada ou gerada agora (veja em Rodando agora).")
+        raise Aviso("Este projeto está sendo analisado ou gerado agora (veja em Rodando agora).")
 
 
 # --------------------------------------------------------------------------- criar
@@ -101,8 +103,10 @@ def analisar_de_novo(nome: str):
 
     pasta = _pasta(nome)
     _livre(nome)
-    serie = (ler_json(pasta / "projeto.json", {}) or {}).get("serie") or nome
-    return _fila([{"projeto": str(pasta), "serie": serie}])
+    projeto = ler_json(pasta / "projeto.json", {}) or {}
+    if projeto.get("modo") == rr.MODO:
+        return rodar_script("videos_longos.retrospectiva", pasta, projeto=nome)
+    return _fila([{"projeto": str(pasta), "serie": projeto.get("serie") or nome}])
 
 
 # --------------------------------------------------------------------------- revisar
@@ -117,11 +121,14 @@ def abrir(nome: str, rot: dict | None = None, c: dict | None = None) -> dict:
     for e in rot.get("efeitos") or []:
         efeitos.setdefault(e["id"], []).append(e["tipo"])
     shorts, top = {s["id"] for s in rot.get("shorts") or []}, {t["id"]: t["posicao"] for t in rot.get("top10") or []}
-    climax = set(rot.get("climax") or [])
+    climax, do_ano = set(rot.get("climax") or []), rev.e_do_ano(rot)
 
     def linha(m):
         ep = c["eps"].get(m["ep"]) or {}
-        return {"id": m["id"], "ep": m["ep"], "titulo": m.get("titulo") or "", "tipo": m.get("tipo") or "",
+        # bloco = onde ele esta no video; grupo = o episodio ou o jogo (a reserva do mesmo grupo aparece primeiro)
+        return {"id": m["id"], "ep": m["ep"], "bloco": rm.bloco_de(m), "grupo": m.get("bloco_jogo", m["ep"]),
+                "rotulo": rm.rotulo_de(m), "sem_short": do_ano and rr.e_leve(ep),
+                "titulo": m.get("titulo") or "", "tipo": m.get("tipo") or "",
                 "clima": m.get("clima") or "", "nota": m.get("nota"), "duracao": round(m["fim"] - m["inicio"], 1),
                 "inicio": m["inicio"], "fim": m["fim"], "de": f"{tempo_txt(m['inicio'])} → {tempo_txt(m['fim'])}",
                 "video": str(ep.get("video") or ""), "existe": Path(str(ep.get("video") or "_")).is_file(),
@@ -133,10 +140,12 @@ def abrir(nome: str, rot: dict | None = None, c: dict | None = None) -> dict:
     linhas = []
     for ep, e in sorted(c["eps"].items()):
         total = float(e.get("duracao") or 0) or 1.0
-        linhas.append({"ep": ep, "titulo": e.get("titulo_ep") or "", "duracao": total,
+        linhas.append({"ep": ep, "rotulo": (e.get("rotulo") if do_ano else "") or f"EP {ep}",
+                       "titulo": e.get("titulo_ep") or "", "duracao": total,
                        "zonas": [[z["inicio"], z["fim"], z.get("tipo") or z.get("motivo") or "proibida"]
                                  for z in e.get("zonas") or []]})  # fmt: skip
     return {"nome": nome, "serie": c["serie"], "titulo": rot.get("titulo") or "", "rodando": _rodando(nome),
+            "modo": rot.get("modo") or "serie", "agradecimento": rot.get("agradecimento") or "",
             "resumo": rev.resumo(rot), "momentos": [linha(por_id[i]) for i in rot["ordem"] if i in por_id],
             "reservas": [linha(m) for m in reservas], "blocos": blocos, "episodios": linhas,
             "partes": len(rot.get("partes") or []), "efeitos": [e for e in rm.EFEITOS if e != "texto"], "climas": climas(),
@@ -224,7 +233,8 @@ def perfil(nome: str, dados: dict | None) -> dict:
         atual = perfil_serie.carregar(qual)
         if "top10" in dados:
             gravar_json(pasta / "projeto.json", {**projeto, "top10": bool(atual["top10"])})
-    return {"perfil": {k: atual.get(k) for k in CAMPOS_PERFIL}, "nome_perfil": qual, "climas": climas()}
+    return {"perfil": {k: atual.get(k) for k in CAMPOS_PERFIL}, "nome_perfil": qual, "climas": climas(),
+            "modo": projeto.get("modo") or "serie"}  # fmt: skip
 
 
 def executar(acao: str, dados: dict) -> dict | None:

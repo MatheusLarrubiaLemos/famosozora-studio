@@ -34,7 +34,7 @@ GUARDAR_RESPOSTAS = 200  # respostas mais antigas que isso vao embora (sao so te
 # botoes que abrem janela do Windows, mexem na propria janela ou apagam/mudam configuracoes: pela ponte, nao
 BLOQUEADAS = {"adicionar_live", "escolher_videos", "escolher_imagem", "escolher_pasta", "atualizar",
               "studio_classico", "assistir", "pasta", "copiar", "excluir", "parar_todas", "fila_apagar_tudo",
-              "espaco_mandar", "revisao_confirmar"}  # fmt: skip
+              "espaco_mandar", "revisao_confirmar", "retro_pasta"}  # fmt: skip
 BLOQUEADAS_COMECO = ("config_",)
 
 _vigia = {"linha": None, "parar": None}
@@ -325,19 +325,10 @@ def melhores_momentos_serie(dados: dict) -> dict:
         projeto = serie_melhores.pasta_da_serie(serie)
         if not roteiro_melhores.guardado(projeto):
             raise Aviso("Ainda não tem roteiro desta série: rode antes com \"fazer\": \"analisar\".")
-        from interface_web import serie as tela
-
-        r = tela.gerar(projeto.name, bool(dados.get("mesmo_assim")), str(dados.get("so") or ""),
-                       bool(dados.get("comparar")))  # fmt: skip
-        if not r["gerando"]:
-            erros = [f"{x['texto']}: {x['detalhe']}" for x in r["checklist"] if not x["ok"]]
-            raise Aviso("O checklist achou problemas: " + " | ".join(erros) + ". Conserte com \"serie_mudar\" ou mande "
-                        "de novo com \"mesmo_assim\": true (conte à pessoa o que ficou).")  # fmt: skip
-        return {"tarefa": r["tarefa"], "projeto": projeto.name, "roteiro": relativo(projeto / roteiro_melhores.ARQUIVO),
-                "texto": "Gerando o vídeo da série pelo roteiro. Acompanhe a tarefa; no fim, o resultado fica em "
-                         "melhores.json na pasta do projeto."
-                         + (" Com as duas durações prontas, peça para a pessoa assistir e escolher na tela (ou mande "
-                            "a escolha dela com \"serie_escolher\")." if dados.get("comparar") else "")}  # fmt: skip
+        r = _gerar_pelo_roteiro(projeto, dados)
+        r["texto"] += (" Com as duas durações prontas, peça para a pessoa assistir e escolher na tela (ou mande a "
+                       "escolha dela com \"serie_escolher\")." if dados.get("comparar") else "")  # fmt: skip
+        return r
     if fazer != "analisar":
         raise Aviso('"fazer" precisa ser "analisar" ou "gerar".')
     args = [pasta, "--serie", serie]
@@ -351,6 +342,56 @@ def melhores_momentos_serie(dados: dict) -> dict:
             "arquivo": e["video"].name} for e in eps],
             "resultado_em": relativo(serie_melhores.PASTA_RESULTADOS / f"{projeto.name}.json"),
             "texto": f"Preparando {len(eps)} episódio(s). Acompanhe a tarefa ou o arquivo de resultado."}  # fmt: skip
+
+
+def _gerar_pelo_roteiro(projeto: Path, dados: dict) -> dict:
+    """Confere o roteiro da serie (ou da retrospectiva) e poe a geracao dos videos para rodar."""
+    from interface_web import serie as tela
+    from interface_web.acoes import Aviso
+    from videos_longos import roteiro_melhores
+
+    r = tela.gerar(projeto.name, bool(dados.get("mesmo_assim")), str(dados.get("so") or ""), bool(dados.get("comparar")))
+    if not r["gerando"]:
+        erros = [f"{x['texto']}: {x['detalhe']}" for x in r["checklist"] if not x["ok"]]
+        raise Aviso("O checklist achou problemas: " + " | ".join(erros) + ". Conserte com \"serie_mudar\" ou mande "
+                    "de novo com \"mesmo_assim\": true (conte à pessoa o que ficou).")  # fmt: skip
+    return {"tarefa": r["tarefa"], "projeto": projeto.name, "roteiro": relativo(projeto / roteiro_melhores.ARQUIVO),
+            "texto": "Gerando pelo roteiro. Acompanhe a tarefa; no fim, o resultado fica em melhores.json na pasta do "
+                     "projeto."}  # fmt: skip
+
+
+def retrospectiva_do_ano(dados: dict) -> dict:
+    """A RETROSPECTIVA do ano (1.21.0): "fazer": "lives" lista as lives que estao no PC, com a data e o jogo de cada uma
+    (para conferir com o YouTube Studio); "criar" cria o projeto com as escolhidas e comeca a analise; "gerar" confere o
+    roteiro e renderiza. Revisar e mudar: as mesmas acoes da serie (serie_abrir, serie_mudar...)."""
+    from interface_web import retrospectiva as tela
+    from interface_web.acoes import Aviso
+    from videos_longos import retrospectiva, roteiro_melhores, serie_melhores
+
+    fazer = str(dados.get("fazer") or "lives")
+    if fazer == "gerar":
+        projeto = PASTA_SHORTS / str(dados.get("p") or "")
+        if not dados.get("p") or not retrospectiva.e_retrospectiva(projeto):
+            raise Aviso('Diga em "p" o nome do projeto da retrospectiva (o "nome" do estado.json).')
+        if not roteiro_melhores.guardado(projeto):
+            raise Aviso("A análise desta retrospectiva ainda não terminou (veja a tarefa ou o arquivo de resultado).")
+        return _gerar_pelo_roteiro(projeto, dados)
+    ano = str(dados.get("ano") or datetime.now().year)
+    pastas = [str(caminho_do_claude(p)) for p in dados.get("pastas") or []]
+    if fazer == "lives":
+        r = tela.lives({"ano": ano, "pastas": pastas})
+        do_ano = [x for x in r["lives"] if not x["data"] or x["data"].startswith(ano) or not x["data_certa"]]
+        return {**r, "lives": [{**x, "arquivo": relativo(x["arquivo"])} for x in do_ano],
+                "texto": f"{len(do_ano)} live(s) de {ano} (ou com a data incerta). Confira com a pessoa o jogo e a data das "
+                         "que têm data_certa = false antes de mandar \"criar\"."}  # fmt: skip
+    if fazer != "criar":
+        raise Aviso('"fazer" precisa ser "lives", "criar" ou "gerar".')
+    lives = [{**x, "arquivo": str(caminho_do_claude(x["arquivo"])), "data_certa": bool(x.get("data_certa", True))}
+             for x in dados.get("lives") or [] if isinstance(x, dict) and x.get("arquivo")]  # fmt: skip
+    r = tela.nova({**dados, "ano": ano, "lives": lives})
+    return {**r, "resultado_em": relativo(serie_melhores.PASTA_RESULTADOS / f"{r['projeto']}.json"),
+            "texto": f"Analisando {len(lives)} live(s): pode demorar horas. Acompanhe a tarefa ou o arquivo de resultado; "
+                     "se parar no meio, \"serie_analisar\" continua."}  # fmt: skip
 
 
 def publicar(dados: dict) -> dict:
@@ -440,6 +481,7 @@ def executar(acao: str, dados: dict) -> dict:
             "salvar_edicao": lambda: salvar_edicao(p, dados.get("edicao")),
             "escolher_versao": lambda: escolher_versao(p, str(dados.get("versao") or "")),
             "melhores_momentos_serie": lambda: melhores_momentos_serie(dados),
+            "retrospectiva_do_ano": lambda: retrospectiva_do_ano(dados),
             "publicar": lambda: publicar(dados),
             "publicar_confirmar": lambda: publicar_confirmar(str(dados.get("id") or ""), dados.get("campos") or {}),
             "relacionado_pedir": lambda: relacionado_pedir(dados),

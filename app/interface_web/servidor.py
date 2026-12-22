@@ -324,11 +324,13 @@ class Pedido(BaseHTTPRequestHandler):
                     capa = pasta / "analise" / "miniaturas" / "folha_001.png"
                 if not capa.exists():  # sem capa nem analise: um quadro do video original (feito uma vez so)
                     from interface_web.acoes import video_do_projeto
-                    from nucleo.miniatura import gerar_miniatura_do_video, miniatura_do_video
+                    from nucleo.miniatura import gerar_miniatura_do_video, primeiro_momento
 
-                    video = video_do_projeto(pasta)
+                    video, segundo = video_do_projeto(pasta), None
+                    if not video:  # serie e retrospectiva: o momento que abre o video
+                        video, segundo = primeiro_momento(pasta)
                     if video:
-                        capa = Path(miniatura_do_video(video, 192, 108) or gerar_miniatura_do_video(video, 192, 108) or capa)
+                        capa = Path(gerar_miniatura_do_video(video, 192, 108, segundo) or capa)
                 return self._arquivo(capa)
             # telas (HTML, CSS, JS)
             arq = (PASTA_WEB / (caminho.lstrip("/") or "index.html")).resolve()

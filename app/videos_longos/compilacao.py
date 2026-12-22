@@ -100,14 +100,14 @@ def ordenar(fontes: list) -> list:
 
 
 def todas_as_lives() -> list:
-    """Todas as lives da pasta de trabalho que servem de fonte (as compilacoes ficam de fora)."""
+    """Todas as lives da pasta de trabalho que servem de fonte (compilacoes e series ficam de fora)."""
     if not PASTA_SHORTS.exists():
         return []
     out = []
     for p in sorted(PASTA_SHORTS.iterdir()):
         if p.is_dir() and (p / "projeto.json").exists():
             f = info_fonte(p)
-            if f["tipo"] != TIPO:
+            if f["tipo"] not in (TIPO, "melhores_serie"):
                 out.append(f)
     return out
 

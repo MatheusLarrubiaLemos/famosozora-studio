@@ -9,6 +9,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from nucleo import codificador
 from nucleo.comum import (
     PASTA_SHORTS,
     config_compartilhada,
@@ -30,7 +31,7 @@ from shorts.censura import trechos_para_calar
 from shorts.cortes import MENSAGEM_ZERO, clima_do, escolhidos, ler_cortes, maximo_de_shorts
 from shorts.falantes import Falantes, marcar_palavras
 from shorts.legendas import Retranscritor, montar_ass, palavras_do_trecho, relativas
-from shorts.montagem import duracao_transicao, montar_comando, testar_nvenc
+from shorts.montagem import duracao_transicao, escolher_codificador, montar_comando
 from shorts.pessoas import quem_fala
 from shorts.revisao import editada_do_trecho, salvar_original
 from shorts.textos import salvar_publicacao
@@ -99,7 +100,7 @@ def preparar_ferramentas(proj: dict) -> dict:
     retrans = Retranscritor(pasta)
     falantes = Falantes(pasta, CFG)
     fps = fps_video(video)
-    cod = "nvenc" if testar_nvenc(ffmpeg) else "x264"
+    cod = escolher_codificador(ffmpeg)
     return {
         "ffmpeg": ffmpeg,
         "src_w": src_w,
@@ -284,7 +285,7 @@ def renderizar_corte(proj: dict, ferr: dict, c: dict, m: dict, blocos, t_final, 
 
     try:
         r = rodar_ffmpeg(ferr["cod"])
-        if r.returncode != 0 and ferr["cod"] == "nvenc":
+        if r.returncode != 0 and ferr["cod"] != "x264":
             print("   [AVISO] a placa de video falhou nesse corte; tentando no processador...")
             r = rodar_ffmpeg("x264")
     finally:
@@ -345,7 +346,7 @@ def main():
     print(f" Cortes: {len(cortes)}   Layout: {CFG['layout']}")
     if len(vale) < len(cortes):
         print(f" Maximo de Shorts: {maximo}. Ficam de fora os {len(cortes) - len(vale)} de nota mais baixa.")
-    print(" Codificando na: " + ("PLACA DE VIDEO (NVENC)" if ferr["cod"] == "nvenc" else "PROCESSADOR (x264)"))
+    print(" Codificando na: " + codificador.nome(ferr["cod"]))
     if so_este:
         print(f" Renderizando de novo SO o Short {so_este}")
     print(f" Saida:  {saida}")

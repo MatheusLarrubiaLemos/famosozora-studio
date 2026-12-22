@@ -243,6 +243,7 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   (clareando), `editar_episodio.juntar` + `metadados_capitulos`. Pedaço pronto = `.ok` com nome pelo hash do que ele
   tem (`nome_do_pedaco`): gerar de novo pula os prontos. Saída `episodio\<título>.mp4` + `episodio.json`
   (`compilacao: true`, `assinatura` dos clipes) + `textos_episodio.txt`; o anterior vai para `antigos\`.
+  Desde a 1.21.0 isto só serve as retrospectivas antigas e o Studio de antes (a nova: "Retrospectiva do ano", no fim).
   **Telas (Fase 6):** `interface/janela_nova_retrospectiva.py` (tela interna; modos serie/lives/periodo/baixados;
   `montar` = `compilacao.criar` + `fontes_baixadas.json` `[{video, serie, ep, data}]` na pasta da retrospectiva +
   `rodar_script("videos_longos.compilacao", pasta, "--preparar")`). `--preparar` chama
@@ -515,6 +516,33 @@ Plano completo nas fases da 1.20.0 (CHANGELOG). O diagnóstico do jeito antigo e
   `resumo` (vai em `perfil["aprendizado"]` para os dois pedidos), `pedido_retencao` / `aprender_retencao`
   (`retencao.json` na pasta da série → `quedas`). O resumo muda o pedido, mas não refaz momentos já marcados.
 - Testes: `testes/test_1_20_0.py`, amostra `testes/amostra_playlist.py`, medição `testes/medir_playlist.py`.
+
+## Retrospectiva do ano (1.21.0)
+É um projeto `melhores_serie` com `"modo": "retrospectiva"`: usa o motor, a revisão, a geração e a publicação da série. O que
+muda está em dois arquivos. As retrospectivas antigas (`"tipo": "compilacao"`, `compilacao.py`) continuam abrindo.
+- **`videos_longos/retrospectiva.py`** (as lives e o projeto): `lives_do_pc(pastas)` acha as lives dos projetos, da pasta
+  `videos` e das pastas que o dono escolher (as partes de uma live juntada, o "(completa)" da playlist e as cópias aparecem
+  uma vez só), com `data` (`data_da_live`: anotada → nome do arquivo → publicação → dentro do vídeo → arquivo no Windows;
+  só as quatro primeiras são `data_certa`) e `jogo` (`jogo_da_live`: anotado → série → nome do arquivo → pasta). `criar` grava
+  `projeto.json` com `ano`, `agradecimento` e `fontes` em ordem de data (`ep` = a posição da live no ano, `jogo`, `data`,
+  `rotulo` "Hytale · março"). Uma live sem projeto fica em `<projeto>\_fontes\<nome>\` (`rr.PASTA_LEVES`): não aparece nas
+  listas e não vira Short. `analisar` (processo `python -m videos_longos.retrospectiva <pasta>`) chama a triagem
+  (`triagem.triar`), junta os momentos e monta o roteiro. `serie_melhores.analisar` desvia para cá.
+- **`videos_longos/roteiro_retrospectiva.py`** (o roteiro): cada momento tem `bloco_jogo` (o jogo dele) e `bloco` (onde ele
+  está: `N_ABERTURA` 0, o número do jogo, `N_TEMA` 1001+ ou `N_FINAL` 2000). `sem_repetidos` acha a mesma cena em dois
+  arquivos (live e episódio dela) pela fala. `duracao_alvo` = metade do material bom, entre `mm_retro_min` e `mm_retro_max`,
+  com `mm_retro_teto_jogo` por jogo. `pre_selecionar` → `pedido` + `validador` (Claude) ou `pelo_studio` (sem ele). `montar`
+  grava o `roteiro.json` no mesmo formato da série, com `modo`, `agradecimento`, `blocos_base` e `blocos[].papel`
+  (`abertura`, `jogo`, `tema`, `final`).
+- **No motor da série:** `roteiro_melhores.bloco_de` / `rotulo_de` são a chave: na série o bloco é o episódio e o selo é
+  "EP 3"; na retrospectiva, o bloco e "Jogo · mês". `render_melhores._formato` faz um vídeo só de gravações diferentes (o
+  maior tamanho até 1080p, o FPS com mais tempo de vídeo) e `area_na_tela` leva a câmera de cada live para o lugar certo.
+  A peça `fim` é o agradecimento por cima do último quadro, seguido do outro. Emenda entre duas lives = dois selos (`ep_b`).
+- **Revisão:** `revisao_serie.mudar` só deixa o momento ir para um bloco que combina (`_pode_ficar`); tirar o último de um
+  jogo tira o bloco, e pôr de volta recria. `checklist` = `_itens_da_serie` ou `_itens_do_ano`.
+- **Telas:** `interface_web/retrospectiva.py` (ações `retro_lives`, `retro_pasta`, `retro_estimar`, `retro_nova`) +
+  `web/retrospectiva.js` (a janela de criar). A revisão é a `web/serie.js`. Ponte: `retrospectiva_do_ano`.
+- Testes: `testes/test_retrospectiva.py` (o lento gera um vídeo de verdade com três jogos em tamanhos diferentes).
 
 ## Qualidade de vídeo (desde a 1.21.0)
 O plano, as decisões e as medições ficam em `docs/PLANO QUALIDADE.md`. Aqui fica só como o código funciona.

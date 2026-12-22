@@ -228,7 +228,7 @@ function acoesDepois(app, t) {
     lista.push({ texto: "Revisar a retrospectiva", fazer: () => app.janelas.retrospectiva(p) });
   } else if (m === "videos_longos.gerar_compilacao" && p) {
     lista.push({ texto: "Publicar", fazer: () => app.telas.longos.fazer("publicar_episodio", p) });
-  } else if (m === "videos_longos.serie_melhores" && p) {
+  } else if ((m === "videos_longos.serie_melhores" || m === "videos_longos.retrospectiva") && p) {
     lista.push({ texto: "Revisar os momentos", fazer: () => app.janelas.revisarSerie(p) });
   } else if (m === "videos_longos.render_melhores" && p) { // publicar, ou escolher entre as duas duracoes
     lista.push({ texto: "Próximo passo", fazer: async () => { await app.telas.longos.carregar(); app.fazer({ tipo: "longo", projeto: p }); } });

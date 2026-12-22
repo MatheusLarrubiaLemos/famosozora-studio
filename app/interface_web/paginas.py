@@ -368,7 +368,7 @@ def revisar_longo(nome: str, com_shorts: bool | None = None) -> dict:
             raise Aviso("Esta série tem duas durações prontas: escolha antes qual vai ao ar (“Assistir e escolher”).")
         itens = rascunhos_da_serie(info)
         if not itens:
-            raise Aviso("Nenhum vídeo desta série esperando publicação: gere o vídeo antes (os já agendados estão na "
+            raise Aviso("Nenhum vídeo deste projeto esperando publicação: gere o vídeo antes (os já agendados estão na "
                         "tela Publicação).")  # fmt: skip
         return abrir_revisao(itens)
     prontos = shorts_prontos(info)

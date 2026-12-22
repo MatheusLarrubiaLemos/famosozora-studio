@@ -39,7 +39,7 @@ Por que o pywebview:
 6. **Reels e TikTok e Configurações**.
    **Feito na 1.19.0 (etapas 4, 5 e 6 de uma vez):** o Studio abre na interface nova. Telas Início, Shorts, Vídeos
    longos, Publicação, Reels e TikTok, Rodando agora e Configurações, e as janelas Revisar os Shorts (legenda),
-   Revisar antes de publicar, Juntar partes, Excluir, Liberar espaço, Nova retrospectiva, Retrospectiva e Contas do
+   Revisar antes de publicar, Juntar partes, Excluir, Liberar espaço, Nova retrospectiva (desde a 1.21.0 em `web/retrospectiva.js`), Retrospectiva antiga e Contas do
    robô. Ainda só no Studio de antes (botão "Studio de antes" embaixo, na barra da esquerda): Pessoas e cores da
    legenda, Marcar câmera, Predefinições do Auto-Edit, Mudar pasta de trabalho, o Lote de Shorts, a timeline da
    legenda (mexer na palavra com o mouse, música do Short) e o resto do editor de vídeo da etapa 3. O Studio de

@@ -104,8 +104,8 @@ def _passo_da_retrospectiva(info: dict):
 
 
 def _passo_da_serie(info: dict):
-    """Melhores momentos de serie (1.20.0): analisar -> revisar e gerar -> publicar. Nao transcreve (cada episodio e
-    um projeto proprio)."""
+    """Melhores momentos de serie (1.20.0) e retrospectiva do ano (1.21.0): analisar -> revisar e gerar -> publicar.
+    Nao transcreve (cada episodio e um projeto proprio)."""
     from nucleo import etapas
 
     num = etapas.numeros_serie(info)
@@ -113,7 +113,8 @@ def _passo_da_serie(info: dict):
     info["etapas_longo"] = etapas.etapas_serie(num)
     info["proximo"] = "pronto"  # nao aparece na aba Shorts
     if num["videos"] and num["agendados"] >= len(num["videos"]):
-        info["proximo_longo"], info["passo_longo"] = "pronto", "Série publicada! Para liberar espaço: Excluir."
+        info["proximo_longo"] = "pronto"
+        info["passo_longo"] = f"{'Retrospectiva' if num['do_ano'] else 'Série'} publicada! Para liberar espaço: Excluir."
     elif num["gerado_atual"] and num["escolher"]:
         info["proximo_longo"] = "serie_escolher"
         info["passo_longo"] = "As duas durações estão prontas: assista às duas e escolha qual ficou melhor."
@@ -126,7 +127,9 @@ def _passo_da_serie(info: dict):
                                "Revisar os momentos e gerar os vídeos.")  # fmt: skip
     else:
         info["proximo_longo"] = "serie_analisar"
-        info["passo_longo"] = "Analisar a série: o Studio prepara os episódios e o Claude marca os momentos."
+        info["passo_longo"] = (
+            "Analisar as lives: o Studio escuta todas, transcreve só o que promete e o Claude monta o roteiro."
+            if num["do_ano"] else "Analisar a série: o Studio prepara os episódios e o Claude marca os momentos.")  # fmt: skip
 
 
 def so_video_longo(info: dict) -> bool:

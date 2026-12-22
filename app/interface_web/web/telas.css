@@ -273,9 +273,6 @@ textarea.campo { resize: vertical; line-height: 1.5; }
 .espaco-caixas { display: flex; flex-wrap: wrap; gap: 4px 22px; }
 
 /* retrospectiva */
-.retro-lives { display: flex; flex-direction: column; gap: 2px; max-height: 320px; overflow-y: auto; background: var(--painel); border: 1px solid var(--borda); border-radius: var(--raio-g); padding: 6px 12px; }
-.retro-live { border-bottom: 1px solid #292929; }
-.retro-live:last-child { border-bottom: 0; }
 .retro-resumo { font-size: 14px; }
 .retro-clipes { display: flex; flex-direction: column; gap: 6px; }
 .retro-clipe { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--raio); background: var(--painel); border: 1px solid var(--borda); }
@@ -290,6 +287,25 @@ textarea.campo { resize: vertical; line-height: 1.5; }
 .retro-player { position: sticky; bottom: 0; background: #000; border-radius: var(--raio-g); overflow: hidden; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; padding-bottom: 8px; }
 .retro-player video { height: 300px; }
 .retro-player .botao { margin-right: 8px; }
+
+/* nova retrospectiva do ano */
+.janela-corpo > .retro-nova { overflow-y: auto; }
+.retro-nova > * { flex-shrink: 0; }
+.retro-nova > [data-avisos] { display: flex; flex-direction: column; gap: 8px; }
+.retro-nova > [data-avisos]:empty { display: none; }
+.retro-lote summary { cursor: pointer; color: var(--texto-2); }
+.retro-lote .linha { margin-top: 8px; }
+.retro-tabela { flex: 1 0 300px; overflow-y: auto; background: var(--painel); border: 1px solid var(--borda); border-radius: var(--raio-g); padding: 0 14px 8px; }
+.retro-mes { position: sticky; top: 0; z-index: 1; background: var(--painel); padding: 12px 0 6px; font-weight: 600; color: var(--texto-2); }
+.retro-linha { display: grid; grid-template-columns: 18px 150px minmax(0, 1fr) 230px; gap: 12px; align-items: center; padding: 6px 0; border-top: 1px solid var(--borda); }
+.retro-linha > input[type="checkbox"] { accent-color: var(--destaque); width: 16px; height: 16px; cursor: pointer; }
+.retro-linha.fora { opacity: .5; }
+.retro-linha .campo { padding: 7px 10px; font-size: 13px; }
+.campo.incerta { border-color: var(--amarelo); color: var(--amarelo); }
+.retro-nova .aviso-amarelo { display: flex; align-items: center; gap: 12px; padding: 8px 14px; }
+.retro-nova .aviso-amarelo .botao { margin-left: auto; flex: none; }
+.retro-opcoes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 14px; align-items: end; }
+.campo[type="date"] { color-scheme: dark; }
 
 /* melhores momentos de serie */
 .serie, .serie-nova, .serie-perfil { display: flex; flex-direction: column; gap: 12px; }
@@ -309,6 +325,8 @@ textarea.campo { resize: vertical; line-height: 1.5; }
 .serie-mapa i.usada { background: var(--destaque); }
 .serie-mapa i.reserva { background: var(--botao-hover); }
 .serie-mapa i.zona { background: var(--vermelho); }
+.serie-mapa.do-ano .serie-ep span { width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.serie-fim { margin-top: 12px; }
 .serie-bloco { display: flex; gap: 8px; margin-top: 12px; }
 .serie-bloco .campo:first-child { flex: 1; font-weight: 600; }
 .serie-bloco select.campo { width: 190px; flex: none; }

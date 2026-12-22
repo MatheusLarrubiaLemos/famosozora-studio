@@ -5,6 +5,7 @@
 # interface/aba_videos_longos.py).
 from datetime import datetime
 
+from nucleo import etapas
 from nucleo.comum import ler_json, tempo_txt
 
 STATUS_SHORTS = {"transcrever": "Falta transcrever", "cortes": "Falta escolher os cortes",
@@ -28,6 +29,12 @@ BOTAO_LONGO = {"transcrever": ("Transcrever", "transcrever_longo"), "editar": ("
                "serie_analisar": ("Analisar a série", "serie_analisar"),
                "serie_revisar": ("Revisar a série", "serie_revisar"),
                "serie_escolher": ("Assistir e escolher a duração", "serie_escolher")}  # fmt: skip
+
+
+def _da_retrospectiva(texto: str) -> str:
+    """As frases da serie quando o projeto e a retrospectiva do ano."""
+    return texto.replace("Série:", "Retrospectiva:").replace("Analisar a série", "Analisar as lives").replace(
+        "a série", "a retrospectiva")  # fmt: skip
 
 
 def _trilha(etapas: list, numeros: dict | None = None) -> list:
@@ -74,7 +81,8 @@ def _linhas_longo(i: dict) -> list:
         linhas.append(i["passo_longo"])
         return linhas
     if num.get("serie"):
-        linhas = [f"Melhores momentos de {num['fontes']} episódio(s)"]
+        linhas = [f"Melhores momentos de {num['fontes']} episódio(s)" if not num["do_ano"] else
+                  f"Retrospectiva de {num['do_ano']}: {num['fontes']} live(s) de {num['jogos']} jogo(s)"]  # fmt: skip
         if num["momentos"]:
             linhas.append(f"{num['momentos']} momentos · {tempo_txt(num['duracao'])}"
                           + (f"  ({num['resumo']})" if num["resumo"] else ""))  # fmt: skip
@@ -151,13 +159,15 @@ def item_longo(i: dict) -> dict:
         edicao, situacao = "retrospectiva", STATUS_LONGO.get(codigo, "")
     elif i.get("tipo") == "melhores_serie":
         edicao, situacao = "série", STATUS_LONGO.get(codigo, "")
+        if etapas.e_do_ano(i):
+            edicao, situacao, texto = "retrospectiva", _da_retrospectiva(situacao), _da_retrospectiva(texto)
     elif i.get("fonte_baixada"):
         edicao, situacao = "baixada", STATUS_LONGO.get(codigo, "Preparando")
     else:
         edicao, situacao = _quem_editou(i), _analisando(i["pasta"]) or STATUS_LONGO.get(codigo, "")
     return {"nome": i["nome"], "situacao": situacao, "codigo": codigo, "edicao": edicao,
             "etapas": _trilha(i.get("etapas_longo")), "linhas": _linhas_longo(i),
-            "botao": {"texto": texto, "acao": acao}, "tipo": i.get("tipo") or "",
+            "botao": {"texto": texto, "acao": acao}, "tipo": i.get("tipo") or "", "do_ano": etapas.e_do_ano(i),
             "transcrito": i.get("transcrito"),
             "tem_episodio": (i["pasta"] / "episodio").exists()}  # fmt: skip
 

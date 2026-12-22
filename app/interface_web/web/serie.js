@@ -1,6 +1,7 @@
 // MELHORES MOMENTOS DE SERIE (1.20.0, Fase 10): as janelas "Nova serie" (uma ou varias, em fila), a revisao do roteiro
 // (ordem, trocar, ajustar, efeitos, zonas proibidas em vermelho), o checklist antes de gerar, o perfil da serie e a
-// retencao. O motor e interface_web/serie.py. Entra na classe Janelas (janelas.js).
+// retencao. O motor e interface_web/serie.py. Entra na classe Janelas (janelas.js). A retrospectiva do ano (1.21.0) usa
+// a mesma revisao: cada bloco e um jogo (ou um tema, a abertura, o final) e o selo de um momento e "Jogo · mes".
 "use strict";
 
 const EFEITO_NOME = { flash: "Flash", camera: "Câmera", zoom: "Zoom", lento: "Câmera lenta" };
@@ -72,11 +73,12 @@ Object.assign(Janelas.prototype, {
     let d = r.dados;
     let tocando = null; // {id, fim}
     let puxado = null;
-    const el = this.abrir({ titulo: d.serie, sub: "Melhores momentos da série: confira a ordem, troque o que não gostar e gere.", tamanho: "g" });
+    const doAno = d.modo === "retrospectiva";
+    const el = this.abrir({ titulo: d.serie, sub: `${doAno ? "Os melhores momentos do ano, em blocos por jogo" : "Melhores momentos da série"}: confira a ordem, troque o que não gostar e gere.`, tamanho: "g" });
     el.innerHTML = `<div class="serie"><div data-topo></div>
       <div class="retro-player escondida" data-player><video controls data-video></video><button class="botao" data-b="fechar_player">Fechar o vídeo</button></div>
       <div data-lista></div></div>
-      <footer class="janela-pe"><button class="botao" data-b="desfazer">${icone("de_novo")} Desfazer</button><button class="botao" data-b="perfil">Perfil da série</button><button class="botao" data-b="analisar">Analisar de novo</button>
+      <footer class="janela-pe"><button class="botao" data-b="desfazer">${icone("de_novo")} Desfazer</button><button class="botao" data-b="perfil">${doAno ? "Ajustes do vídeo" : "Perfil da série"}</button><button class="botao" data-b="analisar">Analisar de novo</button>
         <span class="espaco"></span><button class="botao" data-b="checklist">Conferir</button><button class="botao principal" data-b="gerar">${icone("tocar")} Gerar os vídeos</button></footer>`;
     const video = el.querySelector("[data-video]");
     const pct = (t, total) => `${Math.max(0, Math.min(100, (100 * t) / total)).toFixed(2)}%`;
@@ -84,8 +86,8 @@ Object.assign(Janelas.prototype, {
         ${k >= 0 ? `<span class="num" title="Arraste para mudar a ordem">${k + 1}</span>` : ""}
         <button class="retro-mini serie-ouvir" data-op="ouvir" title="Ouvir com as bordas de agora" ${m.existe ? "" : "disabled"}>${m.existe ? `<img loading="lazy" src="${mini(m.video, 96, 54, Math.round((m.inicio + m.fim) / 2))}" alt="">` : ""}<i>${icone("tocar")}</i></button>
         <div class="retro-textos"><strong title="${esc(m.porque)}">${esc(m.titulo || "(sem título)")}</strong>
-          <small>EP ${m.ep} · ${esc(m.tipo)} · ${esc(clima(m.clima))} · nota ${m.nota} · ${m.duracao.toFixed(0)} s · ${esc(m.de)}${m.top ? ` · <b>#${m.top} no Top</b>` : ""}${m.climax ? " · <b>clímax</b>" : ""}</small>
-          ${k >= 0 ? `<div class="serie-efeitos">${d.efeitos.map((f) => `<button class="ficha ${m.efeitos.includes(f) ? "ligada" : ""}" data-op="efeito" data-v="${f}" aria-pressed="${m.efeitos.includes(f)}">${esc(EFEITO_NOME[f] || f)}</button>`).join("")}<button class="ficha ${m.short ? "ligada" : ""}" data-op="short" aria-pressed="${m.short}">Virar Short</button></div>` : ""}</div>
+          <small>${esc(m.rotulo)} · ${esc(m.tipo)} · ${esc(clima(m.clima))} · nota ${m.nota} · ${m.duracao.toFixed(0)} s · ${esc(m.de)}${m.top ? ` · <b>#${m.top} no Top</b>` : ""}${m.climax ? " · <b>clímax</b>" : ""}</small>
+          ${k >= 0 ? `<div class="serie-efeitos">${d.efeitos.map((f) => `<button class="ficha ${m.efeitos.includes(f) ? "ligada" : ""}" data-op="efeito" data-v="${f}" aria-pressed="${m.efeitos.includes(f)}">${esc(EFEITO_NOME[f] || f)}</button>`).join("")}${m.sem_short ? "" : `<button class="ficha ${m.short ? "ligada" : ""}" data-op="short" aria-pressed="${m.short}">Virar Short</button>`}</div>` : ""}</div>
         ${k >= 0 ? `<div class="serie-ajustes"><div class="retro-ajuste"><span class="sub">começo</span><button class="botao pequeno" data-op="ajustar" data-v="-1,0">−1</button><button class="botao pequeno" data-op="ajustar" data-v="1,0">+1</button></div>
           <div class="retro-ajuste"><span class="sub">fim</span><button class="botao pequeno" data-op="ajustar" data-v="0,-1">−1</button><button class="botao pequeno" data-op="ajustar" data-v="0,1">+1</button></div></div>
         <button class="botao fantasma icone" data-op="trocar" title="Trocar por um de reserva" ${d.reservas.length ? "" : "disabled"}>${icone("de_novo")}</button>
@@ -93,31 +95,37 @@ Object.assign(Janelas.prototype, {
         <button class="botao fantasma icone" data-op="mover" data-v="${k + 1}" title="Descer" ${k + 1 < d.momentos.length ? "" : "disabled"}>${icone("descer")}</button>
         <button class="botao fantasma icone" data-op="tirar" title="Tirar do vídeo (vai para a reserva)">${icone("fechar")}</button>`
         : `<button class="botao" data-op="por">${icone("mais")} Pôr no vídeo</button>`}</div>`;
+    let mapaAberto = d.episodios.length <= 30; // com 100 lives o mapa abre fechado
     const desenhar = () => {
+      const mapa = el.querySelector(".serie-mapa");
+      if (mapa) mapaAberto = mapa.open;
       const usados = {};
       for (const m of d.momentos) (usados[m.ep] = usados[m.ep] || []).push(m);
       el.querySelector("[data-topo]").innerHTML = `<div class="linha"><label class="rotulo-campo">Título</label><input class="campo grande" data-titulo maxlength="100" value="${esc(d.titulo)}"></div>
         <div class="serie-contador"><div><strong>${esc(d.resumo.agora)}</strong><small>duração de agora</small></div><div><strong>${esc(d.resumo.alvo)}</strong><small>alvo</small></div>
           <div><strong>${esc(d.resumo.bom)}</strong><small>material bom</small></div><div><strong>${d.resumo.momentos}</strong><small>momentos</small></div></div>
         ${d.partes ? `<div class="sub">Passou do teto: sai em ${d.partes} partes.</div>` : ""}
-        ${d.rodando ? '<div class="aviso-amarelo"><span class="girando"></span> Esta série está sendo analisada ou gerada agora. Dá para olhar, mas não para mudar.</div>' : ""}
+        ${d.rodando ? '<div class="aviso-amarelo"><span class="girando"></span> Este projeto está sendo analisado ou gerado agora. Dá para olhar, mas não para mudar.</div>' : ""}
         ${d.avisos.map((a) => `<div class="sub">⚠ ${esc(a)}</div>`).join("")}
-        <details class="serie-mapa" open><summary>Onde estão os momentos em cada episódio <span class="sub">(<i class="cor usada"></i> no vídeo <i class="cor reserva"></i> reserva <i class="cor zona"></i> proibido: intro, despedida, outro)</span></summary>
-          ${d.episodios.map((e) => `<div class="serie-ep"><span>EP ${e.ep}</span><div class="serie-barra">
+        <details class="serie-mapa ${doAno ? "do-ano" : ""}" ${mapaAberto ? "open" : ""}><summary>Onde estão os momentos em cada ${doAno ? "live" : "episódio"} <span class="sub">(<i class="cor usada"></i> no vídeo <i class="cor reserva"></i> reserva <i class="cor zona"></i> proibido: intro, despedida, outro)</span></summary>
+          ${d.episodios.map((e) => `<div class="serie-ep"><span title="${esc(e.titulo)}">${esc(e.rotulo)}</span><div class="serie-barra">
             ${e.zonas.map((z) => `<i class="zona" title="${esc(z[2])}" style="left:${pct(z[0], e.duracao)};width:${pct(z[1] - z[0], e.duracao)}"></i>`).join("")}
             ${d.reservas.filter((m) => m.ep === e.ep).map((m) => `<i class="reserva" title="${esc(m.titulo)}" style="left:${pct(m.inicio, e.duracao)};width:${pct(m.fim - m.inicio, e.duracao)}"></i>`).join("")}
             ${(usados[e.ep] || []).map((m) => `<i class="usada" title="${esc(m.titulo)}" style="left:${pct(m.inicio, e.duracao)};width:${pct(m.fim - m.inicio, e.duracao)}"></i>`).join("")}</div></div>`).join("")}</details>`;
-      let html = "", ep = null;
+      let html = "", bloco = null;
       d.momentos.forEach((m, k) => {
-        if (m.ep !== ep) {
-          ep = m.ep;
-          const b = d.blocos[ep] || {};
-          html += `<div class="serie-bloco" data-ep="${ep}"><input class="campo" data-cartela value="${esc(b.cartela || "")}" aria-label="Cartela do episódio ${ep}">
-            <select class="campo" data-clima aria-label="Música do episódio ${ep}">${d.climas.map((c) => `<option value="${esc(c)}" ${b.clima_musica === c ? "selected" : ""}>música: ${esc(clima(c))}</option>`).join("")}</select></div>`;
+        if (m.bloco !== bloco) {
+          bloco = m.bloco;
+          const b = d.blocos[bloco] || {};
+          const nome = doAno ? b.nome || m.rotulo : `episódio ${bloco}`;
+          const semCartela = b.papel === "abertura" && !b.cartela; // o video comeca direto na acao: nem cartela, nem a musica dela
+          html += `<div class="serie-bloco" data-bloco="${bloco}"><input class="campo" data-cartela maxlength="80" value="${esc(b.cartela || "")}" aria-label="Cartela: ${esc(nome)}" ${b.papel === "abertura" ? 'placeholder="Abertura: o vídeo começa direto na ação (sem cartela)"' : ""}>
+            ${semCartela ? "" : `<select class="campo" data-clima aria-label="Música: ${esc(nome)}">${d.climas.map((c) => `<option value="${esc(c)}" ${b.clima_musica === c ? "selected" : ""}>música: ${esc(clima(c))}</option>`).join("")}</select>`}</div>`;
         }
         html += linha(m, k);
       });
-      el.querySelector("[data-lista]").innerHTML = `<div class="retro-clipes">${html}</div>
+      const fim = doAno ? `<div class="linha serie-fim"><label class="rotulo-campo">Frase no fim do vídeo</label><input class="campo grande" data-agradecimento maxlength="60" value="${esc(d.agradecimento)}" placeholder="vazio = sem frase, direto para o outro"></div>` : "";
+      el.querySelector("[data-lista]").innerHTML = `<div class="retro-clipes">${html}</div>${fim}
         <h3 class="serie-titulo">Reserva <span class="sub">${d.reservas.length} momento(s) que ficaram de fora</span></h3>
         <div class="retro-clipes">${d.reservas.map((m) => linha(m, -1)).join("") || '<div class="nada">Nada na reserva.</div>'}</div>`;
       el.querySelector('[data-b="desfazer"]').disabled = !d.desfazer || d.rodando;
@@ -144,9 +152,10 @@ Object.assign(Janelas.prototype, {
     el.onchange = (e) => {
       const alvo = e.target;
       if (alvo.dataset.titulo !== undefined) mudar("titulo", "", alvo.value);
-      const bloco = alvo.closest("[data-ep]");
-      if (bloco && alvo.dataset.cartela !== undefined) mudar("cartela", bloco.dataset.ep, alvo.value);
-      if (bloco && alvo.dataset.clima !== undefined) mudar("clima", bloco.dataset.ep, alvo.value);
+      if (alvo.dataset.agradecimento !== undefined) mudar("agradecimento", "", alvo.value);
+      const bloco = alvo.closest("[data-bloco]");
+      if (bloco && alvo.dataset.cartela !== undefined) mudar("cartela", bloco.dataset.bloco, alvo.value);
+      if (bloco && alvo.dataset.clima !== undefined) mudar("clima", bloco.dataset.bloco, alvo.value);
     };
     el.ondragstart = (e) => {
       const l = e.target.closest && e.target.closest(".serie-momento[data-k]");
@@ -175,13 +184,13 @@ Object.assign(Janelas.prototype, {
         if (op === "mover") return mudar(op, id, Number(b.dataset.v));
         if (op === "efeito") return mudar(op, id, b.dataset.v);
         if (op === "tirar") {
-          const motivo = await app.dialogo.perguntar({ titulo: "Tirar do vídeo", texto: `“${m.titulo}” vai para a reserva.\nPor quê? (opcional: o Studio aprende para as próximas séries)`, sim: "Tirar", dica: "ex.: demora para acontecer algo" });
+          const motivo = await app.dialogo.perguntar({ titulo: "Tirar do vídeo", texto: `“${m.titulo}” vai para a reserva.\nPor quê? (opcional: o Studio aprende para os próximos vídeos)`, sim: "Tirar", dica: "ex.: demora para acontecer algo" });
           return motivo === null ? undefined : mudar(op, id, motivo);
         }
         if (op === "trocar") {
-          const perto = [...d.reservas].sort((x, y) => (y.ep === m.ep) - (x.ep === m.ep) || y.nota - x.nota).slice(0, 8);
+          const perto = [...d.reservas].sort((x, y) => (y.grupo === m.grupo) - (x.grupo === m.grupo) || y.nota - x.nota).slice(0, 8);
           const s = await app.dialogo.escolher({ titulo: "Trocar por um de reserva", texto: `No lugar de “${m.titulo}”:`,
-            opcoes: [{ valor: null, texto: "Cancelar" }, ...perto.map((x) => ({ valor: x.id, texto: `EP ${x.ep} · nota ${x.nota} · ${x.duracao.toFixed(0)} s · ${x.titulo}` }))] });
+            opcoes: [{ valor: null, texto: "Cancelar" }, ...perto.map((x) => ({ valor: x.id, texto: `${x.rotulo} · nota ${x.nota} · ${x.duracao.toFixed(0)} s · ${x.titulo}` }))] });
           return s ? mudar(op, id, s) : undefined;
         }
         return mudar(op, id);
@@ -193,8 +202,8 @@ Object.assign(Janelas.prototype, {
       else if (acao === "desfazer") mudar("desfazer", "");
       else if (acao === "perfil") this.perfilDaSerie(nome);
       else if (acao === "analisar") {
-        if (await app.dialogo.confirmar({ titulo: "Analisar de novo", texto: "O Studio refaz só o que mudou (perfil, modelo, episódio novo). Se o roteiro for refeito, o que você mexeu na revisão é trocado.\n\nAnalisar de novo?", sim: "Analisar" })
-          && await api("serie_analisar", { p: nome })) { this._fecharJa(); app.avisar("Analisando a série. Acompanhe em Rodando agora."); }
+        if (await app.dialogo.confirmar({ titulo: "Analisar de novo", texto: "O Studio refaz só o que mudou (ajustes, modelo, vídeo novo). Se o roteiro for refeito, o que você mexeu na revisão é trocado.\n\nAnalisar de novo?", sim: "Analisar" })
+          && await api("serie_analisar", { p: nome })) { this._fecharJa(); app.avisar("Analisando. Acompanhe em Rodando agora."); }
       } else if (acao === "checklist") {
         const c = await api("serie_checklist", { p: nome });
         if (c) this._checklist(c.checklist, false);
@@ -228,7 +237,7 @@ Object.assign(Janelas.prototype, {
       r = await api("serie_gerar", { ...pedido, comparar: quais === "duas" });
     }
     if (!r) return false;
-    this.app.avisar("Gerando os vídeos da série. Acompanhe em Rodando agora; se parar no meio, gere de novo que ele continua de onde parou.");
+    this.app.avisar("Gerando os vídeos. Acompanhe em Rodando agora; se parar no meio, gere de novo que ele continua de onde parou.");
     return true;
   },
 
@@ -266,11 +275,11 @@ Object.assign(Janelas.prototype, {
     const app = this.app;
     const r = await api("serie_perfil", { p: nome });
     if (!r) return;
-    const f = r.perfil;
-    const el = this.abrir({ titulo: `Perfil: ${r.nome_perfil}`, sub: "O que o Claude e o Studio sabem desta série. Mudou algo? Clique em Analisar de novo na revisão.", tamanho: "m" });
+    const f = r.perfil, doAno = r.modo === "retrospectiva";
+    const el = this.abrir({ titulo: `${doAno ? "Ajustes" : "Perfil"}: ${r.nome_perfil}`, sub: `${doAno ? "Como este vídeo é montado." : "O que o Claude e o Studio sabem desta série."} Mudou algo? Clique em Analisar de novo na revisão.`, tamanho: "m" });
     const texto = (chave, rotulo, valor, dica = "") => `<div><label class="rotulo-campo">${esc(rotulo)}</label><input class="campo" data-f="${chave}" value="${esc(Array.isArray(valor) ? valor.join(", ") : valor == null ? "" : String(valor))}" placeholder="${esc(dica)}"></div>`;
     el.innerHTML = `<div class="serie-perfil"><div class="duas-colunas">
-      ${texto("jogo", "Jogo", f.jogo)}${texto("genero", "Gênero", f.genero, "plataforma, terror, RPG...")}
+      ${doAno ? "" : texto("jogo", "Jogo", f.jogo) + texto("genero", "Gênero", f.genero, "plataforma, terror, RPG...")}
       <div><label class="rotulo-campo">Música</label><select class="campo" data-f="musica_modo"><option value="pontual" ${f.musica_modo === "pontual" ? "selected" : ""}>Só em alguns pontos</option><option value="cama" ${f.musica_modo === "cama" ? "selected" : ""}>O tempo todo, baixinha</option></select></div>
       ${texto("clima_musica", "Climas de música", f.clima_musica, r.climas.join(", "))}
       ${texto("duracao_alvo_min", "Duração do vídeo (min)", f.duracao_alvo_min, "vazio = o Studio calcula")}

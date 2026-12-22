@@ -40,7 +40,13 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
 - Os **Shorts antigos** sem o link também aparecem nessa lista. Dá para trocar o vídeo, dizer que já está ligado ou tirar da
   lista. Nada muda no YouTube sem você marcar o Short e confirmar.
 
-### Retrospectiva do ano com o motor dos melhores momentos (em construção)
+### Retrospectiva do ano com o motor dos melhores momentos
+- **Vídeos longos > Retrospectiva** mostra todas as lives que estão no PC, com a data e o jogo de cada uma, para você
+  conferir. Dá para procurar também em outra pasta (HD externo, playlists baixadas) e preencher o jogo de várias de uma vez.
+  A data que o Studio não tem certeza aparece em destaque: ela não vira “mês” na tela enquanto você não confirmar.
+- Depois de criada, ela tem a **mesma tela de revisão da série**: assistir cada momento, trocar, tirar, mudar de lugar e
+  mexer no começo e no fim, mais a frase do fim. Um momento só muda para um bloco que combina com ele.
+- O Claude do PC também consegue fazer tudo isso pela ponte (`retrospectiva_do_ano`, em `docs/AUTOMACAO.md`).
 - A retrospectiva passa a usar a mesma "máquina" da série: tira intro, despedida e espera de cada live, não corta palavra,
   acerta o som em −14 LUFS e faz capítulos, thumbs e Top 10. Antes era uma emenda simples de clipes.
 - O vídeo **abre direto num dos melhores momentos do ano**, segue com **um bloco por jogo, na ordem do ano**, pode ter até 2
@@ -51,6 +57,8 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
 - Lives de tamanhos e FPS diferentes podem ficar no mesmo vídeo: ele sai no maior tamanho (até 1080p), e o Studio sabe onde
   está a sua câmera em cada uma. Isso vale também para séries com episódios de formatos diferentes, que antes saíam todas
   no formato do primeiro.
+- As retrospectivas antigas continuam abrindo. Para criar uma do jeito antigo, use o Studio de antes.
+- Projeto de série e de retrospectiva agora tem uma miniatura de verdade na lista (era um quadrado preto).
 
 ### Melhores momentos de série na duração certa
 - O vídeo mirava **2 minutos por hora de jogo** e não deixava passar de 3. Agora o ponto de partida é **6 minutos por hora**
@@ -80,6 +88,17 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
 - **Ainda erra:** risada de personagem do jogo conta como risada, e muitos gritos passam batido quando o jogo está alto. Foi
   medido com misturas de sons, ainda não com uma live de verdade. Por isso as marcas valem como reforço, nunca como regra.
 - Para desligar: `"detector_sons": false` no `config.json`.
+
+### Marcar momentos durante a live, e o OBS
+- Guia novo, **`docs/GRAVAR NO OBS.md`**: como gravar a sua voz separada do jogo e dos amigos (é o que mais ajuda o Studio a
+  achar os gritos) e como ligar um atalho que marca o momento na hora.
+- O Studio sabe ler essas marcas: os capítulos que o OBS grava no vídeo, um arquivo `<nome do vídeo>.marcas.txt` ou a hora do
+  relógio. (Ainda falta ligar as marcas na escolha dos momentos: vem na próxima etapa.)
+
+### Placa de vídeo da Intel
+- O Studio pode usar a placa da Intel para gerar os vídeos mais rápido, mas **só depois de medir no seu PC** que a imagem não
+  piora: ele compara com o jeito de hoje e só libera se ficar igual, não crescer demais e for mais rápido. Sem a medição,
+  nada muda. Se a placa falhar no meio, ele refaz o trecho do jeito de hoje.
 
 ### Qualidade: antes e depois
 - **Comparar com a versão anterior** (Configurações > Qualidade, ou `Medir qualidade.bat` no modo desenvolvedor): o Studio faz

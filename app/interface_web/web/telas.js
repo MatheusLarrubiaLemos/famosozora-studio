@@ -141,8 +141,8 @@ class TelaProjetos {
     if (i.tipo === "melhores_serie") {
       const tem = i.codigo !== "serie_analisar";
       return [b("serie_revisar", "Revisar os momentos", "editar", tem), b("serie_gerar", "Gerar os vídeos", "tocar", tem),
-        b("serie_analisar", "Analisar de novo", "de_novo"), b("serie_perfil", "Perfil da série", "pessoa"),
-        b("serie_escolher", "Escolher a duração", "comparar", i.codigo === "serie_escolher"),
+        b("serie_analisar", "Analisar de novo", "de_novo"), b("serie_perfil", i.do_ano ? "Ajustes do vídeo" : "Perfil da série", "pessoa"),
+        i.do_ano ? "" : b("serie_escolher", "Escolher a duração", "comparar", i.codigo === "serie_escolher"), // a retrospectiva sai numa duracao so
         b("publicar_episodio", "Publicar", "enviar", i.tem_episodio && i.codigo !== "serie_escolher"), b("serie_retencao", "Pedir ao Claude para ler a retenção", "olho", i.tem_episodio),
         b("pasta_episodio", "Abrir a pasta dos vídeos", "pasta", i.tem_episodio), b("pasta", "Abrir a pasta do projeto", "pasta"),
         `<button class="botao perigo-leve" data-acao="excluir">${icone("lixo")} Excluir…</button>`].join("");
@@ -241,7 +241,7 @@ class TelaProjetos {
     else if (acao === "serie_perfil") app.janelas.perfilDaSerie(p);
     else if (acao === "serie_retencao") app.janelas.retencaoDaSerie(p);
     else if (acao === "serie_analisar") {
-      if (await api("serie_analisar", { p })) app.avisar("Analisando a série. Acompanhe em Rodando agora.");
+      if (await api("serie_analisar", { p })) app.avisar("Analisando. Acompanhe em Rodando agora.");
     } else if (acao === "retro_revisar") app.janelas.retrospectiva(p);
     else if (acao === "retro_montar") {
       if (!(await app.dialogo.confirmar({ titulo: "Montar de novo", texto: "O Claude escolhe os momentos de novo e a lista de agora (com o que você mexeu) é trocada.\n\nMontar de novo?", sim: "Montar de novo" }))) return;

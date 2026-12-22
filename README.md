@@ -70,7 +70,8 @@ testes/                 testes automáticos (pytest)
 | A tela Início (pendências) | `app/interface/pagina_inicio.py` |
 | A tela Início da interface nova (próximo passo, Ctrl+K) | `app/interface_web/inicio.py` e `app/interface_web/web/app.js` |
 | As telas da interface nova (Shorts, Vídeos longos, Publicação, Reels e TikTok, Configurações) | `app/interface_web/web/telas.js` (tela) e `app/interface_web/paginas.py` / `dados.py` (motor) |
-| As janelas da interface nova (revisar Shorts, publicar, juntar, excluir, espaço, retrospectiva) | `app/interface_web/web/janelas.js` (tela), `legendas.py`, `paginas.py`, `extras.py` (motor) |
+| As janelas da interface nova (revisar Shorts, publicar, juntar, excluir, espaço, retrospectiva antiga) | `app/interface_web/web/janelas.js` (tela), `legendas.py`, `paginas.py`, `extras.py` (motor) |
+| A retrospectiva do ano (criar; a revisão é a da série) | `app/interface_web/web/retrospectiva.js` (tela), `app/interface_web/retrospectiva.py`, `app/videos_longos/retrospectiva.py` (as lives), `app/videos_longos/roteiro_retrospectiva.py` (o roteiro) |
 | O que um botão da interface nova faz | `app/interface_web/acoes.py` (`executar`) |
 | Cores e formato das telas novas | `app/interface_web/web/estilo.css` e `telas.css` |
 | Se o Studio abre na interface nova ou na de antes | `app/main.py` |

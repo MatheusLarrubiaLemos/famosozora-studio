@@ -563,14 +563,15 @@ def _contexto(pasta: Path, cod: str | None) -> dict:
         if m["id"] in na_ordem:
             segundos[m["ep"]] = segundos.get(m["ep"], 0.0) + float(m["fim"]) - float(m["inicio"])
     largura, altura, fps, tamanhos = _formato({ep: Path(fontes[ep]["video"]) for ep in usados}, segundos)
-    cod = cod or ("nvenc" if ee.testar_nvenc(ffmpeg) else "x264")
+    cod = cod or ee.escolher_codificador(ffmpeg)
     som, aviso_som = som_de_transicao(sinais, ident)
     cameras = {ep: area_na_tela(areas_do_projeto(fontes[ep]["pasta"], cfg)[0], tamanhos[ep], largura, altura)
                for ep in usados}  # fmt: skip
     lado = {ep: transicoes.lado_do_selo(c) for ep, c in cameras.items()}  # o selo vai longe da camera do episodio
     temp = pasta / "_temp" / "pecas"
     temp.mkdir(parents=True, exist_ok=True)
-    selos = {ep: str(fontes[ep].get("rotulo") or "") or int(ep) for ep in usados}  # "Jogo · mes" na retrospectiva
+    do_ano = projeto.get("modo") == "retrospectiva"  # selo "Jogo · mes"; live sem jogo e sem data certa = sem selo
+    selos = {ep: str(fontes[ep].get("rotulo") or "") if do_ano else int(ep) for ep in usados}
     for ep in usados:
         (temp / f"selo_ep{int(ep):03d}.ass").write_text(
             transicoes.ass_selo(selos[ep], 3600 * 6, largura, altura, ident, lado[ep]), encoding="utf-8")
@@ -612,7 +613,7 @@ def _renderizar(pecas: list, bases: list, c: dict, nome: str):
                 (temp / f"{base.name}_t.ass").write_text(
                     imagem_melhores.ass_textos(p["textos"], L, A, c["ident"], c["lado"][p["ep"]]), encoding="utf-8")
             r = _rodar(comando(p, ffmpeg, base, c), temp)
-            if r != 0 and c["cod"] == "nvenc":
+            if r != 0 and c["cod"] != "x264":
                 print(f"\n   [AVISO] a placa de vídeo falhou na peça {k + 1}; tentando no processador...", flush=True)
                 r = _rodar(comando(p, ffmpeg, base, {**c, "cod_args": ee.args_video("x264")}), temp)
             if r == 0:

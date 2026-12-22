@@ -1,10 +1,10 @@
 // AS JANELAS do Studio (1.19.0, desenho "Grafite + Foco"), abertas por cima da tela: revisar os Shorts (legenda),
 // publicar no YouTube (a revisao antes de publicar), ligar o "Video relacionado" dos Shorts, juntar partes, excluir,
-// liberar espaco, nova retrospectiva, revisar a retrospectiva e as contas do robo (Reels e TikTok). Fora a do video
-// relacionado (1.21.0), fazem o mesmo que as janelas do Studio de antes (interface/editor_legendas.py,
-// janela_publicar.py, janela_juntar.py, janela_excluir.py, janela_espaco.py, janela_nova_retrospectiva.py,
-// janela_retrospectiva.py e pagina_redes_sociais.py), com o motor em Python (interface_web/legendas.py, paginas.py e
-// extras.py). Uma janela aberta de cada vez.
+// liberar espaco, revisar uma retrospectiva antiga e as contas do robo (Reels e TikTok). Fora a do video relacionado
+// (1.21.0), fazem o mesmo que as janelas do Studio de antes (interface/editor_legendas.py, janela_publicar.py,
+// janela_juntar.py, janela_excluir.py, janela_espaco.py, janela_retrospectiva.py e pagina_redes_sociais.py), com o
+// motor em Python (interface_web/legendas.py, paginas.py e extras.py). As janelas da serie ficam em serie.js e a de
+// criar a retrospectiva do ano, em retrospectiva.js. Uma janela aberta de cada vez.
 "use strict";
 
 class Janelas {
@@ -572,53 +572,7 @@ class Janelas {
     conta();
   }
 
-  // ==================================================================== NOVA RETROSPECTIVA
-  async novaRetrospectiva() {
-    const app = this.app;
-    const r = await api("retro_lives");
-    if (!r) return;
-    const el = this.abrir({ titulo: "Nova retrospectiva", sub: "Os melhores momentos de várias lives num vídeo só. O Studio prepara as lives que faltam e o Claude escolhe os momentos.", tamanho: "m" });
-    el.innerHTML = `<div class="retro-nova">
-      <div class="abas abas-grandes" data-modos><button class="aba ativa" data-modo="lives">Lives que eu marcar</button><button class="aba" data-modo="serie" ${r.series.length ? "" : "disabled"}>Uma série</button><button class="aba" data-modo="periodo">Um período</button></div>
-      <div class="linha" data-serie-linha hidden><span class="sub">Série</span><select class="campo" data-serie>${r.series.map((s) => `<option>${esc(s)}</option>`).join("")}</select></div>
-      <div class="linha" data-periodo-linha hidden><span class="sub">De</span><input class="campo medio" type="date" data-de><span class="sub">até</span><input class="campo medio" type="date" data-ate></div>
-      <div class="retro-lives" data-lives>${r.lives.map((f) => `<label class="opcao retro-live" data-serie="${esc(f.serie)}" data-data="${esc(f.data)}"><input type="checkbox" value="${esc(f.nome)}">
-        <span><strong>${f.ep ? `Ep ${f.ep} · ` : ""}${esc(f.nome)}</strong><small>${esc([f.data, f.duracao, f.serie, f.situacao].filter(Boolean).join(" · "))}</small></span></label>`).join("") || '<div class="nada">Nenhuma live na pasta de trabalho.</div>'}</div>
-      <div class="duas-colunas"><div><label class="rotulo-campo">Duração (minutos)</label><input class="campo" data-minutos list="duracoes" value="40"><datalist id="duracoes">${r.duracoes.map((m) => `<option value="${m}">`).join("")}</datalist></div>
-        <div><label class="rotulo-campo">Nome (opcional)</label><input class="campo" data-nome placeholder="Retrospectiva"></div></div>
-      <div class="sub" data-resumo></div>
-      <div class="sub">Vídeos baixados do YouTube como fonte: no Studio de antes (Vídeos longos > Nova retrospectiva).</div></div>
-      <footer class="janela-pe"><span class="espaco"></span><button class="botao" data-b="cancelar">Cancelar</button><button class="botao principal" data-b="montar">${icone("estrela")} Montar</button></footer>`;
-    let modo = "lives";
-    const filtrar = () => {
-      el.querySelector("[data-serie-linha]").hidden = modo !== "serie";
-      el.querySelector("[data-periodo-linha]").hidden = modo !== "periodo";
-      const serie = el.querySelector("[data-serie]").value, de = el.querySelector("[data-de]").value, ate = el.querySelector("[data-ate]").value;
-      let n = 0;
-      el.querySelectorAll(".retro-live").forEach((x) => {
-        const ok = modo === "lives" || (modo === "serie" && x.dataset.serie === serie) || (modo === "periodo" && x.dataset.data && (!de || x.dataset.data >= de) && (!ate || x.dataset.data <= ate));
-        x.classList.toggle("escondida", !ok);
-        x.querySelector("input").disabled = modo !== "lives";
-        if (ok && (modo !== "lives" || x.querySelector("input").checked)) n += 1;
-      });
-      el.querySelector("[data-resumo]").textContent = `${n} live(s) escolhida(s).`;
-    };
-    el.onchange = filtrar;
-    el.onclick = async (e) => {
-      const a = e.target.closest("[data-modo]");
-      if (a) { modo = a.dataset.modo; el.querySelectorAll("[data-modo]").forEach((x) => x.classList.toggle("ativa", x === a)); return filtrar(); }
-      const b = e.target.closest("[data-b]");
-      if (!b) return;
-      if (b.dataset.b === "cancelar") return this.fechar();
-      const escolhidas = [...el.querySelectorAll(".retro-live input:checked")].map((x) => x.value);
-      const x = await api("retro_nova", { modo, escolhidas, serie: el.querySelector("[data-serie]").value, de: el.querySelector("[data-de]").value,
-        ate: el.querySelector("[data-ate]").value, minutos: el.querySelector("[data-minutos]").value, nome: el.querySelector("[data-nome]").value });
-      if (x) { this._fecharJa(); app.avisar("Montando a retrospectiva: o Studio prepara as lives que faltam e o Claude escolhe os momentos. Acompanhe em Rodando agora.", "info"); }
-    };
-    filtrar();
-  }
-
-  // ==================================================================== REVISAR A RETROSPECTIVA
+  // ==================================================================== REVISAR UMA RETROSPECTIVA ANTIGA (compilacao)
   async retrospectiva(nome) {
     const app = this.app;
     const r = await api("retro_abrir", { p: nome });

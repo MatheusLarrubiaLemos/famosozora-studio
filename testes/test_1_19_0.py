@@ -112,9 +112,16 @@ def test_opcoes_de_excluir_e_espaco(motor, projeto_com_shorts):
     assert r["ok"] and "texto" in r
 
 
-def test_lives_para_retrospectiva(motor, projeto_com_shorts):
+def test_lives_para_retrospectiva(motor, projeto_com_shorts, monkeypatch):
+    from videos_longos import retrospectiva
+
+    video = projeto_com_shorts / "live.mp4"
+    video.write_bytes(b"x")
+    projeto = json.loads((projeto_com_shorts / "projeto.json").read_text(encoding="utf-8"))
+    (projeto_com_shorts / "projeto.json").write_text(json.dumps({**projeto, "video": str(video)}), encoding="utf-8")
+    monkeypatch.setattr(retrospectiva, "medir", lambda v: {"duracao": 3600.0, "gravado_em": ""})
     r = _acao(motor, "retro_lives")
-    assert projeto_com_shorts.name in [f["nome"] for f in r["lives"]]
+    assert projeto_com_shorts.name in [f["projeto"] for f in r["lives"]]
 
 
 # ------------------------------------------------------------------ seguranca: so arquivos da pasta de trabalho
@@ -187,7 +194,7 @@ def test_html_carrega_todas_as_telas_e_janelas():
         assert (WEB / arq).exists(), arq
     for tela in ("inicio", "shorts", "longos", "publicacao", "redes", "tarefas", "config", "editor"):
         assert f'id="tela-{tela}"' in html, tela
-    js = "".join((WEB / a).read_text(encoding="utf-8") for a in ("app.js", "comum.js", "telas.js", "janelas.js", "serie.js"))
+    js = "".join((WEB / a).read_text(encoding="utf-8") for a in ("app.js", "comum.js", "telas.js", "janelas.js", "serie.js", "retrospectiva.js"))
     for id_ in set(re.findall(r'\$\("([a-z0-9-]+)"\)', js)):
         assert f'id="{id_}"' in html, id_
     for metodo in ("revisarShorts", "publicar", "juntar", "excluir", "espaco", "novaRetrospectiva", "retrospectiva",

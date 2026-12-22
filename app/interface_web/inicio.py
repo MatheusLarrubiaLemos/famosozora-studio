@@ -5,6 +5,7 @@
 # Usa as mesmas contas do Studio de hoje: a lista e o passo de cada projeto (nucleo/projetos.py), as etapas da
 # trilha (nucleo/etapas.py), a semana (publicacao/semana.py) e o "Rodando agora" que o Studio grava
 # (nucleo/rodando_agora.py).
+from nucleo import etapas
 from nucleo.comum import PASTA_SHORTS
 from nucleo.registro import registrar
 
@@ -51,7 +52,7 @@ def _passo(info: dict, tipo: str, codigo: str) -> dict | None:
             titulo, detalhe = f"Transcrever “{nome}”", "O primeiro passo de tudo"
     else:
         trilha = _etapas(info.get("etapas_longo"))
-        compilacao = info.get("tipo") == "compilacao"
+        qual = "a retrospectiva" if etapas.e_do_ano(info) or info.get("tipo") == "compilacao" else "a série"
         if codigo == "revisar":
             titulo, detalhe = f"Revisar a edição de “{nome}”", "Conferir o que sai e gerar o episódio"
             if _analisado(info):
@@ -59,12 +60,12 @@ def _passo(info: dict, tipo: str, codigo: str) -> dict | None:
         elif codigo == "serie_escolher":
             titulo, detalhe = f"Escolher a duração de “{nome}”", "As duas versões estão prontas: assista e escolha"
         elif codigo == "serie_revisar":
-            titulo, detalhe = f"Revisar a série “{nome}”", "Conferir os momentos e gerar os vídeos"
+            titulo, detalhe = f"Revisar {qual} “{nome}”", "Conferir os momentos e gerar os vídeos"
         elif info.get("tipo") == "melhores_serie":
-            titulo, detalhe = f"Publicar a série “{nome}”", "Os vídeos estão prontos"
+            titulo, detalhe = f"Publicar {qual} “{nome}”", "Os vídeos estão prontos"
         else:
-            titulo = f"Publicar a retrospectiva “{nome}”" if compilacao else f"Publicar o episódio de “{nome}”"
-            detalhe = "O vídeo está pronto"
+            do_ano = info.get("tipo") == "compilacao"  # as retrospectivas antigas
+            titulo, detalhe = f"Publicar {qual if do_ano else 'o episódio de'} “{nome}”", "O vídeo está pronto"
     return {**base, "titulo": titulo, "detalhe": detalhe, "etapas": trilha}
 
 

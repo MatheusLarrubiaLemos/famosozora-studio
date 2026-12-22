@@ -26,6 +26,7 @@ NOMES = {"nucleo.transcrever": "Transcrever", "shorts.gerar_shorts": "Gerar Shor
          "redes_sociais.conectar": "Robô: conectar conta", "videos_longos.compilacao": "Montar a retrospectiva",
          "videos_longos.gerar_compilacao": "Gerar a retrospectiva", "autoedit.analisar": "Analisar a live",
          "videos_longos.serie_melhores": "Analisar a série", "videos_longos.render_melhores": "Gerar os vídeos da série",
+         "videos_longos.retrospectiva": "Analisar as lives do ano",
          "nucleo.medir_transcricao": "Medir a transcrição", "qualidade.comparar": "Comparar as versões"}  # fmt: skip
 GERUNDIO = {"Transcrever": "Transcrevendo", "Gerar Shorts": "Gerando os Shorts", "Gerar o episódio": "Gerando o episódio",
             "Ativar a placa de vídeo": "Ativando a placa de vídeo", "Juntar vídeos": "Juntando os vídeos",
@@ -34,6 +35,7 @@ GERUNDIO = {"Transcrever": "Transcrevendo", "Gerar Shorts": "Gerando os Shorts",
             "Publicar no YouTube": "Preparando a publicação", "Título do episódio": "O Claude está escrevendo o título",
             "Liberar espaço": "Mandando para a Lixeira", "Postar no TikTok e Reels": "O robô está postando",
             "Analisar a série": "Analisando a série", "Gerar os vídeos da série": "Gerando os vídeos da série",
+            "Analisar as lives do ano": "Analisando as lives do ano",
             "Medir a transcrição": "Medindo a velocidade da transcrição",
             "Comparar as versões": "Comparando a versão anterior com esta"}  # fmt: skip
 
@@ -558,8 +560,10 @@ def abrir_studio_classico(*extra: str):
 
 
 def _arquivo_permitido(caminho: str) -> Path | None:
-    """So arquivos da pasta de trabalho (ou o video original de um projeto), nada de caminho de fora."""
+    """So arquivos da pasta de trabalho (ou o video original de um projeto ou de uma live da retrospectiva), nada de
+    caminho de fora."""
     from nucleo.comum import PASTA_CANAL, PASTA_PUBLICAR
+    from nucleo.etapas import lido
 
     if not caminho:
         return None
@@ -567,10 +571,13 @@ def _arquivo_permitido(caminho: str) -> Path | None:
     raizes = [PASTA_CANAL.resolve(), PASTA_PUBLICAR.resolve()]
     if any(r == arq or r in arq.parents for r in raizes):
         return arq if arq.exists() else None
+    dos_projetos = []
     for pasta in PASTA_SHORTS.iterdir() if PASTA_SHORTS.exists() else []:
-        v = (ler_json(pasta / "projeto.json", {}) or {}).get("video") if (pasta / "projeto.json").exists() else None
-        if v and Path(v).resolve() == arq:
-            return arq if arq.exists() else None
+        projeto = lido(pasta / "projeto.json", ler_json, {}) or {}  # guardado: uma tela pede dezenas de miniaturas
+        fontes = projeto.get("fontes") if projeto.get("modo") == "retrospectiva" else None
+        dos_projetos += [str(v) for v in (projeto.get("video"), *(f.get("arquivo") for f in fontes or [])) if v]
+    if caminho in dos_projetos or any(Path(v).resolve() == arq for v in dos_projetos):
+        return arq if arq.exists() else None
     return None
 
 

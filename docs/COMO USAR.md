@@ -338,12 +338,38 @@ desfaz nenhum corte.
   junto, cada Short sai depois do episódio que tem o trecho dele e com o link desse episódio. Nas listas aparece
   "Ep 2 de 4" na frente do título.
 
-### Retrospectiva (melhores momentos de várias lives)
-Junta os melhores momentos de **várias lives** (uma série inteira, as lives que você escolher ou as de um período)
-num vídeo só.
+### Retrospectiva do ano (desde a 1.21.0)
+Um vídeo só com os melhores momentos de **todas as lives do ano**, montado pelo mesmo motor dos melhores momentos de
+série: começa direto na ação, tem um bloco por jogo (na ordem do ano), a etiqueta "Jogo · mês" no canto, até 2 blocos
+de tema no meio, o melhor momento no fim, uma frase de agradecimento e o seu outro.
+
+1. **Vídeos longos > Retrospectiva.** O Studio procura as lives que estão no PC (projetos e pasta `videos`) e mostra uma
+   por linha, com a data, o nome e o jogo.
+   - **Lives em outro lugar** (HD externo, playlists baixadas): clique em **Procurar em outra pasta…**.
+   - **Lives que já apagou:** o Studio avisa quais são. Só entram se você baixar de novo pelo YouTube Studio.
+2. **Confira a data e o jogo de cada live**, porque é isso que aparece na tela. A data em destaque é só a data do arquivo
+   no Windows (pode ser o dia em que ele foi copiado): arrume, ou deixe assim e ela aparece sem o mês. Para preencher o
+   mesmo jogo em várias, use **Preencher o jogo de várias lives de uma vez**.
+3. Se quiser, mude a duração (vazio = o Studio decide pelo material, de 30 a 60 minutos), a frase do fim e o nome. Clique
+   em **Criar e analisar**.
+4. **A análise demora** (o rodapé da janela diz quanto): o Studio escuta todas as lives procurando risadas, gritos,
+   sustos e picos de volume, transcreve só os pedaços que prometem e o Claude escolhe os momentos e monta o roteiro. Pode
+   deixar rodando e usar o PC. Se parar no meio, clique em **Analisar de novo**: ele continua de onde parou.
+5. **Revisar** (a mesma tela da série, logo abaixo): troque, tire, mude de lugar. Um momento só muda para um bloco que
+   combina com ele: o do jogo dele, um tema, a abertura ou o final. A **frase do fim** fica depois do último momento.
+6. **Gerar os vídeos** e **Publicar**, como na série. Um jogo ocupa no máximo 30% do vídeo (mais, só se quase todo o
+   material bom for dele: aí o Studio avisa), e a mesma cena nunca entra duas vezes, mesmo que a live e o episódio
+   editado dela estejam os dois no PC.
+
+**Antes de apagar lives antigas:** depois de apagada, a live só entra na retrospectiva se for baixada de novo.
+
+### Retrospectiva antiga (só no Studio de antes)
+As retrospectivas criadas até a 1.20.0 continuam abrindo na lista de Vídeos longos. Para criar uma do jeito antigo, abra
+o **Studio de antes** (canto de baixo da tela). Ela junta os melhores momentos de **várias lives** (uma série inteira, as
+lives que você escolher ou as de um período) num vídeo só, sem blocos nem etiquetas.
 - Cada live precisa dos **melhores momentos** (o "Analisar a live" já faz; as notas de 1 a 10 do Claude). A
   retrospectiva não transcreve nem analisa de novo; se faltar, o Studio prepara sozinho antes.
-- **Começar:** aba **Vídeos longos > Nova retrospectiva**. Dê um nome, escolha a duração (20, 40 ou 60 min, ou
+- **Começar:** no Studio de antes, aba **Vídeos longos > Nova retrospectiva**. Dê um nome, escolha a duração (20, 40 ou 60 min, ou
   escreva outra) e de onde vêm os momentos:
   - **Uma série:** todas as lives da série, em ordem de episódio.
   - **Lives que eu marcar:** marque na lista (Ctrl + clique para várias).

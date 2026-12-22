@@ -121,7 +121,8 @@ def ass_selo(ep, duracao: float, largura: int, altura: int, ident: dict, lado: s
 
 
 def ass_selos(trechos: list, largura: int, altura: int, ident: dict) -> str:
-    """Selos em sequencia: [(inicio, fim, numero ou texto, lado)]. Dois, na emenda entre momentos de lives diferentes."""
+    """Selos em sequencia: [(inicio, fim, numero ou texto, lado)]. Dois, na emenda entre momentos de lives diferentes.
+    Texto vazio = sem selo naquele pedaco."""
     s, lado = ident["selo"], trechos[0][3]
     tam = max(14, int(altura * float(s["tamanho"])))
     margem = int(min(largura, altura) * float(s["margem"]))
@@ -134,7 +135,8 @@ def ass_selos(trechos: list, largura: int, altura: int, ident: dict) -> str:
     for a, b, quem, onde in trechos:
         canto = "" if onde == lado else "{\\an9}" if onde == "direita" else "{\\an7}"
         texto = f"EP {quem}" if isinstance(quem, int) else esc_ass(quem)
-        L.append(f"Dialogue: 0,{_t(a)},{_t(b)},Selo,,0,0,0,,{canto}{texto}")
+        if texto:
+            L.append(f"Dialogue: 0,{_t(a)},{_t(b)},Selo,,0,0,0,,{canto}{texto}")
     return "\n".join(L) + "\n"
 
 

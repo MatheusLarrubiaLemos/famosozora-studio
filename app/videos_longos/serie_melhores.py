@@ -246,6 +246,10 @@ def analisar(pasta: Path, pedir=None, pedir_roteiro=None) -> dict:
 
     pasta = Path(pasta)
     projeto = ler_json(pasta / "projeto.json", {}) or {}
+    if projeto.get("modo") == "retrospectiva":  # as lives do ano: escuta tudo e transcreve so o que promete
+        from videos_longos import retrospectiva
+
+        return retrospectiva.analisar(pasta, pedir, pedir_roteiro)
     perfil = perfil_serie.carregar(str(projeto.get("perfil") or projeto.get("serie") or ""))
     if projeto.get("top10") is not None:
         perfil = {**perfil, "top10": bool(projeto["top10"])}

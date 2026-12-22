@@ -51,11 +51,23 @@ def video_do_projeto(pasta: Path):
     return video if projeto.get("video") and video.exists() else None
 
 
+def primeiro_momento(pasta: Path) -> tuple:
+    """(video, segundo) do momento que abre os melhores momentos de serie ou a retrospectiva; (None, 0) = nao tem."""
+    projeto = ler_json(Path(pasta) / "projeto.json", {}) or {}
+    roteiro = ler_json(Path(pasta) / "roteiro.json", {}) or {} if projeto.get("tipo") == "melhores_serie" else {}
+    primeiro = next((m for m in roteiro.get("candidatos") or [] if m.get("id") in (roteiro.get("ordem") or [])[:1]), None)
+    fonte = next((f for f in projeto.get("fontes") or [] if primeiro and f.get("ep") == primeiro.get("ep")), {})
+    video = Path(str(fonte.get("arquivo") or ""))
+    return (video, float(primeiro.get("pico") or primeiro["inicio"])) if fonte and video.is_file() else (None, 0.0)
+
+
 def gerar_miniatura(pasta: Path):
-    """Cria a miniatura do projeto (um quadro a 10% do video, no maximo no minuto 1). Devolve o arquivo ou None."""
+    """Cria a miniatura do projeto (um quadro a 10% do video, no maximo no minuto 1; na serie e na retrospectiva, que
+    nao tem um video so, o pico do primeiro momento do roteiro). Devolve o arquivo ou None."""
     video = video_do_projeto(pasta)
     if not video:
-        return None
+        video, segundo = primeiro_momento(pasta)
+        return Path(pasta) / NOME if video and tirar_quadro(video, Path(pasta) / NOME, segundo, LARGURA, ALTURA) else None
     duracao = float((ler_json(Path(pasta) / "projeto.json", {}) or {}).get("duracao") or 0)
     segundo = min(60.0, duracao * 0.1) if duracao else 5.0
     arq = Path(pasta) / NOME

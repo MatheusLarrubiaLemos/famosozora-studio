@@ -1,7 +1,7 @@
-# JUNTAR PARTES e RETROSPECTIVA na interface nova (telas em HTML, docs/INTERFACE_NOVA.md). Mesmo trabalho das telas
-# antigas interface/janela_juntar.py, janela_nova_retrospectiva.py e janela_retrospectiva.py, com as mesmas contas
-# (videos_longos/juntar.py e videos_longos/compilacao.py). Os passos pesados (juntar, montar, gerar) rodam como
-# processo separado pelo acoes.rodar_script e aparecem no "Rodando agora".
+# JUNTAR PARTES e as RETROSPECTIVAS ANTIGAS na interface nova (telas em HTML, docs/INTERFACE_NOVA.md). Mesmo trabalho das
+# telas antigas interface/janela_juntar.py e janela_retrospectiva.py, com as mesmas contas (videos_longos/juntar.py e
+# videos_longos/compilacao.py). Os passos pesados (juntar, montar, gerar) rodam como processo separado pelo
+# acoes.rodar_script e aparecem no "Rodando agora". Retrospectiva nova (1.21.0): interface_web/retrospectiva.py.
 from pathlib import Path
 
 from interface_web.acoes import Aviso, rodar_script, tarefas
@@ -67,41 +67,6 @@ def juntar(caminhos: list, nome: str, transcrever: bool):
 
 
 # ====================================================================== retrospectiva: nova
-def lives_para_retrospectiva() -> dict:
-    from videos_longos import compilacao
-
-    lives = compilacao.ordenar(compilacao.todas_as_lives())
-    return {"lives": [{"nome": f["nome"], "ep": f["ep"], "serie": f["serie"], "data": f["data"],
-                       "duracao": tempo_txt(f["duracao"]) if f["duracao"] else "",
-                       "situacao": "pronta" if f["tem_melhores"] else (
-                           "a preparar" if f["video_existe"] else "sem o vídeo no PC")} for f in lives],
-            "series": compilacao.series_existentes(), "duracoes": list(compilacao.DURACOES_MIN)}  # fmt: skip
-
-
-def nova_retrospectiva(nome: str, modo: str, serie: str, escolhidas: list, de: str, ate: str, minutos):
-    from videos_longos import compilacao
-
-    try:
-        minutos = float(str(minutos).replace(",", "."))
-    except (TypeError, ValueError):
-        minutos = 0
-    if not 1 <= minutos <= 600:
-        raise Aviso("Escreva a duração em minutos (ex.: 40).")
-    if modo == "serie":
-        fontes = compilacao.da_serie(serie)
-    elif modo == "periodo":
-        fontes = compilacao.do_periodo(de, ate)
-    else:
-        todas = {f["nome"]: f for f in compilacao.todas_as_lives()}
-        fontes = [todas[n] for n in escolhidas if n in todas]
-    if not fontes:
-        raise Aviso("Escolha pelo menos uma live.")
-    fontes = [f for f in fontes if f["tem_melhores"] or f["video_existe"]]
-    if not fontes:
-        raise Aviso("Nenhuma destas lives tem os melhores momentos nem o vídeo no PC para preparar.")
-    nome = (nome or "").strip() or (f"Retrospectiva {serie}" if modo == "serie" and serie else "Retrospectiva")
-    pasta = compilacao.criar(nome, [f["pasta"] for f in fontes], minutos, modo, serie if modo == "serie" else "")
-    return rodar_script("videos_longos.compilacao", pasta, "--preparar", projeto=pasta.name)
 
 
 # ====================================================================== retrospectiva: revisar e gerar
@@ -208,13 +173,10 @@ def executar(acao: str, dados: dict) -> dict | None:
     if acao == "juntar":
         return {"tarefa": juntar(dados.get("partes") or [], str(dados.get("nome") or ""),
                                  bool(dados.get("transcrever"))).id}  # fmt: skip
-    if acao == "retro_lives":
-        return lives_para_retrospectiva()
-    if acao == "retro_nova":
-        return {"tarefa": nova_retrospectiva(str(dados.get("nome") or ""), str(dados.get("modo") or "lives"),
-                                             str(dados.get("serie") or ""), dados.get("escolhidas") or [],
-                                             str(dados.get("de") or ""), str(dados.get("ate") or ""),
-                                             dados.get("minutos")).id}  # fmt: skip
+    if acao in ("retro_lives", "retro_pasta", "retro_estimar", "retro_nova"):  # criar a retrospectiva do ano (1.21.0)
+        from interface_web import retrospectiva
+
+        return retrospectiva.executar(acao, dados)
     if acao == "retro_abrir":
         return {"retro": retrospectiva(p)}
     if acao == "retro_mudar":

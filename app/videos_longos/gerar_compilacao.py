@@ -21,6 +21,7 @@ from datetime import datetime
 from fractions import Fraction
 from pathlib import Path
 
+from nucleo import codificador
 from nucleo.comum import (
     PASTA_SHORTS,
     carregar_config,
@@ -230,7 +231,7 @@ def renderizar(ffmpeg: str, lista: list, largura: int, altura: int, fps: Fractio
             audio[p["video"]] = tem_audio(Path(p["video"]))
         r = ep.rodar_ffmpeg(comando(ffmpeg, p, largura, altura, fps, base, ep.args_video(cod), audio[p["video"]]),
                             prog.parte(k))  # fmt: skip
-        if r != 0 and cod == "nvenc":
+        if r != 0 and cod != "x264":
             print(f"\n   [AVISO] a placa de vídeo falhou no pedaço {k}; tentando no processador...")
             r = ep.rodar_ffmpeg(comando(ffmpeg, p, largura, altura, fps, base, ep.args_video("x264"),
                                         audio[p["video"]]), prog.parte(k))  # fmt: skip
@@ -290,7 +291,7 @@ def preparar(pasta: Path) -> dict:
 
     return {"pasta": Path(pasta), "dados": dados, "clipes": clipes, "lista": lista, "inicios": inicios,
             "largura": largura, "altura": altura, "fps": fps, "ffmpeg": ffmpeg,
-            "cod": "nvenc" if ep.testar_nvenc(ffmpeg) else "x264"}  # fmt: skip
+            "cod": ep.escolher_codificador(ffmpeg)}  # fmt: skip
 
 
 def gerar(pasta: Path) -> Path:
@@ -306,7 +307,7 @@ def gerar(pasta: Path) -> Path:
     print(f" {len(ctx['clipes'])} clipes de {len({c['projeto'] for c in ctx['clipes']})} live(s), "
           f"{tempo_txt(seg_clipes)} (sem os silêncios de dentro dos clipes)")  # fmt: skip
     print(f" Formato: {ctx['largura']}x{ctx['altura']}, {float(fps):.2f} quadros/s  ·  "
-          + ("placa de vídeo (NVENC)" if ctx["cod"] == "nvenc" else "processador (x264)"))  # fmt: skip
+          + codificador.nome(ctx["cod"]).lower())  # fmt: skip
     print("=" * 64)
     arq, info, texto, _ = outro_mod.situacao(True)
     print(texto)
