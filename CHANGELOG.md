@@ -8,9 +8,12 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
-## [1.20.0] - (em andamento)
+## [1.20.0] - 2026-12-22
 
-Motor de **melhores momentos de série** (plano em fases; nada disto vai para a `main` antes do "pode lançar").
+**Melhores momentos de série:** uma playlist de episódios já publicados vira um vídeo com os melhores momentos e um Top 10,
+sem a intro, a despedida e o outro de cada episódio. Fica em **Vídeos longos > Melhores de uma série** (passo a passo no
+COMO USAR, seção 4). O Studio marca os momentos com o Claude, monta o roteiro, você revisa e ele gera os vídeos, as
+legendas, ideias de thumb e sugestões de Shorts. Primeira versão deste recurso: confira o vídeo antes de publicar.
 
 ### Por dentro
 - **Fase 0 — reproduzir e medir o defeito do "Melhores momentos" de playlist.** Nada no Studio mudou ainda; só
@@ -157,7 +160,10 @@ Motor de **melhores momentos de série** (plano em fases; nada disto vai para a 
 - **Fase 12 — automação:** a ponte faz tudo o que a tela faz (`serie_abrir`, `serie_mudar`, `serie_nova`...), e "gerar"
   confere a lista antes (`mesmo_assim` para passar por cima). Manual em `docs/AUTOMACAO.md`.
 - **Fase 13 — testes:** rápidos e de ponta a ponta com a playlist de amostra (intro, despedida e outro fora; um outro só,
-  no fim; −14 LUFS; cartelas; Top 10). Falta a aceitação com uma série de verdade no PC do canal.
+  no fim; −14 LUFS; cartelas; Top 10). Também foi simulada uma série inteira (6 episódios
+  de 10 minutos com voz sintética e o Claude escolhendo). Falta conferir com uma série de verdade.
+- **Consertado na simulação:** com menos de 20 min de material bom, o vídeo saía curto demais (6 min bons viravam 2);
+  agora usa tudo o que é bom. E a duração escrita no perfil da série vale sempre (antes, 10 min podiam virar 20).
 - **Ficou de fora:** `mm_corte_pos_punchline_quadros` (corte 6 quadros depois da piada), porque a transcrição não dá o
   tempo da piada com essa precisão; e `mm_memes` (nunca foi pedido por padrão).
 - O título da seção **1.19.3** tinha sumido deste arquivo na 1.19.4 (o texto dela ficava embaixo da 1.19.4); voltou.

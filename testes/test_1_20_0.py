@@ -653,7 +653,9 @@ def test_roteiro_duracao_o_material_manda():
     assert rm.duracao_alvo(bom, 10, conf)["alvo"] == 20 * 60  # 10 h x 2 min
     assert rm.duracao_alvo(bom, 3, conf)["alvo"] == 20 * 60  # 6 min sobe para o piso de 20 (tem material)
     pouco = [{"inicio": 0, "fim": 600, "nota": 8}, {"inicio": 0, "fim": 900, "nota": 5}]  # 10 min bons
-    assert rm.duracao_alvo(pouco, 3, conf)["alvo"] == 6 * 60  # sem material, sem piso
+    assert rm.duracao_alvo(pouco, 3, conf)["alvo"] == 10 * 60  # menos que o piso: usa tudo o que e bom
+    assert rm.duracao_alvo([], 3, conf)["alvo"] == 0
+    assert rm.duracao_alvo(bom, 3, rm.config_roteiro({}, {"duracao_alvo_min": 10}))["alvo"] == 10 * 60  # o pedido vale
     assert rm.duracao_alvo(pouco, 30, conf)["alvo"] == 10 * 60  # nunca passa do material bom
     muito = [{"inicio": 0, "fim": 3600, "nota": 9}] * 4
     d = rm.duracao_alvo(muito, 70, conf)

@@ -86,15 +86,12 @@ def duracao_alvo(momentos: list, horas: float, conf: dict) -> dict:
     """{alvo, material_bom, horas, partes_sugeridas, texto} em segundos. O material manda: nunca passa do que
     os momentos bons aguentam."""
     bom = sum(_dur(m) for m in momentos if m["nota"] >= conf["nota_minima"])
-    if conf.get("alvo_perfil"):
-        try:
-            pedido = float(conf["alvo_perfil"]) * 60
-        except (TypeError, ValueError):
-            pedido = horas * conf["min_por_hora"] * 60
-    else:
-        pedido = horas * conf["min_por_hora"] * 60
-    alvo = max(pedido, conf["piso"]) if bom >= conf["piso"] else pedido
-    alvo = min(alvo, bom) if bom else 0.0
+    try:
+        pedido = float(conf.get("alvo_perfil") or 0) * 60  # o dono escreveu a duracao: vale ela
+    except (TypeError, ValueError):
+        pedido = 0.0
+    # sem pedido: minutos por hora, com o piso. Com pouco material o piso vira "tudo o que e bom" (nao espreme)
+    alvo = min(pedido or max(horas * conf["min_por_hora"] * 60, conf["piso"]), bom)
     partes = max(1, math.ceil(alvo / conf["teto_parte"])) if alvo else 1
     texto = f"material bom: {_hm(bom)} · alvo: {_hm(alvo)}" + (f" · {partes} partes" if partes > 1 else "")
     return {"alvo": round(alvo, 1), "material_bom": round(bom, 1), "horas": round(horas, 2),
