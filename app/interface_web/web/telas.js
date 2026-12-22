@@ -701,6 +701,8 @@ class TelaConfig {
         ${secao("Melhores momentos de série", "Vale para todas as séries novas. O que é de uma série só (jogo, música, frases da intro) fica no perfil dela.",
           c.melhores.escolhas.map(([k, t, op, v]) => `<label class="linha-numero"><span>${esc(t)}</span><select class="campo medio" data-chave="${k}">${Object.entries(op).map(([o, n]) => `<option value="${o}" ${o === v ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>`).join("") +
           c.melhores.numeros.map(([k, t, v]) => numero(k, t, v)).join("") + c.melhores.liga.map(([k, t, v]) => caixa(k, t, v)).join(""))}
+        ${secao("Qualidade", "Para saber se o vídeo que sai está ficando melhor: compare o mesmo material feito pela versão anterior e por esta, e marque quais dos seus Shorts são bons e quais são ruins.",
+          b("comparar", "Comparar com a versão anterior…") + b("kit", "Marcar Shorts bons e ruins (kit ouro)…"))}
         ${secao("Atualizações", `Você está na versão ${c.versao}.`, caixa("verificar_atualizacoes", "Procurar atualizações (ao abrir e de hora em hora)", c.verificar_atualizacoes) + b("atualizacao", "Procurar atualização agora") + `<div class="sub config-resultado" data-atualizacao></div>`)}
         ${secao("Interface", "O Studio abre nesta interface. O Studio de antes continua aqui para o que ainda só existe nele (botão “Studio de antes” embaixo, na barra da esquerda).", caixa("interface_classica", "Abrir sempre no Studio de antes", c.interface_classica))}
         ${secao("Ajuda", "", b("guia:como_usar", "Guia: COMO USAR") + b("guia:publicar", "Guia: PUBLICAR no YouTube") + b("guia:diretrizes", "Diretrizes do canal (o que o Claude segue)") + (c.instalado ? b("gpu", "Ativar placa de vídeo NVIDIA") : antes("Atualizar dependências (modo desenvolvedor)")))}
@@ -716,6 +718,8 @@ class TelaConfig {
     else if (acao === "guia") api("config_guia", { qual });
     else if (acao === "classico") { const r = await api("studio_classico"); if (r) app.avisar("Abrindo o Studio de antes (esta opção ainda está só lá)."); }
     else if (acao === "espaco") app.janelas.espaco();
+    else if (acao === "comparar") app.janelas.compararVersoes();
+    else if (acao === "kit") app.janelas.kitOuro();
     else if (acao === "gpu") { if (await api("config_gpu")) app.avisar("Ativando a placa de vídeo. Acompanhe em Rodando agora."); }
     else if (acao === "atualizacao") {
       const caixa = this.el.querySelector("[data-atualizacao]");

@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<!-- Modelo da pagina de ANTES E DEPOIS. O comparar.py troca __DADOS__ pelos dados e grava como resultado.html.
+     Funciona sem internet (arquivo local). Ordem: teste cego (sem rotulo) -> resultado -> lado a lado com os numeros.
+     As respostas ficam guardadas no navegador; "Baixar o resultado" grava um arquivo. -->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Antes e depois — FamosoZora Studio</title>
+<style>
+  :root {
+    --fundo: #161616; --painel: #202020; --painel-2: #282828; --borda: #323232; --texto: #ededed; --texto-2: #b4b4b4;
+    --destaque: #ff9f1c; --escuro: #1a1204; --verde: #8cbf76; --vermelho: #f38b86;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fundo); color: var(--texto); font: 16px/1.5 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1180px; margin: 0 auto; padding: 28px 20px 60px; }
+  h1 { font-size: 26px; margin: 0 0 4px; } h2 { font-size: 20px; margin: 34px 0 6px; } h3 { font-size: 17px; margin: 0 0 10px; }
+  p { margin: 6px 0; } .fraco { color: var(--texto-2); }
+  button { font: inherit; color: var(--texto); background: var(--painel-2); border: 1px solid var(--borda);
+    border-radius: 8px; padding: 9px 16px; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--destaque); }
+  button:disabled { opacity: .45; cursor: default; }
+  button:focus-visible, video:focus-visible, textarea:focus-visible, summary:focus-visible {
+    outline: 2px solid var(--destaque); outline-offset: 2px; }
+  button.forte { background: var(--destaque); border-color: var(--destaque); color: var(--escuro); font-weight: 600; }
+  button.marcado { border-color: var(--destaque); box-shadow: inset 0 0 0 1px var(--destaque); }
+  .cartao { background: var(--painel); border: 1px solid var(--borda); border-radius: 12px; padding: 20px; margin: 16px 0; }
+  .dupla { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .dupla > div { text-align: center; min-width: 0; } .dupla.texto > div { text-align: left; }
+  video { width: 100%; max-height: 62vh; background: #000; border-radius: 8px; display: block; }
+  .rotulo { font-weight: 600; margin-bottom: 6px; } .rotulo b { color: var(--destaque); }
+  .botoes { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 14px; }
+  .barra { height: 8px; background: var(--painel-2); border-radius: 4px; margin: 8px 0; overflow: hidden; cursor: pointer; }
+  .barra i { display: block; height: 100%; width: 0; background: var(--destaque); }
+  textarea { width: 100%; min-height: 54px; margin-top: 14px; background: #1b1b1b; color: var(--texto); font: inherit;
+    border: 1px solid var(--borda); border-radius: 8px; padding: 9px 12px; resize: vertical; }
+  table { width: 100%; border-collapse: collapse; margin-top: 16px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--borda); vertical-align: top; }
+  th { color: var(--texto-2); font-weight: 500; } tr.mudou td:last-child { color: var(--destaque); font-weight: 600; }
+  .placar { font-size: 30px; font-weight: 700; margin: 0; } .placar b { color: var(--destaque); }
+  .problema { color: var(--vermelho); } .bom { color: var(--verde); }
+  .aviso { border-left: 4px solid var(--destaque); padding: 8px 14px; background: var(--painel-2); border-radius: 6px; }
+  .erro { border-left: 4px solid var(--vermelho); padding: 8px 14px; background: var(--painel-2); border-radius: 6px; margin: 10px 0; }
+  details { margin-top: 14px; } summary { cursor: pointer; color: var(--texto-2); } details img { width: 100%; border-radius: 8px; }
+  ul { margin: 6px 0; padding-left: 20px; }
+  @media (max-width: 720px) { .dupla { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main id="tela"></main>
+<script id="dados" type="application/json">__DADOS__</script>
+<script>
+"use strict";
+const D = JSON.parse(document.getElementById("dados").textContent);
+const tela = document.getElementById("tela");
+const CHAVE = "antes-e-depois-" + D.id;
+const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
+const abrir = () => JSON.parse(atob(D.resto));   // quem e quem: so depois do teste (ou se o dono pular)
+let R = { respostas: {}, viu: false };
+try { R = JSON.parse(localStorage.getItem(CHAVE)) || R; } catch (e) { /* navegador sem memoria: segue sem guardar */ }
+const guardar = () => { try { localStorage.setItem(CHAVE, JSON.stringify(R)); } catch (e) { /* idem */ } };
+// troca o que esta na tela; antes para os videos (um video fora da tela continuaria tocando)
+const mostrar = (html) => { tela.querySelectorAll("video").forEach((v) => v.pause()); tela.innerHTML = html; };
+const plural = (n, um, varios) => n + " " + (n === 1 ? um : varios);
+
+function inicio() {
+  const n = D.cego.length, ja = Object.keys(R.respostas).length;
+  mostrar(`<h1>Antes e depois</h1>
+    <p class="fraco">O mesmo material, feito pela versão anterior do Studio e pela nova.</p>
+    ${D.amostra ? `<p class="aviso">Estes são vídeos de mentira: servem só para ver se a ferramenta funciona.
+      Não dizem nada sobre a qualidade dos seus vídeos.</p>` : ""}
+    <div class="cartao">
+      ${n ? `<h3>Teste cego</h3>
+        <p>Você vai ver ${plural(n, "par de vídeos", "pares de vídeos")}, A e B, sem saber qual é o novo.
+          Escolha o que você publicaria. No fim eu conto quantas vezes o novo ganhou.</p>
+        <p class="fraco">Faça o teste antes de ver a comparação: depois de ver qual é qual, ele perde o valor.</p>
+        <div class="botoes" style="justify-content:flex-start">
+          <button class="forte" id="comecar">${ja && ja < n ? "Continuar o teste cego" : "Começar o teste cego"}</button>
+          <button id="pular">Pular e ver a comparação</button></div>`
+      : `${D.iguais ? `<h3>Os vídeos saíram iguais</h3>
+          <p>Neste material a versão nova não mudou nada: os arquivos são idênticos, então não tem o que escolher.</p>`
+        : `<h3>Não deu para fazer o teste cego</h3>
+          <p>Algum vídeo não saiu em uma das versões. O que aconteceu está na comparação.</p>`}
+        <div class="botoes" style="justify-content:flex-start"><button class="forte" id="pular">Ver a comparação</button></div>`}
+    </div>`);
+  const c = document.getElementById("comecar");
+  if (c) c.onclick = () => par(Math.max(0, D.cego.findIndex((p) => !R.respostas[p.id])));
+  document.getElementById("pular").onclick = () => {
+    if (n && ja < n && !confirm("Você vai ver qual é qual, e o teste cego perde o valor. Ver mesmo assim?")) return;
+    R.viu = true; guardar(); comparacao();
+  };
+}
+
+function par(k) {
+  const p = D.cego[k], r = R.respostas[p.id] || {};
+  mostrar(`<h1>Qual ficou melhor?</h1>
+    <p class="fraco">${esc(p.titulo)} de ${D.cego.length} · ${esc(p.material)}</p>
+    <div class="cartao"><div class="dupla">${["a", "b"].map((x) => `<div>
+        <div class="rotulo">Vídeo <b>${x.toUpperCase()}</b></div>
+        <video data-v="${x}" src="cego/${encodeURIComponent(p[x])}" preload="auto" playsinline disablepictureinpicture></video>
+        <div class="barra" data-barra="${x}"><i></i></div>
+        <button data-tocar="${x}">Tocar ${x.toUpperCase()}</button>
+        <button data-volta="${x}">Do começo</button></div>`).join("")}</div>
+      <div class="botoes">
+        <button data-escolha="a">O A é melhor</button><button data-escolha="tanto">Tanto faz</button>
+        <button data-escolha="b">O B é melhor</button></div>
+      <textarea id="porque" aria-label="Por quê (se quiser)" placeholder="Por quê? (se quiser)">${esc(r.porque)}</textarea>
+      <div class="botoes">${k ? '<button id="voltar">Voltar</button>' : ""}
+        <button class="forte" id="seguir">${k + 1 < D.cego.length ? "Próximo" : "Ver o resultado"}</button></div></div>`);
+  const videos = Object.fromEntries([...tela.querySelectorAll("video")].map((v) => [v.dataset.v, v]));
+  let escolha = r.escolha || "";
+  const pintar = () => {
+    tela.querySelectorAll("[data-escolha]").forEach((b) => {
+      b.classList.toggle("marcado", b.dataset.escolha === escolha);
+      b.setAttribute("aria-pressed", b.dataset.escolha === escolha);
+    });
+    document.getElementById("seguir").disabled = !escolha;
+  };
+  const anotar = () => {
+    if (!escolha) return;
+    R.respostas[p.id] = { escolha, porque: document.getElementById("porque").value.trim() }; guardar();
+  };
+  for (const [x, v] of Object.entries(videos)) {
+    const cheia = tela.querySelector(`[data-barra="${x}"] i`);
+    const botao = tela.querySelector(`[data-tocar="${x}"]`), outro = videos[x === "a" ? "b" : "a"];
+    v.onclick = botao.onclick = () => { if (v.paused) { outro.pause(); v.play(); } else v.pause(); };
+    v.onplay = v.onpause = v.onended = () => { botao.textContent = (v.paused ? "Tocar " : "Pausar ") + x.toUpperCase(); };
+    v.ontimeupdate = () => { cheia.style.width = 100 * v.currentTime / (v.duration || 1) + "%"; };
+    tela.querySelector(`[data-volta="${x}"]`).onclick = () => { outro.pause(); v.currentTime = 0; v.play(); };
+    tela.querySelector(`[data-barra="${x}"]`).onclick = (e) => {
+      const q = e.currentTarget.getBoundingClientRect(); v.currentTime = (v.duration || 0) * (e.clientX - q.left) / q.width; };
+  }
+  tela.querySelectorAll("[data-escolha]").forEach((b) => { b.onclick = () => { escolha = b.dataset.escolha; anotar(); pintar(); }; });
+  document.getElementById("porque").oninput = anotar;
+  document.getElementById("seguir").onclick = () => { anotar(); if (k + 1 < D.cego.length) par(k + 1); else resultado(); };
+  if (k) document.getElementById("voltar").onclick = () => par(k - 1);
+  pintar(); scrollTo(0, 0);
+}
+
+// a chance de o novo ganhar pelo menos tantas vezes so por sorte (cara ou coroa)
+function chance(ganhou, total) {
+  let soma = 0, c = 1;
+  for (let i = 0; i <= total; i++) { if (i >= ganhou) soma += c; c = c * (total - i) / (i + 1); }
+  return soma / 2 ** total;
+}
+
+function contar() {
+  const aberto = abrir(), novo = {};
+  aberto.materiais.forEach((m) => m.pares.forEach((p) => { if (p.novo) novo[p.id] = { letra: p.novo, titulo: p.titulo }; }));
+  const linhas = D.cego.filter((p) => R.respostas[p.id]).map((p) => {
+    const r = R.respostas[p.id];
+    return { par: p.titulo, material: p.material, video: novo[p.id].titulo, porque: r.porque, viu_antes: R.viu,
+             escolheu: r.escolha === "tanto" ? "tanto faz" : (r.escolha === novo[p.id].letra ? "novo" : "anterior") };
+  });
+  const n = (x) => linhas.filter((l) => l.escolheu === x).length;
+  return { comparacao: D.id, versoes: aberto.versoes, novo: n("novo"), anterior: n("anterior"), tanto_faz: n("tanto faz"), linhas };
+}
+
+function placar() {
+  const c = contar(), total = c.novo + c.anterior;
+  if (!c.linhas.length) return "";
+  const sorte = chance(c.novo, total);
+  let leitura = "Você não preferiu nenhum dos dois: a mudança não apareceu para você.";
+  if (total) {
+    leitura = c.novo > c.anterior && sorte <= 0.1
+      ? "É difícil isso acontecer só por sorte: o novo parece melhor mesmo."
+      : c.novo > c.anterior ? "O novo saiu na frente, mas com poucos pares isso ainda pode ser sorte."
+      : c.novo === c.anterior ? "Empate: esta mudança não provou que é melhor."
+      : "O novo perdeu: esta mudança não deve ir para o ar do jeito que está.";
+  }
+  return `<div class="cartao"><p class="placar">O novo ganhou <b>${c.novo}</b> de ${total}</p>
+    <p>${leitura}</p>
+    <p class="fraco">Anterior: ${c.anterior} · Tanto faz: ${c.tanto_faz}${total
+      ? ` · Na pura sorte, o novo ganharia tantas vezes assim em ${Math.round(100 * sorte)}% dos testes.` : ""}</p>
+    ${R.viu ? '<p class="aviso">Você viu a comparação antes de terminar o teste, então este placar vale menos.</p>' : ""}
+    <ul>${c.linhas.map((l) => `<li>${esc(l.par)}, “${esc(l.video)}”: <b>${{ novo: "o novo", anterior: "o anterior",
+      "tanto faz": "tanto faz" }[l.escolheu]}</b>${l.porque ? ` — ${esc(l.porque)}` : ""}</li>`).join("")}</ul>
+    <div class="botoes" style="justify-content:flex-start"><button id="baixar">Baixar o resultado</button></div></div>`;
+}
+
+function ligarBaixar() {
+  const b = document.getElementById("baixar");
+  if (b) b.onclick = () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(contar(), null, 2)], { type: "application/json" }));
+    a.download = `teste-cego-${D.id}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  };
+}
+
+function resultado() {
+  mostrar(`<h1>Resultado do teste cego</h1>${placar()}
+    <div class="botoes" style="justify-content:flex-start"><button class="forte" id="ver">Ver lado a lado, com os números</button></div>`);
+  ligarBaixar(); document.getElementById("ver").onclick = comparacao; scrollTo(0, 0);
+}
+
+function comparacao() {
+  const A = abrir(), nome = { antes: "Anterior", depois: "Nova" };
+  const lado = (p, x) => !p[x] ? `<div><div class="rotulo">${nome[x]} (${esc(A.versoes[x])})</div><p class="problema">Este vídeo não saiu.</p></div>`
+    : `<div><div class="rotulo">${nome[x]} <span class="fraco">(${esc(A.versoes[x])})</span></div>
+      <video src="${x}/${encodeURIComponent(p[x].arquivo)}" controls preload="metadata" playsinline></video></div>`;
+  const problemas = (p, x) => !p[x] ? "" : `<div><b>${nome[x]}</b>${p[x].problemas.length
+    ? `<ul>${p[x].problemas.map((q) => `<li class="${q.gravidade === "bloqueia" ? "problema" : ""}">${esc(q.texto)}</li>`).join("")}</ul>`
+    : '<p class="bom">Nenhum problema achado.</p>'}</div>`;
+  mostrar(`<h1>Lado a lado</h1>
+    <p class="fraco">Versão anterior: ${esc(A.versoes.antes)} · Versão nova: ${esc(A.versoes.depois)}</p>
+    ${Object.keys(R.respostas).length ? placar() : ""}
+    ${A.materiais.map((m) => `<h2>${esc(m.nome)}</h2>
+      <p class="fraco">${esc(m.projeto)} · Tempo para gerar: ${esc(m.tempo.antes)} na anterior, ${esc(m.tempo.depois)} na nova</p>
+      ${["antes", "depois"].filter((x) => m.erros[x]).map((x) =>
+        `<div class="erro"><b>A versão ${x === "antes" ? "anterior" : "nova"} deu erro:</b> ${esc(m.erros[x])}</div>`).join("")}
+      ${m.pares.map((p) => `<section class="cartao"><h3>${esc(p.titulo)}</h3>
+        ${p.igual ? '<p class="aviso">Os dois vídeos são exatamente iguais.</p>' : ""}
+        <div class="dupla">${lado(p, "antes")}${lado(p, "depois")}</div>
+        ${p.antes && p.depois ? '<div class="botoes"><button data-juntos>Tocar os dois juntos</button></div>' : ""}
+        <table><thead><tr><th>O que foi medido</th><th>Anterior</th><th>Nova</th></tr></thead><tbody>
+          ${p.numeros.map((l) => `<tr class="${l[1] !== l[2] ? "mudou" : ""}">${l.map((x) => `<td>${esc(x)}</td>`).join("")}</tr>`).join("")}
+        </tbody></table>
+        <div class="dupla texto" style="margin-top:14px">${problemas(p, "antes")}${problemas(p, "depois")}</div>
+        ${["antes", "depois"].filter((x) => p[x]).map((x) => `<details><summary>Quadros dos cortes e efeitos: ${nome[x].toLowerCase()}</summary>
+          <img loading="lazy" src="${x}/${encodeURIComponent(p[x].folha)}" alt="Quadros do vídeo, com o tempo de cada um"></details>`).join("")}
+      </section>`).join("")}`).join("")}
+    <div class="botoes" style="justify-content:flex-start"><button id="inicio">Voltar ao começo</button></div>`);
+  tela.querySelectorAll("[data-juntos]").forEach((b) => {
+    const [a, d] = b.closest("section").querySelectorAll("video");
+    b.onclick = () => {
+      if (!a.paused || !d.paused) { a.pause(); d.pause(); return; }
+      d.currentTime = a.currentTime; d.muted = true; a.play(); d.play();   // o som dos dois junto vira bagunca
+    };
+    a.onplay = a.onpause = d.onpause = () => { b.textContent = a.paused && d.paused ? "Tocar os dois juntos" : "Pausar os dois"; };
+  });
+  ligarBaixar(); document.getElementById("inicio").onclick = inicio; scrollTo(0, 0);
+}
+
+inicio();
+</script>
+</body>
+</html>

@@ -37,6 +37,7 @@ app/
 ├─ nucleo/              base usada por todo mundo (pastas, ffmpeg, Whisper, transcrição, Claude sem janela)
 ├─ publicacao/          publicar no YouTube: fila, horário, pacote e o pedido ao Claude
 ├─ redes_sociais/       aba Reels e TikTok: o robô que posta o Short no TikTok e no Instagram (1.12.0)
+├─ qualidade/           mede um vídeo pronto, compara a versão anterior com a nova (teste cego) e guarda o kit ouro (1.21.0)
 └─ padrao/              configurações do canal (config.json, pessoas.json, vocabulario.txt, correcoes.txt, censura.txt)
 musicas/                músicas de fundo dos Shorts, uma subpasta por clima (engracado, epico... e geral)
 efeitos/                efeitos sonoros dos Shorts, uma subpasta por categoria (risada, impacto...)
@@ -142,6 +143,9 @@ testes/                 testes automáticos (pytest)
 | Em que passo cada projeto está (lista da janela) | `app/nucleo/projetos.py` |
 | O vocabulário, as correções e a marcação de câmera do canal | `app/padrao/` |
 | O que vai no instalador | `build/montar_app.ps1` e `build/instalador.iss` |
+| Medir um vídeo pronto (volume, tela preta, congelado, clarões) e os limites | `app/qualidade/medidas.py` |
+| Comparar a versão anterior com a nova (teste cego, lado a lado) | `app/qualidade/comparar.py`, `lado.py` e `resultado.html` |
+| O kit ouro (Shorts marcados como bons e ruins) e a conta de quanto uma nota separa os dois | `app/qualidade/kit_ouro.py` |
 | O que o `.bat` de desenvolvedor prepara | `build/preparar_dev.ps1` |
 
 ### Onde ficam as configurações

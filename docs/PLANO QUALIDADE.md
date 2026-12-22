@@ -83,8 +83,21 @@ Conferido lendo o código em 22/12/2026. Os 16 pontos se confirmaram.
 | `ruff` | limpo |
 | Detector de sons (CED-tiny) nos 13 sons de teste do modelo | risada, fala, tiro, música etc. certos; 9 ms por janela de 2 s em 2 núcleos (uns 50 s para 3 h de live) |
 
-**Ainda falta o "antes" com vídeo de verdade**: neste ambiente não há live. O comando para o PC do dono é a Fase 0. Nada
-aqui pode ser chamado de "melhorou" só com vídeo de teste.
+### Os cinco vídeos da amostra, feitos pela 1.20.0
+Vídeos de mentira de `testes/` (`python -m qualidade.comparar --amostra`), medidos por `app/qualidade/medidas.py`:
+
+| Vídeo da amostra | Duração | Volume (certo: −14 LUFS) | Pico (máx. −1 dBTP) | Palavras cortadas | O que a medição apontou |
+|---|---|---|---|---|---|
+| Short com gancho | 15 s | **−26,1** | −10,7 | 0 | volume baixo demais |
+| Short direto ao ponto | 13 s | **−27,6** | −16,3 | 0 | volume baixo demais e 2,7 s de silêncio total |
+| Prévia do episódio (32 s) | 32 s | −29,2 | −16,7 | 0 | nada (a prévia não passa pelo acerto final do volume) |
+| Série, vídeo completo | 2 min 32 s | −14,0 | −8,1 | não medido | nada |
+| Série, Top 9 | 2 min 35 s | −14,0 | −7,7 | não medido | nada |
+
+O número confirma o item 6 do diagnóstico: o Short sai muito mais baixo que o resto do YouTube. O conserto é da Fase 3.
+
+**Ainda falta o "antes" com vídeo de verdade**: neste ambiente não há live. O dono roda Configurações > Qualidade no PC dele.
+Nada aqui pode ser chamado de "melhorou" só com vídeo de teste.
 
 ---
 
@@ -94,11 +107,14 @@ Situação: ⬜ não começou · 🟨 em andamento · ✅ pronta e provada · �
 
 As versões são pequenas para dar para lançar aos poucos. Cada uma tem a sua seção no `CHANGELOG.md`.
 
-### Fase 0 · Linha de base e kit ouro (1.21.0) 🟨
+### Fase 0 · Linha de base e kit ouro (1.21.0) 🟦
 - Comando único para o PC do dono: gera o mesmo material com a 1.20.0 e com a versão nova, mede os dois e monta uma página
   com o "antes e depois", inclusive em teste cego (sem dizer qual é qual).
 - Kit ouro: tela simples para marcar Shorts como "bom" ou "ruim" com uma frase. Fica na pasta de trabalho, nunca no
   repositório.
+- Pronta no código: `app/qualidade/`, Configurações > Qualidade e `Medir qualidade.bat`. A linha de base com vídeo de mentira
+  está na seção 4.
+- **Falta o dono:** rodar a comparação com vídeos de verdade no PC dele e marcar o kit ouro (uns 20 bons e 20 ruins).
 - **Pronta quando:** a linha de base está na seção 4 com números e arquivos.
 
 ### Fase 1 · Série na duração certa e retrospectiva 2026 (1.21.0) 🟨
@@ -224,7 +240,7 @@ e explicam, sem prometer que o YouTube vai aprovar.
 ## 9. Próximo passo
 
 1. ✅ Correção do zoom, catálogo de efeitos e vídeo relacionado dos Shorts.
-2. Em andamento: detector de sons (`autoedit/eventos.py`) e o comando de "antes e depois" da Fase 0 (`app/qualidade/`).
+2. ✅ no código: "antes e depois" e kit ouro (`app/qualidade/`). Em andamento: detector de sons (`autoedit/eventos.py`).
 3. Fase 1, porque a retrospectiva tem data:
    - ✅ no código: duração da série e as duas versões para comparar;
    - **agora:** retrospectiva no motor da série (fontes de jogos diferentes, blocos por jogo, etiqueta "Jogo · mês");

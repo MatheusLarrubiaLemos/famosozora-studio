@@ -26,7 +26,7 @@ NOMES = {"nucleo.transcrever": "Transcrever", "shorts.gerar_shorts": "Gerar Shor
          "redes_sociais.conectar": "Robô: conectar conta", "videos_longos.compilacao": "Montar a retrospectiva",
          "videos_longos.gerar_compilacao": "Gerar a retrospectiva", "autoedit.analisar": "Analisar a live",
          "videos_longos.serie_melhores": "Analisar a série", "videos_longos.render_melhores": "Gerar os vídeos da série",
-         "nucleo.medir_transcricao": "Medir a transcrição"}  # fmt: skip
+         "nucleo.medir_transcricao": "Medir a transcrição", "qualidade.comparar": "Comparar as versões"}  # fmt: skip
 GERUNDIO = {"Transcrever": "Transcrevendo", "Gerar Shorts": "Gerando os Shorts", "Gerar o episódio": "Gerando o episódio",
             "Ativar a placa de vídeo": "Ativando a placa de vídeo", "Juntar vídeos": "Juntando os vídeos",
             "Montar a retrospectiva": "Montando a retrospectiva", "Gerar a retrospectiva": "Gerando a retrospectiva",
@@ -34,7 +34,8 @@ GERUNDIO = {"Transcrever": "Transcrevendo", "Gerar Shorts": "Gerando os Shorts",
             "Publicar no YouTube": "Preparando a publicação", "Título do episódio": "O Claude está escrevendo o título",
             "Liberar espaço": "Mandando para a Lixeira", "Postar no TikTok e Reels": "O robô está postando",
             "Analisar a série": "Analisando a série", "Gerar os vídeos da série": "Gerando os vídeos da série",
-            "Medir a transcrição": "Medindo a velocidade da transcrição"}  # fmt: skip
+            "Medir a transcrição": "Medindo a velocidade da transcrição",
+            "Comparar as versões": "Comparando a versão anterior com esta"}  # fmt: skip
 
 _tarefas = {}  # id -> Tarefa (as que terminaram ficam ate a tela dispensar ou o Studio fechar)
 _trava = threading.Lock()
@@ -585,11 +586,11 @@ def transcrever_videos(videos: list, longo: bool) -> Tarefa:
 
 def executar(acao: str, dados: dict) -> dict:
     """O botao que a tela apertou. Devolve {ok, tarefa?, aviso?, texto?}; Aviso vira {aviso: "..."}."""
-    from interface_web import abertura, extras, legendas, paginas
+    from interface_web import abertura, extras, legendas, paginas, qualidade
 
     p = str(dados.get("p") or "")
     try:
-        for modulo in (paginas, legendas, extras, abertura):  # as telas de publicar, revisar Shorts, juntar e retrospectiva
+        for modulo in (paginas, legendas, extras, abertura, qualidade):  # as telas com arquivo proprio
             r = modulo.executar(acao, dados)
             if r is not None:
                 return {"ok": True, **r}

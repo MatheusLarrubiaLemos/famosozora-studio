@@ -19,7 +19,8 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   Claude publicar), `configuracoes\` (`fila_publicacao.json`, `lote.json`, `videos_relacionados.json`),
   `perfis_series\<série>.json` (perfil
   de cada série dos melhores momentos de série; `_padrao.json` = o padrão do canal, opcional),
-  `automacao\resultados\` (andamento dos melhores momentos de série para a ponte).
+  `automacao\resultados\` (andamento dos melhores momentos de série para a ponte),
+  `qualidade\<data>\` (comparações de antes e depois) e `configuracoes\kit_ouro.json` (Shorts marcados como bons e ruins).
 - **Projeto** = `shorts\<nome_seguro(nome do vídeo)>\`: `projeto.json` (vídeo, duração, `limpo_em`,
   `link_video_completo`, `episodio_publicado`, `serie`), `transcricao.json` (segmentos com palavras `{i, f, p}`),
   `transcricao_para_claude.txt`, `legenda_video_completo.srt`, `cortes.json` (versão 3; `cortes_anterior.json`,
@@ -517,3 +518,22 @@ O plano, as decisões e as medições ficam em `docs/PLANO QUALIDADE.md`. Aqui f
 - **Cor só com filtro YUV** (`eq`, `hue`, `chromashift`): os de RGB convertem a peça inteira. A vinheta é uma máscara pequena com
   o claro no foco, porque o filtro `vignette` escurece os cantos, que é onde fica a câmera.
 - Medir: `python testes/medir_zoom.py`. Testes: `testes/test_efeitos_video.py`.
+
+### Antes e depois (`app/qualidade/`)
+- **`medidas.py`** separa **medir** (`medir(vídeo)` só devolve números: volume, pico, preto, congelado, clarões, silêncios,
+  começo do som contra a imagem) de **julgar** (`julgar(medida, tipo, esperados)` diz o que bloqueia e o que só avisa).
+  `esperados` = os trechos que são de propósito (cartela, congelar da piada, outro). Limites em `"qualidade"` no `config.json`.
+  Vídeo com mais de 20 min vai no modo rápido: só os quadros-chave e a volta de cada emenda.
+  `folha_de_quadros(vídeo, tempos, destino)` junta os quadros pedidos numa imagem.
+- **`comparar.py`** pega o código da versão anterior (git com a etiqueta da versão ou, no app instalado, o zip do GitHub,
+  guardado em `DADOS_APP\versoes\<etiqueta>`) e roda cada lado pelo `lado.py`, em processo separado, com `LOCALAPPDATA` e
+  pasta de trabalho próprios. Só os `.json` e `.txt` do projeto são copiados; o vídeo original é só lido. Material novo =
+  uma linha em `MATERIAIS` + uma função `contar_...` no `lado.py`.
+- **Resultado** em `<pasta de trabalho>\qualidade\<data>\`: `resultado.html` (teste cego primeiro, depois lado a lado),
+  `numeros.json`, `antes\`, `depois\`, `cego\`, `estado.json` (para continuar de onde parou). As cópias de trabalho vão para
+  a Lixeira no fim; se deu erro, ficam. Se o `comparar.py` fecha, o `lado.py` e os ffmpeg dele param junto.
+- **Kit ouro** (`kit_ouro.py`): `<pasta de trabalho>\configuracoes\kit_ouro.json`, **nunca no repositório**. Guarda o corte, a
+  fala e a frase do dono, para continuar servindo de teste mesmo sem o vídeo. `conferir(nota)` diz se uma nota separa os bons
+  dos ruins (1,00 = sempre; 0,50 = cara ou coroa). Na linha de comando: `python -m qualidade.kit_ouro --conferir`.
+- A pasta `qualidade` só é importada quando um botão dela é apertado: um problema ali não pode parar os outros botões.
+- Testes: `testes/test_qualidade.py` (os lentos comparam a 1.20.0 com esta cópia usando vídeos de mentira).

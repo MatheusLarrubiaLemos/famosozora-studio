@@ -1,0 +1,19 @@
+/* ESTILO da parte Qualidade: a janela do kit ouro (marcar Shorts bons e ruins) e a de comparar as versoes.
+   So usa as cores do estilo.css. */
+.janela-corpo > .kit { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 28px; padding: 22px 28px; }
+.kit-video { position: relative; min-height: 0; display: grid; place-items: center; background: #000; border-radius: var(--raio-g); overflow: hidden; }
+.kit-video video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; } /* o Short inteiro, sem cortar */
+.kit-lado { display: flex; flex-direction: column; gap: 14px; overflow-y: auto; }
+.kit-lado h3 { font-size: 18px; }
+.kit-contas { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.kit-conta b { font: 700 24px var(--fonte-titulo); }
+.kit-conta .barra { margin-top: 4px; }
+.kit-botoes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.kit-botoes .botao { height: 58px; font-size: 18px; font-weight: 700; justify-content: center; border-radius: var(--raio); }
+.kit-bom { background: var(--verde); color: var(--texto-escuro); }
+.kit-ruim { background: var(--vermelho); color: var(--texto-escuro); }
+.kit-bom:hover, .kit-ruim:hover { filter: brightness(1.08); }
+.kit-bom:hover { background: var(--verde); }
+.kit-ruim:hover { background: var(--vermelho); }
+.kit-comparar { display: flex; flex-direction: column; gap: 10px; padding: 18px 22px; }
+@media (max-width: 900px) { .janela-corpo > .kit { grid-template-columns: 1fr; } .kit-video { min-height: 320px; } }

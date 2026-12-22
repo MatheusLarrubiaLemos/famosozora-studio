@@ -791,3 +791,21 @@ com o mesmo título e a mesma descrição do YouTube. Passo a passo completo: **
 - O robô nunca posta duas vezes, respeita o limite do dia (3 por rede) e nunca tenta resolver captcha.
 - Durante a live: ⚙ Contas → Janela do robô: **Minimizada**.
 - Para desligar: `"redes_sociais_ativo": false` no `config.json`.
+
+---
+
+## 19. Qualidade: a versão nova ficou melhor? (desde a 1.21.0)
+
+Em **Configurações > Qualidade**:
+
+1. **Comparar com a versão anterior…** Escolha um projeto que já tenha cortes, episódio revisado ou roteiro de série. O Studio
+   gera tudo **duas vezes** (com a versão anterior e com esta), então demora: acompanhe em *Rodando agora*. No fim abre uma
+   página no navegador. Faça primeiro o **teste cego** (você escolhe o melhor sem saber qual é o novo) e depois veja lado a
+   lado, com os números. Com poucos vídeos o resultado pode ser sorte, e a página avisa.
+2. **Marcar Shorts bons e ruins (kit ouro)…** Aparece um Short por vez. Escreva por que é bom ou ruim, aperte Enter e depois
+   **B** (bom) ou **R** (ruim). **P** pula e **Z** desfaz. Uns 20 de cada já servem.
+
+- Nada muda nos seus projetos. As comparações ficam em `qualidade\` na pasta de trabalho; pode apagar quando não quiser mais.
+- Fechou no meio? Peça a mesma comparação de novo: ela continua de onde parou.
+- No modo desenvolvedor, o `Medir qualidade.bat` faz a mesma comparação. Com `--amostra`, usa vídeos de mentira, só para ver a
+  ferramenta funcionando.

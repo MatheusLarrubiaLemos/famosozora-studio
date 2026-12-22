@@ -59,6 +59,18 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
   mesmo título.
 - Quando a análise ou a geração de uma série termina, o aviso no canto da tela já tem o botão do próximo passo.
 
+### Qualidade: antes e depois
+- **Comparar com a versão anterior** (Configurações > Qualidade, ou `Medir qualidade.bat` no modo desenvolvedor): o Studio faz
+  o mesmo material (Shorts, 10 min do episódio ou a série) com a versão anterior e com esta, mede os vídeos e abre uma página
+  com **teste cego**: você escolhe o melhor sem saber qual é o novo. Nada muda nos seus projetos, e dá para fechar no meio e
+  continuar depois.
+- O que ele mede em cada vídeo: volume, tela preta, imagem congelada, clarões por segundo, silêncios, se o som e a imagem
+  começam juntos, palavras cortadas nas emendas e uma folha com os quadros de cada corte.
+- **Kit ouro:** marque uns 20 Shorts bons e 20 ruins, com uma frase do porquê. Serve para conferir se a nota dos cortes separa
+  mesmo o bom do ruim.
+- Por dentro: pasta nova `app/qualidade/`, tela em `interface_web/qualidade.py` e `web/qualidade.js`, `Medir qualidade.bat` e
+  `testes/test_qualidade.py`.
+
 ## [1.20.0] - 2026-12-22
 
 **Melhores momentos de série:** uma playlist de episódios já publicados vira um vídeo com os melhores momentos e um Top 10,
