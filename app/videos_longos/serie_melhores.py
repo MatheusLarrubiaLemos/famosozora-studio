@@ -225,6 +225,8 @@ def analisar(pasta: Path, pedir=None, pedir_roteiro=None) -> dict:
     pasta = Path(pasta)
     projeto = ler_json(pasta / "projeto.json", {}) or {}
     perfil = perfil_serie.carregar(str(projeto.get("perfil") or projeto.get("serie") or ""))
+    if projeto.get("top10") is not None:
+        perfil = {**perfil, "top10": bool(projeto["top10"])}
     serie = str(projeto.get("serie") or "")
     lista = fontes(pasta)
     outro = outro_mod.achar_outro()
@@ -274,7 +276,7 @@ def analisar(pasta: Path, pedir=None, pedir_roteiro=None) -> dict:
     print(f"[{n}/{n}] Guardando", flush=True)
     projeto["fontes"] = [{k: v for k, v in f.items() if k not in ("video", "pasta")} for f in lista]
     gravar_json(pasta / "projeto.json", projeto)
-    resultado = {**base, "etapa": "roteiro pronto (o render vem nas próximas fases da 1.20.0)",
+    resultado = {**base, "etapa": "roteiro pronto",
                  "pct": 100, "episodios": episodios, "avisos": avisos}  # fmt: skip
     _resultado(pasta, resultado)
     return resultado

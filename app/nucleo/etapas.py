@@ -16,6 +16,8 @@ ETAPAS_SHORTS = [("transcrito", "Transcrito"), ("cortes", "Cortes"), ("gerados",
 ETAPAS_LONGO = [("transcrito", "Transcrito"), ("analisado", "Analisado"), ("revisados", "Cortes revisados"),
                 ("episodio", "Episódio gerado"), ("agendado", "Agendado")]  # fmt: skip
 ETAPAS_RETROSPECTIVA = [("montada", "Lista de clipes"), ("gerada", "Vídeo gerado"), ("agendado", "Agendado")]
+ETAPAS_SERIE = [("analisada", "Momentos marcados"), ("roteiro", "Roteiro"), ("gerada", "Vídeos gerados"),
+                ("agendado", "Agendado")]  # fmt: skip
 ETAPAS_LONGO_VARIOS = [("transcrito", "Transcrito"), ("analisado", "Analisado"), ("revisados", "Cortes revisados"),
                        ("aprovados", "Episódios aprovados"), ("gerados", "Gerados"),
                        ("agendados", "Agendados")]  # fmt: skip
@@ -257,3 +259,38 @@ def etapas_compilacao(info: dict, numeros: dict) -> list:
     feito = {"montada": numeros.get("clipes", 0) > 0 or agendado,
              "gerada": bool(numeros.get("gerado_atual")) or agendado, "agendado": agendado}  # fmt: skip
     return [(c, nome, feito[c]) for c, nome in ETAPAS_RETROSPECTIVA]
+
+
+# ------------------------------------------------------------------ melhores momentos de serie (1.20.0)
+def numeros_serie(info: dict) -> dict:
+    """{serie, fontes, momentos, duracao, resumo, videos, gerado, gerado_atual, agendados, titulo} do projeto de serie.
+    gerado_atual = os videos gerados sao os do roteiro de agora (a revisao nao mudou nada depois)."""
+    from videos_longos import render_melhores, roteiro_melhores
+
+    pasta, projeto = info["pasta"], info.get("projeto") or {}
+    roteiro = lido(pasta / roteiro_melhores.ARQUIVO, roteiro_do_arquivo, None) or {}
+    final = lido(pasta / render_melhores.ARQ_FINAL, ler_json, {}) or {}
+    videos = [v for v in final.get("videos") or [] if Path(str(v.get("arquivo") or "_")).exists()]
+    pub = projeto.get("episodios_publicados") if isinstance(projeto.get("episodios_publicados"), dict) else {}
+    horarios = sorted(str(p.get("horario")) for p in pub.values() if isinstance(p, dict) and p.get("horario"))
+    return {"serie": True, "fontes": len(projeto.get("fontes") or []), "momentos": len(roteiro.get("ordem") or []),
+            "analisada": bool(roteiro), "duracao": roteiro.get("duracao_video") or 0,
+            "resumo": (roteiro.get("duracao") or {}).get("texto") or "", "titulo": str(roteiro.get("titulo") or ""),
+            "videos": [str(v.get("rotulo") or "") for v in videos], "gerado": bool(videos),
+            "gerado_atual": bool(videos) and final.get("assinatura") == roteiro.get("assinatura_agora"),
+            "agendados": sum(1 for v in videos if v.get("id") in pub),
+            "agendado_para": horarios[0] if horarios else None}  # fmt: skip
+
+
+def roteiro_do_arquivo(arq: Path) -> dict | None:
+    from videos_longos import render_melhores, roteiro_melhores
+
+    dados = roteiro_melhores.guardado(Path(arq).parent)
+    return {**dados, "assinatura_agora": render_melhores.assinatura_do_roteiro(dados)} if dados else None
+
+
+def etapas_serie(numeros: dict) -> list:
+    tudo = bool(numeros["videos"]) and numeros["agendados"] >= len(numeros["videos"])
+    feito = {"analisada": numeros["analisada"], "roteiro": numeros["momentos"] > 0,
+             "gerada": numeros["gerado_atual"] or tudo, "agendado": tudo}  # fmt: skip
+    return [(c, nome, feito[c]) for c, nome in ETAPAS_SERIE]

@@ -467,4 +467,10 @@ Plano completo nas fases da 1.20.0 (CHANGELOG). O diagnóstico do jeito antigo e
   `render_melhores.planejar`; `enfeitar` põe `fx` e `textos` nas peças depois (contando os tetos no vídeo final), por
   isso entram na chave do cache. `filtros` monta câmera/zoom; `ass_textos` o `.ass` da peça (`<peça>_t.ass`);
   `gravar_legendas` escreve `<título>.pt.srt` e `.en.srt` (o inglês só é pedido de novo se o português mudou).
+- `videos_longos/kit_serie.py` (Fase 9): `videos` tira do mesmo `roteiro.json` o completo (ou `completo_1`,
+  `completo_2`) e o `top10`; `sugerir_shorts` escreve no `cortes.json` do episódio (`video_relacionado` = projeto da
+  série; `rascunhos.link_dos_shorts` usa isso); `thumbs` tira os quadros. `render_melhores.gerar` faz todos (ou `--so
+  completo|top10`) em `episodio\` e grava `melhores.json` = `{videos, thumbs, shorts, avisos, assinatura}`; a
+  `assinatura` diz se o roteiro mudou depois de gerar. A peça `final` é o fim do último momento + o outro. Publicação:
+  `rascunhos.rascunhos_da_serie` (o `id` do vídeo vira o `episodios_publicados` do `projeto.json`).
 - Testes: `testes/test_1_20_0.py`, amostra `testes/amostra_playlist.py`, medição `testes/medir_playlist.py`.

@@ -287,12 +287,19 @@ def revisar_longo(nome: str, com_shorts: bool | None = None) -> dict:
     from publicacao.rascunhos import (
         episodios_da_live,
         rascunho_longo,
+        rascunhos_da_serie,
         rascunhos_de_longos,
         rascunhos_de_shorts,
         shorts_prontos,
     )
 
     info = _info(nome)
+    if info.get("tipo") == "melhores_serie":  # completo (ou partes) + Top 10
+        itens = rascunhos_da_serie(info)
+        if not itens:
+            raise Aviso("Nenhum vídeo desta série esperando publicação: gere o vídeo antes (os já agendados estão na "
+                        "tela Publicação).")  # fmt: skip
+        return abrir_revisao(itens)
     prontos = shorts_prontos(info)
     varios = len(episodios_da_live(info["pasta"])) > 1
     if varios:

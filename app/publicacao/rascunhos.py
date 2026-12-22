@@ -42,11 +42,27 @@ def shorts_prontos(info: dict) -> list:
     return prontos
 
 
+def _serie_do_short(pasta: Path, n) -> str:
+    """O projeto da serie de que este Short saiu ("video_relacionado" no cortes.json), ou ""."""
+    from shorts.cortes import ler_cortes
+
+    try:
+        return str((ler_cortes(pasta, gravar_migracao=False) or {})["cortes"][int(n) - 1].get("video_relacionado") or "")
+    except (TypeError, ValueError, KeyError, IndexError, AttributeError):
+        return ""
+
+
 def link_dos_shorts(pasta: Path, n: int | None = None) -> str:
     """O link que vai no {link} dos Shorts: o do video longo; se o episodio existe mas ainda nao foi publicado, a
     marca LINK_DO_LONGO (vira o link dele quando os dois saem juntos); senao, o link do canal.
     Live separada em episodios: o do episodio que contem o trecho do Short n."""
     projeto = ler_json(pasta / "projeto.json", {}) or {}
+    da_serie = _serie_do_short(pasta, n) if n is not None else ""
+    if da_serie:  # Short sugerido pelos melhores momentos da serie: aponta para o video completo dela (1.20.0)
+        from videos_longos.kit_serie import link_do_completo
+
+        numero = (projeto.get("serie") or {}).get("episodio") if isinstance(projeto.get("serie"), dict) else None
+        return link_do_completo(da_serie, numero) or projeto.get("link_video_completo") or CANAL_URL
     lista = episodios_da_live(pasta)
     ep = episodio_do_short(pasta, n, lista) if n is not None and len(lista) > 1 else None
     if ep:
@@ -164,6 +180,36 @@ def rascunho_longo(info: dict) -> dict | None:
 
         series.aplicar(item, series.sugestao(projeto))
     return item
+
+
+def rascunhos_da_serie(info: dict) -> list:
+    """Melhores momentos de serie (1.20.0): um rascunho para cada video do kit (completo ou partes, Top 10) ja
+    gerado, que ainda nao foi publicado nem esta na fila, um por dia."""
+    from datetime import timedelta
+
+    from publicacao.horario import em_brasilia, iso, sugestao_longo
+
+    pasta = info["pasta"]
+    dados = ler_json(pasta / "melhores.json", {}) or {}
+    pub = (ler_json(pasta / "projeto.json", {}) or {}).get("episodios_publicados") or {}
+    videos = [v for v in dados.get("videos") or [] if isinstance(v, dict)]
+    thumbs = [t["arquivo"] for t in dados.get("thumbs") or [] if Path(str(t.get("arquivo"))).is_file()]
+    itens, quando = [], sugestao_longo(carregar_config())
+    for k, v in enumerate(videos, 1):
+        arq = Path(str(v.get("arquivo") or ""))
+        if not arq.is_file() or v.get("id") in pub or fila.na_fila(arq):
+            continue
+        caps = [{"inicio": c["tempo"], "titulo": c["titulo"], "titulo_en": c.get("titulo_en")}
+                for c in v.get("capitulos") or []]  # fmt: skip
+        item = _item_longo(pasta, arq, {"capitulos": caps}, v, iso(em_brasilia(quando) + timedelta(days=len(itens))))
+        # numero 1 = o completo: o link dele e o que os Shorts usam
+        item["episodio"] = {"id": v["id"], "numero": k, "total": len(videos)}
+        item["rotulo"] = str(v.get("rotulo") or "") if len(videos) > 1 else ""
+        item["legendas"] = [a for a in v.get("legendas") or [] if Path(a).is_file()]
+        if thumbs:
+            item["thumb"] = thumbs[min(len(itens), len(thumbs) - 1)]
+        itens.append(item)
+    return itens
 
 
 # ------------------------------------------------------------------ live separada em varios episodios

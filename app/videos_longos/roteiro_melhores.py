@@ -179,7 +179,8 @@ FORMATO = """{
   "musica": [{"id_ou_cartela": "cartela:1", "inicio_rel": 0, "fim_rel": 8, "clima": "engracado", "motivo": "cartela"}],
   "top10": [{"posicao": 1, "id": "ep02_02"}],
   "titulo": "...", "titulo_en": "...", "descricao": "...", "descricao_en": "...",
-  "capitulos": [{"tempo_relativo": "00:00:00", "titulo": "EP 1 · começando a aventura"}],
+  "capitulos": [{"tempo_relativo": "00:00:00", "titulo": "EP 1 · começando a aventura",
+                 "titulo_en": "EP 1 · the adventure begins"}],
   "thumbs": [{"id": "ep02_02", "tempo": "00:00:12", "ideia": "rosto gritando + a ponte caindo"}],
   "shorts": [{"id": "ep02_02"}]
 }"""
@@ -218,7 +219,7 @@ def pedido(candidatos: list, titulos_ep: dict, duracao: dict, perfil: dict, seri
         "id_ou_cartela = um id ou \"cartela:<ep>\"; tempos relativos (s).\n"
         + ("- top10: as 10 melhores posições (1 = a melhor), ids da ordem.\n" if conf["top10"] else
            "- top10: deixe a lista vazia (desligado nesta série).\n")
-        + "- capitulos: um por bloco, na ordem, com o texto da cartela (o Studio calcula os tempos).\n"
+        + "- capitulos: um por bloco, na ordem, com o texto da cartela e o titulo_en (o Studio calcula os tempos).\n"
         "- thumbs: 3 ideias nos momentos de maior reação. shorts: os momentos que viram Short sozinhos.\n\n"
         "Episódios:\n" + eps + "\n\n"
         "Candidatos (id | episódio | duração | nota | tipo | clima | título | progresso | por quê):\n"
@@ -518,6 +519,9 @@ def montar(pasta: Path, episodios: list, perfil: dict, serie: str, pedir=None, c
     linha = linha_do_tempo(roteiro["ordem"], por_id, conf)
     blocos = roteiro.get("blocos") or []
     titulos_cap = [str((c or {}).get("titulo") or "") for c in roteiro.get("capitulos") or []]
+    for b, cap in zip(blocos, roteiro.get("capitulos") or []):  # o nome do capitulo fica no bloco (render)
+        if isinstance(b, dict) and isinstance(cap, dict):
+            b["capitulo"], b["capitulo_en"] = str(cap.get("titulo") or ""), str(cap.get("titulo_en") or "")
     dados = {
         "versao": VERSAO, "fonte": fonte, "serie": serie, "abertura": conf["abertura"], "duracao": duracao,
         "duracao_video": round(linha[-1]["fim_video"], 1) if linha else 0.0,

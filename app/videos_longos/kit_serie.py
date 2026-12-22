@@ -1,0 +1,181 @@
+# KIT DA SERIE (1.20.0, Fase 9; Parte C do plano): o que sai de cada serie, a partir do mesmo roteiro.json:
+#   1. o video completo (ou Parte 1 / Parte 2, se passar de mm_teto_parte);
+#   2. o Top 10: os melhores em contagem regressiva, cada um com a cartela "#10 · titulo" (mesma identidade);
+#   3. sugestoes de Shorts: os momentos marcados no roteiro entram no cortes.json do episodio deles (sem mexer nos
+#      cortes que ja existem), com o link do completo na descricao;
+#   4. thumbs_sugeridas\: 3 quadros dos momentos de maior reacao.
+# Quem renderiza e o render_melhores.py; quem publica e a fila de sempre (publicacao/).
+from pathlib import Path
+
+from nucleo.comum import gravar_json, ler_json, ler_tempo, nome_seguro
+
+TOP_MINIMO = 5  # com menos momentos que isso nao ha Top
+ORIGEM = "melhores_serie"
+THUMBS = "thumbs_sugeridas"
+
+
+def _por_id(roteiro: dict) -> dict:
+    return {m["id"]: m for m in roteiro.get("candidatos") or []}
+
+
+def lista_do_top(roteiro: dict, quantos: int = 10) -> list:
+    """Os ids do Top, do 1o lugar para o ultimo. Quem saiu do roteiro na revisao sai daqui; a vaga vai para o de
+    maior nota que sobrou."""
+    por_id, ordem = _por_id(roteiro), list(roteiro.get("ordem") or [])
+    posicoes = [t for t in roteiro.get("top10") or [] if isinstance(t, dict) and t.get("id") in ordem]
+    ids = []
+    for t in sorted(posicoes, key=lambda t: int(t.get("posicao") or 99)):
+        if t["id"] not in ids:
+            ids.append(t["id"])
+    resto = sorted((i for i in ordem if i not in ids and i in por_id), key=lambda i: -por_id[i]["nota"])
+    return (ids + resto)[:quantos]
+
+
+def videos(roteiro: dict, conf: dict, serie: str, perfil: dict) -> list:
+    """Os videos do kit: [{"id", "rotulo", "titulo", "titulo_en", "descricao", "descricao_en", "roteiro",
+    "cartelas" ({id: texto}, so no Top)}]."""
+    por_id = _por_id(roteiro)
+    ordem = [i for i in roteiro.get("ordem") or [] if i in por_id]
+    textos = {k: str(roteiro.get(k) or "") for k in ("titulo", "titulo_en", "descricao", "descricao_en")}
+    partes = [p for p in roteiro.get("partes") or [] if isinstance(p, dict)]
+    grupos = []
+    if len(partes) > 1:
+        for p in partes:
+            ids = [i for i in ordem if int(p.get("de_ep", 0)) <= por_id[i]["ep"] <= int(p.get("ate_ep", 0))]
+            if ids:
+                grupos.append(ids)
+        if sum(map(len, grupos)) != len(ordem):  # partes que nao cobrem o roteiro: um video so
+            grupos = []
+    out = []
+    for k, ids in enumerate(grupos if len(grupos) > 1 else [ordem], 1):
+        varias = len(grupos) > 1
+        eps = {por_id[i]["ep"] for i in ids}
+        r = {**roteiro, "ordem": ids, "blocos": [b for b in roteiro.get("blocos") or [] if b.get("ep") in eps]}
+        out.append({"id": f"completo_{k}" if varias else "completo", "rotulo": f"Parte {k}" if varias else "Completo",
+                    **textos, "titulo": textos["titulo"] + (f" (Parte {k})" if varias else ""),
+                    "titulo_en": textos["titulo_en"] + (f" (Part {k})" if varias else ""), "roteiro": r,
+                    "cartelas": None})  # fmt: skip
+    top = lista_do_top(roteiro) if conf.get("top10") else []
+    if len(top) >= TOP_MINIMO:
+        n = len(top)
+        contagem = list(reversed(top))  # do ultimo lugar para o 1o
+        cartelas = {i: f"#{n - k} · {por_id[i].get('titulo') or 'EP ' + str(por_id[i]['ep'])}"
+                    for k, i in enumerate(contagem)}  # fmt: skip
+        jogo = str(perfil.get("jogo") or serie).strip().upper()
+        r = {**roteiro, "ordem": contagem, "blocos": [], "musica": [], "climax": [top[0]]}
+        out.append({"id": "top10", "rotulo": f"Top {n}", "titulo": f"TOP {n} {jogo}: OS MELHORES MOMENTOS DA SÉRIE",
+                    "titulo_en": f"TOP {n} {jogo}: BEST MOMENTS OF THE SERIES",
+                    "descricao": f"Os {n} melhores momentos da série {serie}, em contagem regressiva.",
+                    "descricao_en": f"The {n} best moments of the {serie} series, counting down.",
+                    "roteiro": r, "cartelas": cartelas})  # fmt: skip
+    return out
+
+
+# --------------------------------------------------------------------------- Shorts
+
+
+def trecho_do_short(m: dict, maximo: float, palavras: list) -> tuple:
+    """O pedaco do momento que cabe num Short: o pico com o que veio antes, nas fronteiras de palavra."""
+    from autoedit import bordas
+
+    a, b, pico = float(m["inicio"]), float(m["fim"]), float(m.get("pico", m["inicio"]))
+    if b - a <= maximo:
+        return a, b
+    b = min(b, max(pico + 6, a + maximo))
+    a = max(a, b - maximo + 1)
+    if palavras:
+        p = bordas.Pausas(palavras)
+        x, y = bordas.ajustar(a, b, p)
+        x, y = max(x, float(m["inicio"])), min(y, float(m["fim"]))
+        if y - x <= maximo and x <= pico <= y:
+            return x, y
+    return a, b
+
+
+def sugerir_shorts(pasta: Path, roteiro: dict, fontes: dict, cfg: dict) -> tuple:
+    """Os momentos de "shorts" entram no cortes.json do projeto de cada episodio, no FIM da lista (o numero dos
+    Shorts que ja existem nao muda). Rodar de novo nao repete. (quantos entraram, [projetos])."""
+    from shorts import cortes as ct
+    from shorts import duracao as tamanho
+    from videos_longos.pedido_edicao import carregar_palavras
+
+    por_id, novos, projetos = _por_id(roteiro), 0, []
+    maximo = float(tamanho.limites_do_corte(cfg)[0])
+    for ep in sorted({por_id[s["id"]]["ep"] for s in roteiro.get("shorts") or [] if s.get("id") in por_id}):
+        if ep not in fontes:
+            continue
+        proj = Path(fontes[ep]["pasta"])
+        if (proj / "cortes.json").exists() and ct.ler_cortes(proj) is None:
+            continue  # arquivo com erro de formatacao: nao escreve por cima
+        dados = ct.ler_cortes(proj) or {"versao": ct.VERSAO, "cortes": [], "correcoes": {}}
+        lista = list(dados["cortes"])
+        usados = []
+        for c in lista:
+            try:
+                usados.append((ler_tempo(c["inicio"]), ler_tempo(c["fim"])))
+            except (KeyError, TypeError, ValueError):
+                continue
+        palavras = carregar_palavras(proj)
+        antes = len(lista)
+        for s in roteiro["shorts"]:
+            m = por_id.get(s.get("id"))
+            if not m or m["ep"] != ep:
+                continue
+            a, b = trecho_do_short(m, maximo, palavras)
+            if any(min(b, y) - max(a, x) > 0.5 * min(b - a, y - x) for x, y in usados):
+                continue  # ja tem um corte desse momento
+            titulo = str(m.get("titulo") or f"Episódio {ep}")[:100]
+            lista.append({"inicio": round(a, 2), "fim": round(b, 2), "titulo": titulo, "youtube_titulo": titulo,
+                          "youtube_descricao": f"{titulo}\n\n▶ Vídeo completo: {{link}}\n\n#gaming #shorts", "tags": [],
+                          "clima": m.get("clima") or "", "motivo": m.get("por_que") or "", "nota": m["nota"],
+                          "sons": [], "origem": ORIGEM, "video_relacionado": Path(pasta).name})  # fmt: skip
+            usados.append((a, b))
+        if len(lista) > antes:
+            gravar_json(proj / "cortes.json", {**dados, "cortes": lista})
+            novos += len(lista) - antes
+            projetos.append(proj.name)
+    return novos, projetos
+
+
+def link_do_completo(projeto_da_serie: str, ep: int | None = None) -> str:
+    """O link do video completo da serie no YouTube (ou da parte em que o episodio esta), se ja foi publicado."""
+    from nucleo.comum import PASTA_SHORTS
+
+    pasta = PASTA_SHORTS / projeto_da_serie
+    projeto = ler_json(pasta / "projeto.json", {}) or {}
+    pub = projeto.get("episodios_publicados") or {}
+    for v in (ler_json(pasta / "melhores.json", {}) or {}).get("videos") or []:
+        if v.get("id") != "top10" and (ep is None or ep in (v.get("eps") or [])):
+            link = (pub.get(v["id"]) or {}).get("link")
+            if link:
+                return link
+    return str(projeto.get("link_video_completo") or "")
+
+
+# --------------------------------------------------------------------------- thumbs
+
+
+def thumbs(pasta: Path, roteiro: dict, fontes: dict, titulo: str) -> list:
+    """3 quadros 1280x720 em thumbs_sugeridas\\ (os momentos pedidos no roteiro; faltando, os de maior nota)."""
+    from nucleo.miniatura import tirar_quadro
+
+    por_id = _por_id(roteiro)
+    pedidos = [t for t in roteiro.get("thumbs") or [] if isinstance(t, dict) and t.get("id") in por_id]
+    ja = {t["id"] for t in pedidos}
+    extras = sorted((i for i in roteiro.get("ordem") or [] if i in por_id and i not in ja),
+                    key=lambda i: (not por_id[i].get("reacao_forte"), -por_id[i]["nota"]))  # fmt: skip
+    destino, out = Path(pasta) / THUMBS, []
+    for k, t in enumerate((pedidos + [{"id": i} for i in extras])[:3], 1):
+        m = por_id[t["id"]]
+        if m["ep"] not in fontes:
+            continue
+        rel = float(m.get("pico", m["inicio"])) - m["inicio"]
+        try:
+            rel = float(ler_tempo(t["tempo"])) if t.get("tempo") not in (None, "") else rel
+        except (TypeError, ValueError):
+            pass
+        s = min(float(m["fim"]), m["inicio"] + max(0.0, rel))
+        arq = destino / f"{nome_seguro(titulo, 80)} - {k}.png"
+        if tirar_quadro(Path(fontes[m["ep"]]["video"]), arq, s, 1280, 720):
+            out.append({"arquivo": str(arq), "id": m["id"], "ideia": str(t.get("ideia") or m.get("titulo") or "")})
+    return out

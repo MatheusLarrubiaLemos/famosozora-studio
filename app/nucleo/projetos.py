@@ -103,9 +103,40 @@ def _passo_da_retrospectiva(info: dict):
         info["passo_longo"] = "Montar a lista: o Studio prepara as lives e o Claude escolhe os momentos."
 
 
+def _passo_da_serie(info: dict):
+    """Melhores momentos de serie (1.20.0): analisar -> revisar e gerar -> publicar. Nao transcreve (cada episodio e
+    um projeto proprio)."""
+    from nucleo import etapas
+
+    num = etapas.numeros_serie(info)
+    info["numeros_longo"] = num
+    info["etapas_longo"] = etapas.etapas_serie(num)
+    info["proximo"] = "pronto"  # nao aparece na aba Shorts
+    if num["videos"] and num["agendados"] >= len(num["videos"]):
+        info["proximo_longo"], info["passo_longo"] = "pronto", "Série publicada! Para liberar espaço: Excluir."
+    elif num["gerado_atual"]:
+        info["proximo_longo"] = "publicar"
+        info["passo_longo"] = "Vídeos gerados (" + ", ".join(num["videos"]) + "): publique."
+    elif num["momentos"]:
+        info["proximo_longo"] = "serie_revisar"
+        info["passo_longo"] = ("O roteiro mudou depois de gerar: gere de novo." if num["gerado"] else
+                               "Revisar os momentos e gerar os vídeos.")  # fmt: skip
+    else:
+        info["proximo_longo"] = "serie_analisar"
+        info["passo_longo"] = "Analisar a série: o Studio prepara os episódios e o Claude marca os momentos."
+
+
+def so_video_longo(info: dict) -> bool:
+    """Projeto que nao aparece na aba Shorts: retrospectiva, serie e video baixado (a nao ser que o episodio
+    baixado tenha recebido sugestoes de Short dos melhores momentos da serie)."""
+    return info.get("tipo") in ("compilacao", "melhores_serie") or (
+        bool(info.get("fonte_baixada")) and not info.get("n_cortes"))  # fmt: skip
+
+
 def _passo_da_fonte_baixada(info: dict):
     """Live antiga baixada do YouTube: so serve de fonte para as retrospectivas (fica fora da aba Shorts)."""
-    info["proximo"] = "pronto"
+    if not info.get("n_cortes"):
+        info["proximo"] = "pronto"
     if not info["transcrito"]:
         return  # ainda sendo preparada: "Transcrever" continua valendo
     info["proximo_longo"] = "fonte"
@@ -202,6 +233,11 @@ def info_projeto(p: Path, maximo=None, ativas: list | None = None, fila_itens: l
             _passo_da_retrospectiva(info)
         except Exception:
             info["proximo_longo"], info["etapas_longo"] = "retro_montar", []
+    elif info["tipo"] == "melhores_serie":
+        try:
+            _passo_da_serie(info)
+        except Exception:
+            info["proximo_longo"], info["etapas_longo"], info["proximo"] = "serie_analisar", [], "pronto"
     elif info["fonte_baixada"]:
         _passo_da_fonte_baixada(info)
     return info

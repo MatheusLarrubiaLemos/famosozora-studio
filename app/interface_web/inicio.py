@@ -64,9 +64,11 @@ def _passo(info: dict, tipo: str, codigo: str) -> dict | None:
 
 def proximos_passos(projetos: list, soltos: list) -> list:
     """Tudo o que esta esperando voce, do mais urgente (mais perto de ir ao ar) para o menos."""
+    from nucleo.projetos import so_video_longo
+
     candidatos = []
     for k, info in enumerate(projetos):  # a lista ja vem do mais recente para o mais antigo
-        so_longo = info.get("tipo") == "compilacao" or info.get("fonte_baixada")
+        so_longo = so_video_longo(info)
         pedidos = [("longo", info.get("proximo_longo"))]
         if not so_longo:
             pedidos.append(("shorts", info.get("proximo")))

@@ -80,6 +80,8 @@ def novo_item(tipo: str, projeto: str, video: Path, titulo: str, horario, **extr
 
 def rotulo_episodio(item: dict) -> str:
     """"Ep 2 de 4" (video longo de uma live separada em varios episodios), ou ""."""
+    if item.get("rotulo"):  # melhores momentos de serie: "Completo", "Parte 1", "Top 10"
+        return str(item["rotulo"])
     ep = item.get("episodio") if isinstance(item.get("episodio"), dict) else {}
     try:
         numero, total = int(ep.get("numero") or 0), int(ep.get("total") or 0)

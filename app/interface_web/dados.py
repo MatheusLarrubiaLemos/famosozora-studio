@@ -13,6 +13,7 @@ STATUS_SHORTS = {"transcrever": "Falta transcrever", "cortes": "Falta escolher o
 STATUS_LONGO = {"transcrever": "Falta transcrever", "editar": "Falta editar", "revisar": "Revisar e gerar",
                 "publicar": "Episódio pronto: publicar", "pronto": "Publicado",
                 "retro_montar": "Retrospectiva: montando", "retro_revisar": "Retrospectiva: revisar e gerar",
+                "serie_analisar": "Série: falta analisar", "serie_revisar": "Série: revisar e gerar",
                 "fonte": "Fonte de retrospectiva"}  # fmt: skip
 # o botao laranja de cada passo: (texto, acao). A acao e o nome que a tela manda para o motor (/api/acao).
 BOTAO_SHORTS = {"transcrever": ("Transcrever", "transcrever"), "cortes": ("Escolher os cortes", "cortes"),
@@ -22,7 +23,9 @@ BOTAO_LONGO = {"transcrever": ("Transcrever", "transcrever_longo"), "editar": ("
                "revisar": ("Editar (vídeo e cortes)", "editor"), "publicar": ("Publicar o episódio", "publicar_episodio"),
                "pronto": ("Publicar o episódio", "publicar_episodio"),
                "retro_montar": ("Montar a retrospectiva", "retro_montar"),
-               "retro_revisar": ("Revisar a retrospectiva", "retro_revisar")}  # fmt: skip
+               "retro_revisar": ("Revisar a retrospectiva", "retro_revisar"),
+               "serie_analisar": ("Analisar a série", "serie_analisar"),
+               "serie_revisar": ("Revisar a série", "serie_revisar")}  # fmt: skip
 
 
 def _trilha(etapas: list, numeros: dict | None = None) -> list:
@@ -68,6 +71,16 @@ def _linhas_longo(i: dict) -> list:
             linhas.append(f"Agendada para {texto_horario(num['agendado_para'])}")
         linhas.append(i["passo_longo"])
         return linhas
+    if num.get("serie"):
+        linhas = [f"Melhores momentos de {num['fontes']} episódio(s)"]
+        if num["momentos"]:
+            linhas.append(f"{num['momentos']} momentos · {tempo_txt(num['duracao'])}"
+                          + (f"  ({num['resumo']})" if num["resumo"] else ""))  # fmt: skip
+        if num["titulo"]:
+            linhas.append(f"Título: {num['titulo']}")
+        if num.get("agendado_para"):
+            linhas.append(f"Agendado para {texto_horario(num['agendado_para'])}")
+        return [*linhas, i["passo_longo"]]
     if not i.get("transcrito"):
         return [i["passo_longo"]]
     linhas = []
@@ -134,6 +147,8 @@ def item_longo(i: dict) -> dict:
     texto, acao = BOTAO_LONGO.get(codigo, ("Abrir", "pasta"))
     if i.get("tipo") == "compilacao":
         edicao, situacao = "retrospectiva", STATUS_LONGO.get(codigo, "")
+    elif i.get("tipo") == "melhores_serie":
+        edicao, situacao = "série", STATUS_LONGO.get(codigo, "")
     elif i.get("fonte_baixada"):
         edicao, situacao = "baixada", STATUS_LONGO.get(codigo, "Preparando")
     else:
@@ -147,12 +162,12 @@ def item_longo(i: dict) -> dict:
 
 def lista(tipo: str) -> list:
     """Os projetos da tela (o mesmo que as abas antigas mostram), do mais recente para o mais antigo."""
-    from nucleo.projetos import listar_projetos
+    from nucleo.projetos import listar_projetos, so_video_longo
 
     saida = []
     for i in listar_projetos():
         if tipo == "shorts":
-            if i.get("tipo") == "compilacao" or i.get("fonte_baixada"):
+            if so_video_longo(i):
                 continue  # retrospectiva e live baixada so aparecem em Videos longos (como antes)
             saida.append(item_shorts(i))
         else:

@@ -955,28 +955,38 @@ def test_ponta_a_ponta_render_da_serie(tmp_path, monkeypatch):
         sm.anotar_episodio(f, "Série do Render")
         ap.gravar_transcricao(f["pasta"], f["video"], ap.palavras_do_episodio(120.0), 120.0)
     sm.analisar(pasta)
-    res = r.gerar(pasta, cod="x264")
+    kit = r.gerar(pasta, cod="x264")
+    assert [v["id"] for v in kit["videos"]] == ["completo", "top10"], kit["avisos"]
+    res, top = kit["videos"]
     ordem = json.loads((pasta / "roteiro.json").read_text(encoding="utf-8"))["ordem"]
     assert len({i[:4] for i in ordem}) == 3 and len(ordem) > 3  # os 3 episodios, com emenda dentro de bloco
     assert [m["id"] for m in res["momentos"]] == ordem and len(res["capitulos"]) == 3
-    arq = ap.Path(res["arquivo"])
-    assert arq.exists() and duracao_video(arq) == pytest.approx(res["duracao"], abs=0.2)
-    sonda = json.loads(subprocess.run(["ffprobe", "-v", "error", "-show_streams", "-show_chapters", "-of", "json",
-                                       str(arq)], capture_output=True, text=True, check=True).stdout)  # fmt: skip
-    duracoes = [float(s["duration"]) for s in sonda["streams"] if s["codec_type"] in ("video", "audio")]
-    assert len(duracoes) == 2 and abs(duracoes[0] - duracoes[1]) < 0.1
-    assert [c["tags"]["title"] for c in sonda["chapters"]] == [c["titulo"] for c in res["capitulos"]]
-    quadros = subprocess.run(["ffmpeg", "-v", "error", "-i", str(arq), "-vf",
-                              "fps=2,crop=60:60:iw-80:ih-80,scale=1:1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
-                             capture_output=True, check=True).stdout  # fmt: skip
-    cores = [tuple(quadros[k : k + 3]) for k in range(0, len(quadros), 3)]
-    tipos = [ap.cor_mais_perto(c) for c in cores]
-    assert not {"intro", "despedida", "outro"} & set(tipos), tipos
     from videos_longos import mixagem_longo as mix
 
-    volume = mix.medir("ffmpeg", ["-i", str(arq)])
-    assert volume["i"] == pytest.approx(-14, abs=1) and volume["tp"] <= -1.0, volume
+    for v in kit["videos"]:
+        arq = ap.Path(v["arquivo"])
+        assert arq.exists() and duracao_video(arq) == pytest.approx(v["duracao"], abs=0.2)
+        sonda = json.loads(subprocess.run(["ffprobe", "-v", "error", "-show_streams", "-show_chapters", "-of", "json",
+                                           str(arq)], capture_output=True, text=True, check=True).stdout)  # fmt: skip
+        duracoes = [float(s["duration"]) for s in sonda["streams"] if s["codec_type"] in ("video", "audio")]
+        assert len(duracoes) == 2 and abs(duracoes[0] - duracoes[1]) < 0.1
+        assert [c["tags"]["title"] for c in sonda["chapters"]] == [c["titulo"] for c in v["capitulos"]]
+        assert v["capitulos"][0]["tempo"] == 0
+        quadros = subprocess.run(["ffmpeg", "-v", "error", "-i", str(arq), "-vf",
+                                  "fps=2,crop=60:60:iw-80:ih-80,scale=1:1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                                 capture_output=True, check=True).stdout  # fmt: skip
+        tipos = [ap.cor_mais_perto(tuple(quadros[k : k + 3])) for k in range(0, len(quadros), 3)]
+        # nada de intro, despedida nem outro no meio; o outro uma vez so, no fim
+        corte = len(tipos) - int(2 * ap.OUTRO) - 1
+        assert not {"intro", "despedida", "outro"} & set(tipos[:corte]), tipos
+        assert tipos.count("outro") >= 2 * ap.OUTRO - 4 and tipos[-2] == "outro"
+        volume = mix.medir("ffmpeg", ["-i", str(arq)])
+        assert volume["i"] == pytest.approx(-14, abs=1) and volume["tp"] <= -1.0, volume
+        assert v["legendas"][0].endswith(".pt.srt")
     assert res["musica"] and res["musica"][0]["motivo"] == "cartela" and mix.ARQ_USADAS.exists()
+    n = len(top["momentos"])
+    assert top["capitulos"][0]["titulo"].startswith(f"#{n} ") and top["capitulos"][-1]["titulo"].startswith("#1 ")
+    assert len(top["capitulos"]) == n and len(kit["thumbs"]) == 3
     selo = (pasta / "_temp" / "pecas" / "selo_ep001.ass").read_text(encoding="utf-8")
     assert ",9," in selo.split("Style: Selo")[1].splitlines()[0]  # camera na esquerda em cima: selo na direita
     antes = {p: p.stat().st_mtime_ns for p in (pasta / "_temp" / "pecas").glob("*.mp4")}
@@ -1173,3 +1183,97 @@ def test_imagem_cada_efeito_sai_com_o_tamanho_certo(tmp_path, canto):
     assert r._rodar(r.comando(lento, "ffmpeg", tmp_path / "lento", ctx), tmp_path) == 0
     assert duracao_video(tmp_path / "lento.mp4") == pytest.approx(1.6, abs=0.05)
     assert duracao_video(tmp_path / "lento.wav") == pytest.approx(1.6, abs=0.05)
+
+
+# ------------------------------------------------------------------ Fase 9: kit (partes, Top 10, Shorts, publicacao)
+def _roteiro_do_kit(n_eps=4, por_ep=3):
+    cands = [{"id": f"ep{e:02d}_{k:02d}", "ep": e, "inicio": 100.0 * k, "fim": 100.0 * k + 40, "pico": 100.0 * k + 30,
+              "nota": 7 + (e * k) % 4, "titulo": f"momento {e}.{k}", "clima": "epico", "tipo": "fail"}
+             for e in range(1, n_eps + 1) for k in range(1, por_ep + 1)]  # fmt: skip
+    ordem = [m["id"] for m in cands]
+    return {"candidatos": cands, "ordem": ordem, "blocos": [{"ep": e, "cartela": f"EP {e} · x"} for e in range(1, n_eps + 1)],
+            "titulo": "T", "titulo_en": "TE", "descricao": "d", "descricao_en": "de",
+            "top10": [{"posicao": k, "id": i} for k, i in enumerate(ordem[:10], 1)],
+            "shorts": [{"id": ordem[0]}, {"id": ordem[-1]}]}  # fmt: skip
+
+
+def test_kit_partes_e_top_em_contagem_regressiva():
+    from videos_longos import kit_serie as ks
+
+    rot = _roteiro_do_kit()
+    v = ks.videos(rot, {"top10": True}, "Jogo X", {})
+    assert [x["id"] for x in v] == ["completo", "top10"]
+    top = v[1]
+    assert top["roteiro"]["ordem"] == list(reversed(rot["ordem"][:10])) and top["titulo"].startswith("TOP 10 JOGO X")
+    textos = [top["cartelas"][i] for i in top["roteiro"]["ordem"]]
+    assert textos[0].startswith("#10 · ") and textos[-1].startswith("#1 · ")
+    rot["partes"] = [{"de_ep": 1, "ate_ep": 2}, {"de_ep": 3, "ate_ep": 4}]
+    v = ks.videos(rot, {"top10": False}, "Jogo X", {})
+    assert [(x["id"], x["titulo"], len(x["roteiro"]["ordem"])) for x in v] == [
+        ("completo_1", "T (Parte 1)", 6), ("completo_2", "T (Parte 2)", 6)]  # fmt: skip
+    # tirou o 1o lugar na revisao: a vaga e preenchida e nao sobra buraco
+    menos = {**rot, "ordem": rot["ordem"][1:]}
+    top = ks.lista_do_top(menos)
+    assert len(top) == 10 and rot["ordem"][0] not in top and top[0] == rot["ordem"][1]
+    assert not [x for x in ks.videos({**rot, "ordem": rot["ordem"][:4]}, {"top10": True}, "J", {}) if x["id"] == "top10"]
+
+
+def test_kit_shorts_entram_no_fim_sem_repetir(tmp_path):
+    import json
+
+    from videos_longos import kit_serie as ks
+
+    rot = _roteiro_do_kit(2, 2)
+    rot["candidatos"][0]["fim"] = 190.0  # 90 s: nao cabe num Short
+    fontes = {}
+    for ep in (1, 2):
+        p = tmp_path / f"ep{ep}"
+        p.mkdir()
+        fontes[ep] = {"pasta": p}
+    antigo = {"versao": 3, "correcoes": {}, "cortes": [{"inicio": "00:10:00", "fim": "00:10:30", "titulo": "meu"}]}
+    (tmp_path / "ep1" / "cortes.json").write_text(json.dumps(antigo), encoding="utf-8")
+    n, projetos = ks.sugerir_shorts(tmp_path / "Série X", rot, fontes, {})
+    assert n == 2 and projetos == ["ep1", "ep2"]
+    cortes = json.loads((tmp_path / "ep1" / "cortes.json").read_text(encoding="utf-8"))["cortes"]
+    assert cortes[0]["titulo"] == "meu" and cortes[1]["video_relacionado"] == "Série X"
+    assert cortes[1]["fim"] - cortes[1]["inicio"] <= 60 and cortes[1]["inicio"] <= 130 <= cortes[1]["fim"]
+    assert ks.sugerir_shorts(tmp_path / "Série X", rot, fontes, {})[0] == 0
+
+
+def test_kit_rascunhos_e_link_dos_shorts(tmp_path, monkeypatch):
+    from nucleo import comum, etapas, projetos
+    from publicacao import fila, rascunhos
+    from videos_longos import kit_serie as ks
+    from videos_longos import render_melhores as r
+
+    pasta = comum.PASTA_SHORTS / "Kit - melhores momentos"
+    (pasta / "episodio").mkdir(parents=True)
+    rot = {**_roteiro_do_kit(), "versao": 1, "duracao_video": 480}
+    comum.gravar_json(pasta / "roteiro.json", rot)
+    comum.gravar_json(pasta / "projeto.json", {"tipo": "melhores_serie", "serie": "Kit", "fontes": [{}, {}]})
+    info = projetos.info_projeto(pasta)
+    assert info["proximo_longo"] == "serie_revisar" and projetos.so_video_longo(info)
+    videos = []
+    for i, rotulo in (("completo", "Completo"), ("top10", "Top 10")):
+        arq = pasta / "episodio" / f"{i}.mp4"
+        arq.write_bytes(b"x")
+        videos.append({"id": i, "rotulo": rotulo, "arquivo": str(arq), "titulo": f"T {i}", "descricao": "d",
+                       "eps": [1, 2], "capitulos": [{"tempo": 60.0 * k, "titulo": f"EP {k}"} for k in range(3)]})  # fmt: skip
+    comum.gravar_json(pasta / "melhores.json", {"videos": videos, "assinatura": r.assinatura_do_roteiro(rot)})
+    info = projetos.info_projeto(pasta)
+    assert info["proximo_longo"] == "publicar" and [e[2] for e in info["etapas_longo"]] == [True, True, True, False]
+    itens = rascunhos.rascunhos_da_serie(info)
+    assert [fila.rotulo_episodio(i) for i in itens] == ["Completo", "Top 10"]
+    assert "0:00 EP 0" in itens[0]["descricao"] and itens[0]["horario"] < itens[1]["horario"]
+    itens[0]["link"] = "https://youtu.be/COMPLETO"
+    rascunhos.marcar_no_projeto(itens[0])
+    assert ks.link_do_completo(pasta.name, 1) == "https://youtu.be/COMPLETO"
+    assert [i["rotulo"] for i in rascunhos.rascunhos_da_serie(info)] == ["Top 10"]
+    ep = comum.PASTA_SHORTS / "ep do kit"
+    ep.mkdir(parents=True)
+    comum.gravar_json(ep / "projeto.json", {"serie": {"nome": "Kit", "episodio": 1}, "fonte_baixada": True})
+    comum.gravar_json(ep / "cortes.json", {"versao": 3, "correcoes": {}, "cortes": [
+        {"inicio": 1, "fim": 30, "titulo": "a", "video_relacionado": pasta.name}]})  # fmt: skip
+    assert rascunhos.link_dos_shorts(ep, 1) == "https://youtu.be/COMPLETO"
+    assert not projetos.so_video_longo(projetos.info_projeto(ep))  # recebeu Short: aparece na aba Shorts
+    assert etapas.numeros_serie(projetos.info_projeto(pasta))["agendados"] == 1

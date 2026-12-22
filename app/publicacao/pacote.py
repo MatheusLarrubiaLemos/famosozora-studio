@@ -130,12 +130,17 @@ def montar_pacote(item: dict, progresso=None) -> Path:
             dur = 0
         largura, altura = (720, 1280) if item["tipo"] == "short" else (1280, 720)
         tirar_quadro(video, thumb, dur / 3 if dur else 1.0, largura, altura)
+    legendas = [a for a in item.get("legendas") or [] if Path(a).is_file()]
+    for a in legendas:  # CC em portugues e ingles (melhores momentos de serie)
+        shutil.copy2(a, pasta / Path(a).name)
     (pasta / "dados.txt").write_text(texto_dados(item), encoding="utf-8")
     dados = {k: item.get(k) for k in ("tipo", "titulo", "descricao", "tags", "playlist", "horario", "titulo_en",
                                       "descricao_en")}  # fmt: skip
     if not com_ingles():  # traducao desligada: o pacote nao leva o ingles (o Claude nao tem o que adicionar)
         dados["titulo_en"] = dados["descricao_en"] = ""
     dados["arquivo"] = destino.name
+    if legendas:
+        dados["legendas"] = [Path(a).name for a in legendas]
     (pasta / "dados.json").write_text(json.dumps(dados, ensure_ascii=False, indent=2), encoding="utf-8")
     (pasta / "resultado.json").unlink(missing_ok=True)  # mandando de novo: o resultado antigo nao vale
     item["pacote"] = str(pasta)
@@ -173,6 +178,8 @@ def texto_pedido(itens: list) -> str:
         "4. Se tiver playlist, coloque na playlist (crie se não existir).",
         passo_idiomas,
         "6. Se tiver thumb.png e não for Short, envie como miniatura (a imagem é pequena: essa você pode enviar).",
+        "   Se tiver arquivos .srt na pasta do pacote, envie em 'Legendas': o .pt.srt em Português (Brasil) e o .en.srt em "
+        "Inglês, com o tempo já marcado.",
         "7. Em Visibilidade, escolha AGENDAR, com a data e a hora indicadas (fuso: Horário de Brasília). "
         "NUNCA publique como público na hora.",
         "8. Quando terminar o vídeo, grave um arquivo resultado.json DENTRO da pasta do pacote dele, assim: "
@@ -186,7 +193,7 @@ def texto_pedido(itens: list) -> str:
         partes += [
             "",
             f"===== VÍDEO {k} de {len(itens)}: {'SHORT' if item['tipo'] == 'short' else 'VÍDEO LONGO'}"
-            + (f" ({fila.rotulo_episodio(item)} da mesma live)" if fila.rotulo_episodio(item) else "") + " =====",
+            + (f" ({fila.rotulo_episodio(item)} da mesma {'série' if item.get('rotulo') else 'live'})" if fila.rotulo_episodio(item) else "") + " =====",
             f"Pasta do pacote: {pacote}",
             f"Arquivo (o rascunho no YouTube tem este nome, sem o .mp4): {nome_para_enviar(item)}",
             f"Agendar para: {texto_horario(item['horario'], com_ano=True)} (Brasília)",

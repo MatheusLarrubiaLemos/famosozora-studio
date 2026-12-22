@@ -131,6 +131,15 @@ Motor de **melhores momentos de série** (plano em fases; nada disto vai para a 
   - **Texto pequeno de contexto** embaixo do selo. Texto grande de impacto e legenda queimada vêm desligados.
   - **Legendas `.srt` em português e inglês** do lado do vídeo, já nos tempos finais (o inglês é traduzido pelo Claude).
   - Tudo se desliga no `config.json`.
+- **Fase 9 — Top 10, Shorts e publicação** (`videos_longos/kit_serie.py`):
+  - **Top 10 em contagem regressiva**, com a cartela "#10 · título" até "#1" (com menos de 10 momentos vira "Top 7";
+    com menos de 5, não sai). O completo pode sair em **Parte 1 e Parte 2** quando passa do teto.
+  - **O outro do canal entra uma vez só, no fim**, com transição suave.
+  - **Sugestões de Shorts:** os momentos marcados entram no `cortes.json` do episódio deles, no fim da lista (nada do
+    que já existia muda), e o link na descrição é o do vídeo completo da série. O episódio passa a aparecer em Shorts.
+  - **3 ideias de thumb** em `thumbs_sugeridas\`.
+  - **Publicar** monta um rascunho para cada vídeo da série (um por dia), com capítulos, thumb e as legendas `.srt`.
+  - O projeto da série aparece em Vídeos longos com a trilha própria (momentos → roteiro → vídeos → agendado).
 - O título da seção **1.19.3** tinha sumido deste arquivo na 1.19.4 (o texto dela ficava embaixo da 1.19.4); voltou.
 
 ## [1.19.4] - 2026-12-21

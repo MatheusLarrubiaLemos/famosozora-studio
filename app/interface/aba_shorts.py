@@ -30,7 +30,9 @@ class AbaShorts(AbaProjetos):
 
     def mostra(self, info: dict) -> bool:
         """A retrospectiva (varias lives num video) e as lives antigas baixadas so aparecem em Videos longos."""
-        return info.get("tipo") != "compilacao" and not info.get("fonte_baixada")
+        from nucleo.projetos import so_video_longo
+
+        return not so_video_longo(info)
 
     def detalhes_etapas(self, i: dict) -> dict:
         """Quantos de quantos, do lado das etapas dos Shorts."""

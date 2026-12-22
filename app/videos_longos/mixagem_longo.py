@@ -62,6 +62,8 @@ def mapa(pecas: list, inicios: list) -> list:
         if p["tipo"] == "trecho":
             vel = float(p.get("vel") or 1)
             out.append((t, t + p["dur"], p["id"], p["ep"], p["a"], vel))
+        elif p["tipo"] == "final":  # so o fim do ultimo momento; o resto e o outro
+            out.append((t, t + p["j"], p["id_a"], p["ep"], p["a"], 1.0))
         elif p["tipo"] == "emenda":
             out.append((t, t + p["j"], p["id_a"], p["ep"], p["a"], 1.0))
             out.append((t + p["j"], t + 2 * p["j"], p["id_b"], p["ep"], p["b"], 1.0))

@@ -69,8 +69,8 @@ vídeo).
    `duracao_calculada` (segundos do vídeo final) e `roteiro` (`duracao` = "material bom: 1h12 · alvo: 58 min",
    `momentos`, `partes`, `titulo`, `arquivo`).
 3. `"fazer": "gerar"` (mesma `pasta` e `serie`) renderiza o vídeo pelo roteiro. No fim, `melhores.json` na pasta do
-   projeto da série traz `arquivo`, `duracao`, `capitulos` e `avisos`. Se parar no meio, mande de novo: ele continua
-   de onde parou. (Ainda sem música, sem o outro no fim e sem Top 10: próximas fases da 1.20.0.)
+   projeto da série traz `videos` (completo ou partes e Top 10: `arquivo`, `duracao`, `capitulos`), `thumbs`, `shorts` e `avisos`. Se parar no meio, mande de novo: ele continua
+   de onde parou.
 
 ### Uma live só → Shorts
 1. Vídeo ainda sem projeto: `transcrever_videos` com `"videos": ["videos/live.mp4"]`. Já tem projeto: `transcrever`
