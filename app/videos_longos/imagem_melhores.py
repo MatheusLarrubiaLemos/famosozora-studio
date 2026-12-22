@@ -1,6 +1,7 @@
 # IMAGEM DOS MELHORES MOMENTOS DE SERIE (1.20.0, Fase 8; manual B8): o que aparece por cima do jogo e as legendas.
 #   - camera em destaque: a facecam cresce ate ~45% da tela por 3 s na grande reacao (1 a cada 3 min);
-#   - zoom leve de 8% (1 por minuto); camera lenta curta com silencio, so no climax;
+#   - zoom leve de 8% (1 por minuto), mirando a acao, ou o rosto na grande reacao (nucleo/efeitos_video.py, o
+#     catalogo unico de efeitos); camera lenta curta com silencio, so no climax;
 #   - textos: contexto ("5a tentativa") embaixo do selo, contador da montagem, impacto (desligado por padrao) e
 #     legenda queimada (desligada: atrapalha a dublagem automatica do YouTube; liga por serie, no perfil);
 #   - legendas .srt em portugues e ingles com os tempos do video final (para subir como CC).
@@ -10,10 +11,11 @@ import hashlib
 from bisect import bisect_left
 from pathlib import Path
 
+from nucleo import efeitos_video
 from nucleo.comum import ler_json, ler_tempo
 from videos_longos import transicoes
 
-CAMERA_SEG, ZOOM_SEG, ZOOM = 3.0, 2.0, 0.08
+CAMERA_SEG = 3.0
 CAMERA_LARGURA = 0.45
 RAMPA_QUADROS = 8
 LENTO_SEG, LENTO_VEL = 0.8, 0.5
@@ -80,7 +82,8 @@ def enfeitar(pecas: list, inicios: list, roteiro: dict, cfg: dict, conf: dict, p
              palavras: dict) -> dict:  # fmt: skip
     """Poe "fx" (camera, zoom) e "textos" nas pecas, com os tempos de cada peca e os tetos do manual contados no
     video final. cameras = {ep: [x, y, w, h] ou None}. Devolve quantos de cada entraram."""
-    usa = ligados(cfg, perfil)
+    usa, cat = ligados(cfg, perfil), efeitos_video.catalogo()
+    usa["zoom"] = usa["zoom"] and cat["efeitos"]["zoom"].get("ligado", True)
     por_id = {m["id"]: m for m in roteiro.get("candidatos") or []}
     minimo = {"camera": conf["camera_min"] * 60, "zoom": conf["zoom_min"] * 60, "texto": 600.0, "contexto": 60.0}
     ultimo, conta = {}, {k: 0 for k in minimo}
@@ -118,16 +121,20 @@ def enfeitar(pecas: list, inicios: list, roteiro: dict, cfg: dict, conf: dict, p
                     if frase and pode("texto", t0 + r):
                         textos.append([round(r, 2), round(min(p["dur"], r + 1.2), 2), "impacto", frase.upper()])
                     continue
-                dura = CAMERA_SEG if e["tipo"] == "camera" else ZOOM_SEG
+                dura = CAMERA_SEG if e["tipo"] == "camera" else float(cat["efeitos"]["zoom"]["dura"])
                 a = max(0.0, min(r - 0.2, p["dur"] - dura))
                 b = min(p["dur"], a + dura)
                 cam = cameras.get(p["ep"])
-                if b - a < 1.5 or (e["tipo"] == "camera" and not cam):
+                if b - a < min(1.5, dura) or (e["tipo"] == "camera" and not cam):
                     continue
                 if any(a < f["b"] and b > f["a"] for f in fx) or not pode(e["tipo"], t0 + a):
                     continue
-                fx.append({"tipo": e["tipo"], "a": round(a, 3), "b": round(b, 3),
-                           **({"area": [round(float(v), 4) for v in cam]} if e["tipo"] == "camera" else {})})
+                if e["tipo"] == "camera":
+                    fx.append({"tipo": "camera", "a": round(a, 3), "b": round(b, 3),
+                               "area": [round(float(v), 4) for v in cam]})  # fmt: skip
+                else:
+                    fx.append(efeitos_video.montar("zoom", a, cat, p["dur"], cam, m.get("foco"),
+                                                   bool(m.get("reacao_forte"))))  # fmt: skip
             if usa["legenda"]:
                 ws = palavras.get(p["ep"]) or []
                 k = bisect_left([w[0] for w in ws], p["a"])
@@ -154,10 +161,8 @@ def filtros(entrada: str, saida: str, fx: list, L: int, A: int, fps) -> str:
     for k, f in enumerate(fx):
         prox = f"fx{k}"
         R = _rampa(f["a"], f["b"], fps)
-        if f["tipo"] == "zoom":
-            z = f"1+{ZOOM}*{R.replace('(t-', '(on/' + str(float(fps)) + '-').replace('-t)', '-on/' + str(float(fps)) + ')')}"
-            out.append(f"[{atual}]zoompan=z='{z}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={L}x{A}:fps={fps}"
-                       f"[{prox}]")  # fmt: skip
+        if f["tipo"] != "camera":  # zoom, cor e tremor: o catalogo unico
+            out.append(efeitos_video.grafo(atual, prox, [f], L, A, fps, f"{prox}_"))
         else:
             x, y, w, h = f["area"]
             cw, ch = max(2, int(w * L) // 2 * 2), max(2, int(h * A) // 2 * 2)

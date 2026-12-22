@@ -8,6 +8,29 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
+## [1.21.0] - em andamento
+
+**Qualidade de vídeo em primeiro lugar.** Primeira parte do plano que está em `docs/PLANO QUALIDADE.md`.
+
+### Zoom que não treme e mira no lugar certo
+- O zoom dos melhores momentos tremia: um ponto parado da imagem chegava a dar solavancos de 3 pixels e a **voltar** 1,3
+  pixel. Agora o maior solavanco é de 0,09 pixel, e ele nunca volta (medido com `testes/medir_zoom.py`).
+- O zoom **mira o rosto** quando a reação é grande, em vez do meio da tela, e mira a ação quando o Studio sabe onde ela está.
+- Quando o zoom é no jogo, **a sua câmera fica parada** no lugar dela. Antes ela era ampliada junto e o rosto podia sair
+  cortado na beirada da tela.
+- A cartela de troca de episódio também tremia um pouco ao aproximar. Consertado.
+- As peças já prontas de melhores momentos são refeitas na próxima geração, por causa dessa mudança.
+
+### Catálogo único de efeitos
+- `padrao/efeitos_video.json` junta num lugar só o que cada efeito faz (raiva, tristeza de brincadeira, susto, vitória, falha,
+  silêncio, suspense, ironia, risada, confusão, detalhe da tela e zoom leve): tamanho, duração, cor, som, o que a música faz,
+  de quanto em quanto tempo pode aparecer e o botão de desligar. Os melhores momentos já usam o zoom dele; Shorts, episódio
+  e retrospectiva entram nas próximas etapas.
+- Regras que valem para todos: um efeito só entra com **dois sinais de acordo** (o som e a fala, o som e a tela) ou com a sua
+  marcação; nunca em cena de violência gráfica; nenhum som em cima de fala; o mesmo som só volta depois de 60 s.
+- As cores dos efeitos não mexem mais no resto da imagem: as receitas comuns convertiam o trecho inteiro e perdiam um pouco
+  da cor até fora do efeito.
+
 ## [1.20.0] - 2026-12-22
 
 **Melhores momentos de série:** uma playlist de episódios já publicados vira um vídeo com os melhores momentos e um Top 10,

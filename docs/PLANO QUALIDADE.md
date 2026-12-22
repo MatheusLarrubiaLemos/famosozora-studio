@@ -167,8 +167,11 @@ e explicam, sem prometer que o YouTube vai aprovar.
 | D3 | Detector de sons: CED-tiny (versão `int8`, 6 MB) pelo `sherpa-onnx` que já vem no app; o PC baixa o modelo da página oficial, como já faz com os modelos de voz | é rápido no processador e não aumenta o instalador |
 | D4 | Contrato da API do YouTube tirado do documento de descoberta oficial do Google (revisão de 21/12/2026) | as páginas da documentação não abrem no ambiente do Claude; o documento de descoberta é a mesma fonte, em formato de máquina |
 | D5 | Qualidade de codificador medida por SSIM; VMAF só se o ffmpeg do PC tiver | o ffmpeg daqui não traz o VMAF |
-| D6 | Zoom: amplia 2x antes do `zoompan` e mira o rosto na reação | some o tremor sem deixar o render muito mais lento (seção 7) |
+| D6 | Zoom com o filtro `perspective`, ligado só na janela do efeito; na cartela, o `zoompan` com a imagem 2x maior | medido: solavanco de 0,09 px contra 0,98 px do 2x, e gasta menos na peça inteira (2,9 s contra 3,6 s de processador em 10 s de vídeo com 2 s de zoom) |
 | D7 | Vídeo relacionado: pedido na hora de agendar quando o longo já está no ar; senão, vira pendência e um segundo pedido curto | o YouTube só aceita vídeo público ou não listado nesse campo |
+
+| D8 | Zoom no jogo não mexe na câmera: ela fica parada e inteira | na folha de quadros o rosto saía cortado ao meio na beirada da tela |
+| D9 | Cor dos efeitos só com filtro YUV, e vinheta clara em volta do foco | os filtros de RGB mudavam a peça inteira (até 25 em 255 fora do efeito) e a vinheta comum apagava a câmera do canto |
 
 ---
 
@@ -178,6 +181,9 @@ e explicam, sem prometer que o YouTube vai aprovar.
 
 | Etapa | Antes | Depois | Como medi | O que não foi conferido |
 |---|---|---|---|---|
+| Zoom: maior solavanco de um ponto parado, em 1080p, aproximando 10% em 3 s | 3,02 px, e voltava 1,30 px | 0,09 px, nunca volta | `testes/medir_zoom.py` (tem um teste automático que barra se passar de 0,3 px) | ver num vídeo de jogo de verdade; tempo no PC do canal |
+| Zoom na cartela de troca de episódio | 3,02 px | 0,98 px, nunca volta | o mesmo | o mesmo |
+| Rosto cortado no zoom do jogo | cortado ao meio na beirada | inteiro e parado | folha de quadros dos 12 efeitos, que eu olhei (imagem desenhada, câmera colada e com margem) | câmera recortada, sem fundo: pode aparecer o retângulo em volta |
 
 ---
 

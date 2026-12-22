@@ -132,8 +132,10 @@ def filtro_cartela(largura: int, altura: int, quadros: int, fps, ident: dict, le
     """O quadro parado (entrada [0:v]) desfocado a 1/4 do tamanho, um pouco escuro, com zoom leve e a legenda."""
     c = ident["cartela"]
     zoom = float(c["zoom"])
+    # o desfoque e ampliado para o DOBRO da tela antes do zoompan: ele anda de pixel em pixel, e no dobro do tamanho a
+    # aproximacao lenta nao treme (medido em testes/medir_zoom.py)
     return (f"[0:v]scale={max(2, largura // 4)}:{max(2, altura // 4)},boxblur={int(c['desfoque'])}:2,"
-            f"scale={largura}:{altura},eq=brightness={float(c['escurecer']):.3f},"
+            f"scale={largura * 2}:{altura * 2}:flags=bicubic,eq=brightness={float(c['escurecer']):.3f},"
             f"zoompan=z='1+{zoom:.4f}*on/{max(1, quadros)}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:"
             f"s={largura}x{altura}:fps={fps},subtitles={legenda},format=yuv420p[v]")  # fmt: skip
 

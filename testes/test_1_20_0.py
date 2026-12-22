@@ -1157,6 +1157,7 @@ def test_imagem_cada_efeito_sai_com_o_tamanho_certo(tmp_path, canto):
     import subprocess
     from fractions import Fraction
 
+    from nucleo import efeitos_video
     from nucleo.video import duracao_video
     from videos_longos import editar_episodio as ee
     from videos_longos import imagem_melhores as im
@@ -1171,7 +1172,7 @@ def test_imagem_cada_efeito_sai_com_o_tamanho_certo(tmp_path, canto):
     area = [0, 0, 0.25, 0.25] if canto == "esquerda" else [0.75, 0.7, 0.25, 0.3]
     p = {"tipo": "trecho", "ep": 1, "id": "x", "video": str(video), "a": 0.0, "b": 10.0, "dur": 10.0, "fade_in": True,
          "fade_out": True, "fx": [{"tipo": "camera", "a": 1.0, "b": 4.0, "area": area},
-                                  {"tipo": "zoom", "a": 5.0, "b": 7.0}],
+                                  efeitos_video.montar("zoom", 5.0, efeitos_video.catalogo(), 10.0, area, None, True)],
          "textos": [[0.2, 2.7, "contexto", "5ª tentativa"], [4, 6, "impacto", "NOCAUTE!"], [7, 9, "legenda", "oi"]]}  # fmt: skip
     base = tmp_path / "peca"
     (tmp_path / "peca_t.ass").write_text(im.ass_textos(p["textos"], 426, 240, ident, "direita"), encoding="utf-8")

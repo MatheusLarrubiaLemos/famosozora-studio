@@ -25,7 +25,7 @@ from pathlib import Path
 from nucleo.comum import carregar_config, gravar_json, ler_json, mover_para_antigos, nome_seguro, rodar, tempo_txt
 from videos_longos import imagem_melhores
 
-VERSAO = 3  # muda quando o jeito de montar uma peca mudar (refaz todas)
+VERSAO = 4  # muda quando o jeito de montar uma peca mudar (refaz todas)
 TAXA = 48000
 FADE = 0.015  # fade de audio nas pontas de uma peca que nao emenda direto na proxima (tira o estalo)
 PASTA_VIDEO = "episodio"  # a mesma pasta dos outros videos longos (Excluir, espaco em disco, abrir a pasta)

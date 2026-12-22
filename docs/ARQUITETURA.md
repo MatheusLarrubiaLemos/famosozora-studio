@@ -483,3 +483,19 @@ Plano completo nas fases da 1.20.0 (CHANGELOG). O diagnóstico do jeito antigo e
   `resumo` (vai em `perfil["aprendizado"]` para os dois pedidos), `pedido_retencao` / `aprender_retencao`
   (`retencao.json` na pasta da série → `quedas`). O resumo muda o pedido, mas não refaz momentos já marcados.
 - Testes: `testes/test_1_20_0.py`, amostra `testes/amostra_playlist.py`, medição `testes/medir_playlist.py`.
+
+## Qualidade de vídeo (desde a 1.21.0)
+O plano, as decisões e as medições ficam em `docs/PLANO QUALIDADE.md`. Aqui fica só como o código funciona.
+- **Catálogo de efeitos** (`nucleo/efeitos_video.py` + `padrao/efeitos_video.json`): `catalogo()` junta o que vem no app com o
+  que o dono mudou (`efeitos_video.json` das configurações, só os campos mudados; `salvar`). `aprovar(pedidos, contexto,
+  catálogo, produto)` decide quais entram: dois sinais de acordo (`sinais`: som, fala, tela, marcador; o marcador vale por
+  dois), nada em cena de violência, distância mínima e tetos contados no vídeo final. `sons_dos_efeitos` escolhe os sons fora
+  da fala. `montar(tipo, início, ...)` devolve o efeito com **todos os números resolvidos** (vai na chave do cache da peça) e
+  `grafo(entrada, saída, lista, L, A, fps)` escreve o pedaço do `-filter_complex`.
+- **Por que `perspective` e não `zoompan`:** o `zoompan` anda de pixel em pixel e treme; o `perspective` trabalha com fração de
+  pixel e só gasta processador na janela do efeito. O `zoompan` ficou só na cartela, com a imagem no dobro do tamanho.
+- **Câmera parada** (`fixa`): quando o foco não é o rosto, a cópia que cresce tem a câmera apagada (`delogo`) e a câmera
+  original entra por cima. Desliga com `geral.camera_fixa`.
+- **Cor só com filtro YUV** (`eq`, `hue`, `chromashift`): os de RGB convertem a peça inteira. A vinheta é uma máscara pequena com
+  o claro no foco, porque o filtro `vignette` escurece os cantos, que é onde fica a câmera.
+- Medir: `python testes/medir_zoom.py`. Testes: `testes/test_efeitos_video.py`.
