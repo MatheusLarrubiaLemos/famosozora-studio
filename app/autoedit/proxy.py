@@ -13,6 +13,7 @@ import threading
 from pathlib import Path
 
 from autoedit.base import SEM_JANELA, Cancelado, assinatura, calado, progresso
+from nucleo import codificador
 from nucleo.comum import carregar_config, gravar_json, ler_json, rodar
 from nucleo.video import achar_programa, nvenc_funciona
 
@@ -36,8 +37,11 @@ def proxy_pronto(pasta_analise: Path, video: Path) -> bool:
     )
 
 
-def _args_video(cod: str) -> list:
+def _args_video(cod: str, cfg: dict | None = None) -> list:
     gop = str(int(QPS_PROXY / 2))  # quadro-chave a cada 0,5 s
+    if cod == "qsv":
+        return [*codificador.args_qsv(26, "veryfast", cfg or carregar_config(), "episodio", perfil_h264=None),
+                "-g", gop]  # fmt: skip
     if cod == "nvenc":
         return ["-c:v", "h264_nvenc", "-preset", "p3", "-cq", "28", "-b:v", "0", "-g", gop]
     return ["-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-g", gop, "-keyint_min", gop, "-sc_threshold", "0"]
@@ -73,7 +77,8 @@ def gerar_proxy(video: Path, pasta_analise: Path, duracao: float, cancelar=None,
         return destino
     ffmpeg = achar_programa("ffmpeg")
     cfg = carregar_config()
-    cod = "nvenc" if nvenc_funciona(ffmpeg, cfg, _args_video("nvenc"), "960x540") else "x264"
+    cod = codificador.escolher(ffmpeg, cfg, lambda c: _args_video(c, cfg), "960x540", "episodio",
+                               nvenc=lambda: nvenc_funciona(ffmpeg, cfg, _args_video("nvenc"), "960x540"))  # fmt: skip
     if cod == "x264":
         print("Sem placa NVIDIA: a versão leve é feita no processador (mais devagar).", flush=True)
     temp = destino.with_name("proxy.gerando.mp4")
@@ -85,13 +90,15 @@ def gerar_proxy(video: Path, pasta_analise: Path, duracao: float, cancelar=None,
             filtro = f"scale_cuda=-2:min({ALTURA}\\,ih):format=yuv420p,fps={QPS_PROXY}"
         else:
             entrada = ["-i", str(video)]
-            filtro = f"scale=-2:min({ALTURA}\\,ih),fps={QPS_PROXY},format=yuv420p"
+            formato = "nv12" if c == "qsv" else "yuv420p"
+            filtro = f"scale=-2:min({ALTURA}\\,ih),fps={QPS_PROXY},format={formato}"
         return [ffmpeg, "-hide_banner", "-nostdin", "-loglevel", "error", "-y", *entrada,
-                "-map", "0:v:0", "-map", "0:a:0?", "-vf", filtro, *_args_video("x264" if c == "x264" else "nvenc"),
+                "-map", "0:v:0", "-map", "0:a:0?", "-vf", filtro, *_args_video("nvenc" if c == "gpu" else c, cfg),
                 "-c:a", "aac", "-b:a", "96k", "-ac", "2", "-movflags", "+faststart", str(temp)]  # fmt: skip
 
     # placa NVIDIA: tudo na placa -> so a gravacao na placa -> processador (cada um so se o anterior falhar)
-    tentativas = ["gpu", "nvenc", "x264"] if cod == "nvenc" else ["x264"]
+    # placa Intel: gravacao na placa -> processador
+    tentativas = {"nvenc": ["gpu", "nvenc", "x264"], "qsv": ["qsv", "x264"]}.get(cod, ["x264"])
     try:
         for k, c in enumerate(tentativas):
             if k:

@@ -4,6 +4,7 @@
 # Tudo roda no processador (filtros de audio do ffmpeg): nao precisa de placa de video.
 import math
 
+from nucleo import codificador
 from nucleo.comum import config_compartilhada
 from nucleo.video import ALT, LARG, filtro_layout, nvenc_funciona
 
@@ -11,7 +12,9 @@ CFG = config_compartilhada()
 
 
 def args_video(cod: str) -> list:
-    """'nvenc' = placa de video NVIDIA (rapido); 'x264' = processador."""
+    """'nvenc' = placa de video NVIDIA (rapido); 'qsv' = placa Intel; 'x264' = processador."""
+    if cod == "qsv":
+        return codificador.args_qsv(CFG["qualidade_crf"], "medium", CFG, "shorts")
     if cod == "nvenc":
         return [
             "-c:v",
@@ -34,6 +37,11 @@ def args_video(cod: str) -> list:
 
 def testar_nvenc(ffmpeg) -> bool:
     return nvenc_funciona(ffmpeg, CFG, args_video("nvenc"), "1080x1920")
+
+
+def escolher_codificador(ffmpeg) -> str:
+    """Devolve "nvenc", "qsv" ou "x264", cada um so depois de funcionar de verdade no tamanho do Short."""
+    return codificador.escolher(ffmpeg, CFG, args_video, "1080x1920", "shorts", nvenc=lambda: testar_nvenc(ffmpeg))
 
 
 def duracao_transicao() -> float:
