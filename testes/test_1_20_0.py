@@ -1280,7 +1280,15 @@ def test_kit_rascunhos_e_link_dos_shorts(tmp_path, monkeypatch):
 
 # ------------------------------------------------------------------ Fases 10 e 11: revisao, checklist, fila e aprender
 @pytest.fixture
-def serie_na_tela(tmp_path):
+def sem_ffprobe(monkeypatch):
+    """Os videos destes testes sao de mentira (e o GitHub nao tem ffmpeg nos testes rapidos): nada de medir."""
+    from nucleo import video
+
+    monkeypatch.setattr(video, "duracao_video", lambda _arq: 0.0)
+
+
+@pytest.fixture
+def serie_na_tela(tmp_path, sem_ffprobe):
     """Uma serie com 3 episodios (videos de mentira), zonas, palavras e um roteiro pronto."""
     from autoedit import zonas as zn
     from nucleo.comum import PASTA_SHORTS, gravar_json
@@ -1377,7 +1385,7 @@ def test_checklist_barra_e_deixa_gerar_mesmo_assim(serie_na_tela, monkeypatch):
     assert r["gerando"] and rodou[0][0] == "videos_longos.render_melhores"
 
 
-def test_fila_de_series_segue_depois_de_um_erro(tmp_path, monkeypatch):
+def test_fila_de_series_segue_depois_de_um_erro(tmp_path, monkeypatch, sem_ffprobe):
     from interface_web import serie
     from videos_longos import serie_melhores as sm
 
@@ -1406,7 +1414,7 @@ def test_fila_de_series_segue_depois_de_um_erro(tmp_path, monkeypatch):
         "serie_nova", {"series": [{"pasta": str(raiz / "A"), "serie": "X"}, {"pasta": str(raiz / "B"), "serie": "x"}]})
 
 
-def test_serie_feita_dos_projetos(tmp_path):
+def test_serie_feita_dos_projetos(tmp_path, sem_ffprobe):
     from nucleo.comum import PASTA_SHORTS, gravar_json
     from videos_longos import serie_melhores as sm
 
