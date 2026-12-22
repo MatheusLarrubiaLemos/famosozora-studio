@@ -213,7 +213,7 @@ def conferir(referencia: datetime | None = None) -> list:
     do horario e como erro o que ficou sem resposta. Devolve [(item, situacao anterior)] do que mudou."""
     dados = ler()
     ref = em_brasilia(referencia) if referencia else agora()
-    mudados = []
+    mudados, ligados = [], []
     for item in dados["itens"]:
         antes = item["status"]
         if item["status"] in ("na fila", "enviando", "erro"):
@@ -222,6 +222,8 @@ def conferir(referencia: datetime | None = None) -> list:
                 item["status"] = "agendado"
                 item["link"] = str(r.get("link") or item.get("link") or "")
                 item["erro"] = ""
+                if item["tipo"] == "short" and str(r.get("relacionado") or "").strip().lower() == "feito":
+                    ligados.append(item)  # o Claude ja escolheu o "Video relacionado" (publicacao/relacionado.py)
             elif r and str(r["status"]).lower() == "erro" and item["status"] == "enviando":
                 item["status"] = "erro"
                 item["erro"] = str(r.get("motivo") or r.get("erro") or "o Claude avisou que deu erro")
@@ -238,6 +240,10 @@ def conferir(referencia: datetime | None = None) -> list:
     trocou = trocar_links_dos_shorts(dados["itens"])
     if mudados or trocou:
         gravar(dados)
+    if ligados:
+        from publicacao import relacionado
+
+        relacionado.marcar_itens(ligados)
     return mudados
 
 

@@ -16,7 +16,8 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   `correcoes.txt`, `censura.txt`. `carregar_config()` = padrões no código + `padrao/config.json` + o deste PC.
 - **Pasta de trabalho** (`PASTA_CANAL`, escolhida no Studio; padrão `Documentos\FamosoZora`, descartável):
   `videos\` (lives), `shorts\<projeto>\` (um por vídeo), `outro\` (final dos episódios), `publicar\` (pacotes para o
-  Claude publicar), `configuracoes\` (`fila_publicacao.json`, `lote.json`), `perfis_series\<série>.json` (perfil
+  Claude publicar), `configuracoes\` (`fila_publicacao.json`, `lote.json`, `videos_relacionados.json`),
+  `perfis_series\<série>.json` (perfil
   de cada série dos melhores momentos de série; `_padrao.json` = o padrão do canal, opcional),
   `automacao\resultados\` (andamento dos melhores momentos de série para a ponte).
 - **Projeto** = `shorts\<nome_seguro(nome do vídeo)>\`: `projeto.json` (vídeo, duração, `limpo_em`,
@@ -131,6 +132,14 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   (`link_do_longo` = id do longo) ou troca a marca pelo link do canal. `pacote.texto_pedido` põe o longo primeiro e
   manda o Claude trocar a marca pelo link dele; `fila.trocar_links_dos_shorts` (no `conferir`) troca no texto da fila
   quando o link chega (o texto do TikTok/Reels sai dali; `legenda.base` nunca deixa a marca passar).
+- **Vídeo relacionado do Short** (1.21.0, `publicacao/relacionado.py`): não existe na API do YouTube e só aceita vídeo no ar.
+  `Contexto` lê a fila e os projetos uma vez; `alvo(short)` diz para qual longo ele leva e o estado: `no_ar`, `vai_sair` ou
+  `sem_longo` (usa `rascunhos.link_dos_shorts`; projeto excluído = o link da descrição). `pacote.texto_pedido` só pede o campo
+  para os `no_ar`, e o `resultado.json` ganha `"relacionado": "feito"|"falta"` (lido no `fila.conferir`). Os outros são
+  `pendencias()`: fila + `publicacao.json` dos projetos. O pedido curto (`mandar`) leva só os marcados e grava
+  `publicar\pacotes\pedido_relacionado_*.txt`; o Claude responde em `relacionado_*.json` (`ler_resultados`). O que já foi feito
+  fica em `configuracoes\videos_relacionados.json`, pelo código do Short no YouTube. Tela: `paginas.relacionados_da_tela` e
+  `Janelas.relacionados`; lida no máximo uma vez por minuto, porque passa por todos os projetos.
 - **Live separada em episódios** (Fase 4): `rascunhos.rascunhos_de_longos(info)` → `(itens, avisos)`: um item por
   episódio `GERADO` sem entrada em `publicados()` nem item ativo na fila (os `gerar_de_novo` viram aviso), um por dia
   depois do último longo desta live na fila, série com `series.sugestao({"serie": {"nome"}})` (o próximo número) +

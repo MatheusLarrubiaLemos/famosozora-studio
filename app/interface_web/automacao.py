@@ -389,6 +389,16 @@ def publicar_confirmar(id_: str, campos: dict) -> dict:
                           "de publicação (o que fazer no YouTube Studio)."}  # fmt: skip
 
 
+def relacionado_pedir(dados: dict) -> dict:
+    """Ligar o "Video relacionado" dos Shorts pela ponte: so grava o pedido (quem pediu le e faz no YouTube Studio)."""
+    from interface_web import paginas
+
+    r = paginas.acao_relacionado("relacionado_pedir", {**dados, "so_arquivo": True})
+    return {"quantos": r["quantos"], "pedido": relativo(r["pedido"]),
+            "texto": "Leia o pedido e faça só o que ele diz: ele muda apenas o campo \"Vídeo relacionado\" dos Shorts "
+                     "que a pessoa aprovou."}  # fmt: skip
+
+
 def _json(valor) -> str:
     import json
 
@@ -429,6 +439,7 @@ def executar(acao: str, dados: dict) -> dict:
             "melhores_momentos_serie": lambda: melhores_momentos_serie(dados),
             "publicar": lambda: publicar(dados),
             "publicar_confirmar": lambda: publicar_confirmar(str(dados.get("id") or ""), dados.get("campos") or {}),
+            "relacionado_pedir": lambda: relacionado_pedir(dados),
         }
         if acao in proprias:
             return {"ok": True, **proprias[acao]()}

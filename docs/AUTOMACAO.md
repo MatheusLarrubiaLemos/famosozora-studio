@@ -141,6 +141,14 @@ Para descobrir qual modelo e quantas threads transcrevem mais rápido aqui, sem 
   publicação** (em `publicar/pacotes/`): leia e faça o que ele pede no YouTube Studio pelo Chrome. O Studio **não**
   abre o app do Claude nem copia nada quando o pedido vem por aqui.
 
+### Vídeo relacionado dos Shorts (o link clicável do Short para o vídeo longo)
+1. `relacionados`: a lista dos Shorts sem o vídeo relacionado, inclusive os antigos. `"pode": true` = o vídeo longo já está no
+   ar; nos outros, `situacao` diz o que falta.
+2. **Mostre a lista à pessoa e pergunte quais ela quer ligar.** Isso muda vídeo que já está no YouTube: só entra o que ela
+   confirmar.
+3. `relacionado_pedir` com `"chaves"` (só as confirmadas): o Studio grava o pedido em `publicar/pacotes/`. Leia e faça. Ele
+   muda apenas esse campo e diz onde anotar o resultado.
+
 ## Todas as ações
 
 `"p"` = o nome do projeto, igual ao `nome` do `estado.json`. Caminhos de vídeo: a partir da pasta de trabalho.
@@ -170,6 +178,9 @@ Para descobrir qual modelo e quantas threads transcrevem mais rápido aqui, sem 
 | `link` | `p`, `link` | o link do vídeo completo no YouTube (vai na descrição dos Shorts) |
 | `publicar` / `publicar_confirmar` | veja "Publicar" | põe na fila e prepara o pedido de publicação |
 | `fila` | — | a fila de publicação (situação de cada vídeo) |
+| `relacionados` / `relacionado_pedir` | — / `chaves` | os Shorts sem o vídeo relacionado / o pedido para ligar os que a pessoa confirmou |
+| `relacionado_alvo` | `chaves`, `link` | para qual vídeo longo estes Shorts devem levar |
+| `relacionado_feito` / `relacionado_dispensar` | `chaves` | já estão ligados / não precisam (saem da lista) |
 | `tarefa` | `id` | a tarefa com as últimas linhas que ela escreveu (para entender um erro) |
 | `parar` / `responder` / `dispensar` | `id` (+ `texto` no responder) | para a tarefa / responde a pergunta dela / tira da lista |
 

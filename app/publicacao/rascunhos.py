@@ -52,10 +52,11 @@ def _serie_do_short(pasta: Path, n) -> str:
         return ""
 
 
-def link_dos_shorts(pasta: Path, n: int | None = None) -> str:
+def link_dos_shorts(pasta: Path, n: int | None = None, lista: list | None = None) -> str:
     """O link que vai no {link} dos Shorts: o do video longo; se o episodio existe mas ainda nao foi publicado, a
     marca LINK_DO_LONGO (vira o link dele quando os dois saem juntos); senao, o link do canal.
-    Live separada em episodios: o do episodio que contem o trecho do Short n."""
+    Live separada em episodios: o do episodio que contem o trecho do Short n. lista: os episodios da live, se quem
+    chama ja leu (episodios_da_live)."""
     projeto = ler_json(pasta / "projeto.json", {}) or {}
     da_serie = _serie_do_short(pasta, n) if n is not None else ""
     if da_serie:  # Short sugerido pelos melhores momentos da serie: aponta para o video completo dela (1.20.0)
@@ -63,7 +64,7 @@ def link_dos_shorts(pasta: Path, n: int | None = None) -> str:
 
         numero = (projeto.get("serie") or {}).get("episodio") if isinstance(projeto.get("serie"), dict) else None
         return link_do_completo(da_serie, numero) or projeto.get("link_video_completo") or CANAL_URL
-    lista = episodios_da_live(pasta)
+    lista = episodios_da_live(pasta) if lista is None else lista
     ep = episodio_do_short(pasta, n, lista) if n is not None and len(lista) > 1 else None
     if ep:
         pub = publicados(projeto, lista).get(ep["id"]) or {}

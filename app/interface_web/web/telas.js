@@ -376,16 +376,19 @@ class TelaPublicacao {
     this.itens = [];
     this.sel = new Set();
     this.ultimo = null;
+    this.relacionadosEm = 0; // quando leu a lista do "Video relacionado" (0 = ler agora)
     this.el.innerHTML = `${topoDaTela("Publicação", "a fila do YouTube", `
       <button class="botao" data-b="escondidos">Mostrar os escondidos</button>
       <button class="botao" data-b="limpar">Limpar a lista</button>
       <button class="botao perigo-leve" data-b="apagar">Apagar tudo</button>
       <button class="botao principal" data-b="todos">${icone("enviar")} Publicar todos os Shorts prontos</button>`)}
       <div class="sub linha-modo" data-modo></div>
+      <div class="linha faixa-relacionado escondida" data-relacionado><span data-frase></span><span class="espaco"></span><button class="botao" data-ver>${icone("link")} <span></span></button></div>
       <section class="bloco tabela-bloco"><table class="tabela"><thead><tr><th>Quando (Brasília)</th><th>Tipo</th><th>Título</th><th>Situação</th><th>Link</th></tr></thead>
         <tbody data-corpo></tbody></table><div class="vazio-tabela escondida" data-vazio>Nada na fila ainda.<br>Revise um Short e clique em Publicar, ou use “Publicar todos os Shorts prontos”.</div></section>
       <section class="bloco barra-selecao escondida" data-acoes></section>`;
     this.el.querySelector(".tela-topo").onclick = (e) => this._topo(e);
+    this.el.querySelector("[data-ver]").onclick = () => app.janelas.relacionados(this);
     this.el.querySelector("[data-corpo]").onclick = (e) => this._clicou(e);
     this.el.querySelector("[data-corpo]").ondblclick = (e) => { const tr = e.target.closest("tr[data-id]"); if (tr) this._acao("fila_abrir", [tr.dataset.id]); };
     this.el.querySelector("[data-acoes]").onclick = (e) => { const b = e.target.closest("button[data-a]"); if (b) this._acao(b.dataset.a, [...this.sel]); };
@@ -407,6 +410,24 @@ class TelaPublicacao {
     b.classList.toggle("escondida", !r.escondidos);
     this.sel = new Set([...this.sel].filter((id) => this.itens.find((i) => i.id === id)));
     this.desenhar();
+    this._relacionados();
+  }
+
+  /** A faixa dos Shorts sem o "Video relacionado". Le todos os projetos: no maximo uma vez por minuto. */
+  async _relacionados() {
+    if (Date.now() - this.relacionadosEm < 60000) return;
+    this.relacionadosEm = Date.now();
+    const r = await api("relacionados", {}, { calado: true });
+    if (!r) return;
+    for (const a of r.avisos) this.app.avisos.mostrar(a.texto, a.tipo, [], 9);
+    const faixa = this.el.querySelector("[data-relacionado]");
+    faixa.classList.toggle("escondida", !r.itens.length);
+    faixa.classList.toggle("aviso-amarelo", r.prontos > 0);
+    const partes = [r.esperando ? `${r.esperando} esperando o vídeo longo entrar no ar` : "", r.sem_longo ? `${r.sem_longo} sem um vídeo longo` : ""].filter(Boolean).join(" · ");
+    faixa.querySelector("[data-frase]").textContent = r.prontos
+      ? `${r.prontos === 1 ? "1 Short está" : `${r.prontos} Shorts estão`} sem o vídeo relacionado, o link clicável que leva do Short para o vídeo longo.`
+      : `Vídeo relacionado dos Shorts: ${partes}.`;
+    faixa.querySelector("[data-ver] span").textContent = r.prontos ? "Ver e ligar" : "Ver a lista";
   }
 
   desenhar() {

@@ -35,6 +35,15 @@ def achar_claude_code():
     return None
 
 
+def exigir_claude_code() -> str:
+    """O caminho do Claude Code, ou RuntimeError dizendo o que fazer."""
+    claude = achar_claude_code()
+    if not claude:
+        raise RuntimeError("Não achei o Claude Code neste computador. Instale o Claude Code, ou escolha "
+                           "'Cowork' em Configurações > Claude.")  # fmt: skip
+    return claude
+
+
 def versao_claude_code(caminho: str | None = None) -> str | None:
     """'2.1.0 (Claude Code)' ou None se nao respondeu."""
     caminho = caminho or achar_claude_code()
@@ -95,11 +104,8 @@ def enviar(itens: list, copiar=None, so_arquivo: bool = False) -> dict:
                  "Studio (os vídeos estão na pasta \"ENVIAR ESTES VIDEOS\"). No fim, grave o resultado.json em cada "
                  "pacote, como o pedido explica.")  # fmt: skip
     elif modo == "claude_code":
-        claude = achar_claude_code()
-        if not claude:
-            raise RuntimeError("Não achei o Claude Code neste computador. Instale o Claude Code, ou escolha "
-                               "'Cowork' em Configurações > Claude.")  # fmt: skip
-        abrir_claude_code(claude, pedido)  # o proprio Claude abre a pasta dos videos na hora de pedir (pedido, passo A)
+        # o proprio Claude abre a pasta dos videos na hora de pedir (pedido, passo A)
+        abrir_claude_code(exigir_claude_code(), pedido)
         aviso = ("Abri o Claude Code. Quando ele abrir a pasta \"ENVIAR ESTES VIDEOS\": selecione todos (Ctrl+A), "
                  "arraste para o YouTube Studio (Criar > Enviar vídeos) e responda 'pronto' na janela do Claude. "
                  "Depois ele confere e agenda um por um sozinho.")  # fmt: skip
@@ -115,6 +121,21 @@ def enviar(itens: list, copiar=None, so_arquivo: bool = False) -> dict:
     for item in itens:
         fila.atualizar(item["id"], status="enviando", enviado_em=enviado, erro="", modo=modo)
     return {"modo": modo, "pedido": pedido, "aviso": aviso}
+
+
+def abrir_pedido(pedido: Path, texto: str, copiar=None, so_arquivo: bool = False) -> str:
+    """Um pedido que nao sobe video nenhum (ligar o "Video relacionado" dos Shorts): abre o Claude do jeito escolhido
+    nas Configuracoes, com o pedido ja gravado. Devolve a frase para mostrar. Da RuntimeError se nao der."""
+    modo = "automacao" if so_arquivo else modo_efetivo()
+    if modo == "automacao":
+        return f"Pedido gravado em: {pedido}\nLeia esse arquivo e faça o que ele pede no YouTube Studio."
+    if modo == "claude_code":
+        abrir_claude_code(exigir_claude_code(), pedido)
+        return "Abri o Claude Code com o pedido. Acompanhe a janela dele e aprove o que ele pedir."
+    if copiar:
+        copiar(texto)
+    abrir_app_claude()
+    return f"Copiei o pedido. No app do Claude, abra o Cowork, cole (Ctrl+V) e envie. Ele também está em:\n{pedido}"
 
 
 def consultar_status(item: dict) -> str:

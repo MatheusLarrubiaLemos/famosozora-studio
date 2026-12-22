@@ -31,6 +31,15 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
 - As cores dos efeitos não mexem mais no resto da imagem: as receitas comuns convertiam o trecho inteiro e perdiam um pouco
   da cor até fora do efeito.
 
+### Vídeo relacionado dos Shorts
+- O **Vídeo relacionado** é o único link clicável que leva de um Short para o vídeo longo (o link escrito na descrição não
+  abre), e o Studio nunca pedia para preencher. Agora o pedido de publicação manda o Claude escolher o vídeo longo certo,
+  quando ele já está no ar. A tela de revisão diz para onde cada Short vai levar.
+- O YouTube só aceita vídeo que já está no ar. O Short que sai antes, ou junto com o episódio, vira **pendência**: a tela
+  Publicação mostra quantos faltam e, em **Ver e ligar**, você marca um por um e pede ao Claude. Ele muda só esse campo.
+- Os **Shorts antigos** sem o link também aparecem nessa lista. Dá para trocar o vídeo, dizer que já está ligado ou tirar da
+  lista. Nada muda no YouTube sem você marcar o Short e confirmar.
+
 ## [1.20.0] - 2026-12-22
 
 **Melhores momentos de série:** uma playlist de episódios já publicados vira um vídeo com os melhores momentos e um Top 10,

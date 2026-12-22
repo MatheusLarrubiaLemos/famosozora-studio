@@ -71,6 +71,13 @@ Clique em **Confirmar e publicar**. O Studio:
 
 Como o Studio sabe que deu certo? Quando termina cada vídeo, o Claude grava um arquivo **`resultado.json`** na pasta do pacote. O Studio confere sozinho a cada poucos segundos e avisa no canto da tela ("Agendado: ... qua 18/11 às 12:00"). Pode fechar o Studio: quando abrir de novo, ele confere e continua de onde parou.
 
+**Vídeo relacionado dos Shorts:** é o link clicável que leva do Short para o vídeo longo. O YouTube só aceita vídeo que já está
+no ar, então o Studio trabalha em dois tempos:
+- o vídeo longo **já está no ar** quando você publica o Short: o Claude preenche o campo na hora de agendar;
+- **ainda não está**: quando ele entrar no ar, aparece uma faixa na tela Publicação. Em **Ver e ligar**, marque os Shorts e clique
+  em **Pedir ao Claude**: ele muda só esse campo. Os antigos que ficaram sem o link também aparecem ali. Fez à mão? Marque e
+  clique em **Já está ligado**.
+
 **Botão direito num item da fila:** Abrir no YouTube · Abrir o pacote · Assistir o vídeo · Mostrar na pasta · **Copiar pedido para o Claude** · **Mandar para o Claude de novo** · Marcar como agendado (se você fez à mão) · Marcar como publicado · Tirar da fila.
 
 ## 5. Quando dá erro
@@ -88,5 +95,5 @@ Como o Studio sabe que deu certo? Quando termina cada vídeo, o Claude grava um 
 - **Tirar da fila não cancela no YouTube.** Se o vídeo já foi agendado, apague o agendamento no YouTube Studio.
 - O vídeo no pacote é uma **"ligação"** para o arquivo original (não ocupa espaço de novo) quando os dois estão no mesmo disco. Se não der, o Studio faz uma cópia.
 - O pedido de cada envio fica salvo em `publicar\pedido_<data>.txt`.
-- **API oficial do YouTube:** não foi usada nesta versão (você preferiu publicar pelo Claude no PC). Ela exigiria um projeto no Google Cloud e uma auditoria do YouTube que pode levar semanas; sem a auditoria, todo vídeo enviado pela API fica travado como privado.
+- **API oficial do YouTube:** não é usada nesta versão (quem publica é o Claude no seu PC). Está no plano para uma próxima, com o jeito atual de reserva.
 - **TikTok e Reels:** desde a 1.12.0, depois que o Short sai no YouTube, a aba **Reels e TikTok** posta o mesmo Short nas duas redes com um clique. Veja o **REDES SOCIAIS.md**.

@@ -168,8 +168,7 @@ e explicam, sem prometer que o YouTube vai aprovar.
 | D4 | Contrato da API do YouTube tirado do documento de descoberta oficial do Google (revisão de 21/12/2026) | as páginas da documentação não abrem no ambiente do Claude; o documento de descoberta é a mesma fonte, em formato de máquina |
 | D5 | Qualidade de codificador medida por SSIM; VMAF só se o ffmpeg do PC tiver | o ffmpeg daqui não traz o VMAF |
 | D6 | Zoom com o filtro `perspective`, ligado só na janela do efeito; na cartela, o `zoompan` com a imagem 2x maior | medido: solavanco de 0,09 px contra 0,98 px do 2x, e gasta menos na peça inteira (2,9 s contra 3,6 s de processador em 10 s de vídeo com 2 s de zoom) |
-| D7 | Vídeo relacionado: pedido na hora de agendar quando o longo já está no ar; senão, vira pendência e um segundo pedido curto | o YouTube só aceita vídeo público ou não listado nesse campo |
-
+| D7 | Vídeo relacionado: pedido na hora de agendar quando o longo já está no ar; senão, vira pendência e um segundo pedido curto, só com os Shorts que o dono marcar | o YouTube só aceita vídeo público ou não listado nesse campo |
 | D8 | Zoom no jogo não mexe na câmera: ela fica parada e inteira | na folha de quadros o rosto saía cortado ao meio na beirada da tela |
 | D9 | Cor dos efeitos só com filtro YUV, e vinheta clara em volta do foco | os filtros de RGB mudavam a peça inteira (até 25 em 255 fora do efeito) e a vinheta comum apagava a câmera do canto |
 
@@ -196,6 +195,9 @@ e explicam, sem prometer que o YouTube vai aprovar.
   As páginas de origem não abriram neste ambiente: **falta confirmar**. O crédito aos autores fica na documentação.
 - **YouTube:** vídeo relacionado, tela final e Testar e Comparar não existem na API (conferido no documento de descoberta):
   seguem pelo Claude no navegador. Regra do YouTube muda: conferir de novo antes de cada versão que publica.
+- **Vídeo relacionado:** o pedido ainda não foi usado no YouTube Studio de verdade. Falta ver se o campo aparece na tela de envio
+  ou só depois de salvar, e se o canal tem os "recursos avançados" que ele exige. Se não der, o Claude anota "falta" e o Short
+  continua na lista.
 - **Dados do canal:** a política do YouTube manda renovar ou apagar em 30 dias o que não é estatística e conferir a cada 30
   dias se a autorização continua. Entra no desenho da Fase 5.
 - **Menores de idade nos vídeos:** se aparecer criança ou adolescente, parar e pedir para o dono conferir a regra atual no
@@ -213,6 +215,7 @@ e explicam, sem prometer que o YouTube vai aprovar.
 
 ## 9. Próximo passo
 
-1. Terminar a correção do zoom e o vídeo relacionado.
-2. Detector de sons e o comando de "antes e depois" da Fase 0.
+1. ✅ Correção do zoom, catálogo de efeitos e vídeo relacionado dos Shorts.
+2. Em andamento: detector de sons (`autoedit/eventos.py`) e o comando de "antes e depois" da Fase 0 (`app/qualidade/`).
 3. Fase 1 inteira, porque a retrospectiva tem data.
+4. Depois: painel dos efeitos nas Configurações e o pacote de sons para o dono ouvir e aprovar.

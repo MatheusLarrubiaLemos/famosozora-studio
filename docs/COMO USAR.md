@@ -194,7 +194,10 @@ Clique em **Revisar os Shorts** (botão claro ou etapa "Revisados" da trilha). �
 
 > **Link do vídeo completo:** clique no texto 🔗 "Link do vídeo completo" no cartão do projeto (ou botão direito → Link do vídeo completo...). As descrições passam a apontar pra ele. Quando o vídeo longo é agendado pelo Studio, o link entra sozinho.
 > **Publicando o episódio e os Shorts juntos** (o Studio pergunta ao publicar o episódio), cada Short sai com o link do vídeo longo: na revisão a descrição mostra `[link do vídeo longo]`, e o Claude troca pelo link de verdade assim que agenda o episódio. Publicando só os Shorts antes do episódio, eles vão com o link do canal.
-> No YouTube Studio, também dá pra ligar cada Short ao vídeo completo pelo campo **Vídeo relacionado**.
+> **Vídeo relacionado:** é o único link em que dá para clicar dentro do Short (o da descrição não abre). Se o vídeo longo já
+> está no ar, o Claude preenche esse campo quando agenda o Short. Se ainda não está, a tela **Publicação** mostra quantos Shorts
+> faltam assim que ele entrar no ar: clique em **Ver e ligar**, marque os que quer e em **Pedir ao Claude**. Os Shorts antigos
+> sem o link aparecem na mesma lista.
 
 ---
 

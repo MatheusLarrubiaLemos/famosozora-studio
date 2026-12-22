@@ -137,6 +137,10 @@ textarea.campo { resize: vertical; line-height: 1.5; }
 .conta.ok i { background: var(--verde); box-shadow: 0 0 0 3px rgba(140, 191, 118, .18); }
 .conta.falta i { background: var(--vermelho); }
 .conta.rodando { color: var(--destaque); }
+.faixa-relacionado { font-size: 13px; flex-wrap: nowrap; }
+.relacionados .tabela td:nth-child(4) { max-width: 340px; }
+.relacionados .mono { white-space: nowrap; }
+.relacionados .botao.pequeno { padding: 3px 9px; font-size: 12px; }
 .legenda-previa { background: var(--campo); border: 1px solid var(--borda); border-radius: var(--raio); padding: 12px 14px; font-size: 13px; max-height: 180px; overflow-y: auto; user-select: text; }
 .aviso-risco { font-size: 12px; }
 

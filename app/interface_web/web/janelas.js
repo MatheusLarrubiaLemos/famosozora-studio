@@ -1,9 +1,10 @@
 // AS JANELAS do Studio (1.19.0, desenho "Grafite + Foco"), abertas por cima da tela: revisar os Shorts (legenda),
-// publicar no YouTube (a revisao antes de publicar), juntar partes, excluir, liberar espaco, nova retrospectiva,
-// revisar a retrospectiva e as contas do robo (Reels e TikTok). Fazem o mesmo que as janelas do Studio de antes
-// (interface/editor_legendas.py, janela_publicar.py, janela_juntar.py, janela_excluir.py, janela_espaco.py,
-// janela_nova_retrospectiva.py, janela_retrospectiva.py e pagina_redes_sociais.py), com o motor em Python
-// (interface_web/legendas.py, paginas.py e extras.py). Uma janela aberta de cada vez.
+// publicar no YouTube (a revisao antes de publicar), ligar o "Video relacionado" dos Shorts, juntar partes, excluir,
+// liberar espaco, nova retrospectiva, revisar a retrospectiva e as contas do robo (Reels e TikTok). Fora a do video
+// relacionado (1.21.0), fazem o mesmo que as janelas do Studio de antes (interface/editor_legendas.py,
+// janela_publicar.py, janela_juntar.py, janela_excluir.py, janela_espaco.py, janela_nova_retrospectiva.py,
+// janela_retrospectiva.py e pagina_redes_sociais.py), com o motor em Python (interface_web/legendas.py, paginas.py e
+// extras.py). Uma janela aberta de cada vez.
 "use strict";
 
 class Janelas {
@@ -113,6 +114,7 @@ class Janelas {
             <button class="botao" data-serie>Aplicar no título e na data</button></div>`}
         <div class="linha pub-thumb"><span class="sub">${short ? "Thumb: o YouTube não deixa trocar a thumb de Short pelo computador (fica um quadro do vídeo)." : `Thumb: ${esc(it.thumb || "um quadro do vídeo (thumb.png)")}`}</span>
           ${short ? "" : '<button class="botao" data-thumb>Escolher thumb…</button>'}</div>
+        ${it.relacionado ? `<div class="sub">${esc(it.relacionado)}</div>` : ""}
         ${it.avisos.length ? `<div class="aviso-amarelo">${it.avisos.map(esc).join("<br>")}</div>` : ""}`;
       contar();
     };
@@ -444,6 +446,89 @@ class Janelas {
       if (x) { this._fecharJa(); app.avisar(x.texto, "ok"); }
     };
     mostrar();
+  }
+
+  // ==================================================================== VIDEO RELACIONADO DOS SHORTS
+  /** Os Shorts do YouTube sem o "Video relacionado". Nada muda la sem voce marcar o Short e confirmar. */
+  async relacionados(tela) {
+    const app = this.app;
+    const el = this.abrir({ titulo: "Vídeo relacionado dos Shorts", tamanho: "g",
+      sub: "É o link clicável que leva do Short para o vídeo longo (o link escrito na descrição não abre). O YouTube só aceita vídeo que já está no ar.",
+      aoFechar: () => { tela.relacionadosEm = 0; } });
+    el.innerHTML = `<div class="relacionados"><div class="nada"><span class="girando"></span> Procurando os Shorts...</div></div>
+      <footer class="janela-pe"><button class="botao" data-b="marcar"></button><span class="espaco"></span>
+        <button class="botao" data-b="relacionado_dispensar" title="Tira da lista os Shorts marcados">Não precisa</button>
+        <button class="botao" data-b="relacionado_feito" title="Você já escolheu o vídeo no YouTube Studio">Já está ligado</button>
+        <button class="botao principal" data-b="relacionado_pedir"></button></footer>`;
+    const corpo = el.querySelector(".relacionados");
+    const botao = (nome) => el.querySelector(`[data-b="${nome}"]`);
+    let itens = [];
+    let marcados = new Set();
+    const podem = (lista) => lista.filter((i) => i.pode && !i.pedido);
+    const contar = () => {
+      const sel = itens.filter((i) => marcados.has(i.chave));
+      const n = sel.filter((i) => i.pode).length;
+      const livres = podem(itens).length;
+      botao("marcar").textContent = `Marcar os que já dá (${livres})`;
+      botao("marcar").disabled = !livres;
+      botao("relacionado_pedir").textContent = n ? `Pedir ao Claude (${n})` : "Pedir ao Claude";
+      botao("relacionado_pedir").disabled = !n;
+      botao("relacionado_feito").disabled = botao("relacionado_dispensar").disabled = !sel.length;
+      corpo.querySelectorAll("tr[data-k]").forEach((tr) => {
+        const sim = marcados.has(itens[tr.dataset.k].chave);
+        tr.classList.toggle("sel", sim);
+        tr.querySelector("input").checked = sim;
+      });
+    };
+    const ler = async () => {
+      const r = await api("relacionados");
+      if (!r || !el.isConnected) return;
+      itens = r.itens;
+      marcados = new Set([...marcados].filter((c) => itens.some((i) => i.chave === c)));
+      corpo.innerHTML = itens.length ? `<table class="tabela"><thead><tr><th></th><th>Quando (Brasília)</th><th>Short</th><th>Vai levar para</th><th>Situação</th></tr></thead><tbody>
+        ${itens.map((i, k) => `<tr data-k="${k}"><td><input type="checkbox" aria-label="${esc(i.titulo)}"></td><td class="mono">${esc(i.quando)}</td>
+          <td class="titulo" title="${esc(i.titulo)}">${esc(i.titulo)}</td>
+          <td>${i.alvo ? `<a href="#" data-link="${esc(i.alvo)}">${esc(i.alvo_titulo || i.alvo.replace("https://", ""))}</a>` : ""} <button class="botao pequeno" data-alvo>${i.alvo ? "Trocar" : "Escolher o vídeo"}</button></td>
+          <td class="${i.erro ? "erro-linha" : i.pode ? "" : "sub"}">${esc(i.situacao)}</td></tr>`).join("")}</tbody></table>`
+        : '<div class="vazio-tabela">Todos os Shorts que o Studio conhece já têm o vídeo relacionado.</div>';
+      contar();
+    };
+    corpo.onclick = async (e) => {
+      const link = e.target.closest("a[data-link]");
+      if (link) { e.preventDefault(); window.open(link.dataset.link, "_blank"); return; }
+      const tr = e.target.closest("tr[data-k]");
+      if (!tr) return;
+      const i = itens[tr.dataset.k];
+      if (e.target.closest("[data-alvo]")) {
+        const novo = await app.dialogo.perguntar({ titulo: "Escolher o vídeo", valor: i.alvo, dica: "https://youtu.be/...", texto: `Link do vídeo do canal para onde o Short “${i.titulo}” deve levar:` });
+        if (novo && (await api("relacionado_alvo", { chaves: [i.chave], link: novo }))) ler();
+        return;
+      }
+      marcados.has(i.chave) ? marcados.delete(i.chave) : marcados.add(i.chave);
+      contar();
+    };
+    el.querySelector(".janela-pe").onclick = async (e) => {
+      const b = e.target.closest("[data-b]");
+      if (!b) return;
+      const acao = b.dataset.b;
+      if (acao === "marcar") { marcados = new Set(podem(itens).map((i) => i.chave)); return contar(); }
+      const sel = itens.filter((i) => marcados.has(i.chave) && (acao !== "relacionado_pedir" || i.pode));
+      if (acao === "relacionado_pedir") {
+        const nomes = sel.slice(0, 8).map((i) => i.titulo).concat(sel.length > 8 ? [`e mais ${sel.length - 8}`] : []);
+        if (!(await app.dialogo.confirmar({ titulo: "Ligar ao vídeo longo", sim: "Pedir ao Claude", lista: nomes,
+          texto: `O Claude abre o YouTube Studio no seu Chrome e muda só o campo “Vídeo relacionado” ${sel.length === 1 ? "deste Short" : `destes ${sel.length} Shorts`}:` }))) return;
+      }
+      b.disabled = true;
+      const r = await api(acao, { chaves: sel.map((i) => i.chave) });
+      if (r) {
+        marcados = new Set();
+        if (acao === "relacionado_pedir") await app.dialogo.mostrar({ titulo: "Pedido mandado", texto: r.texto });
+        else app.avisar(r.texto, "ok");
+      }
+      ler();
+    };
+    contar();
+    ler();
   }
 
   // ==================================================================== LIBERAR ESPACO

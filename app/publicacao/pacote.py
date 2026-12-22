@@ -5,6 +5,8 @@
 #   - dados.txt (titulo, descricao, tags, playlist, data e hora) e dados.json (o mesmo, para programas)
 #   - pedido.txt: o pedido pronto para o Claude
 # Quando termina, o Claude grava resultado.json no pacote: {"status": "agendado", "link": "https://youtu.be/..."}
+# Short cujo video longo ja esta no ar: o pedido manda escolher o "Video relacionado" (o link clicavel do Short para o
+# longo) e o resultado.json ganha "relacionado": "feito" ou "falta". Os outros viram pendencia (relacionado.py).
 # Depois que o video entra no ar, o pacote nao serve mais: 7 dias depois ele vai para a Lixeira sozinho
 # ("publicar_limpar_pacotes_dias" no config.json; 0 = nunca), e o Excluir do projeto leva os pacotes dele.
 # (O video do pacote e uma LIGACAO do mesmo arquivo do Short: sem apagar o pacote, o espaco nao era liberado.)
@@ -81,7 +83,16 @@ def ligar_ou_copiar(origem: Path, destino: Path, progresso=None):
     shutil.copystat(origem, destino)
 
 
-def texto_dados(item: dict) -> str:
+def linha_do_relacionado(alvo: dict | None) -> str:
+    """"<titulo> · <link>" do video longo para onde o Short leva, se ele ja esta no ar; senao, ""."""
+    from publicacao.relacionado import NO_AR
+
+    if not alvo or alvo["estado"] != NO_AR:
+        return ""
+    return " · ".join(p for p in (alvo["titulo"], alvo["link"]) if p)
+
+
+def texto_dados(item: dict, relacionado: str = "") -> str:
     """O dados.txt: tudo o que vai no YouTube Studio, facil de ler e copiar."""
     linhas = [
         f"TIPO: {'Short' if item['tipo'] == 'short' else 'Vídeo longo'}",
@@ -99,6 +110,8 @@ def texto_dados(item: dict) -> str:
     ]
     if item.get("playlist"):
         linhas += ["", "PLAYLIST:", item["playlist"]]
+    if relacionado:
+        linhas += ["", "VÍDEO RELACIONADO:", relacionado]
     if com_ingles() and (item.get("titulo_en") or item.get("descricao_en")):
         linhas += [
             "",
@@ -113,6 +126,7 @@ def montar_pacote(item: dict, progresso=None) -> Path:
     """Cria (ou atualiza) a pasta do pacote. Devolve a pasta. Da OSError se nao conseguir."""
     from nucleo.miniatura import tirar_quadro
     from nucleo.video import duracao_video
+    from publicacao.relacionado import Contexto, do_item
 
     pasta = Path(item.get("pacote") or pasta_do_pacote(item))
     pasta.mkdir(parents=True, exist_ok=True)
@@ -133,12 +147,14 @@ def montar_pacote(item: dict, progresso=None) -> Path:
     legendas = [a for a in item.get("legendas") or [] if Path(a).is_file()]
     for a in legendas:  # CC em portugues e ingles (melhores momentos de serie)
         shutil.copy2(a, pasta / Path(a).name)
-    (pasta / "dados.txt").write_text(texto_dados(item), encoding="utf-8")
+    relacionado = linha_do_relacionado(Contexto([item]).alvo(do_item(item))) if item["tipo"] == "short" else ""
+    (pasta / "dados.txt").write_text(texto_dados(item, relacionado), encoding="utf-8")
     dados = {k: item.get(k) for k in ("tipo", "titulo", "descricao", "tags", "playlist", "horario", "titulo_en",
                                       "descricao_en")}  # fmt: skip
     if not com_ingles():  # traducao desligada: o pacote nao leva o ingles (o Claude nao tem o que adicionar)
         dados["titulo_en"] = dados["descricao_en"] = ""
     dados["arquivo"] = destino.name
+    dados["video_relacionado"] = relacionado
     if legendas:
         dados["legendas"] = [Path(a).name for a in legendas]
     (pasta / "dados.json").write_text(json.dumps(dados, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -149,13 +165,40 @@ def montar_pacote(item: dict, progresso=None) -> Path:
 
 def texto_pedido(itens: list) -> str:
     """O pedido para o Claude agendar os videos no YouTube Studio (pelo Chrome, com o Claude in Chrome)."""
+    from publicacao.relacionado import Contexto, do_item
+
     ingles = com_ingles()
     itens = sorted(itens, key=lambda i: i["tipo"] != "longo")  # o video longo primeiro: os Shorts usam o link dele
     numero = {i.get("id"): k for k, i in enumerate(itens, 1)}
-    if ingles:
-        passo_idiomas = "5. Se tiver título e descrição em inglês, adicione em 'Idiomas' depois de salvar (se der)."
-    else:
-        passo_idiomas = "5. NÃO adicione tradução nenhuma em 'Idiomas': o canal fica só em português."
+    contexto = Contexto(itens)
+    relacionados = {k: linha_do_relacionado(contexto.alvo(do_item(i))) if i["tipo"] == "short" else ""
+                    for k, i in enumerate(itens, 1)}  # fmt: skip
+    com_relacionado = any(relacionados.values())
+    passos = [
+        "Confira se é o vídeo certo (nome do arquivo e duração). Se não achar, avise e siga para o próximo.",
+        "Preencha o título, a descrição e as tags EXATAMENTE como estão (as tags ficam em 'Mostrar mais').\n"
+        "   Ainda em 'Mostrar mais', em 'Idioma e certificação de legendas': escolha Português (Brasil) em 'Idioma do "
+        "vídeo' e em 'Idioma do título e da descrição' (se aparecer).",
+        "Público: 'Não, não é conteúdo para crianças'.",
+        "Se tiver playlist, coloque na playlist (crie se não existir).",
+        "Se tiver título e descrição em inglês, adicione em 'Idiomas' depois de salvar (se der)."
+        if ingles
+        else "NÃO adicione tradução nenhuma em 'Idiomas': o canal fica só em português.",
+        "Se tiver thumb.png e não for Short, envie como miniatura (a imagem é pequena: essa você pode enviar).\n"
+        "   Se tiver arquivos .srt na pasta do pacote, envie em 'Legendas': o .pt.srt em Português (Brasil) e o .en.srt em "
+        "Inglês, com o tempo já marcado.",
+        *(["Se tiver a linha 'Vídeo relacionado' (só alguns Shorts têm): nos detalhes do Short, em 'Vídeo relacionado', "
+           "escolha o vídeo indicado (procure pelo título; o link diz qual é) e confira se é ele mesmo. Se o campo não "
+           "aparecer ou o vídeo não estiver entre os que o YouTube oferece, NÃO escolha outro no lugar: siga sem "
+           "ele."] if com_relacionado else []),
+        "Em Visibilidade, escolha AGENDAR, com a data e a hora indicadas (fuso: Horário de Brasília). "
+        "NUNCA publique como público na hora.",
+        "Quando terminar o vídeo, grave um arquivo resultado.json DENTRO da pasta do pacote dele, assim: "
+        '{"status": "agendado", "link": "https://youtu.be/CODIGO"}\n'
+        + ("   Nos que têm a linha 'Vídeo relacionado', acrescente \"relacionado\": \"feito\" (ou \"falta\", se não deu).\n"
+           if com_relacionado else "")
+        + '   Se não conseguir, grave: {"status": "erro", "motivo": "o que aconteceu"} e siga para o próximo.',
+    ]  # fmt: skip
     partes = [
         "Claude, agende estes vídeos no meu canal do YouTube (FamosoZora) pelo YouTube Studio, usando o Chrome "
         "(Claude in Chrome). Eu já estou logado no canal.",
@@ -170,21 +213,7 @@ def texto_pedido(itens: list) -> str:
         "B. Depois, em Conteúdo, os vídeos aparecem como rascunho/privado, com o NOME DO ARQUIVO (sem o .mp4) como "
         "título. Para CADA vídeo da lista abaixo, um por um E NA ORDEM DA LISTA, abra o rascunho que tem o nome do "
         "arquivo dele e:",
-        "1. Confira se é o vídeo certo (nome do arquivo e duração). Se não achar, avise e siga para o próximo.",
-        "2. Preencha o título, a descrição e as tags EXATAMENTE como estão (as tags ficam em 'Mostrar mais').",
-        "   Ainda em 'Mostrar mais', em 'Idioma e certificação de legendas': escolha Português (Brasil) em 'Idioma do "
-        "vídeo' e em 'Idioma do título e da descrição' (se aparecer).",
-        "3. Público: 'Não, não é conteúdo para crianças'.",
-        "4. Se tiver playlist, coloque na playlist (crie se não existir).",
-        passo_idiomas,
-        "6. Se tiver thumb.png e não for Short, envie como miniatura (a imagem é pequena: essa você pode enviar).",
-        "   Se tiver arquivos .srt na pasta do pacote, envie em 'Legendas': o .pt.srt em Português (Brasil) e o .en.srt em "
-        "Inglês, com o tempo já marcado.",
-        "7. Em Visibilidade, escolha AGENDAR, com a data e a hora indicadas (fuso: Horário de Brasília). "
-        "NUNCA publique como público na hora.",
-        "8. Quando terminar o vídeo, grave um arquivo resultado.json DENTRO da pasta do pacote dele, assim: "
-        '{"status": "agendado", "link": "https://youtu.be/CODIGO"}',
-        '   Se não conseguir, grave: {"status": "erro", "motivo": "o que aconteceu"} e siga para o próximo.',
+        *(f"{k}. {passo}" for k, passo in enumerate(passos, 1)),
         "",
         "Os vídeos:",
     ]
@@ -209,6 +238,8 @@ def texto_pedido(itens: list) -> str:
                 if k_longo
                 else f"LINK: na descrição, troque {LINK_DO_LONGO} por {CANAL_URL}."
             )
+        if relacionados[k]:
+            partes.append(f"Vídeo relacionado: {relacionados[k]}")
         partes.append(f"Tags: {', '.join(item.get('tags') or []) or '(nenhuma)'}")
         if item.get("playlist"):
             partes.append(f"Playlist: {item['playlist']}")

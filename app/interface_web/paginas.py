@@ -123,6 +123,71 @@ def acao_fila(acao: str, ids: list, dados: dict) -> dict:
     raise Aviso("Esse botão não existe.")
 
 
+# ---------------------------------------------------------------- "Video relacionado" dos Shorts (a pendencia)
+def relacionados_da_tela() -> dict:
+    """Os Shorts que ja foram para o YouTube e estao sem o "Video relacionado" (publicacao/relacionado.py): quantos ja
+    dao para ligar, quantos esperam o video longo e quantos nao tem um."""
+    from publicacao import relacionado
+    from publicacao.horario import texto_horario
+
+    def quando(texto):
+        try:
+            return texto_horario(texto)
+        except (TypeError, ValueError):
+            return ""
+
+    r = relacionado.ler_resultados()  # o Claude terminou algum pedido?
+    avisos = []
+    if r["feitos"]:
+        avisos.append({"texto": f"Vídeo relacionado: o Claude ligou {r['feitos']} Short(s) ao vídeo longo.", "tipo": "ok"})
+    if r["faltas"]:
+        avisos.append({"texto": f"Vídeo relacionado: {r['faltas']} Short(s) ficaram sem (o motivo está na lista).",
+                       "tipo": "aviso"})  # fmt: skip
+    itens, conta = [], {relacionado.NO_AR: 0, relacionado.VAI_SAIR: 0, relacionado.SEM_LONGO: 0}
+    for p in relacionado.pendencias():
+        conta[p["estado"]] += 1
+        pode = p["estado"] == relacionado.NO_AR
+        situacao = p["espera"]
+        if pode and p["pedido_em"]:
+            situacao = f"com o Claude desde {quando(p['pedido_em'])}"
+        elif pode:
+            situacao = f"não deu: {p['motivo']}" if p["motivo"] else "já dá para ligar"
+        itens.append({"chave": p["chave"], "titulo": p["titulo"], "link": p["link"], "projeto": p["projeto"],
+                      "quando": quando(p["horario"]), "alvo": p["alvo"], "alvo_titulo": p["alvo_titulo"], "pode": pode,
+                      "pedido": pode and bool(p["pedido_em"]), "erro": bool(p["motivo"]), "situacao": situacao})  # fmt: skip
+    return {"itens": itens, "prontos": conta[relacionado.NO_AR], "esperando": conta[relacionado.VAI_SAIR],
+            "sem_longo": conta[relacionado.SEM_LONGO], "avisos": avisos}  # fmt: skip
+
+
+def acao_relacionado(acao: str, dados: dict) -> dict:
+    """Os botoes da lista: pedir ao Claude (so os marcados), ja esta ligado, nao precisa e escolher o video."""
+    from interface_web import acoes
+    from publicacao import relacionado
+
+    chaves = [str(c) for c in dados.get("chaves") or []]
+    if not chaves:
+        raise Aviso("Marque pelo menos um Short da lista.")
+    if acao == "relacionado_pedir":
+        try:
+            r = relacionado.mandar(chaves, acoes.copiar, bool(dados.get("so_arquivo")))
+        except (ValueError, RuntimeError, OSError) as e:
+            raise Aviso(str(e)) from None
+        return {"texto": r["aviso"], "quantos": r["quantos"], "pedido": str(r["pedido"])}
+    if acao == "relacionado_feito":
+        relacionado.anotar(chaves, situacao=relacionado.FEITO)
+        return {"texto": f"{len(chaves)} Short(s) marcados como ligados."}
+    if acao == "relacionado_dispensar":
+        relacionado.anotar(chaves, situacao=relacionado.DISPENSADO)
+        return {"texto": f"{len(chaves)} Short(s) saíram da lista."}
+    if acao == "relacionado_alvo":
+        codigo = relacionado.codigo_do_video(dados.get("link"))
+        if not codigo:
+            raise Aviso("Esse link não é de um vídeo do YouTube. Copie o link do vídeo (ex.: https://youtu.be/...).")
+        relacionado.anotar(chaves, alvo=f"https://youtu.be/{codigo}")
+        return {}
+    raise Aviso("Esse botão não existe.")
+
+
 def enviar_ao_claude(itens: list, so_arquivo: bool = False):
     """Monta os pacotes (pode copiar o video inteiro: roda numa linha separada) e manda o pedido ao Claude.
     Vira uma tarefa ("Publicar no YouTube") que aparece no Rodando agora; o aviso final diz o que fazer.
@@ -161,11 +226,12 @@ def enviar_ao_claude(itens: list, so_arquivo: bool = False):
 _revisoes = {}  # id -> lista de rascunhos (ainda nao gravados na fila)
 
 
-def _para_tela(it: dict, todos: list) -> dict:
+def _para_tela(it: dict, todos: list, contexto) -> dict:
     from publicacao import fila, series
     from publicacao.horario import para_caixa, texto_horario
     from publicacao.pacote import LIMITE_TITULO
     from publicacao.rascunhos import longo_junto, tem_marca
+    from publicacao.relacionado import frase_da_revisao
 
     avisos = []
     if it["tipo"] == "short" and tem_marca(it):
@@ -189,15 +255,18 @@ def _para_tela(it: dict, todos: list) -> dict:
             "serie": {"nome": serie.get("nome", ""), "episodio": serie.get("episodio", "") or "",
                       "dia": series.nome_do_dia(serie.get("dia"))},
             "video": video, "tem_video": bool(video) and Path(video).exists(), "avisos": avisos,
+            "relacionado": frase_da_revisao(it, contexto) if it["tipo"] == "short" else "",
             "limite": LIMITE_TITULO}  # fmt: skip
 
 
 def _retrato_revisao(id_: str) -> dict:
     from publicacao import claude_pc, series
+    from publicacao.relacionado import Contexto
 
     itens = _revisoes[id_]
     modo = claude_pc.modo_efetivo()
-    return {"id": id_, "itens": [_para_tela(i, itens) for i in itens], "series": sorted(series.todas()),
+    contexto = Contexto(itens)  # le a fila e os projetos uma vez so, para todos os Shorts da revisao
+    return {"id": id_, "itens": [_para_tela(i, itens, contexto) for i in itens], "series": sorted(series.todas()),
             "dias": [series.SEM_DIA, *series.NOMES_DOS_DIAS],
             "modo": "Claude Code + Claude in Chrome (agenda sozinho)" if modo == "claude_code"
             else "Cowork / app do Claude (você cola o pedido)"}  # fmt: skip
@@ -875,6 +944,10 @@ def executar(acao: str, dados: dict) -> dict | None:
         return config_da_tela()
     if acao.startswith("fila_"):
         return acao_fila(acao, ids, dados)
+    if acao == "relacionados":
+        return relacionados_da_tela()
+    if acao.startswith("relacionado_"):
+        return acao_relacionado(acao, dados)
     if acao.startswith("redes_"):
         return acao_redes(acao, ids, dados)
     if acao.startswith("config_"):
