@@ -59,6 +59,16 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
   mesmo título.
 - Quando a análise ou a geração de uma série termina, o aviso no canto da tela já tem o botão do próximo passo.
 
+### O Studio agora escuta a live
+- A análise marca sozinha onde tem **risada, grito, susto, silêncio e silêncio que estoura**, com a hora e a força de cada
+  um. É a base para escolher melhor os momentos.
+- O grito é medido pela **sua voz contra a média dela** nos últimos minutos, e não pelo volume: jogo alto não vira grito.
+- Na primeira vez ele baixa um modelo pequeno (28 MB). Sem internet, aparece um aviso e a análise segue como antes. Leva uns
+  40 segundos por hora de live (medido num computador de 4 núcleos), junto com as outras etapas.
+- **Ainda erra:** risada de personagem do jogo conta como risada, e muitos gritos passam batido quando o jogo está alto. Foi
+  medido com misturas de sons, ainda não com uma live de verdade. Por isso as marcas valem como reforço, nunca como regra.
+- Para desligar: `"detector_sons": false` no `config.json`.
+
 ### Qualidade: antes e depois
 - **Comparar com a versão anterior** (Configurações > Qualidade, ou `Medir qualidade.bat` no modo desenvolvedor): o Studio faz
   o mesmo material (Shorts, 10 min do episódio ou a série) com a versão anterior e com esta, mede os vídeos e abre uma página

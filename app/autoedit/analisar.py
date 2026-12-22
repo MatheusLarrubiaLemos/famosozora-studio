@@ -5,6 +5,7 @@
 #   Short (so a janela do Short, sem proxy nem Claude): som -> imagem -> decide
 #   1.19.3: 2, 3 e 4 rodam AO MESMO TEMPO (so leem a versao leve, nenhuma precisa da outra), e 5, 6 e 7 tambem
 #   (cada uma faz os seus pedidos ao Claude). A tela ve uma linha so por grupo (base.em_grupo).
+#   Junto com 2, 3 e 4 roda o detector de risadas, gritos e sustos (eventos.py; desliga com detector_sons no config).
 # Mudar a predefinicao depois e instantaneo: sugerir() so refaz a conta com os sinais guardados.
 #
 # Uso (a tela roda escondido e le o progresso):
@@ -19,6 +20,7 @@ from autoedit import (
     classificar_cenas,
     classificar_fala,
     decidir_cortes,
+    eventos,
     melhores_momentos,
     predefinicoes,
     proxy,
@@ -26,7 +28,7 @@ from autoedit import (
     sinais_video,
     trechos,
 )
-from autoedit.base import Cancelado, areas_do_projeto, em_grupo, pasta_analise, usar_pesos
+from autoedit.base import Cancelado, areas_do_projeto, em_grupo, pasta_analise, progresso, usar_pesos
 from nucleo.comum import carregar_config, gravar_json, ler_json, rodar
 
 ETAPAS_LONGO = 8
@@ -175,16 +177,38 @@ def analisar_longo(pasta: Path, usar_claude: bool = True, cancelar=None, avisar=
         usar_pesos(None)
 
 
+def _escutar_sons(video: Path, pasta: Path, parar, avisos: list, etapa) -> dict | None:
+    """Risadas, gritos, sustos e silencios da live (analise\\eventos.json). E um extra: se falhar, vira um aviso e a
+    analise continua como se ele nao existisse. So o Cancelar sobe."""
+    try:
+        return eventos.detectar(video, pasta, parar, lambda t: avisos.append(t.replace("[AVISO] ", "")),
+                                lambda f: progresso(*etapa, "Risadas e gritos", f))  # fmt: skip
+    except Cancelado:
+        raise
+    except (Exception, SystemExit) as e:  # noqa: BLE001
+        avisos.append(f"Não consegui procurar risadas e gritos: {e}")
+        return None
+    finally:
+        progresso(*etapa, "Risadas e gritos", 1.0)  # ja estava guardado, ou falhou: a barra nao pode ficar parada
+
+
 def _etapas_longo(pasta, video, dur, pa, cfg, camera, jogo, evento, parar, avisos, tempos, n, etapa, usar_claude,
                   avisar, pedir_cenas, pedir_fala, pedir_melhores) -> dict:  # fmt: skip
     px = etapa("proxy", lambda: proxy.gerar_proxy(video, pa, dur, parar, (1, n)))
-    with em_grupo("Som, imagem e miniaturas", (2, 3, 4)):
-        r = juntas({
-            "som": lambda: etapa("som", lambda: sinais_audio.medir(px, pa, dur, cancelar=parar, etapa=(2, n))),
-            "imagem": lambda: etapa("imagem", lambda: sinais_video.medir(
-                px, pa, dur, camera, jogo, cancelar=parar, etapa=(3, n), so_quadros_chave=True)),
-            "miniaturas": lambda: etapa("miniaturas", lambda: proxy.gerar_miniaturas(px, video, pa, dur, parar, (4, n))),
-        }, evento)  # fmt: skip
+    # os "ouvidos" (eventos.py) escutam junto com a etapa 2. Eles demoram mais que medir o som: a barra da etapa 2
+    # passa a ser a deles, e a medida do som entra no grupo como uma etapa a mais, que quase nao pesa (n + 1)
+    ouvir = bool(cfg.get("detector_sons", True))
+    tarefas = {
+        "som": lambda: etapa("som", lambda: sinais_audio.medir(
+            px, pa, dur, cancelar=parar, etapa=(n + 1 if ouvir else 2, n))),
+        "imagem": lambda: etapa("imagem", lambda: sinais_video.medir(
+            px, pa, dur, camera, jogo, cancelar=parar, etapa=(3, n), so_quadros_chave=True)),
+        "miniaturas": lambda: etapa("miniaturas", lambda: proxy.gerar_miniaturas(px, video, pa, dur, parar, (4, n))),
+    }  # fmt: skip
+    if ouvir:
+        tarefas["sons"] = lambda: etapa("sons", lambda: _escutar_sons(video, pasta, parar, avisos, (2, n)))
+    with em_grupo("Som, imagem e miniaturas", (2, 3, 4, n + 1) if ouvir else (2, 3, 4)):
+        r = juntas(tarefas, evento)
     som, img = r["som"], r["imagem"]
     linha = decidir_cortes.Linha(0.0, dur, palavras_do_projeto(pasta), som, img)
     cenas = {"cenas": []}

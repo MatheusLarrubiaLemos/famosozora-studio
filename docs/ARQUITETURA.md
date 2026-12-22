@@ -8,7 +8,8 @@ Atualize este arquivo quando mudar algo importante na estrutura.
 - **`DADOS_APP`** = `%LOCALAPPDATA%\FamosoZora Studio`: `ajustes.json` (pasta de trabalho, última tela, playlists,
   `series` e `ultima_serie`...),
   `logs\studio.log` (`nucleo/registro.py`), `temp\` (trechos para ouvir, instalador baixado), `bugs\` (cópia dos
-  relatos), `modelos\falantes\` (modelos de voz), `gpu\` (bibliotecas NVIDIA do app instalado), `marcar_camera\`,
+  relatos), `modelos\falantes\` (modelos de voz), `modelos\sons\` (o modelo que reconhece risada e grito),
+  `gpu\` (bibliotecas NVIDIA do app instalado), `marcar_camera\`,
   `ultimo_video_juntado.txt` (o "Juntar vídeos" anota o vídeo criado; o Transcrever abre na pasta dele).
   No instalado também `configuracoes\`, `musicas\`, `efeitos\` (o que for acrescentado neste PC).
 - **Configurações do canal**: no modo dev = `app/padrao/` (vai para o GitHub); no instalado = as de `padrao` + as
@@ -291,6 +292,18 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   `decidir_cortes._sem_cortar_palavra` / `_tem_palavra` = bissecao nas palavras. Nada de laço "cada X contra todos"
   nessas contas (live de 9 h = ~80 mil palavras e milhares de sugestões). `testes/test_desempenho.py` compara com o
   jeito antigo e mede o tempo. `versoes.todas()` recebe os sinais/palavras que o editor já leu.
+- **Detector de sons** (1.21.0, `autoedit/eventos.py`): o modelo CED-tiny (sherpa-onnx, 28 MB, sha256 conferido) ouve janelas
+  de 2 s a cada 1 s, com o som vindo do ffmpeg em pedaços. Em `analise\`: `eventos_leitura.json` (notas e volume, a parte
+  demorada) e `eventos.json` (a conta). Mudar limiar ou transcrever de novo refaz só a conta; mudar `sons_janela`/`sons_passo`
+  escuta de novo. Evento = `{tipo, inicio, fim, forca, classe, sinais}`, em ordem, até 60 s cada (`MAIOR`; é o que deixa
+  `na_janela` ser busca binária). Grito = voz acima da média móvel dela (`sons_media_min`), só onde há palavra, o modelo ouve
+  voz e ela se destaca do fundo; o modelo concordando aumenta a força. `silencio_explosao` = som baixo e um salto que passa do
+  normal e da fala mais forte dele; com reação em até 2 s, vira também `susto`. `choro` e `comemoracao` ficam desligados
+  (limiar 0: não deu para medir). Para usar: `detectar` (None = desligado ou falhou; nunca derruba quem chamou), `guardados`,
+  `na_janela`, `perto`, `densidade`, `transcricao_com_marcas` ([RISADA 3s], [GRITO], [SUSTO], [SILÊNCIO 2s]),
+  `faixa_do_microfone`. Na análise roda com as etapas 2-4 (`analisar._escutar_sons`): a barra da etapa 2 é a dele e o som vira a
+  n+1. **Falta de marca não quer dizer falta de reação**: usar como reforço. Medir: `testes/medir_eventos.py` (`misturas`,
+  `real` com as marcas do dono, `tempo`).
 - `edicao.json` versão 3: o do Claude (`remover`, `manter`, `capitulos`...) + `trechos` (acao manter/cortar/acelerar,
   origem auto/manual, revisado), `marcadores`, `introducao`, `serie`, `predefinicao`. `trechos.resolver()`: manual ou
   revisado vence a sugestão; introdução e `manter` do Claude protegidos (só corte manual com `forcar`). Com

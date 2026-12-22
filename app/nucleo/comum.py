@@ -290,6 +290,24 @@ def carregar_config() -> dict:
         # palavras de intro/despedida A MAIS (alem das de sempre)
         "mm_palavras_intro": [],
         "mm_palavras_despedida": [],
+        # os "ouvidos" (autoedit/eventos.py): risada, grito, susto e silencio achados no som da live
+        "detector_sons": True,  # False = a analise nao escuta a live (fica como era antes)
+        "sons_janela": 2.0,  # quantos segundos o modelo ouve de cada vez
+        "sons_passo": 1.0,  # de quanto em quanto tempo ele ouve (0.5 acha um pouco mais e demora o dobro)
+        # nota minima (0 a 1) para contar: mais baixo = acha mais e erra mais; 0 = nao procura este tipo
+        "sons_limiar_risada": 0.25,
+        "sons_limiar_grito": 0.4,  # 0 = so o grito achado pela voz dele (abaixo)
+        "sons_limiar_susto": 0.2,  # puxada de ar (so conta logo depois de um silencio que estoura)
+        "sons_limiar_comemoracao": 0,  # palmas e torcida: desligado (nao deu para conferir; costuma ser do jogo)
+        "sons_limiar_choro": 0,  # desligado: no teste, os personagens do jogo enganavam
+        # grito pela voz dele contra ela mesma (nunca pelo volume puro)
+        "sons_grito_db": 5.0,  # quantos dB acima da media movel da voz dele
+        "sons_grito_desvios": 2.0,  # e quantas vezes o tanto que a voz dele costuma variar
+        "sons_grito_destaque_db": 9.0,  # a voz precisa estar isso acima do som de fundo (jogo alto nao e grito)
+        "sons_media_min": 4.0,  # tamanho da media movel (minutos)
+        "sons_silencio_s": 2.0,  # silencio = pelo menos isso sem fala e com som baixo
+        "sons_silencio_db": 15.0,  # som baixo = isso abaixo do volume normal daqueles minutos
+        "sons_explosao_db": 6.0,  # silencio que estoura: o salto passa isso do normal, e 3 dB da fala mais forte dele
         "autoedit_versao_padrao": "padrao",  # versao que o editor abre depois da analise (padrao, enxuto, melhores...)
         # versao leve do editor junto com a transcricao ("Transcrever + analisar"): auto = so com placa NVIDIA
         "autoedit_versao_leve_junto": "auto",  # auto, sempre ou nunca

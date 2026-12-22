@@ -136,6 +136,10 @@ As versões são pequenas para dar para lançar aos poucos. Cada uma tem a sua s
   cortada, em −14 LUFS e com capítulos válidos; o dono escolheu a duração, assistiu e aprovou.
 
 ### Fase 2 · Ouvidos e olhos (detector na 1.21.0, resto na 1.22.0) 🟨
+🟦 **Detector pronto no código e ligado na análise da live** (`autoedit/eventos.py`). **Falta o dono:** marcar 30 a 60 min de uma
+live ouvindo (uma linha por acontecimento, `tempo;tipo`) e rodar `python testes/medir_eventos.py real <pasta do projeto>
+--gabarito marcas.txt`. É isso que decide os limiares. Choro e comemoração ficam desligados até ter com o que medir.
+
 Risada, grito e susto (`autoedit/eventos.py` → `analise\eventos.json`); voz do dono contra a média dela mesma; várias vozes
 ao mesmo tempo; chat da live (peso baixo); olhar a tela (o acontecimento é visível? dá para ler no celular? onde está a
 ação?); marcador do dono durante a live (maior peso); passo a passo do OBS com microfone em faixa separada; codificador da
@@ -206,6 +210,10 @@ e explicam, sem prometer que o YouTube vai aprovar.
 | Zoom na cartela de troca de episódio | 3,02 px | 0,98 px, nunca volta | o mesmo | o mesmo |
 | Duração da série, com material bom de sobra (momentos sorteados, 5 tamanhos de série) | 2,8% a 4,1% do tempo jogado: 20 min para 10 h, 56 min para 30 h | 9,1% a 9,7%: 54 min para 10 h, 163 min (em 2 partes) para 30 h; nenhum momento abaixo da nota 7 | sorteio repetível: 8 candidatos por hora na conta antiga, 17 na nova; e teste automático `testes/test_1_21_0.py` | se o Claude acha mesmo 14 a 20 momentos bons por hora numa série real; se o vídeo mais longo segura quem assiste |
 | Nota média dos momentos da série (mesmo sorteio) | 8,42 a 8,59 | 8,07 a 8,18 | o mesmo | **ficou um pouco menor**, como era de esperar num vídeo mais longo: por isso existe a versão curta |
+| Risada achada no som da live (não existia) | — | acha 67% a 70%; com a risada 10 dB acima do jogo, 85% a 89%; com ela abaixo do jogo, 41% a 44%; alarme falso: 1 em 2,6 h | `testes/medir_eventos.py misturas`: 40 risadas diferentes em cima de sons de jogo, em duas rodadas | live real; risada de personagem do jogo conta como risada |
+| Grito achado (não existia) | — | 20% no geral: 91% com o jogo baixo e a voz pouco comprimida, 35% com o jogo no volume da voz, 0% com o jogo mais alto; 5 alarmes falsos em 6,7 h | o mesmo, com 863 frases gritadas por 10 atores | live real, com o microfone e o compressor do canal: **é o ponto mais fraco** |
+| Silêncio, silêncio que estoura e susto (não existiam) | — | 200 de 200, 136 de 140 e 26 de 80; 2 alarmes falsos no estouro e 1 no susto, em 2 h | o mesmo, com 260 cenas montadas | live real |
+| Tempo do detector | — | 40 s por hora de live (20 min em 13,3 s, 4 núcleos) | `testes/medir_eventos.py tempo` | o PC do canal |
 | Rosto cortado no zoom do jogo | cortado ao meio na beirada | inteiro e parado | folha de quadros dos 12 efeitos, que eu olhei (imagem desenhada, câmera colada e com margem) | câmera recortada, sem fundo: pode aparecer o retângulo em volta |
 
 ---
@@ -240,7 +248,8 @@ e explicam, sem prometer que o YouTube vai aprovar.
 ## 9. Próximo passo
 
 1. ✅ Correção do zoom, catálogo de efeitos e vídeo relacionado dos Shorts.
-2. ✅ no código: "antes e depois" e kit ouro (`app/qualidade/`). Em andamento: detector de sons (`autoedit/eventos.py`).
+2. ✅ no código: "antes e depois" e kit ouro (`app/qualidade/`) e detector de sons (`autoedit/eventos.py`). Falta usar as marcas
+   do detector nos pedidos ao Claude (série, Shorts e episódio).
 3. Fase 1, porque a retrospectiva tem data:
    - ✅ no código: duração da série e as duas versões para comparar;
    - **agora:** retrospectiva no motor da série (fontes de jogos diferentes, blocos por jogo, etiqueta "Jogo · mês");

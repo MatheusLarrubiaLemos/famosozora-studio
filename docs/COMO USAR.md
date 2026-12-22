@@ -600,6 +600,10 @@ Abra em *Configurações → Configurações avançadas (config.json)* (Bloco de
 | `autoedit_versao_leve_junto` | No **Transcrever a live** (que já analisa depois): a versão leve do editor, a parte mais demorada da análise, começa **junto** com a transcrição. `auto` = só com placa NVIDIA (sem placa, o processador já está ocupado com o Whisper); `sempre` = também no processador; `nunca` = só depois de transcrever, como era antes | `auto` |
 | `episodio_pedaco_max_s` | Trechos longos do episódio são montados em pedaços de até tantos segundos. Cada pedaço pronto fica guardado: se o Studio fechar no meio, ele continua do último pedaço (`0` = trechos inteiros) | `300` |
 | `episodios_duracao_min_min` | Live separada em vários episódios: episódio com menos que tantos **minutos** (depois dos cortes) ganha um aviso e a sugestão de juntar com o vizinho. É só aviso, não regra; não existe máximo (`0` = sem aviso) | `10` |
+| `detector_sons` | `true` = a análise escuta a live e marca risada, grito, susto e silêncio | `true` |
+| `sons_limiar_risada` / `sons_limiar_grito` | Nota mínima (de 0 a 1) para contar: menor = acha mais e erra mais | `0.25` / `0.4` |
+| `sons_grito_db` | Quantos dB a sua voz precisa passar da média dela para ser grito | `5` |
+| `sons_passo` | De quantos em quantos segundos ele escuta (`0.5` acha um pouco mais e demora o dobro) | `1` |
 | `mm_modelo_momentos` / `mm_modelo_roteiro` | Melhores momentos de série: modelo do Claude que marca os momentos de cada episódio / que monta o roteiro da série | `sonnet` / `opus` |
 | `mm_momento_min` / `mm_momento_max` | Melhores momentos de série: segundos mínimos e máximos de cada momento (passar do máximo só se o Claude explicar por quê) | `12` / `120` |
 | `mm_min_por_hora` | Melhores momentos de série: minutos de vídeo por hora de gameplay (de 0,5 a 15). Também diz quantos momentos o Claude marca em cada episódio. O material bom limita: nunca passa da soma dos momentos de nota alta | `6` |
