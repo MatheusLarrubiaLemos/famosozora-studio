@@ -1088,3 +1088,88 @@ def test_volume_final_sem_achatar_a_dinamica(tmp_path):
 
     antes = rms(wav, 17.5, 2) - rms(wav, 12, 3)
     assert rms(tmp_path / "f.m4a", 17.5, 2) - rms(tmp_path / "f.m4a", 12, 3) == pytest.approx(antes, abs=3)
+
+
+# ------------------------------------------------------------------ Fase 8: imagem e legendas
+def test_imagem_tetos_e_desliga_tudo():
+    from videos_longos import imagem_melhores as im
+    from videos_longos import roteiro_melhores as rm
+
+    rot, pecas, inicios, _ = _video_montado()
+    rot["efeitos"] = [{"id": f"m{k}", "tipo": t, "tempo": 15} for k in range(8) for t in ("camera", "texto")]
+    rot["candidatos"][0]["contexto_tela"] = "5ª tentativa"
+    conf = rm.config_roteiro({}, {})
+    cam = {1: [0, 0, 0.25, 0.25], 2: [0, 0, 0.25, 0.25]}
+    conta = im.enfeitar(pecas, inicios, rot, {}, conf, {}, cam, {})
+    assert conta == {"camera": 2, "zoom": 0, "texto": 0, "contexto": 1}  # 1 camera a cada 3 min; impacto desligado
+    assert [p["id"] for p in pecas if p.get("fx")] == ["m0", "m5"]
+    rot, pecas, inicios, _ = _video_montado()
+    rot["efeitos"] = [{"id": "m1", "tipo": "zoom", "tempo": 5}]
+    im.enfeitar(pecas, inicios, rot, {"mm_zoom": False, "mm_texto_contexto": False}, conf, {}, cam, {})
+    assert not any(p.get("fx") or p.get("textos") for p in pecas)
+
+
+def test_imagem_montagem_de_tentativas_e_camera_lenta_sem_cortar_fala():
+    from videos_longos import imagem_melhores as im
+
+    m = {"tipo": "tentativas", "tentativas": [[10, 20], [22, 30], [32, 40], [42, 50], [52, 65]]}
+    assert im.tentativas(m, 8.0, 70.0) == [(8.0, 20.0, None), (28.8, 30.0, 2), (38.8, 40.0, 3), (48.8, 50.0, 4),
+                                           (52.0, 70.0, 5)]  # fmt: skip
+    assert im.tentativas({**m, "tentativas": m["tentativas"][:3]}, 8.0, 70.0) is None
+    assert im.janela_lenta(20.0, 0.0, 40.0, [(10.0, 18.7), (20.5, 21.0)]) == (19.2, 20.0)
+    assert im.janela_lenta(20.0, 0.0, 40.0, [(t / 2, t / 2 + 0.45) for t in range(80)]) is None
+
+
+def test_legendas_srt_em_portugues_e_ingles(tmp_path):
+    from videos_longos import imagem_melhores as im
+
+    ws = [(0.4 * k, 0.4 * k + 0.35, f"palavra{k}") for k in range(20)] + [(3700.0, 3701.5, "fim")]
+    pedidos = []
+
+    def pedir(pedido, validar):
+        pedidos.append(pedido)
+        n = int(pedido.split("São ")[1].split(" linhas")[0])
+        assert validar({"linhas": ["x"] * (n + 1)}) and not validar({"linhas": ["word"] * n})
+        return {"linhas": ["word"] * n}
+
+    arquivos, avisos = im.gravar_legendas(tmp_path / "V.mp4", ws, "Jogo", {}, pedir)
+    pt, en = (a.read_text(encoding="utf-8") for a in arquivos)
+    assert [a.name for a in arquivos] == ["V.pt.srt", "V.en.srt"] and not avisos
+    assert "01:01:40,000 --> 01:01:41,500\nfim" in pt and en.count("-->") == pt.count("-->") and "word" in en
+    assert all(len(x) <= 60 for x in pt.splitlines())
+    im.gravar_legendas(tmp_path / "V.mp4", ws, "Jogo", {}, pedir)
+    assert len(pedidos) == 1  # nada mudou: nao pede de novo
+
+
+@pytest.mark.lento
+@pytest.mark.parametrize("canto", ["esquerda", "direita"])
+def test_imagem_cada_efeito_sai_com_o_tamanho_certo(tmp_path, canto):
+    import subprocess
+    from fractions import Fraction
+
+    from nucleo.video import duracao_video
+    from videos_longos import editar_episodio as ee
+    from videos_longos import imagem_melhores as im
+    from videos_longos import render_melhores as r
+    from videos_longos import transicoes
+
+    video = tmp_path / "v.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=426x240:r=30:d=12", "-f", "lavfi",
+                    "-i", "sine=d=12", "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", str(video)], check=True)  # fmt: skip
+    ident = transicoes.identidade({}, {})
+    (tmp_path / "selo_ep001.ass").write_text(transicoes.ass_selo(1, 60, 426, 240, ident), encoding="utf-8")
+    area = [0, 0, 0.25, 0.25] if canto == "esquerda" else [0.75, 0.7, 0.25, 0.3]
+    p = {"tipo": "trecho", "ep": 1, "id": "x", "video": str(video), "a": 0.0, "b": 10.0, "dur": 10.0, "fade_in": True,
+         "fade_out": True, "fx": [{"tipo": "camera", "a": 1.0, "b": 4.0, "area": area},
+                                  {"tipo": "zoom", "a": 5.0, "b": 7.0}],
+         "textos": [[0.2, 2.7, "contexto", "5ª tentativa"], [4, 6, "impacto", "NOCAUTE!"], [7, 9, "legenda", "oi"]]}  # fmt: skip
+    base = tmp_path / "peca"
+    (tmp_path / "peca_t.ass").write_text(im.ass_textos(p["textos"], 426, 240, ident, "direita"), encoding="utf-8")
+    ctx = {"largura": 426, "altura": 240, "fps": Fraction(30), "ident": ident, "som": None,
+           "cod_args": ee.args_video("x264")}  # fmt: skip
+    assert r._rodar(r.comando(p, "ffmpeg", base, ctx), tmp_path) == 0
+    assert duracao_video(base.with_suffix(".mp4")) == pytest.approx(10, abs=0.05)
+    lento = {**p, "a": 2.0, "b": 2.8, "dur": 1.6, "vel": 0.5, "fx": None, "textos": None}
+    assert r._rodar(r.comando(lento, "ffmpeg", tmp_path / "lento", ctx), tmp_path) == 0
+    assert duracao_video(tmp_path / "lento.mp4") == pytest.approx(1.6, abs=0.05)
+    assert duracao_video(tmp_path / "lento.wav") == pytest.approx(1.6, abs=0.05)

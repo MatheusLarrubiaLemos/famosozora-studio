@@ -154,6 +154,13 @@ def janelas_pontuais(roteiro: dict, pecas: list, inicios: list, linhas: list, pa
             a, b = _do_climax(por_id[i], linhas, *limites[i])
             if round(a) not in feitos:
                 j.append({"inicio": a, "fim": b, "clima": por_id[i].get("clima"), "motivo": "climax"})
+    montagens = {}
+    for p, t in zip(pecas, inicios):  # a montagem das tentativas do meio (imagem_melhores.tentativas)
+        if p.get("contador"):
+            x = montagens.setdefault(p["id"], [t, t])
+            x[1] = t + min(p["dur"], 3.0)
+    for i, (a, b) in montagens.items():
+        j.append({"inicio": a, "fim": b, "clima": (por_id.get(i) or {}).get("clima"), "motivo": "montagem"})
     pos, conversa = 0.0, falas(palavras, 1.0)
     for a, b in [*conversa, (fim, fim)]:  # acao sem fala de 10 s ou mais
         if a - pos >= ACAO_MIN:

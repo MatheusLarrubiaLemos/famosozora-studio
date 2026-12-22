@@ -20,6 +20,7 @@ from fractions import Fraction
 from pathlib import Path
 
 from nucleo.comum import carregar_config, gravar_json, ler_json, nome_seguro, rodar, tempo_txt
+from videos_longos import imagem_melhores
 
 VERSAO = 2  # muda quando o jeito de montar uma peca mudar (refaz todas)
 TAXA = 48000
@@ -68,6 +69,8 @@ def planejar(roteiro: dict, fontes: dict, ident: dict, cfg: dict, sinais: dict |
     flash = {e.get("id") for e in roteiro.get("efeitos") or [] if isinstance(e, dict) and e.get("tipo") == "flash"}
     regras = predefinicoes.da("melhores")
     respiro = float(cfg.get("mm_respiro", 0.7) or 0)
+    lentos = {e.get("id") for e in roteiro.get("efeitos") or [] if isinstance(e, dict) and e.get("tipo") == "lento"}
+    lentos = lentos & set(roteiro.get("climax") or []) if imagem_melhores.ligados(cfg)["lento"] else set()
     J, cartela = float(ident["juncao"]), float(ident["cartela"]["duracao"])
     entre = ident["entre_momentos"]
     momentos = []
@@ -104,17 +107,30 @@ def planejar(roteiro: dict, fontes: dict, ident: dict, cfg: dict, sinais: dict |
         x, y = m["a"] + cabeca, m["b"] - cauda
         sinal = (sinais or {}).get(m["ep"])
         tirar = esperas(x, y, sinal["palavras"], sinal["volume"], sinal["passo"], regras) if sinal else []
-        pos, pedacos = x, []
-        for ea, eb in tirar:
-            pedacos.append((pos, ea))
-            pos = eb
-        pedacos.append((pos, y))
-        pedacos = [(p, q) for p, q in pedacos if q - p > 0.05]
-        for n, (p, q) in enumerate(pedacos):
+        montagem = imagem_melhores.tentativas(por_id[m["id"]], x, y)
+        lenta = None
+        if m["id"] in lentos and sinal and not montagem:
+            lenta = imagem_melhores.janela_lenta(float(por_id[m["id"]].get("pico", x)), x, y, sinal["palavras"])
+        if lenta:
+            tirar = [(p, q) for p, q in tirar if q <= lenta[0] or p >= lenta[1]]
+        pedacos = []  # (inicio, fim, {campos a mais})
+        for ini, fim, contador in montagem or [(x, y, None)]:
+            pos = ini
+            for ea, eb in tirar:
+                if ini < ea and eb < fim:
+                    pedacos.append((pos, ea, {}))
+                    pos = eb
+            pedacos.append((pos, fim, {"contador": contador} if contador else {}))
+        if lenta:
+            k = next(n for n, (p, q, _) in enumerate(pedacos) if p <= lenta[0] and lenta[1] <= q)
+            p, q, _ = pedacos[k]
+            pedacos[k : k + 1] = [(p, lenta[0], {}), (*lenta, {"vel": imagem_melhores.LENTO_VEL}), (lenta[1], q, {})]
+        pedacos = [(p, q, mais) for p, q, mais in pedacos if q - p > 0.05]
+        for n, (p, q, mais) in enumerate(pedacos):
             pecas.append({"tipo": "trecho", "ep": m["ep"], "id": m["id"], "video": m["video"], "a": round(p, 3),
-                          "b": round(q, 3), "dur": round(q - p, 3),
+                          "b": round(q, 3), "dur": round((q - p) / mais.get("vel", 1), 3),
                           "fade_in": not (n == 0 and cabeca), "fade_out": not (n == len(pedacos) - 1 and cauda),
-                          "espera_antes": n > 0})  # fmt: skip
+                          "espera_antes": n > 0, **mais})  # fmt: skip
         if emenda:
             pecas.append(emenda)
     return pecas
@@ -202,11 +218,17 @@ def comando(peca: dict, ffmpeg: str, base: Path, ctx: dict) -> list:
     topo = [ffmpeg, "-hide_banner", "-nostdin", "-loglevel", "error", "-y"]
     mp4, wav = base.with_suffix(".mp4"), base.with_suffix(".wav")
     if peca["tipo"] == "trecho":
-        selo = f"selo_ep{int(peca['ep']):03d}.ass"
-        return topo + ["-ss", f"{peca['a']:.6f}", "-t", f"{peca['dur'] + 1:.3f}", "-i", peca["video"],
-                       "-filter_complex", f"[0:v]{_escala(L, A, fps)},subtitles={selo},format=yuv420p[v]",
+        legendas = f"subtitles=selo_ep{int(peca['ep']):03d}.ass"
+        if peca.get("textos"):
+            legendas += f",subtitles={base.name}_t.ass"
+        vel = float(peca.get("vel") or 1)
+        lento = f"setpts=(PTS-STARTPTS)/{vel}," if vel != 1 else ""
+        video = f"[0:v]{lento}{_escala(L, A, fps)}[v0];" + imagem_melhores.filtros("v0", "v1", peca.get("fx") or [],
+                                                                                    L, A, fps)  # fmt: skip
+        return topo + ["-ss", f"{peca['a']:.6f}", "-t", f"{peca['dur'] * vel + 1:.3f}", "-i", peca["video"],
+                       "-filter_complex", f"{video};[v1]{legendas},format=yuv420p[v]",
                        "-map", "[v]", *_saida_video(ctx["cod_args"], fps, n, mp4),
-                       "-map", "0:a:0", "-vn", "-af", _ganho(peca.get("ganho")) + _audio_final(amostras, peca["fade_in"], peca["fade_out"]),
+                       "-map", "0:a:0", "-vn", "-af", ("volume=0," if vel != 1 else _ganho(peca.get("ganho"))) + _audio_final(amostras, peca["fade_in"], peca["fade_out"]),
                        "-c:a", "pcm_f32le", str(wav)]  # fmt: skip
     if peca["tipo"] == "emenda":
         from videos_longos import transicoes
@@ -370,7 +392,7 @@ def gerar(pasta: Path, cod: str | None = None) -> dict:
     from autoedit.base import areas_do_projeto
     from nucleo.video import achar_programa, dimensoes_video
     from videos_longos import editar_episodio as ee
-    from videos_longos import perfil_serie, roteiro_melhores, transicoes
+    from videos_longos import mixagem_longo, perfil_serie, roteiro_melhores, transicoes
     from videos_longos.pedido_edicao import fps_fracao, metadados_capitulos
     from videos_longos.serie_melhores import fontes as fontes_da_serie
 
@@ -396,13 +418,18 @@ def gerar(pasta: Path, cod: str | None = None) -> dict:
     som, aviso_som = som_de_transicao(sinais, ident)
     avisos = [aviso_som] if aviso_som else []
     # a camera de cada episodio (projeto.json dele; sem ela, a do canal): o selo vai no canto longe dela
-    lado = {ep: transicoes.lado_do_selo(areas_do_projeto(fontes[ep]["pasta"], cfg)[0]) for ep in sorted(usados)}
+    cameras = {ep: areas_do_projeto(fontes[ep]["pasta"], cfg)[0] for ep in sorted(usados)}
+    lado = {ep: transicoes.lado_do_selo(c) for ep, c in cameras.items()}
     temp = pasta / "_temp" / "pecas"
     temp.mkdir(parents=True, exist_ok=True)
     for ep in usados:
         (temp / f"selo_ep{int(ep):03d}.ass").write_text(
             transicoes.ass_selo(ep, 3600 * 6, largura, altura, ident, lado[ep]), encoding="utf-8")
     nivelar(ffmpeg, pecas, temp)
+    inicios = tempos_das_pecas(pecas, fps)
+    textos = {ep: imagem_melhores.palavras_com_texto(fontes[ep]["pasta"]) for ep in sorted(usados)}
+    efeitos = imagem_melhores.enfeitar(pecas, inicios, roteiro, cfg, roteiro_melhores.config_roteiro(cfg, perfil),
+                                       perfil, cameras, textos)  # fmt: skip
     extra = {"l": largura, "a": altura, "fps": str(fps), "cod": cod, "ident": ident,
              "som": [str(som[0]), som[1]] if som else None}  # fmt: skip
     bases = [temp / chave(p, {**extra, "lado": lado[p["ep"]]}) for p in pecas]
@@ -422,6 +449,9 @@ def gerar(pasta: Path, cod: str | None = None) -> dict:
                 r = _quadro_da_cartela(ffmpeg, p, base, ctx)
                 if r != 0:
                     return r
+            if p.get("textos"):
+                (temp / f"{base.name}_t.ass").write_text(
+                    imagem_melhores.ass_textos(p["textos"], largura, altura, ident, lado[p["ep"]]), encoding="utf-8")
             r = _rodar(comando(p, ffmpeg, base, ctx), temp)
             if r != 0 and cod == "nvenc":
                 print(f"\n   [AVISO] a placa de vídeo falhou na peça {k + 1}; tentando no processador...", flush=True)
@@ -438,7 +468,6 @@ def gerar(pasta: Path, cod: str | None = None) -> dict:
         erros = [f.result() for f in as_completed(futuros)]
     if any(erros):
         raise RuntimeError("Alguma peça do vídeo falhou (veja acima). Rode de novo: o que ficou pronto é aproveitado.")
-    inicios = tempos_das_pecas(pecas, fps)
     duracao = inicios[-1]
     caps = capitulos_finais(pecas, inicios, roteiro)
     titulo = str(roteiro.get("titulo") or perfil_serie.titulo(perfil, str(projeto.get("serie") or "")))
@@ -449,8 +478,13 @@ def gerar(pasta: Path, cod: str | None = None) -> dict:
                                        str(projeto.get("serie") or pasta.name), temp, avisos)  # fmt: skip
     if ee.juntar(ffmpeg, bases, temp, saida, meta, som=som_final) != 0:
         raise RuntimeError("Não consegui juntar as peças do vídeo.")
+    legendas, mais = imagem_melhores.gravar_legendas(
+        saida, mixagem_longo.palavras_no_video(mixagem_longo.mapa(pecas, inicios), textos),
+        str(perfil.get("jogo") or projeto.get("serie") or ""), cfg)  # fmt: skip
+    avisos += mais
     dados = {"arquivo": str(saida), "titulo": titulo, "titulo_en": roteiro.get("titulo_en"), "duracao": round(duracao, 2),
-             "capitulos": caps, "pecas": len(pecas), "avisos": avisos, "volume": medida,
+             "capitulos": caps, "pecas": len(pecas), "avisos": avisos, "volume": medida, "efeitos": efeitos,
+             "legendas": [str(a) for a in legendas],
              "musica": [{**x, "inicio": round(x["inicio"], 2), "fim": round(x["fim"], 2)} for x in trilha],
              "momentos": [{"id": p["id"], "inicio_video": round(t, 2)} for p, t in zip(pecas, inicios)
                           if p["tipo"] == "trecho" and not p.get("espera_antes")]}  # fmt: skip

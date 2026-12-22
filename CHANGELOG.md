@@ -123,6 +123,14 @@ Motor de **melhores momentos de série** (plano em fases; nada disto vai para a 
   - O **episódio normal** também sai nesse volume (`episodio_normalizar`; `false` = como era antes).
   - Diferente do plano, de propósito: o `loudnorm` do ffmpeg ficou de fora (com gritos, ele troca sozinho para o modo
     que achata o som) e o `sidechaincompress` também (voz e jogo estão na mesma faixa: ele abaixaria a música na ação).
+- **Fase 8 — imagem e legendas** (`videos_longos/imagem_melhores.py`):
+  - **Câmera em destaque:** na grande reação ela cresce até 45% da tela por 3 s, presa no canto dela (no máximo 1 a
+    cada 3 min). **Zoom leve** de 8% (1 por minuto). **Câmera lenta** curta com silêncio, só no clímax e só onde não
+    corta nenhuma fala.
+  - **Tentativas repetidas viram montagem:** a 1ª quase inteira, as do meio com ~1 s cada e contador, a última inteira.
+  - **Texto pequeno de contexto** embaixo do selo. Texto grande de impacto e legenda queimada vêm desligados.
+  - **Legendas `.srt` em português e inglês** do lado do vídeo, já nos tempos finais (o inglês é traduzido pelo Claude).
+  - Tudo se desliga no `config.json`.
 - O título da seção **1.19.3** tinha sumido deste arquivo na 1.19.4 (o texto dela ficava embaixo da 1.19.4); voltou.
 
 ## [1.19.4] - 2026-12-21

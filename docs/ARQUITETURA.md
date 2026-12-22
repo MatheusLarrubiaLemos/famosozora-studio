@@ -463,4 +463,8 @@ Plano completo nas fases da 1.20.0 (CHANGELOG). O diagnóstico do jeito antigo e
   `gravar_trilha` escreve a trilha inteira num `.raw` temporário; `finalizar` mede, dá um ganho só, limita e confere.
   O nivelamento por momento é em `render_melhores.nivelar` (medidas em `_temp\pecas\volumes.json`). O episódio normal
   usa `finalizar` por `editar_episodio.som_no_volume_final`.
+- `videos_longos/imagem_melhores.py` (Fase 8): `tentativas` e `janela_lenta` mudam a duração, então entram no
+  `render_melhores.planejar`; `enfeitar` põe `fx` e `textos` nas peças depois (contando os tetos no vídeo final), por
+  isso entram na chave do cache. `filtros` monta câmera/zoom; `ass_textos` o `.ass` da peça (`<peça>_t.ass`);
+  `gravar_legendas` escreve `<título>.pt.srt` e `.en.srt` (o inglês só é pedido de novo se o português mudou).
 - Testes: `testes/test_1_20_0.py`, amostra `testes/amostra_playlist.py`, medição `testes/medir_playlist.py`.

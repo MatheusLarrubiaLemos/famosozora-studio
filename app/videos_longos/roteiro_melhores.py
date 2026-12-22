@@ -175,7 +175,7 @@ FORMATO = """{
   "partes": [{"de_ep": 1, "ate_ep": 2}],
   "blocos": [{"ep": 1, "cartela": "EP 1 · começando a aventura", "clima_musica": "engracado", "abre_com": "ep01_03"}],
   "climax": ["ep02_02"],
-  "efeitos": [{"id": "ep02_02", "tipo": "camera", "tempo": "00:00:12"}],
+  "efeitos": [{"id": "ep02_02", "tipo": "camera", "tempo": "00:00:12", "texto": "só no tipo texto"}],
   "musica": [{"id_ou_cartela": "cartela:1", "inicio_rel": 0, "fim_rel": 8, "clima": "engracado", "motivo": "cartela"}],
   "top10": [{"posicao": 1, "id": "ep02_02"}],
   "titulo": "...", "titulo_en": "...", "descricao": "...", "descricao_en": "...",
@@ -357,6 +357,23 @@ def _validar_listas(dados: dict, na_ordem: set, n_blocos: int, conf: dict) -> li
 # --------------------------------------------------------------------------- sem o Claude
 
 
+def _efeitos_do_studio(ordem: list, por_id: dict, conf: dict) -> list:
+    """Camera em destaque nas reacoes fortes e zoom leve nas outras, dentro dos tetos, espalhados pelo video."""
+    out, t, ultimo = [], 0.0, {}
+    total = sum(_dur(por_id[i]) for i in ordem) / 60
+    sobra = {"camera": max(1, math.floor(total / conf["camera_min"])), "zoom": max(1, math.floor(total / conf["zoom_min"]))}
+    for i in ordem:
+        m = por_id[i]
+        rel = max(0.0, float(m.get("pico", m["inicio"])) - m["inicio"])
+        tipo = "camera" if m.get("reacao_forte") else "zoom"
+        if sobra[tipo] and t + rel - ultimo.get(tipo, -1e9) >= conf[f"{tipo}_min"] * 60:
+            out.append({"id": i, "tipo": tipo, "tempo": round(rel, 1)})
+            ultimo[tipo] = t + rel
+            sobra[tipo] -= 1
+        t += _dur(m)
+    return out
+
+
 def pelo_studio(candidatos: list, alvo: float, titulos_ep: dict, perfil: dict, serie: str, conf: dict) -> dict:
     """Roteiro simples com as mesmas regras: as notas mais altas ate o alvo; um bloco por episodio abrindo com o
     melhor dele; o resto em ordem cronologica; termina no melhor momento do ultimo bloco."""
@@ -401,7 +418,7 @@ def pelo_studio(candidatos: list, alvo: float, titulos_ep: dict, perfil: dict, s
         "partes": [],
         "blocos": blocos,
         "climax": [m["id"] for m in melhor],
-        "efeitos": [],
+        "efeitos": _efeitos_do_studio(ordem, {m["id"]: m for m in escolhidos}, conf),
         "musica": [{"id_ou_cartela": f"cartela:{b['ep']}", "inicio_rel": 0, "fim_rel": 8, "clima": b["clima_musica"],
                     "motivo": "cartela"} for b in blocos],  # fmt: skip
         "top10": [{"posicao": k, "id": m["id"]} for k, m in enumerate(por_nota[:10], 1)] if conf["top10"] else [],

@@ -590,6 +590,8 @@ Abra em *Configurações → Configurações avançadas (config.json)* (Bloco de
 | `mm_musica_db_fala` / `mm_musica_db_acao` | Volume da música em relação à voz: quando tem fala / na ação sem fala (mais negativo = mais baixa) | `-22` / `-12` |
 | `mm_musica_min_faixa` / `mm_musica_crossfade` / `mm_musica_sem_repetir_min` | Modo cama: segundos mínimos de cada faixa / troca suave / minutos até a mesma faixa poder voltar | `28` / `2.0` / `20` |
 | `episodio_normalizar` / `alvo_lufs` / `teto_tp` | Volume final dos vídeos longos no padrão do YouTube (sem achatar o som): liga ou desliga / volume (LUFS) / pico máximo (dBTP) | `true` / `-14` / `-1.5` |
+| `mm_camera_destaque` / `mm_zoom` / `mm_camera_lenta` | Melhores momentos: câmera que cresce na grande reação / zoom leve / câmera lenta curta no clímax | `true` |
+| `mm_texto_contexto` / `mm_legenda_queimada` | Texto pequeno ("5ª tentativa") / legenda gravada no vídeo (desligada: atrapalha a dublagem automática; o perfil da série também liga) | `true` / `false` |
 | `mm_palavras_intro` / `mm_palavras_despedida` | Melhores momentos: palavras a mais que marcam a intro (começo do episódio) e a despedida (fim). Ex.: `["fala galera"]`. Somam com as do Studio e as do perfil da série | `[]` / `[]` |
 | `compilacao_transicao` | Retrospectiva: segundos de escurecer/clarear entre um clipe e outro (`0` = corte seco) | `0.5` |
 

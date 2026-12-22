@@ -268,6 +268,11 @@ def carregar_config() -> dict:
         "mm_teto_flash_min": 15,  # 1 flash a cada 15 min
         "mm_teto_camera_min": 3,  # camera em destaque: 1 a cada 3 min
         "mm_teto_zoom_min": 1,  # zoom: 1 por minuto
+        "mm_camera_destaque": True,  # a camera cresce na grande reacao
+        "mm_zoom": True,  # zoom leve
+        "mm_camera_lenta": True,  # camera lenta curta, so no climax
+        "mm_texto_contexto": True,  # texto pequeno ("5a tentativa")
+        "mm_legenda_queimada": False,  # legenda no video (o perfil da serie tambem liga)
         "mm_texto_impacto": False,
         "mm_top10": True,
         "mm_shorts_nota": 9,  # nota a partir da qual o momento vira Short
