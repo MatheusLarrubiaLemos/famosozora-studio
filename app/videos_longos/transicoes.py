@@ -114,9 +114,15 @@ def lado_do_selo(camera_area) -> str:
     return "direita" if x + w / 2 < 0.5 and y + h / 2 < 0.5 else "esquerda"
 
 
-def ass_selo(ep: int, duracao: float, largura: int, altura: int, ident: dict, lado: str = "esquerda") -> str:
-    """O selo pequeno e semitransparente "EP 3" no canto de cima durante o bloco."""
-    s = ident["selo"]
+def ass_selo(ep, duracao: float, largura: int, altura: int, ident: dict, lado: str = "esquerda") -> str:
+    """O selo pequeno e semitransparente no canto de cima durante o bloco: "EP 3" (ep = o numero) ou o texto dado
+    ("Hytale · março", na retrospectiva)."""
+    return ass_selos([(0, duracao + 1, ep, lado)], largura, altura, ident)
+
+
+def ass_selos(trechos: list, largura: int, altura: int, ident: dict) -> str:
+    """Selos em sequencia: [(inicio, fim, numero ou texto, lado)]. Dois, na emenda entre momentos de lives diferentes."""
+    s, lado = ident["selo"], trechos[0][3]
     tam = max(14, int(altura * float(s["tamanho"])))
     margem = int(min(largura, altura) * float(s["margem"]))
     alinha = 9 if lado == "direita" else 7
@@ -124,7 +130,11 @@ def ass_selo(ep: int, duracao: float, largura: int, altura: int, ident: dict, la
     estilo = (f"Style: Selo,{ident['fonte']},{tam},{cor_ass(ident['cor_texto'], op)},{cor_ass(ident['cor_texto'], op)},"
               f"{cor_ass(ident['cor_contorno'], op * 0.8)},&HFF000000,-1,0,0,0,100,100,1,0,1,{max(1, tam // 12)},0,"
               f"{alinha},{margem},{margem},{margem},1")  # fmt: skip
-    L = _cabecalho(largura, altura, [estilo]) + [f"Dialogue: 0,{_t(0)},{_t(duracao + 1)},Selo,,0,0,0,,EP {int(ep)}"]
+    L = _cabecalho(largura, altura, [estilo])
+    for a, b, quem, onde in trechos:
+        canto = "" if onde == lado else "{\\an9}" if onde == "direita" else "{\\an7}"
+        texto = f"EP {quem}" if isinstance(quem, int) else esc_ass(quem)
+        L.append(f"Dialogue: 0,{_t(a)},{_t(b)},Selo,,0,0,0,,{canto}{texto}")
     return "\n".join(L) + "\n"
 
 

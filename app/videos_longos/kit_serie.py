@@ -9,6 +9,7 @@
 from pathlib import Path
 
 from nucleo.comum import gravar_json, ler_json, ler_tempo, nome_seguro
+from videos_longos.roteiro_melhores import bloco_de, rotulo_de
 
 TOP_MINIMO = 5  # com menos momentos que isso nao ha Top
 TITULO_MAX = 100  # limite do YouTube
@@ -56,8 +57,8 @@ def videos(roteiro: dict, conf: dict, serie: str, perfil: dict, comparar: bool =
     out = []
     for k, ids in enumerate(grupos if len(grupos) > 1 else [ordem], 1):
         varias = len(grupos) > 1
-        eps = {por_id[i]["ep"] for i in ids}
-        r = {**roteiro, "ordem": ids, "blocos": [b for b in roteiro.get("blocos") or [] if b.get("ep") in eps]}
+        usados = {bloco_de(por_id[i]) for i in ids}
+        r = {**roteiro, "ordem": ids, "blocos": [b for b in roteiro.get("blocos") or [] if b.get("ep") in usados]}
         out.append({"id": f"completo_{k}" if varias else "completo", "rotulo": f"Parte {k}" if varias else "Completo",
                     **textos, "titulo": com_fim(textos["titulo"], f"(Parte {k})" if varias else ""),
                     "titulo_en": com_fim(textos["titulo_en"], f"(Part {k})" if varias else ""), "roteiro": r,
@@ -71,16 +72,26 @@ def videos(roteiro: dict, conf: dict, serie: str, perfil: dict, comparar: bool =
     if len(top) >= TOP_MINIMO:
         n = len(top)
         contagem = list(reversed(top))  # do ultimo lugar para o 1o
-        cartelas = {i: f"#{n - k} · {por_id[i].get('titulo') or 'EP ' + str(por_id[i]['ep'])}"
+        cartelas = {i: f"#{n - k} · {por_id[i].get('titulo') or rotulo_de(por_id[i])}"
                     for k, i in enumerate(contagem)}  # fmt: skip
-        jogo = str(perfil.get("jogo") or serie).strip().upper()
-        r = {**roteiro, "ordem": contagem, "blocos": [], "musica": [], "climax": [top[0]]}
-        out.append({"id": "top10", "rotulo": f"Top {n}", "titulo": f"TOP {n} {jogo}: OS MELHORES MOMENTOS DA SÉRIE",
-                    "titulo_en": f"TOP {n} {jogo}: BEST MOMENTS OF THE SERIES",
-                    "descricao": f"Os {n} melhores momentos da série {serie}, em contagem regressiva.",
-                    "descricao_en": f"The {n} best moments of the {serie} series, counting down.",
-                    "roteiro": r, "cartelas": cartelas})  # fmt: skip
+        r = {**roteiro, "ordem": contagem, "blocos": [], "musica": [], "climax": [top[0]], "agradecimento": ""}
+        out.append({"id": "top10", "rotulo": f"Top {n}", **_textos_do_top(n, roteiro, serie, perfil), "roteiro": r,
+                    "cartelas": cartelas})  # fmt: skip
     return out
+
+
+def _textos_do_top(n: int, roteiro: dict, serie: str, perfil: dict) -> dict:
+    """Titulo e descricao do Top 10: da serie, ou do ano (retrospectiva)."""
+    ano = str(roteiro.get("ano") or "")
+    if ano:
+        return {"titulo": f"TOP {n}: OS MELHORES MOMENTOS DE {ano}", "titulo_en": f"TOP {n}: BEST MOMENTS OF {ano}",
+                "descricao": f"Os {n} melhores momentos de {ano} no canal, em contagem regressiva.",
+                "descricao_en": f"The {n} best moments of {ano} on the channel, counting down."}  # fmt: skip
+    jogo = str(perfil.get("jogo") or serie).strip().upper()
+    return {"titulo": f"TOP {n} {jogo}: OS MELHORES MOMENTOS DA SÉRIE",
+            "titulo_en": f"TOP {n} {jogo}: BEST MOMENTS OF THE SERIES",
+            "descricao": f"Os {n} melhores momentos da série {serie}, em contagem regressiva.",
+            "descricao_en": f"The {n} best moments of the {serie} series, counting down."}  # fmt: skip
 
 
 # --------------------------------------------------------------------------- Shorts

@@ -28,6 +28,7 @@ GENEROS_COM_FLASH = ("terror", "horror", "susto")  # o perfil libera flash no su
 CAPITULO_MINIMO = 10.0  # o YouTube pede capitulos de pelo menos 10 s
 LEVE_NOTA = 8.0  # momento "leve" (manual B2) = nao avanca a historia E tem nota abaixo disso (piada forte nao e leve)
 LEVE_A_CADA = 4  # no maximo 1 leve a cada tantos momentos do bloco (bloco curto: 1)
+ABERTURA = "abertura"  # "papel" do bloco que comeca o video direto na acao (so na retrospectiva)
 
 
 def config_roteiro(cfg: dict | None = None, perfil: dict | None = None) -> dict:
@@ -70,6 +71,22 @@ def config_roteiro(cfg: dict | None = None, perfil: dict | None = None) -> dict:
 
 def _dur(m: dict) -> float:
     return float(m["fim"]) - float(m["inicio"])
+
+
+def bloco_de(m: dict):
+    """O bloco do momento: na serie, o episodio dele. Na retrospectiva (roteiro_retrospectiva.py) um bloco e um jogo,
+    um tema, a abertura ou o final, e "ep" continua sendo so de qual video ele sai."""
+    return m["ep"] if m.get("bloco") is None else m["bloco"]
+
+
+def bloco_da_peca(p: dict):
+    """O mesmo, numa peca do render (o "_" do nome diz que ele nao muda a imagem: trocar de bloco nao refaz a peca)."""
+    return p.get("_bloco", p["ep"])
+
+
+def rotulo_de(m: dict) -> str:
+    """De onde o momento vem, para o selo, a revisao e os avisos: "EP 3", ou "Hytale · marco" na retrospectiva."""
+    return str(m.get("rotulo") or "") or f"EP {m['ep']}"
 
 
 # --------------------------------------------------------------------------- 1. duracao
@@ -267,14 +284,14 @@ def quem_abre(bloco: list) -> dict:
 
 
 def blocos_da_ordem(ordem: list, por_id: dict) -> list:
-    """[(ep, [ids])] na ordem do roteiro (um bloco = momentos seguidos do mesmo episodio)."""
+    """[(bloco, [ids])] na ordem do roteiro (um bloco = momentos seguidos do mesmo episodio; ver bloco_de)."""
     out = []
     for i in ordem:
-        ep = por_id[i]["ep"]
-        if out and out[-1][0] == ep:
+        bloco = bloco_de(por_id[i])
+        if out and out[-1][0] == bloco:
             out[-1][1].append(i)
         else:
-            out.append((ep, [i]))
+            out.append((bloco, [i]))
     return out
 
 
@@ -488,21 +505,21 @@ def pelo_studio(candidatos: list, alvo: float, titulos_ep: dict, perfil: dict, s
 # --------------------------------------------------------------------------- linha do tempo e capitulos
 
 
-def linha_do_tempo(ordem: list, por_id: dict, conf: dict) -> list:
-    """Onde cada momento cai no video final: [{id, ep, inicio_video, fim_video, cartela}] (cartela na troca de
-    episodio, respiro entre momentos)."""
-    out, t, ep_antes = [], 0.0, None
+def linha_do_tempo(ordem: list, por_id: dict, conf: dict, sem_cartela=()) -> list:
+    """Onde cada momento cai no video final: [{id, ep, inicio_video, fim_video, cartela}] (cartela = comeca um bloco;
+    respiro entre momentos). sem_cartela = os blocos que comecam direto na acao (a abertura da retrospectiva)."""
+    out, t, antes = [], 0.0, None
     for i in ordem:
         m = por_id[i]
-        cartela = m["ep"] != ep_antes
-        if cartela:
-            t += conf["cartela"]
-        elif out:
+        novo = not out or bloco_de(m) != antes
+        if novo:
+            t += 0.0 if bloco_de(m) in sem_cartela else conf["cartela"]
+        else:
             t += conf["respiro"]
         out.append({"id": i, "ep": m["ep"], "inicio_video": round(t, 2), "fim_video": round(t + _dur(m), 2),
-                    "cartela": cartela})  # fmt: skip
+                    "cartela": novo})  # fmt: skip
         t += _dur(m)
-        ep_antes = m["ep"]
+        antes = bloco_de(m)
     return out
 
 

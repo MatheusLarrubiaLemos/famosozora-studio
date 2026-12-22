@@ -151,8 +151,8 @@ def convem_comparar(roteiro: dict, conf: dict, cfg: dict | None = None) -> dict 
     """Vale oferecer as duas duracoes antes de gerar? {"completa", "curta"} (tempos em texto), ou None (o dono ja
     decidiu, escreveu a duracao no perfil, ou ha pouco material)."""
     cfg = cfg if cfg is not None else carregar_config()
-    if not cfg.get("mm_comparar_duracao", True) or conf.get("alvo_perfil"):
-        return None
+    if not cfg.get("mm_comparar_duracao", True) or conf.get("alvo_perfil") or conf.get("modo"):
+        return None  # "modo" = retrospectiva do ano: a duracao dela sai do material (e do que foi escrito ao criar)
     curta = versao_curta(roteiro, conf)
     if curta is None:
         return None

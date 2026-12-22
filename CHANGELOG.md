@@ -40,6 +40,18 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
 - Os **Shorts antigos** sem o link também aparecem nessa lista. Dá para trocar o vídeo, dizer que já está ligado ou tirar da
   lista. Nada muda no YouTube sem você marcar o Short e confirmar.
 
+### Retrospectiva do ano com o motor dos melhores momentos (em construção)
+- A retrospectiva passa a usar a mesma "máquina" da série: tira intro, despedida e espera de cada live, não corta palavra,
+  acerta o som em −14 LUFS e faz capítulos, thumbs e Top 10. Antes era uma emenda simples de clipes.
+- O vídeo **abre direto num dos melhores momentos do ano**, segue com **um bloco por jogo, na ordem do ano**, pode ter até 2
+  blocos de tema no meio (uma piada que se repetiu) e **termina no auge**, com um agradecimento curto e o outro do canal.
+- A etiqueta no canto passa a ser **“Jogo · mês”**, e a cartela de cada bloco mostra o jogo e os meses.
+- Um jogo ocupa no máximo 30% do vídeo, e todo jogo com momento forte aparece. A mesma cena que está na live inteira e no
+  episódio publicado entra uma vez só. Número na tela só se vier dos dados (nada de “200 lives” inventado).
+- Lives de tamanhos e FPS diferentes podem ficar no mesmo vídeo: ele sai no maior tamanho (até 1080p), e o Studio sabe onde
+  está a sua câmera em cada uma. Isso vale também para séries com episódios de formatos diferentes, que antes saíam todas
+  no formato do primeiro.
+
 ### Melhores momentos de série na duração certa
 - O vídeo mirava **2 minutos por hora de jogo** e não deixava passar de 3. Agora o ponto de partida é **6 minutos por hora**
   (perto de 10% do que foi jogado), com pelo menos 60 minutos quando há material. Dá para mudar em Configurações. Quem já

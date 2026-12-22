@@ -252,6 +252,9 @@ e explicam, sem prometer que o YouTube vai aprovar.
    do detector nos pedidos ao Claude (série, Shorts e episódio).
 3. Fase 1, porque a retrospectiva tem data:
    - ✅ no código: duração da série e as duas versões para comparar;
-   - **agora:** retrospectiva no motor da série (fontes de jogos diferentes, blocos por jogo, etiqueta "Jogo · mês");
+   - **agora:** retrospectiva no motor da série. ✅ no código: roteiro (`videos_longos/roteiro_retrospectiva.py`), render com
+     blocos por jogo, etiqueta "Jogo · mês", fontes de tamanhos diferentes, agradecimento + outro, revisão e checklist. Falta:
+     criar e analisar (`videos_longos/retrospectiva.py`, usa a triagem), a janela de criação, a revisão na tela, a ponte,
+     testes próprios e os textos dos manuais;
    - depois: banco de momentos e triagem barata do ano (usa o detector de sons).
 4. Depois: painel dos efeitos nas Configurações e o pacote de sons para o dono ouvir e aprovar.

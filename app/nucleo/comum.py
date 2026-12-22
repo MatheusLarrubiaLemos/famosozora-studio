@@ -277,6 +277,12 @@ def carregar_config() -> dict:
         "mm_top10": True,
         "mm_comparar_duracao": True,  # oferece a versao curta junto, para o dono escolher a duracao assistindo
         "mm_shorts_nota": 9,  # nota a partir da qual o momento vira Short
+        # retrospectiva do ano (videos_longos/roteiro_retrospectiva.py): metade do material bom, entre 30 e 60 min
+        "mm_retro_min": 30,
+        "mm_retro_max": 60,
+        "mm_retro_fracao": 0.5,
+        "mm_retro_teto_jogo": 0.30,  # um jogo ocupa no maximo 30% do video
+        "mm_agradecimento_seg": 2.5,  # quanto tempo o "Obrigado por 2026!" fica na tela, antes do outro
         "mm_musica_modo": "pontual",  # pontual (cartela, climax, montagem, acao sem fala), cama (o tempo todo) ou nenhuma
         "mm_musica_fracao": [0.10, 0.25],  # quanto do video tem musica no modo pontual
         "mm_musica_db_fala": -22,  # musica quando tem fala (dB em relacao a voz)

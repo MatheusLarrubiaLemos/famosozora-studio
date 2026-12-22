@@ -15,6 +15,7 @@ from datetime import datetime
 from pathlib import Path
 
 from nucleo.comum import PASTA_CANAL, gravar_json, ler_json
+from videos_longos.roteiro_melhores import bloco_da_peca, bloco_de
 
 TAXA = 48000
 SEM_JANELA = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -66,7 +67,7 @@ def mapa(pecas: list, inicios: list) -> list:
             out.append((t, t + p["j"], p["id_a"], p["ep"], p["a"], 1.0))
         elif p["tipo"] == "emenda":
             out.append((t, t + p["j"], p["id_a"], p["ep"], p["a"], 1.0))
-            out.append((t + p["j"], t + 2 * p["j"], p["id_b"], p["ep"], p["b"], 1.0))
+            out.append((t + p["j"], t + 2 * p["j"], p["id_b"], p.get("ep_b", p["ep"]), p["b"], 1.0))
     return out
 
 
@@ -146,9 +147,9 @@ def janelas_pontuais(roteiro: dict, pecas: list, inicios: list, linhas: list, pa
                 a, b = _do_climax(por_id[alvo], linhas, t0, t1)
             j.append({"inicio": max(t0, a), "fim": min(t1, b), "clima": m.get("clima"), "motivo": m["motivo"]})
     for p, t in cartelas:
-        m = pedidas.get(str(p["ep"])) or {}
+        m = pedidas.get(str(bloco_da_peca(p))) or {}
         dur = min(10.0, max(5.0, _seg(m.get("fim_rel"), 8.0)))
-        clima = m.get("clima") or climas.get(p["ep"]) or (por_id.get(p.get("id")) or {}).get("clima")
+        clima = m.get("clima") or climas.get(bloco_da_peca(p)) or (por_id.get(p.get("id")) or {}).get("clima")
         j.append({"inicio": t, "fim": min(fim, t + p["dur"] + dur), "clima": clima, "motivo": "cartela"})
     feitos = {round(x["inicio"]) for x in j if x["motivo"] == "climax"}
     for i in roteiro.get("climax") or []:
@@ -189,6 +190,15 @@ def janelas_pontuais(roteiro: dict, pecas: list, inicios: list, linhas: list, pa
     prontas = [x for x in prontas if _comeco_sem_frase(x["inicio"], x["fim"], frases) == x["inicio"]
                or x["motivo"] == "cartela"]  # fmt: skip
     return _no_teto(prontas, fim, conf)
+
+
+def _ate_o_agradecimento(janelas: list, pecas: list, inicios: list) -> list:
+    """Retrospectiva: a musica que toca no ultimo momento continua por baixo do agradecimento e some quando o outro
+    entra (parar a musica na hora do "obrigado" soaria como erro)."""
+    fim = next(((p, t) for p, t in zip(pecas, inicios) if p["tipo"] == "fim"), None)
+    if fim and janelas and abs(janelas[-1]["fim"] - fim[1]) < 1.0:
+        janelas[-1] = {**janelas[-1], "fim": fim[1] + fim[0]["cartao"] + fim[0]["j"] / 2}
+    return janelas
 
 
 def _seg(v, padrao: float) -> float:
@@ -237,9 +247,10 @@ def janelas_da_cama(roteiro: dict, linhas: list, conf: dict) -> list:
     """A musica no video todo: uma janela por clima de bloco; bloco menor que 'min_faixa' fica com o anterior.
     As janelas se cruzam: 2 s no mesmo clima, 1 s em clima diferente."""
     climas = {b.get("ep"): b.get("clima_musica") for b in roteiro.get("blocos") or [] if isinstance(b, dict)}
+    bloco = {m["id"]: bloco_de(m) for m in roteiro.get("candidatos") or []}
     out = []
-    for t0, t1, _i, ep, *_ in linhas:
-        clima = climas.get(ep) or "engracado"
+    for t0, t1, i, ep, *_ in linhas:
+        clima = climas.get(bloco.get(i, ep)) or "engracado"
         if out and (out[-1]["clima"] == clima or t1 - t0 < 0.01):
             out[-1]["fim"] = t1
         else:
@@ -460,6 +471,7 @@ def planejar(roteiro: dict, pecas: list, inicios: list, palavras: dict, cfg: dic
         janelas, avisos = janelas_da_cama(roteiro, linhas, conf), []
     else:
         janelas, avisos = janelas_pontuais(roteiro, pecas, inicios, linhas, ws, conf)
+    janelas = _ate_o_agradecimento(janelas, pecas, inicios)
     janelas, outros = escolher_faixas(janelas, conf, serie, usadas_antes(serie))
     por_id = {m["id"]: m for m in roteiro.get("candidatos") or []}
     usados = {x[2] for x in linhas}
