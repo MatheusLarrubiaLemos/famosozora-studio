@@ -1,0 +1,212 @@
+<!-- Plano "qualidade de vídeo em primeiro lugar": as fases, as decisões, as medições e o próximo passo.
+     Serve para outra conversa continuar o trabalho só por este arquivo. Atualize no fim de cada etapa. -->
+# Plano Qualidade
+
+**O foco do Studio passa a ser um só: vídeos e Shorts bons de assistir.** Toda mudança responde a uma pergunta: *"o vídeo
+que sai ficou melhor para quem assiste?"*. Função que não melhora o vídeo, a publicação ou o que o Studio aprende com os
+números do canal fica de fora.
+
+São cinco produtos, todos feitos das lives do canal: **a live** (só a embalagem), **o episódio** (vídeo editado da live),
+**os melhores momentos de cada série**, **os Shorts** e **a retrospectiva de fim de ano**.
+
+- Começou em 22/12/2026, em cima da 1.20.0 (commit `0418364`).
+- **Próximo passo:** está na seção 9, sempre atualizado.
+
+---
+
+## 1. Como continuar este trabalho
+
+1. Leia `CLAUDE.md`, este arquivo, `docs/DIRETRIZES DO CANAL.md` e a parte do `docs/ARQUITETURA.md` que for mexer.
+2. Trabalhe na branch deste plano (hoje `claude/jolly-meitner-bbaxhx`), nunca direto na `main`. Uma sessão do Claude por
+   vez nos mesmos arquivos.
+3. Ambiente no Linux: Python 3.12 com `tkinter`, `pip install -r requirements-dev.txt`, `ffmpeg` e `xvfb-run`.
+4. Testes: `python -m pytest -q -n 4` (rápidos) e `xvfb-run -a python -m pytest -q -m lento` (de ponta a ponta, uns 9
+   minutos se forem divididos em 4 grupos ao mesmo tempo). Código: `python -m ruff check app testes`.
+5. Trabalho dividido entre ajudantes (subagentes): cada um numa cópia própria do repositório (`git worktree`), criada a
+   partir desta branch, e com arquivos diferentes. No fim de cada fase, um ajudante que **não escreveu** o código tenta
+   quebrar o resultado.
+
+### Portões (o que só anda com o "sim" do dono)
+- Nada vai para a `main` nem vira versão sem o dono escrever **"pode lançar"** (depois, `/lancar-versao`).
+- Nenhum vídeo de verdade é enviado, agendado, mudado ou apagado no YouTube sem o dono confirmar **aquele item**. Vale
+  também para título, descrição e vídeo relacionado de vídeo antigo.
+- Senha, conta e chave: quem digita é o dono, na tela dele. Nunca no chat, no repositório ou em log.
+- Regra nova que contrarie `docs/DIRETRIZES DO CANAL.md`: propor o texto e esperar. Código e diretriz não se contradizem.
+
+---
+
+## 2. Perguntas ao dono (sem resposta, vale o padrão)
+
+| # | Pergunta | Padrão em uso até ele responder | Resposta |
+|---|---|---|---|
+| 1 | O fim do Short continua com 3,5 s borrados e INSCREVA-SE ou termina seco, na risada? | fazer os dois e alternar, para medir no canal | — |
+| 2 | Pode enviar pela API oficial do YouTube? | fazer, testar com **um** vídeo privado (com o sim dele) e manter o jeito atual como reserva | — |
+| 3 | Quanto dura o vídeo de melhores momentos de uma série? | gerar a mesma série em duas durações (2 e 6 min por hora jogada) e ele escolhe assistindo | — |
+| 4 | Retrospectiva 2026: qual período e quando sai? | o ano inteiro, entre 27/12 e a primeira semana de janeiro | — |
+
+Também precisa dele: dizer se há outra sessão do Claude Code aberta neste repositório; 2 lives já transcritas (uma solo e
+uma com amigos) e uma série, no PC dele, para o "antes e depois"; marcar uns 20 Shorts bons e 20 ruins (o **kit ouro**).
+
+---
+
+## 3. Diagnóstico confirmado na 1.20.0
+
+Conferido lendo o código em 22/12/2026. Os 16 pontos se confirmaram.
+
+| # | O que acontece | Onde | Fase |
+|---|---|---|---|
+| 1 | O Short é escolhido só pela transcrição: risada, grito, silêncio e tela não chegam ao Claude | `shorts/pedido_cortes.py:124-148` | 3 |
+| 2 | Uma resposta só, sem comparar nem vetar corte sem graça | `shorts/cortes_com_claude.py:77-141` | 3 |
+| 3 | O Short não tem zoom, tremor, congelar nem câmera lenta | `shorts/montagem.py:75-160` | 3 |
+| 4 | No layout "camera" (o padrão) não aparece título nem texto de gancho | `shorts/legendas.py:358-376` | 3 |
+| 5 | O gancho repete o melhor pedaço (2 a 5 s) e pode entregar a piada | `shorts/pedido_cortes.py:138-139` | 3 |
+| 6 | O volume do Short não é normalizado (só um limitador, e só quando tem música ou efeito) | `shorts/montagem.py:242-262` | 3 |
+| 7 | A pasta `efeitos/` vem vazia e só `musicas/geral` tem faixas | `efeitos/`, `musicas/` | 3 |
+| 8 | O episódio só corta e emenda: sem cartão, J/L-cut, zoom ou trilha | `videos_longos/editar_episodio.py` | 4 |
+| 9 | A retrospectiva usa o motor antigo: sem zonas, bordas, trilha e volume final | `videos_longos/compilacao.py`, `gerar_compilacao.py` | 1 |
+| 10 | O Studio só aprende com a série, e com a retenção lida à mão | `videos_longos/aprendizado_serie.py:39-183` | 5 |
+| 11 | Thumb sugerida só existe para a série, e é um quadro puro | `videos_longos/kit_serie.py:158` | 5 |
+| 12 | Sem placa NVIDIA vai tudo para o x264 (o PC do canal tem Intel Iris) | `nucleo/video.py:164` e quem usa | 2 |
+| 13 | O zoom treme e mira sempre o centro da tela | `videos_longos/imagem_melhores.py:159`, `transicoes.py:137` | feito já |
+| 14 | O vídeo da série sai curto (2 min por hora, trava de 1 a 3) | `videos_longos/roteiro_melhores.py:47-95`, `interface_web/paginas.py:629-633` | 1 |
+| 15 | O Short sugerido pela série entra cru no `cortes.json` | `videos_longos/kit_serie.py:95-131` | 3 |
+| 16 | O "vídeo relacionado" do YouTube não é preenchido nem cobrado | `publicacao/pacote.py` (`texto_pedido`) | feito já |
+
+---
+
+## 4. Linha de base (22/12/2026, Linux, sem vídeo real)
+
+| Medida | Resultado |
+|---|---|
+| Testes rápidos | 474 passaram em 13 s |
+| Testes lentos | 93 passaram, 1 pulado, 1 falhou: `test_telas.py::test_publicacao_seleciona_varios_de_uma_vez` (a lista não é desenhada na tela virtual deste ambiente; já falhava antes) |
+| `ruff` | limpo |
+| Detector de sons (CED-tiny) nos 13 sons de teste do modelo | risada, fala, tiro, música etc. certos; 9 ms por janela de 2 s em 2 núcleos (uns 50 s para 3 h de live) |
+
+**Ainda falta o "antes" com vídeo de verdade**: neste ambiente não há live. O comando para o PC do dono é a Fase 0. Nada
+aqui pode ser chamado de "melhorou" só com vídeo de teste.
+
+---
+
+## 5. Fases
+
+Situação: ⬜ não começou · 🟨 em andamento · ✅ pronta e provada · 🟦 pronta no código, falta o dono conferir.
+
+As versões são pequenas para dar para lançar aos poucos. Cada uma tem a sua seção no `CHANGELOG.md`.
+
+### Fase 0 · Linha de base e kit ouro (1.21.0) 🟨
+- Comando único para o PC do dono: gera o mesmo material com a 1.20.0 e com a versão nova, mede os dois e monta uma página
+  com o "antes e depois", inclusive em teste cego (sem dizer qual é qual).
+- Kit ouro: tela simples para marcar Shorts como "bom" ou "ruim" com uma frase. Fica na pasta de trabalho, nunca no
+  repositório.
+- **Pronta quando:** a linha de base está na seção 4 com números e arquivos.
+
+### Fase 1 · Série na duração certa e retrospectiva 2026 (1.21.0) ⬜
+É a única com data marcada.
+1. Duração: soltar a trava de minutos por hora (código e tela), pedir mais candidatos por hora, rever piso, momentos por
+   episódio, tamanho do momento e o teto da parte, e atualizar a seção B1 do manual. O freio continua sendo o material bom.
+2. A retrospectiva usa o motor da série (zonas, bordas, momentos, roteiro, render, trilha e volume). Fontes em ordem de
+   data; cartela e selo "Jogo · mês"; no máximo 30% do tempo por jogo; cada fonte com a sua câmera e o seu tamanho.
+   Projetos antigos de `compilacao.py` continuam abrindo.
+3. Banco de momentos (`sqlite3`, na pasta de trabalho): toda live analisada alimenta.
+4. Triagem barata do ano: sons e volume em tudo, juntar o que já foi escolhido, transcrever só as janelas candidatas (com
+   60 a 90 s de folga) e só então pedir ao Claude.
+5. Estrutura: abre num dos melhores momentos; blocos por jogo em ordem do ano; até 2 blocos temáticos fora da ordem;
+   termina no auge, com agradecimento curto e o outro. De 30 a 60 min para começar. Número na tela só se for real.
+6. Uma live nunca entra duas vezes com trecho sobreposto.
+- **Pronta quando:** a série e a retrospectiva saem de ponta a ponta sem intro, despedida ou outro no meio, sem palavra
+  cortada, em −14 LUFS e com capítulos válidos; o dono escolheu a duração, assistiu e aprovou.
+
+### Fase 2 · Ouvidos e olhos (detector na 1.21.0, resto na 1.22.0) 🟨
+Risada, grito e susto (`autoedit/eventos.py` → `analise\eventos.json`); voz do dono contra a média dela mesma; várias vozes
+ao mesmo tempo; chat da live (peso baixo); olhar a tela (o acontecimento é visível? dá para ler no celular? onde está a
+ação?); marcador do dono durante a live (maior peso); passo a passo do OBS com microfone em faixa separada; codificador da
+Intel (`h264_qsv`) com teste real antes de usar.
+- **Pronta quando:** `eventos.json` sai para uma live de 3 h em poucos minutos, com o acerto medido no kit ouro, e série,
+  Shorts e episódio leem dele.
+
+### Fase 3 · Shorts engraçados de verdade (1.22.0) ⬜
+Candidatos de várias fontes, nota de 0 a 100 com a frase da piada como prova, vetos, juiz separado que compara de dois em
+dois nas duas ordens, no máximo 2 Shorts seguidos do mesmo jogo. Montagem: quadro 0 com ação, abrir direto ou com gancho
+curto que não entrega a piada, texto de 3 a 7 palavras no começo, enquadramento por corte, 1 ou 2 efeitos, −14 LUFS.
+Preserva o que o dono editou. A revisão mostra nota, motivo, vetados e "trocar por outro candidato".
+- **Pronta quando:** no teste cego o dono prefere o novo na maioria, nenhum Short sai com piada cortada e o kit ouro
+  separa bom de ruim melhor que a nota antiga.
+
+### Fase 4 · Episódio com cara de programa de TV (1.23.0) ⬜
+Papel de cada trecho (preparação, progresso, desfecho, contexto, conversa, tempo morto) e a regra dura: desfecho não entra
+sem a preparação dele. Conversa não é silêncio: fica por padrão, e o Studio mostra "conversas que vão sair" com os
+minutos. Silêncio protegido, cartões curtos, recapitulação de até 30 s na introdução, montagem de tentativas, J/L-cut,
+aviso se a promessa do título demora, efeitos com os tetos da 1.20.0.
+- **Pronta quando:** quem não viu a live entende o episódio, o dono aprova o antes e depois de 10 min e nenhuma conversa
+  boa some sem aviso.
+
+### Fase 5 · Studio ligado ao canal (1.24.0) ⬜
+Ler os números (login do Google no PC do dono, só leitura), curva de retenção em cima dos cortes, tela **Canal**,
+aprendizado lento e com desfazer, envio pela API sempre como privado e agendado, títulos, thumbs, descrição revisada e o
+pacote da live.
+- **Pronta quando:** a retenção de um vídeo real aparece em cima dos cortes, um envio privado de teste deu certo e a tela
+  Canal diz o próximo passo.
+
+### Fase 6 · Escolher jogo e tema com dados (1.25.0) ⬜
+Nota de 0 a 100 por jogo com pesos que dá para mudar, previsão guardada e comparada em 28 dias, entrada manual. É a
+primeira a cair se o prazo apertar.
+
+### Fase 7 · "Pronto para publicar?" (1.25.0) ⬜
+Uma tela só para os cinco produtos, estendendo `revisao_serie.checklist`: parte técnica bloqueia; edição e política avisam
+e explicam, sem prometer que o YouTube vai aprovar.
+
+---
+
+## 6. Decisões tomadas
+
+| # | Decisão | Por quê |
+|---|---|---|
+| D1 | Uma branch só, com commits separados por etapa, em vez de uma branch por fase | esta sessão só pode mandar para a branch dela; a separação por versão fica no `CHANGELOG.md` |
+| D2 | `app/versao.py` continua em 1.20.0 até o "pode lançar" | mudar o número na `main` publica o instalador sozinho |
+| D3 | Detector de sons: CED-tiny (versão `int8`, 6 MB) pelo `sherpa-onnx` que já vem no app; o PC baixa o modelo da página oficial, como já faz com os modelos de voz | é rápido no processador e não aumenta o instalador |
+| D4 | Contrato da API do YouTube tirado do documento de descoberta oficial do Google (revisão de 21/12/2026) | as páginas da documentação não abrem no ambiente do Claude; o documento de descoberta é a mesma fonte, em formato de máquina |
+| D5 | Qualidade de codificador medida por SSIM; VMAF só se o ffmpeg do PC tiver | o ffmpeg daqui não traz o VMAF |
+| D6 | Zoom: amplia 2x antes do `zoompan` e mira o rosto na reação | some o tremor sem deixar o render muito mais lento (seção 7) |
+| D7 | Vídeo relacionado: pedido na hora de agendar quando o longo já está no ar; senão, vira pendência e um segundo pedido curto | o YouTube só aceita vídeo público ou não listado nesse campo |
+
+---
+
+## 7. Medições (antes e depois)
+
+*(cada etapa acrescenta a sua linha)*
+
+| Etapa | Antes | Depois | Como medi | O que não foi conferido |
+|---|---|---|---|---|
+
+---
+
+## 8. Riscos e o que ainda não se sabe
+
+- **Vídeo real:** nada foi testado com live de verdade, no Windows nem na Intel Iris. A amostra de testes não tem risada nem
+  jogo de verdade: serve para achar erro, não para dizer que ficou bom.
+- **Licença do modelo de sons:** as páginas do modelo dizem Apache-2.0, um terceiro cita CC-BY-4.0 para os pesos originais, e o
+  código do projeto original é GPL-3.0. O Studio não usa esse código nem distribui o modelo (cada PC baixa da página oficial).
+  As páginas de origem não abriram neste ambiente: **falta confirmar**. O crédito aos autores fica na documentação.
+- **YouTube:** vídeo relacionado, tela final e Testar e Comparar não existem na API (conferido no documento de descoberta):
+  seguem pelo Claude no navegador. Regra do YouTube muda: conferir de novo antes de cada versão que publica.
+- **Dados do canal:** a política do YouTube manda renovar ou apagar em 30 dias o que não é estatística e conferir a cada 30
+  dias se a autorização continua. Entra no desenho da Fase 5.
+- **Menores de idade nos vídeos:** se aparecer criança ou adolescente, parar e pedir para o dono conferir a regra atual no
+  Brasil.
+
+### Medidas de sucesso
+- **Shorts:** o dono prefere o novo em teste cego; "assistiu" acima de 70% (alerta abaixo de 60%) e, depois de uns 30
+  Shorts, a mediana do próprio canal; zero piada cortada.
+- **Série e retrospectiva:** nenhum segundo de zona proibida, nenhuma palavra cortada, −14 ± 1 LUFS, duração escolhida pelo
+  dono.
+- **Episódio:** retenção aos 30 s e tempo médio assistido, comparados com vídeos do mesmo formato e da mesma idade.
+- **Publicação:** nenhum Short sem vídeo relacionado e nenhuma descrição com erro de português.
+
+---
+
+## 9. Próximo passo
+
+1. Terminar a correção do zoom e o vídeo relacionado.
+2. Detector de sons e o comando de "antes e depois" da Fase 0.
+3. Fase 1 inteira, porque a retrospectiva tem data.
