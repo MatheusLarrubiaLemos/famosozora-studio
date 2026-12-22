@@ -329,6 +329,20 @@ def carregar_config() -> dict:
         # True = o Claude escreve tambem titulo/descricao em ingles e poe como traducao em "Idiomas" do YouTube.
         # Desligado por padrao: com a traducao, quem usa o YouTube em ingles ve o canal todo em ingles.
         "traducao_ingles": False,
+        # marcador (autoedit/marcador.py): o trecho que cada marca feita na live aponta. A marca vem DEPOIS do
+        # acontecimento, por isso vai bem mais para tras do que para a frente.
+        "marcador_antes_s": 45,
+        "marcador_depois_s": 10,
+        "marcador_pico_s": 8,  # quanto antes da marca costuma estar o melhor ponto
+        # chat da live (autoedit/chat_da_live.py): o chat.jsonl do projeto
+        "chat_atraso_seg": 20,  # o chat responde uns segundos depois do que acontece
+        "chat_minimo_mensagens": 40,  # com menos mensagens que isso na live inteira, o chat nao opina
+        # codificador da placa Intel (nucleo/codificador.py). "medir" = so usa se a medicao deste PC aprovou a
+        # qualidade (python -m nucleo.codificador --medir <video>); "sempre" = usa se funcionar; "nunca" = desligado
+        "codificador_intel": "medir",
+        "codificador_intel_look_ahead": False,  # nem toda placa Intel aceita
+        "codificador_intel_folga_ssim": 0.003,  # quanto o SSIM pode ficar abaixo do x264
+        "codificador_intel_folga_tamanho": 1.25,  # o arquivo pode ficar ate 25% maior que o do x264
         # redes sociais (1.12.0): aba "Reels e TikTok" (app/redes_sociais/). false = a aba some e nada disso roda
         "redes_sociais_ativo": True,
         "redes_sociais_redes": ["tiktok", "instagram"],  # onde o botao "Postar" posta
