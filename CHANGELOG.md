@@ -98,6 +98,20 @@ Motor de **melhores momentos de série** (plano em fases; nada disto vai para a 
     sem ação); pausas naturais ficam.
   - `mm_jl_cut` (0,3 s) e `mm_respiro` (0,7 s) guardados para o render da Fase 6.
   - Os testes que provavam o defeito das bordas viraram testes de que ele está consertado.
+- **Fase 6 — transições, identidade e o primeiro vídeo** (`videos_longos/transicoes.py`, `render_melhores.py`):
+  - **O roteiro vira vídeo:** cada episódio vem do seu próprio arquivo, na ordem do roteiro. Pela ponte:
+    `melhores_momentos_serie` com `"fazer": "gerar"`.
+  - **Cartela na troca de episódio** ("EP 3 · título" sobre o próprio vídeo desfocado, 1,2 s) e **selo "EP 3"**
+    pequeno durante o bloco, no canto longe da câmera.
+  - **Entre dois momentos, L-cut:** o som do anterior continua 0,3 s por cima do próximo. Também existem o corte
+    seco, o deslize rápido e o flash (só quando o roteiro marca).
+  - **Dentro do momento** só sai espera de verdade: 3 s ou mais sem fala e com o som baixo.
+  - **Identidade do canal num arquivo só** (`padrao/identidade_melhores.json`): fonte, cores e tamanhos.
+  - **Continua de onde parou:** cada peça pronta fica guardada e não é refeita.
+  - Som de transição da pasta `efeitos\transicao` (20 dB abaixo da voz). Pasta vazia: sai sem som e avisa.
+  - Consertos nas fases anteriores, achados ao gerar o primeiro vídeo: a borda no meio de uma palavra ao lado de uma
+    pausa longa pulava a pausa inteira e o momento perdia até 8 s ou sumia (Fase 5); e o roteiro sem o Claude podia
+    deixar um episódio bom de fora (Fase 4: agora o melhor de cada episódio entra primeiro).
 - O título da seção **1.19.3** tinha sumido deste arquivo na 1.19.4 (o texto dela ficava embaixo da 1.19.4); voltou.
 
 ## [1.19.4] - 2026-12-21

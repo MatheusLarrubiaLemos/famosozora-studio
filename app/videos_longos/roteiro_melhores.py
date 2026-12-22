@@ -363,7 +363,12 @@ def pelo_studio(candidatos: list, alvo: float, titulos_ep: dict, perfil: dict, s
     from videos_longos import perfil_serie
 
     escolhidos, total = [], 0.0
-    for m in sorted(candidatos, key=lambda m: (-m["nota"], m["ep"], m["inicio"])):
+    por_nota = sorted(candidatos, key=lambda m: (-m["nota"], m["ep"], m["inicio"]))
+    melhor_do_ep = {}
+    for m in por_nota:
+        melhor_do_ep.setdefault(m["ep"], m["id"])
+    primeiros = set(melhor_do_ep.values())  # o melhor de cada episodio entra antes: nenhum episodio bom some
+    for m in sorted(por_nota, key=lambda m: m["id"] not in primeiros):
         if total >= alvo:
             break
         if escolhidos and total + _dur(m) > alvo * FAIXA_DURACAO[1]:

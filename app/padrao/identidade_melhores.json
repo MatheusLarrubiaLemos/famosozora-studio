@@ -1,0 +1,17 @@
+{
+  "versao": 1,
+  "fonte": "",
+  "cor_texto": "#FFFFFF",
+  "cor_contorno": "#000000",
+  "cor_destaque": "#FFC400",
+  "troca_episodio": "cartela",
+  "entre_momentos": "lcut",
+  "cartela": {"duracao": 1.2, "desfoque": 18, "escurecer": -0.18, "zoom": 0.04, "tamanho_texto": 0.08},
+  "selo": {"tamanho": 0.032, "opacidade": 0.65, "margem": 0.03},
+  "juncao": 1.5,
+  "lcut": 0.3,
+  "whip": 0.25,
+  "flash": 0.12,
+  "som_transicao_db": -20,
+  "som_antes_do_corte": 0.05
+}

@@ -385,8 +385,16 @@ def test_ponte_melhores_momentos_serie(tmp_path, monkeypatch):
     modulo, args, k = chamadas[0]
     assert modulo == "videos_longos.serie_melhores" and "--sem-top10" in args and "Crash" in args
     assert r["resultado_em"].endswith("automacao/resultados/Crash - melhores momentos.json")
-    assert "ainda não existe" in automacao.executar("melhores_momentos_serie", {"pasta": str(pasta),
-                                                                                  "fazer": "gerar"})["aviso"]  # fmt: skip
+    gerar = {"pasta": str(pasta), "fazer": "gerar"}
+    assert "Ainda não tem roteiro" in automacao.executar("melhores_momentos_serie", gerar)["aviso"]
+    from nucleo.comum import gravar_json
+    from videos_longos import roteiro_melhores, serie_melhores
+
+    projeto = serie_melhores.pasta_da_serie("Crash")
+    projeto.mkdir(parents=True, exist_ok=True)
+    gravar_json(projeto / roteiro_melhores.ARQUIVO, {"versao": roteiro_melhores.VERSAO, "ordem": ["ep01_01"]})
+    r = automacao.executar("melhores_momentos_serie", gerar)
+    assert r["ok"] and chamadas[-1][0] == "videos_longos.render_melhores" and chamadas[-1][1] == (projeto,)
     assert not automacao.executar("melhores_momentos_serie", {"pasta": str(tmp_path / "nada")})["ok"]
     manual = (ap.Path(__file__).resolve().parent.parent / "docs" / "AUTOMACAO.md").read_text(encoding="utf-8")
     assert "`melhores_momentos_serie`" in manual and "Nunca use `juntar` + `escolher_versao`" in manual
@@ -790,6 +798,9 @@ def test_bordas_na_fronteira_de_palavra_ou_estende():
     assert bd.fim(23.0, p) == pytest.approx(30.28)  # sem pausa a 1 s: estende (termina depois)
     for t in (11.2, 13.3, 16.6, 22.1, 25.3):
         assert not bd.corta_palavra(bd.inicio(t, p), palavras) and not bd.corta_palavra(bd.fim(t, p), palavras)
+    # no meio de uma palavra com uma pausa LONGA do lado: anda ate 1 s, nunca atravessa a pausa
+    longa = bd.Pausas([(20.0, 25.7), (33.75, 40.0)])
+    assert bd.inicio(25.4, longa) == pytest.approx(25.75) and bd.fim(34.0, longa) == pytest.approx(33.7)
     longe = bd.Pausas([(k * 0.5, k * 0.5 + 0.48) for k in range(100)])  # 50 s de fala sem pausa: nao estende
     assert bd.inicio(30.1, longe) == 30.0 and bd.fim(30.1, longe) == pytest.approx(30.48)  # so a palavra
     assert bd.ajustar(0.0, 30.1, longe, 30.1) == (0.0, 30.1)  # comeco e fim do video ficam
@@ -832,3 +843,137 @@ def test_momentos_v2_bordas_na_fronteira(tmp_path, monkeypatch):
     palavras = [(w["i"], w["f"]) for w in s["palavras"]]
     assert r["momentos"] and not [m for m in r["momentos"] if bd.corta_palavra(m["inicio"], palavras)
                                   or bd.corta_palavra(m["fim"], palavras)]  # fmt: skip
+
+
+# ------------------------------------------------------------------ Fase 6: transicoes, identidade e render
+
+def _roteiro_pequeno():
+    cand = [{"id": "ep01_01", "ep": 1, "inicio": 30.0, "fim": 60.0}, {"id": "ep01_02", "ep": 1, "inicio": 10.0,
+             "fim": 16.0}, {"id": "ep02_01", "ep": 2, "inicio": 40.0, "fim": 70.0}]  # fmt: skip
+    return {"candidatos": cand, "ordem": ["ep01_01", "ep01_02", "ep02_01"], "efeitos": [],
+            "blocos": [{"ep": 1, "cartela": "EP 1 · começo"}, {"ep": 2, "cartela": "EP 2 · ponte"}],
+            "capitulos": [{"titulo": "EP 1 · começo"}, {"titulo": "EP 2 · ponte"}]}  # fmt: skip
+
+
+def test_render_plano_das_pecas_na_ordem_do_roteiro():
+    from videos_longos import render_melhores as r
+    from videos_longos import transicoes as tr
+
+    ident = tr.identidade({}, {})
+    fontes = {1: {"video": "a.mp4", "fim_util": 100, "zonas": [{"inicio": 60.4, "fim": 70}]},
+              2: {"video": "b.mp4", "fim_util": 100, "zonas": []}}  # fmt: skip
+    pecas = r.planejar(_roteiro_pequeno(), fontes, ident, {"mm_respiro": 0.7})
+    assert [p["tipo"] for p in pecas] == ["cartela", "trecho", "emenda", "trecho", "cartela", "trecho"]
+    emenda = pecas[2]
+    assert emenda["trans"] == "lcut" and emenda["j"] == 1.5 and emenda["lcut"] == 0.3
+    assert emenda["a"] == pytest.approx(60.35 - 1.5)  # o respiro para antes da zona proibida
+    assert pecas[1]["b"] == emenda["a"] and not pecas[1]["fade_out"]  # emenda direto, sem repetir nem pular
+    assert pecas[3]["a"] == 11.5 and not pecas[3]["fade_in"] and pecas[3]["b"] == 16.0
+    assert pecas[4]["texto"] == "EP 2 · ponte" and pecas[5]["video"] == "b.mp4"
+    flash = {**_roteiro_pequeno(), "efeitos": [{"id": "ep01_02", "tipo": "flash"}]}
+    assert r.planejar(flash, fontes, ident, {})[2]["trans"] == "flash"
+    inicios = r.tempos_das_pecas(pecas, Fraction(30))
+    caps = r.capitulos_finais(pecas, inicios, _roteiro_pequeno())
+    assert [c["titulo"] for c in caps] == ["EP 1 · começo", "EP 2 · ponte"]
+    assert caps[0]["tempo"] == 0 and caps[1]["tempo"] == pytest.approx(inicios[4], abs=0.01)
+    assert r.chave(pecas[1], {}) == r.chave(dict(pecas[1]), {}) != r.chave(pecas[3], {})
+
+
+def test_render_so_tira_espera_de_verdade():
+    from videos_longos import render_melhores as r
+
+    palavras = [(1.0, 5.0), (12.0, 14.0), (20.0, 29.5)]  # buracos de 5 a 12 s e de 14 a 20 s
+    volume = [0.6] * 50 + [0.1] * 70 + [0.6] * 180  # so o 1o buraco e silencioso; no 2o tem acao (som alto)
+    regras = {"silencio_min": 3.0, "volume_baixo": 0.25}
+    assert r.esperas(0, 30, palavras, volume, 0.1, regras) == [(5.3, 11.7)]
+    assert r.esperas(0, 30, palavras, [], 0.1, regras) == []  # sem a medida do som, nao tira nada
+
+
+def test_identidade_do_canal_num_arquivo_so():
+    import json
+
+    from nucleo.comum import PASTA_PADRAO
+    from videos_longos import transicoes as tr
+
+    assert json.loads((PASTA_PADRAO / tr.ARQUIVO).read_text(encoding="utf-8")) == tr.PADRAO
+    assert tr.identidade({}, {"fonte": "Impact"})["fonte"] == "Impact"
+    assert tr.identidade({"cor_destaque": "#FF0000"}, {})["cor_destaque"] == "#FF0000"
+    assert tr.identidade({"cor_destaque": "vermelho"}, {})["cor_destaque"] == tr.PADRAO["cor_destaque"]
+    assert tr.cor_ass("#FFC400") == "&H0000C4FF"
+    assert tr.lado_do_selo([0, 0, 0.25, 0.3]) == "direita" and tr.lado_do_selo([0.7, 0, 0.3, 0.3]) == "esquerda"
+    ass = tr.ass_cartela("EP 3 · a {ponte}", 1.2, 1920, 1080, tr.identidade({}, {}))
+    assert "EP 3" in ass and "a (ponte)" in ass and "&H00C4FF&" in ass
+
+
+@pytest.mark.lento
+@pytest.mark.parametrize("trans", ["seco", "lcut", "whip", "flash"])
+def test_render_cada_emenda_tem_o_tamanho_certo(tmp_path, trans):
+    """Cada tipo de emenda gera imagem e som com a mesma duracao (senao o video dessincroniza no concat)."""
+    from nucleo.video import duracao_video
+    from videos_longos import editar_episodio as ee
+    from videos_longos import render_melhores as r
+    from videos_longos import transicoes as tr
+
+    pl = ap.gerar_playlist(tmp_path, 1, 120.0)
+    video, ident = str(pl["arquivos"][0]), tr.identidade({}, {})
+    meio = {"whip": ident["whip"] / 2, "flash": ident["flash"] / 2}.get(trans, 0)
+    peca = {"tipo": "emenda", "trans": trans, "ep": 1, "video_a": video, "a": 40.0, "video_b": video, "b": 60.0,
+            "j": 1.5, "meio": meio, "lcut": 0.3 if trans == "lcut" else 0.0, "dur": 3.0}  # fmt: skip
+    (tmp_path / "selo_ep001.ass").write_text(tr.ass_selo(1, 60, 426, 240, ident), encoding="utf-8")
+    ctx = {"largura": 426, "altura": 240, "fps": Fraction(30), "ident": ident, "som": None,
+           "cod_args": ee.args_video("x264")}  # fmt: skip
+    base = tmp_path / "peca"
+    assert r._rodar(r.comando(peca, "ffmpeg", base, ctx), tmp_path) == 0
+    assert duracao_video(base.with_suffix(".mp4")) == pytest.approx(3.0, abs=0.04)
+    assert duracao_video(base.with_suffix(".wav")) == pytest.approx(3.0, abs=0.01)
+
+
+@pytest.mark.lento
+def test_ponta_a_ponta_render_da_serie(tmp_path, monkeypatch):
+    """Playlist -> analise -> video: sem intro/despedida/outro, capitulos dentro do mp4, som e imagem do mesmo
+    tamanho, e rodar de novo aproveita as pecas prontas."""
+    import json
+    import subprocess
+
+    from nucleo import claude_local
+    from nucleo.comum import PASTA_OUTRO
+    from nucleo.video import duracao_video
+    from videos_longos import perfil_serie
+    from videos_longos import render_melhores as r
+    from videos_longos import serie_melhores as sm
+
+    monkeypatch.setattr(claude_local, "disponivel", lambda: False)
+    pl = ap.gerar_playlist(tmp_path, 3, 120.0)
+    PASTA_OUTRO.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{120 - ap.OUTRO}", "-i", str(pl["arquivos"][0]), "-t",
+                    f"{ap.OUTRO}", "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac",
+                    str(PASTA_OUTRO / "outro.mp4")], check=True)  # fmt: skip
+    pasta = sm.criar(pl["pasta"], "Série do Render")
+    # 6 min de jogo dariam 12 s de video: o perfil pede 2 min, para ter emendas e troca de episodio
+    perfil_serie.salvar("Série do Render", {**perfil_serie.carregar("Série do Render"), "duracao_alvo_min": 2})
+    for f in sm.fontes(pasta):
+        sm.anotar_episodio(f, "Série do Render")
+        ap.gravar_transcricao(f["pasta"], f["video"], ap.palavras_do_episodio(120.0), 120.0)
+    sm.analisar(pasta)
+    res = r.gerar(pasta, cod="x264")
+    ordem = json.loads((pasta / "roteiro.json").read_text(encoding="utf-8"))["ordem"]
+    assert len({i[:4] for i in ordem}) == 3 and len(ordem) > 3  # os 3 episodios, com emenda dentro de bloco
+    assert [m["id"] for m in res["momentos"]] == ordem and len(res["capitulos"]) == 3
+    arq = ap.Path(res["arquivo"])
+    assert arq.exists() and duracao_video(arq) == pytest.approx(res["duracao"], abs=0.2)
+    sonda = json.loads(subprocess.run(["ffprobe", "-v", "error", "-show_streams", "-show_chapters", "-of", "json",
+                                       str(arq)], capture_output=True, text=True, check=True).stdout)  # fmt: skip
+    duracoes = [float(s["duration"]) for s in sonda["streams"] if s["codec_type"] in ("video", "audio")]
+    assert len(duracoes) == 2 and abs(duracoes[0] - duracoes[1]) < 0.1
+    assert [c["tags"]["title"] for c in sonda["chapters"]] == [c["titulo"] for c in res["capitulos"]]
+    quadros = subprocess.run(["ffmpeg", "-v", "error", "-i", str(arq), "-vf",
+                              "fps=2,crop=60:60:iw-80:ih-80,scale=1:1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                             capture_output=True, check=True).stdout  # fmt: skip
+    cores = [tuple(quadros[k : k + 3]) for k in range(0, len(quadros), 3)]
+    tipos = [ap.cor_mais_perto(c) for c in cores]
+    assert not {"intro", "despedida", "outro"} & set(tipos), tipos
+    selo = (pasta / "_temp" / "pecas" / "selo_ep001.ass").read_text(encoding="utf-8")
+    assert ",9," in selo.split("Style: Selo")[1].splitlines()[0]  # camera na esquerda em cima: selo na direita
+    antes = {p: p.stat().st_mtime_ns for p in (pasta / "_temp" / "pecas").glob("*.mp4")}
+    r.gerar(pasta, cod="x264")
+    assert antes == {p: p.stat().st_mtime_ns for p in (pasta / "_temp" / "pecas").glob("*.mp4")}

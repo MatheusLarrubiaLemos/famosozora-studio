@@ -106,7 +106,8 @@ def inicio(t: float, pausas: Pausas, janela: float = JANELA) -> float:
         if p is None or t - p[1] > ESTENDER_MAX:  # fala sem pausa por muito tempo: so o comeco da palavra
             w = _palavra(pausas, t)
             return w[0] if w else t
-    return max(0.0, _no_comeco(p))
+    # pausa longa DEPOIS de t: fica no comeco dela (ir para perto da proxima fala comeria segundos de jogo)
+    return max(0.0, min(_no_comeco(p), max(t, p[0] + LONGE)))
 
 
 def fim(t: float, pausas: Pausas, janela: float = JANELA) -> float:
@@ -120,7 +121,8 @@ def fim(t: float, pausas: Pausas, janela: float = JANELA) -> float:
         if p is None or p[0] - t > ESTENDER_MAX:  # fala sem pausa por muito tempo: so o fim da palavra
             w = _palavra(pausas, t)
             return w[1] if w else t
-    return _no_fim(p)
+    # pausa longa ANTES de t: fica no fim dela (voltar para perto da fala anterior comeria a reacao)
+    return max(_no_fim(p), min(t, p[1] - LONGE))
 
 
 def ajustar(a: float, b: float, pausas: Pausas, duracao: float | None = None) -> tuple:

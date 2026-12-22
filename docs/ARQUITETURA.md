@@ -451,4 +451,11 @@ Plano completo nas fases da 1.20.0 (CHANGELOG). O diagnóstico do jeito antigo e
   Resumão (`versoes._nas_fronteiras`) e nos cortes `fora_melhores` de um `edicao.json` já gravado
   (`pedido_edicao._melhores_nas_fronteiras`). `melhores_momentos.escolher(divisas=)` não junta episódios diferentes
   (`zonas.divisas`). Predefinição `melhores` ("Melhores (TV)") para dentro de cada momento.
+- `videos_longos/transicoes.py` + `padrao/identidade_melhores.json` (Fase 6): identidade do canal (o perfil só troca a
+  cor de destaque), textos `.ass` da cartela e do selo e filtros das emendas (`seco`, `lcut`, `whip`, `flash`).
+- `videos_longos/render_melhores.py` (Fase 6): `planejar` transforma o `roteiro.json` em peças (`cartela`, `trecho`,
+  `emenda` = fim de A + começo de B com sobreposição), cada uma em `_temp\pecas\<chave>.mp4/.wav` (cache pela chave;
+  `.ok` = pronta, por isso continua de onde parou), e junta com `editar_episodio.juntar`. O ffmpeg roda DENTRO da
+  pasta das peças (o `.ass` vai só pelo nome: o `:` do disco quebra o filtro no Windows). Saída
+  `video\<título>.mp4` + `melhores.json` (capítulos com os tempos finais). Selo no canto longe da câmera do episódio.
 - Testes: `testes/test_1_20_0.py`, amostra `testes/amostra_playlist.py`, medição `testes/medir_playlist.py`.

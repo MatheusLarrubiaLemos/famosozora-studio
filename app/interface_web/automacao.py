@@ -306,7 +306,7 @@ def escolher_versao(nome: str, versao: str) -> dict:
 def melhores_momentos_serie(dados: dict) -> dict:
     """Melhores momentos de uma SERIE (1.20.0) a partir da pasta da playlist baixada (01 - titulo.mp4, 02 - ...).
     "fazer": "analisar" prepara cada episodio (transcreve, tira o outro, marca o que o Whisper inventou) numa tarefa;
-    o andamento fica em automacao/resultados/<projeto>.json. "gerar" vem nas proximas fases."""
+    o andamento fica em automacao/resultados/<projeto>.json. "gerar" renderiza o video pelo roteiro (Fase 6)."""
     from interface_web import acoes
     from interface_web.acoes import Aviso
     from videos_longos import serie_melhores
@@ -319,9 +319,16 @@ def melhores_momentos_serie(dados: dict) -> dict:
         raise Aviso("Essa pasta não tem vídeos de episódios (01 - título.mp4, 02 - ...).")
     serie = str(dados.get("serie") or "").strip() or pasta.name
     fazer = str(dados.get("fazer") or "analisar")
-    if fazer == "gerar":
-        raise Aviso("\"gerar\" ainda não existe nesta versão em teste (vem nas próximas fases da 1.20.0). "
-                    "Por enquanto use \"analisar\".")  # fmt: skip
+    if fazer == "gerar":  # 1.20.0 (Fase 6): o video pelo roteiro ja analisado
+        from videos_longos import roteiro_melhores
+
+        projeto = serie_melhores.pasta_da_serie(serie)
+        if not roteiro_melhores.guardado(projeto):
+            raise Aviso("Ainda não tem roteiro desta série: rode antes com \"fazer\": \"analisar\".")
+        t = acoes.rodar_script("videos_longos.render_melhores", projeto, projeto=projeto.name)
+        return {"tarefa": t.id, "projeto": projeto.name, "roteiro": relativo(projeto / roteiro_melhores.ARQUIVO),
+                "texto": "Gerando o vídeo da série pelo roteiro. Acompanhe a tarefa; no fim, o resultado fica em "
+                         "melhores.json na pasta do projeto."}  # fmt: skip
     if fazer != "analisar":
         raise Aviso('"fazer" precisa ser "analisar" ou "gerar".')
     args = [pasta, "--serie", serie]

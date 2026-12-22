@@ -68,7 +68,9 @@ vídeo).
    `nota_media` e `zonas`). No fim monta o roteiro (`roteiro.json` na pasta do projeto da série): o resultado traz
    `duracao_calculada` (segundos do vídeo final) e `roteiro` (`duracao` = "material bom: 1h12 · alvo: 58 min",
    `momentos`, `partes`, `titulo`, `arquivo`).
-3. `"fazer": "gerar"` ainda não existe: vem nas próximas fases da 1.20.0.
+3. `"fazer": "gerar"` (mesma `pasta` e `serie`) renderiza o vídeo pelo roteiro. No fim, `melhores.json` na pasta do
+   projeto da série traz `arquivo`, `duracao`, `capitulos` e `avisos`. Se parar no meio, mande de novo: ele continua
+   de onde parou. (Ainda sem música, sem o outro no fim e sem Top 10: próximas fases da 1.20.0.)
 
 ### Uma live só → Shorts
 1. Vídeo ainda sem projeto: `transcrever_videos` com `"videos": ["videos/live.mp4"]`. Já tem projeto: `transcrever`
@@ -132,7 +134,7 @@ Para descobrir qual modelo e quantas threads transcrevem mais rápido aqui, sem 
 | `gerar` | `p`, `refazer` (opcional) | gera os Shorts |
 | `renderizar` | `p`, `n` | gera de novo só o Short `n` |
 | `pedido_edicao` / `salvar_edicao` | `p` / `p`, `edicao` | o pedido de edição do longo para você / grava a sua edição |
-| `melhores_momentos_serie` | `pasta`, `serie`, `fazer` (`analisar`), `perfil`, `top10` (opcionais) | melhores momentos de uma série a partir da pasta da playlist (veja acima) |
+| `melhores_momentos_serie` | `pasta`, `serie`, `fazer` (`analisar` ou `gerar`), `perfil`, `top10` (opcionais) | melhores momentos de uma série a partir da pasta da playlist (veja acima) |
 | `escolher_versao` | `p`, `versao` (`padrao`, `enxuto`, `bem_enxuto`, `melhores`, `resumao`) | o mesmo que escolher a versão no editor e salvar |
 | `gerar_episodio` / `previa_episodio` | `p` | gera o episódio (inteiro / 10 primeiros minutos) |
 | `link` | `p`, `link` | o link do vídeo completo no YouTube (vai na descrição dos Shorts) |
