@@ -87,8 +87,11 @@ def preparar_uma(pasta: Path, video: Path) -> list:
     """Transcreve (se falta) e escolhe os melhores momentos. Devolve os avisos."""
     if not video.exists():
         raise RuntimeError(f"não achei o vídeo: {video}")
+    from autoedit import banco_momentos
+
     transcrever_se_falta(pasta, video)
     aviso = melhores_se_falta(pasta, video)
+    banco_momentos.guardar_projeto(pasta)  # o banco de momentos do ano (nunca da erro)
     return [aviso] if aviso else []
 
 

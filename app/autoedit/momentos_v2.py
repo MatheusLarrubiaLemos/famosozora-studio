@@ -410,6 +410,7 @@ def marcar(pasta: Path, video: Path, duracao: float, episodio: dict, perfil: dic
            pedir=None, cancelar=None, avisar=print, cfg: dict | None = None) -> dict:  # fmt: skip
     """Os momentos de UM episodio (projeto leve do episodio). pedir(pedido, validar) = o Claude de teste.
     Devolve {"momentos", "trechos_nao_usar", "zonas", "fonte": "claude" | "sinais", "aviso"}."""
+    from autoedit import banco_momentos
     from autoedit.analisar import palavras_do_projeto
     from nucleo import claude_local
 
@@ -461,6 +462,7 @@ def marcar(pasta: Path, video: Path, duracao: float, episodio: dict, perfil: dic
                                       cfg), ep)  # fmt: skip
     dados = {"ep": ep, "momentos": momentos, "trechos_nao_usar": trechos, "fonte": fonte, "aviso": aviso}
     gravar_cache(arq, video, VERSAO, dados, ajustes)
+    banco_momentos.guardar_projeto(pasta)  # o banco de momentos do ano (nunca da erro)
     return {"versao": VERSAO, "ajustes": ajustes, **dados}
 
 
