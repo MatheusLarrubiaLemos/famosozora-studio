@@ -189,7 +189,8 @@ def pedido(transcricao: str, episodio: dict, perfil: dict, zonas: list, lista_pi
         f"Série: {perfil.get('nome') or ''} · Jogo: {jogo} · Gênero: {genero}\n"
         f"Episódio {episodio.get('ep', '?')}: {episodio.get('titulo') or ''} · duração {tempo_txt(duracao)}\n\n"
         "Regras do manual do editor (siga à risca):\n" + secoes_do_manual("B3", "B4") + "\n\n"
-        "Como responder:\n"
+        + (f"{perfil['aprendizado']}\n\n" if perfil.get("aprendizado") else "")
+        + "Como responder:\n"
         f"- Marque de {de} a {ate} candidatos (peça mais do que vai usar: o Studio descarta metade). Seja exigente "
         "na nota (10 = imperdível; momento morno é nota baixa).\n"
         "- Cada momento tem o arco completo: inicio_setup (quando a situação começa) < pico (o lance) < fim_reacao "

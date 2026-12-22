@@ -208,7 +208,8 @@ def pedido(candidatos: list, titulos_ep: dict, duracao: dict, perfil: dict, seri
         + (f"O material passa do teto: divida em {len(partes)} partes por arco (episódios seguidos).\n"
            if len(partes) > 1 else "")
         + "Regras do manual do editor (siga à risca):\n" + regras + "\n\n"
-        "O que o Studio confere na sua resposta:\n"
+        + (f"{perfil['aprendizado']}\n\n" if perfil.get("aprendizado") else "")
+        + "O que o Studio confere na sua resposta:\n"
         "- ordem: ids dos candidatos, sem repetir. Um bloco por episódio, episódios em ordem; dentro do bloco, o "
         "abre_com primeiro e depois ordem cronológica (o último momento do vídeo pode ser o clímax fora de ordem).\n"
         "- o 1º momento do vídeo tem nota 8 ou mais; cada bloco abre com nota 7 ou mais; o vídeo termina num "
@@ -528,6 +529,7 @@ def montar(pasta: Path, episodios: list, perfil: dict, serie: str, pedir=None, c
         "partes": roteiro.get("partes") or partes, "candidatos": candidatos, "linha_do_tempo": linha,
         **{k: roteiro.get(k) for k in ("ordem", "blocos", "climax", "efeitos", "musica", "top10", "titulo",
                                        "titulo_en", "descricao", "descricao_en", "thumbs", "shorts")},
+        "ordem_original": list(roteiro["ordem"]), "revisado": False,
         "capitulos": capitulos(linha, blocos, titulos_cap, conf["cartela"]), "avisos": avisos,
     }  # fmt: skip
     gravar_json(Path(pasta) / ARQUIVO, dados)

@@ -199,6 +199,10 @@ def gerar_retrospectiva(nome: str):
 
 def executar(acao: str, dados: dict) -> dict | None:
     p = str(dados.get("p") or "")
+    if acao.startswith("serie_"):
+        from interface_web import serie
+
+        return serie.executar(acao, dados)
     if acao == "juntar_medir":
         return medir_partes(dados.get("partes") or [])
     if acao == "juntar":

@@ -557,7 +557,7 @@ def _um_video(v: dict, c: dict) -> tuple:
 def gerar(pasta: Path, cod: str | None = None, so: str = "") -> dict:
     """Renderiza os videos do kit pelo roteiro.json (so = "completo" ou "top10": so ele) e grava o melhores.json:
     {"videos": [...], "avisos", "shorts", "thumbs"}."""
-    from videos_longos import kit_serie
+    from videos_longos import aprendizado_serie, kit_serie
 
     pasta = Path(pasta)
     antes = ler_json(pasta / ARQ_FINAL, {}) or {}
@@ -589,6 +589,7 @@ def gerar(pasta: Path, cod: str | None = None, so: str = "") -> dict:
         velhos = [a for a in velhos if a.name not in ficam and a.exists() and a.parent == pasta / PASTA_VIDEO]
         if velhos:
             mover_para_antigos(pasta / PASTA_VIDEO, velhos)
+    aprendizado_serie.registrar(c["roteiro"], c["serie"], c["perfil"])  # o que saiu e entrou na revisao
     n_shorts, projetos = kit_serie.sugerir_shorts(pasta, c["roteiro"], c["fontes"], c["cfg"])
     saida = {"videos": prontos, "avisos": c["avisos"] + [f"{v['rotulo']}: {a}" for v in prontos for a in v["avisos"]],
              "shorts": {"novos": n_shorts, "projetos": projetos}, "assinatura": assinatura_do_roteiro(c["roteiro"]),

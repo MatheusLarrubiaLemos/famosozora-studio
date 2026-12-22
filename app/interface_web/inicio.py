@@ -9,7 +9,7 @@ from nucleo.comum import PASTA_SHORTS
 from nucleo.registro import registrar
 
 # do mais perto de ir ao ar para o mais longe: o primeiro da lista vira o "Proximo passo"
-ORDEM = [("shorts", "revisar"), ("longo", "revisar"), ("longo", "publicar"), ("shorts", "gerar"),
+ORDEM = [("shorts", "revisar"), ("longo", "revisar"), ("longo", "serie_revisar"), ("longo", "publicar"), ("shorts", "gerar"),
          ("shorts", "cortes"), ("shorts", "transcrever")]  # fmt: skip
 
 
@@ -56,6 +56,10 @@ def _passo(info: dict, tipo: str, codigo: str) -> dict | None:
             titulo, detalhe = f"Revisar a edição de “{nome}”", "Conferir o que sai e gerar o episódio"
             if _analisado(info):
                 base.update(editor=True, botao="Abrir no editor")
+        elif codigo == "serie_revisar":
+            titulo, detalhe = f"Revisar a série “{nome}”", "Conferir os momentos e gerar os vídeos"
+        elif info.get("tipo") == "melhores_serie":
+            titulo, detalhe = f"Publicar a série “{nome}”", "Os vídeos estão prontos"
         else:
             titulo = f"Publicar a retrospectiva “{nome}”" if compilacao else f"Publicar o episódio de “{nome}”"
             detalhe = "O vídeo está pronto"

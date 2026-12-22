@@ -54,7 +54,7 @@ Em `estado.json`, cada projeto (`shorts` e `videos_longos`) tem `nome` (use em `
 4. `gerar_episodio` (ou `previa_episodio` para os 10 primeiros minutos) e espere.
 5. Publicar: `publicar` com `"longo": true` (veja "Publicar").
 
-### Playlist de episódios já publicados → melhores momentos da série (1.20.0, em construção)
+### Playlist de episódios já publicados → melhores momentos da série (1.20.0)
 **Nunca use `juntar` + `escolher_versao` "melhores" para uma playlist de episódios já editados**: cada episódio
 publicado tem intro, despedida e outro, e o Studio não sabe onde um termina e o outro começa (sai tudo no meio do
 vídeo).
@@ -69,8 +69,34 @@ vídeo).
    `duracao_calculada` (segundos do vídeo final) e `roteiro` (`duracao` = "material bom: 1h12 · alvo: 58 min",
    `momentos`, `partes`, `titulo`, `arquivo`).
 3. `"fazer": "gerar"` (mesma `pasta` e `serie`) renderiza o vídeo pelo roteiro. No fim, `melhores.json` na pasta do
-   projeto da série traz `videos` (completo ou partes e Top 10: `arquivo`, `duracao`, `capitulos`), `thumbs`, `shorts` e `avisos`. Se parar no meio, mande de novo: ele continua
-   de onde parou.
+   projeto da série traz `videos` (completo ou partes e Top 10: `arquivo`, `duracao`, `capitulos`), `thumbs`, `shorts` e
+   `avisos`. Se parar no meio, mande de novo: ele continua de onde parou. `"so": "completo"` ou `"top10"` faz um só.
+   Antes de renderizar ele confere um **checklist** (zonas proibidas, palavra cortada, 1º momento forte, efeitos,
+   música, outro...). Se achar algo, responde `"ok": false` com a lista: conserte ou mande `"mesmo_assim": true`.
+
+**Revisar o roteiro** (o mesmo da tela): `serie_abrir` com `"p"` = nome do projeto da série devolve `momentos` (na
+ordem do vídeo), `reservas`, `episodios` (com as zonas proibidas) e `resumo` (agora / alvo / material bom).
+`serie_mudar` com `"p"`, `"op"`, `"id"` e `"valor"`:
+
+| `op` | `id` | `valor` |
+|---|---|---|
+| `tirar` | momento | o motivo (opcional; o Studio aprende com ele) |
+| `por` | reserva | — |
+| `trocar` | momento | o `id` da reserva |
+| `mover` | momento | a posição nova (0 = primeiro) |
+| `ajustar` | momento | `[começo, fim]` em segundos para somar (ex.: `[-2, 0]` começa 2 s antes) |
+| `efeito` | momento | `camera`, `zoom`, `flash` ou `lento` (liga e desliga) |
+| `short` | momento | — (liga e desliga a sugestão de Short) |
+| `cartela` / `clima` | número do episódio | o texto / o clima da música |
+| `titulo` / `desfazer` | — | o título / — |
+
+**Várias séries de uma vez:** `serie_pasta` com `"pasta"` (uma pasta com várias playlists dentro) lista o que achou;
+mande essa lista em `serie_nova`: `{"series": [{"pasta": "...", "serie": "..."}], "perfil": "", "top10": true}`.
+Elas são analisadas uma depois da outra.
+
+**Depois de publicada:** `serie_retencao` com `"p"` devolve o pedido (`texto`) para ler o gráfico de retenção no YouTube
+Studio e gravar `retencao.json`; com ele gravado, `serie_aprender` descobre em qual momento caiu cada queda e guarda
+no `aprendizado_melhores.json` (vai nos pedidos das próximas séries).
 
 ### Uma live só → Shorts
 1. Vídeo ainda sem projeto: `transcrever_videos` com `"videos": ["videos/live.mp4"]`. Já tem projeto: `transcrever`
@@ -134,7 +160,11 @@ Para descobrir qual modelo e quantas threads transcrevem mais rápido aqui, sem 
 | `gerar` | `p`, `refazer` (opcional) | gera os Shorts |
 | `renderizar` | `p`, `n` | gera de novo só o Short `n` |
 | `pedido_edicao` / `salvar_edicao` | `p` / `p`, `edicao` | o pedido de edição do longo para você / grava a sua edição |
-| `melhores_momentos_serie` | `pasta`, `serie`, `fazer` (`analisar` ou `gerar`), `perfil`, `top10` (opcionais) | melhores momentos de uma série a partir da pasta da playlist (veja acima) |
+| `melhores_momentos_serie` | `pasta`, `serie`, `fazer` (`analisar` ou `gerar`), `perfil`, `top10`, `so`, `mesmo_assim` (opcionais) | melhores momentos de uma série a partir da pasta da playlist (veja acima) |
+| `serie_abrir` / `serie_mudar` / `serie_checklist` | `p` (+ `op`, `id`, `valor` no mudar) | ver, mudar e conferir o roteiro da série |
+| `serie_pasta` / `serie_nova` / `serie_analisar` | `pasta` / `series`, `perfil`, `top10` / `p` | achar playlists, pôr na fila, analisar de novo |
+| `serie_perfil` | `p` (+ `perfil` para mudar) | o jogo, a música e as frases de intro/despedida da série |
+| `serie_retencao` / `serie_aprender` | `p` | pedido de leitura da retenção / aprender com ela |
 | `escolher_versao` | `p`, `versao` (`padrao`, `enxuto`, `bem_enxuto`, `melhores`, `resumao`) | o mesmo que escolher a versão no editor e salvar |
 | `gerar_episodio` / `previa_episodio` | `p` | gera o episódio (inteiro / 10 primeiros minutos) |
 | `link` | `p`, `link` | o link do vídeo completo no YouTube (vai na descrição dos Shorts) |

@@ -402,7 +402,7 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   guarda o id (o "juntar e transcrever" usa isso).
 
 
-## Melhores momentos de série (1.20.0, em construção)
+## Melhores momentos de série (1.20.0)
 Plano completo nas fases da 1.20.0 (CHANGELOG). O diagnóstico do jeito antigo está em
 `docs/relatorios/DIAGNOSTICO-1.20.0-fase0.md`.
 - **Por que existe:** o "Juntar partes" + versão "Melhores momentos" tratava a playlist como uma live só e misturava
@@ -473,4 +473,13 @@ Plano completo nas fases da 1.20.0 (CHANGELOG). O diagnóstico do jeito antigo e
   completo|top10`) em `episodio\` e grava `melhores.json` = `{videos, thumbs, shorts, avisos, assinatura}`; a
   `assinatura` diz se o roteiro mudou depois de gerar. A peça `final` é o fim do último momento + o outro. Publicação:
   `rascunhos.rascunhos_da_serie` (o `id` do vídeo vira o `episodios_publicados` do `projeto.json`).
+- **Telas (Fases 10 e 11):** `interface_web/serie.py` (ações `serie_*`, chamadas por `extras.executar`) + `web/serie.js`
+  (entra na classe `Janelas`). As mudanças são contas puras em `videos_longos/revisao_serie.py`: `mudar` devolve um
+  roteiro novo, `refazer` arruma o que depende da ordem (blocos, capítulos, Top 10, efeitos, música), `gravar` guarda o
+  de antes em `desfazer`, `checklist` confere o manual. `roteiro.json` ganhou `ordem_original`, `revisado`, `motivos` e
+  `desfazer`. Fila: `serie_melhores --fila <arquivo>` (a tela grava `automacao\fila_series_*.json`, apagado no fim).
+  Série de projetos: `fontes[].arquivo` é o caminho inteiro e `pasta_playlist` fica vazia.
+- `videos_longos/aprendizado_serie.py`: `registrar` (chamado pelo render; gerar de novo troca o registro da série),
+  `resumo` (vai em `perfil["aprendizado"]` para os dois pedidos), `pedido_retencao` / `aprender_retencao`
+  (`retencao.json` na pasta da série → `quedas`). O resumo muda o pedido, mas não refaz momentos já marcados.
 - Testes: `testes/test_1_20_0.py`, amostra `testes/amostra_playlist.py`, medição `testes/medir_playlist.py`.

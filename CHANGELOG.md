@@ -140,6 +140,26 @@ Motor de **melhores momentos de série** (plano em fases; nada disto vai para a 
   - **3 ideias de thumb** em `thumbs_sugeridas\`.
   - **Publicar** monta um rascunho para cada vídeo da série (um por dia), com capítulos, thumb e as legendas `.srt`.
   - O projeto da série aparece em Vídeos longos com a trilha própria (momentos → roteiro → vídeos → agendado).
+- **Fase 10 — telas** (interface nova; `interface_web/serie.py`, `web/serie.js`, `videos_longos/revisao_serie.py`):
+  - Vídeos longos > **Melhores de uma série**: escolha a pasta da playlist, uma pasta com várias dentro ou uma série que
+    já está nos projetos. **Várias séries entram numa fila** (um erro numa não para as outras).
+  - **Revisão:** lista na ordem do vídeo, com ouvir (▶ toca só o trecho, com as bordas de agora), arrastar, trocar por um
+    de reserva, ajustar começo e fim (nunca no meio de uma palavra), ligar e desligar efeitos, "Virar Short", cartela e
+    música de cada episódio e **Desfazer**. O mapa mostra em vermelho o que é proibido (intro, despedida, outro). O
+    contador mostra a duração de agora, o alvo e o material bom.
+  - **Conferência antes de gerar:** se algo não segue o manual, o Studio mostra e pergunta ("Gerar mesmo assim").
+  - **Perfil da série** e Configurações > "Melhores momentos de série".
+  - No Studio de antes, a série aparece na lista e avisa que a revisão é na interface nova.
+- **Fase 11 — aprender** (`videos_longos/aprendizado_serie.py`, `aprendizado_melhores.json` na pasta de trabalho): o
+  Studio guarda o que você tirou e pôs na revisão (com o motivo, se escrever) e manda um resumo curto (até 1.500
+  letras) nos pedidos das próximas séries. Botão **"Pedir ao Claude para ler a retenção"**: o Claude anota as quedas do
+  gráfico do YouTube e o Studio descobre em qual momento foi cada uma.
+- **Fase 12 — automação:** a ponte faz tudo o que a tela faz (`serie_abrir`, `serie_mudar`, `serie_nova`...), e "gerar"
+  confere a lista antes (`mesmo_assim` para passar por cima). Manual em `docs/AUTOMACAO.md`.
+- **Fase 13 — testes:** rápidos e de ponta a ponta com a playlist de amostra (intro, despedida e outro fora; um outro só,
+  no fim; −14 LUFS; cartelas; Top 10). Falta a aceitação com uma série de verdade no PC do canal.
+- **Ficou de fora:** `mm_corte_pos_punchline_quadros` (corte 6 quadros depois da piada), porque a transcrição não dá o
+  tempo da piada com essa precisão; e `mm_memes` (nunca foi pedido por padrão).
 - O título da seção **1.19.3** tinha sumido deste arquivo na 1.19.4 (o texto dela ficava embaixo da 1.19.4); voltou.
 
 ## [1.19.4] - 2026-12-21

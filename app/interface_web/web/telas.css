@@ -287,6 +287,43 @@ textarea.campo { resize: vertical; line-height: 1.5; }
 .retro-player video { height: 300px; }
 .retro-player .botao { margin-right: 8px; }
 
+/* melhores momentos de serie */
+.serie, .serie-nova, .serie-perfil { display: flex; flex-direction: column; gap: 12px; }
+.serie [data-topo] { display: flex; flex-direction: column; gap: 10px; }
+.serie > * { flex-shrink: 0; }
+.serie .retro-player { top: 0; bottom: auto; z-index: 2; }
+.serie-contador { display: flex; gap: 28px; flex-wrap: wrap; }
+.serie-contador div { display: flex; flex-direction: column; }
+.serie-contador strong { font: 600 20px var(--fonte-titulo); font-variant-numeric: tabular-nums; }
+.serie-contador small { color: var(--texto-2); font-size: 12px; }
+.serie-mapa summary { cursor: pointer; margin-bottom: 6px; }
+.serie-mapa .cor { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-left: 8px; }
+.serie-ep { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--texto-2); }
+.serie-ep span { width: 48px; flex: none; }
+.serie-barra { position: relative; flex: 1; height: 12px; margin: 2px 0; border-radius: 4px; overflow: hidden; background: var(--campo); }
+.serie-barra i { position: absolute; top: 0; bottom: 0; min-width: 3px; }
+.serie-mapa i.usada { background: var(--destaque); }
+.serie-mapa i.reserva { background: var(--botao-hover); }
+.serie-mapa i.zona { background: var(--vermelho); }
+.serie-bloco { display: flex; gap: 8px; margin-top: 12px; }
+.serie-bloco .campo:first-child { flex: 1; font-weight: 600; }
+.serie-bloco select.campo { width: 190px; flex: none; }
+.serie-titulo { margin: 22px 0 8px; font-size: 16px; }
+.serie-momento[draggable="true"] .num { cursor: grab; }
+.serie-momento.alvo { border-color: var(--destaque); }
+.serie-momento small b { color: var(--destaque); font-weight: 600; }
+.serie { position: relative; z-index: 0; }
+.serie ~ .janela-pe { z-index: 3; }
+.serie-ouvir { position: relative; padding: 0; border: 0; cursor: pointer; color: var(--texto); }
+.serie-ouvir i { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0, 0, 0, 0.35); }
+.serie-ouvir svg { width: 20px; height: 20px; fill: currentColor; }
+.serie-efeitos { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 5px; }
+.ficha { font: 12px var(--fonte); padding: 2px 9px; border-radius: 99px; border: 1px solid var(--borda); background: transparent; color: var(--texto-2); cursor: pointer; }
+.ficha:hover { border-color: var(--texto-2); }
+.ficha.ligada { border-color: var(--destaque); color: var(--destaque); }
+.serie-ajustes { display: flex; flex-direction: column; gap: 4px; }
+.serie-ajustes .retro-ajuste { justify-content: flex-end; }
+
 /* contas do robo */
 .conta-bloco .linha .botao { height: 40px; border-radius: 10px; }
 

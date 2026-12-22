@@ -3,6 +3,7 @@
 # playlist de episodios ja publicados), com a playlist de amostra (testes/amostra_playlist.py). Eles passam
 # porque o defeito EXISTE: quando cada fase consertar um defeito, o teste dele muda para conferir o jeito certo
 # (ex.: Fase 2 -> "a intro NUNCA entra nos melhores momentos"). Os consertados se chamam test_consertado_*.
+import json
 from fractions import Fraction
 
 import amostra_playlist as ap
@@ -232,7 +233,6 @@ def test_episodios_da_pasta_da_playlist(tmp_path):
 
 
 def test_projeto_do_episodio_aproveita_o_mesmo_episodio(tmp_path, monkeypatch):
-    import json
 
     from videos_longos import serie_melhores as sm
 
@@ -266,7 +266,6 @@ def test_alucinacao_do_whisper():
 
 
 def test_juntar_grava_as_divisas_e_a_transcricao_marca_cada_episodio(tmp_path):
-    import json
 
     from videos_longos import juntar
 
@@ -313,7 +312,6 @@ def test_outro_pela_envoltoria_do_audio():
 def test_ponta_a_ponta_projeto_de_serie_prepara_cada_episodio(tmp_path, monkeypatch):
     """A pasta da playlist vira o projeto da serie: numero e titulo de cada episodio, o outro achado no fim de cada
     um (pelo audio), a frase inventada pelo Whisper marcada, o resultado para a ponte e o cache por episodio."""
-    import json
     import subprocess
 
     from nucleo import claude_local
@@ -367,14 +365,15 @@ def test_ponta_a_ponta_projeto_de_serie_prepara_cada_episodio(tmp_path, monkeypa
 
 
 def test_ponte_melhores_momentos_serie(tmp_path, monkeypatch):
-    from interface_web import acoes, automacao
+    from interface_web import acoes, automacao, serie
 
     chamadas = []
 
     class Falsa:
         id = "t1"
 
-    monkeypatch.setattr(acoes, "rodar_script", lambda modulo, *args, **k: chamadas.append((modulo, args, k)) or Falsa)
+    for modulo in (acoes, serie):
+        monkeypatch.setattr(modulo, "rodar_script", lambda m, *args, **k: chamadas.append((m, args, k)) or Falsa)
     pasta = tmp_path / "Crash"
     pasta.mkdir()
     (pasta / "01 - COMEÇOU #1 - Crash.mp4").write_bytes(b"x")
@@ -392,8 +391,11 @@ def test_ponte_melhores_momentos_serie(tmp_path, monkeypatch):
 
     projeto = serie_melhores.pasta_da_serie("Crash")
     projeto.mkdir(parents=True, exist_ok=True)
-    gravar_json(projeto / roteiro_melhores.ARQUIVO, {"versao": roteiro_melhores.VERSAO, "ordem": ["ep01_01"]})
-    r = automacao.executar("melhores_momentos_serie", gerar)
+    gravar_json(projeto / "projeto.json", {"tipo": "melhores_serie", "serie": "Crash", "fontes": []})
+    cand = {"id": "ep01_01", "ep": 1, "inicio": 10.0, "fim": 40.0, "nota": 9, "titulo": "x", "clima": "epico"}
+    gravar_json(projeto / roteiro_melhores.ARQUIVO,
+                {"versao": roteiro_melhores.VERSAO, "ordem": ["ep01_01"], "candidatos": [cand]})  # fmt: skip
+    r = automacao.executar("melhores_momentos_serie", {**gerar, "mesmo_assim": True})
     assert r["ok"] and chamadas[-1][0] == "videos_longos.render_melhores" and chamadas[-1][1] == (projeto,)
     assert not automacao.executar("melhores_momentos_serie", {"pasta": str(tmp_path / "nada")})["ok"]
     manual = (ap.Path(__file__).resolve().parent.parent / "docs" / "AUTOMACAO.md").read_text(encoding="utf-8")
@@ -438,7 +440,6 @@ def test_zona_e_dura_o_momento_recua_ou_sai():
 def test_zonas_do_projeto_juntado_e_a_versao_melhores(tmp_path):
     """Projeto de video juntado (com as "partes" do Juntar): zonas por episodio, gravadas em analise\\zonas.json;
     a versao Melhores momentos usa elas e a intro protegida nao entra mais."""
-    import json
 
     from autoedit import versoes
     from autoedit import zonas as zn
@@ -738,7 +739,6 @@ def _serie_com_momentos(tmp_path, n_eps=4):
 
 
 def test_roteiro_montar_com_o_claude_a_ordem_dele_vale(tmp_path):
-    import json
 
     from videos_longos import roteiro_melhores as rm
 
@@ -890,7 +890,6 @@ def test_render_so_tira_espera_de_verdade():
 
 
 def test_identidade_do_canal_num_arquivo_so():
-    import json
 
     from nucleo.comum import PASTA_PADRAO
     from videos_longos import transicoes as tr
@@ -932,7 +931,6 @@ def test_render_cada_emenda_tem_o_tamanho_certo(tmp_path, trans):
 def test_ponta_a_ponta_render_da_serie(tmp_path, monkeypatch):
     """Playlist -> analise -> video: sem intro/despedida/outro, capitulos dentro do mp4, som e imagem do mesmo
     tamanho, e rodar de novo aproveita as pecas prontas."""
-    import json
     import subprocess
 
     from nucleo import claude_local
@@ -1219,7 +1217,6 @@ def test_kit_partes_e_top_em_contagem_regressiva():
 
 
 def test_kit_shorts_entram_no_fim_sem_repetir(tmp_path):
-    import json
 
     from videos_longos import kit_serie as ks
 
@@ -1277,3 +1274,227 @@ def test_kit_rascunhos_e_link_dos_shorts(tmp_path, monkeypatch):
     assert rascunhos.link_dos_shorts(ep, 1) == "https://youtu.be/COMPLETO"
     assert not projetos.so_video_longo(projetos.info_projeto(ep))  # recebeu Short: aparece na aba Shorts
     assert etapas.numeros_serie(projetos.info_projeto(pasta))["agendados"] == 1
+
+
+# ------------------------------------------------------------------ Fases 10 e 11: revisao, checklist, fila e aprender
+@pytest.fixture
+def serie_na_tela(tmp_path):
+    """Uma serie com 3 episodios (videos de mentira), zonas, palavras e um roteiro pronto."""
+    from autoedit import zonas as zn
+    from nucleo.comum import PASTA_SHORTS, gravar_json
+    from videos_longos import revisao_serie as rev
+    from videos_longos import serie_melhores as sm
+
+    playlist = tmp_path / "Jogo Y"
+    playlist.mkdir()
+    for ep in (1, 2, 3):
+        (playlist / f"{ep:02d} - parte.mp4").write_bytes(b"x" * ep)
+    pasta = sm.criar(playlist, "Jogo Y")
+    for f in sm.fontes(pasta):
+        sm.anotar_episodio(f, "Jogo Y")
+        projeto = json.loads((f["pasta"] / "projeto.json").read_text(encoding="utf-8"))
+        gravar_json(f["pasta"] / "projeto.json", {**projeto, "duracao": 600})
+        palavras = [{"i": 10.0 * k, "f": 10.0 * k + 0.6, "p": "oi"} for k in range(60)]
+        gravar_json(f["pasta"] / "transcricao.json",
+                    {"segmentos": [{"inicio": p["i"], "fim": p["f"], "texto": "oi", "palavras": [p]} for p in palavras]})
+        (f["pasta"] / "analise").mkdir(exist_ok=True)
+        gravar_json(f["pasta"] / "analise" / zn.ARQUIVO, {"versao": zn.VERSAO, "zonas": [
+            {"inicio": 0, "fim": 20, "tipo": "intro"}, {"inicio": 560, "fim": 600, "tipo": "despedida"}]})  # fmt: skip
+    projeto = json.loads((pasta / "projeto.json").read_text(encoding="utf-8"))
+    gravar_json(pasta / "projeto.json", {**projeto, "fontes": [{**f, "duracao": 600} for f in projeto["fontes"]]})
+    cands = [{"id": f"ep{e:02d}_{k:02d}", "ep": e, "inicio": 61.0 + 100 * k, "fim": 98.0 + 100 * k, "nota": 9 - k,
+              "pico": 80.0 + 100 * k, "titulo": f"lance {e}.{k}", "tipo": "papo" if k == 3 else "fail",
+              "clima": "engracado"} for e in (1, 2, 3) for k in range(4)]  # fmt: skip
+    ordem = [m["id"] for m in cands if not m["id"].endswith("_02")]
+    rot = {"versao": 1, "candidatos": cands, "ordem": ordem, "ordem_original": list(ordem), "titulo": "T",
+           "blocos": [{"ep": e, "cartela": f"EP {e}", "clima_musica": "engracado"} for e in (1, 2, 3)],
+           "duracao": {"alvo": 300, "material_bom": 400, "texto": "x"}}  # fmt: skip
+    rot = rev.refazer(rot, rev.contexto(pasta)["conf"])
+    gravar_json(pasta / "roteiro.json", rot)
+    assert (PASTA_SHORTS / pasta.name).is_dir()
+    return pasta
+
+
+def _roteiro_de(pasta):
+    return json.loads((pasta / "roteiro.json").read_text(encoding="utf-8"))
+
+
+def test_revisao_muda_o_roteiro_e_desfaz(serie_na_tela):
+    from interface_web import acoes
+
+    p = serie_na_tela.name
+
+    def mudar(op, ident="", valor=None):
+        return acoes.executar("serie_mudar", {"p": p, "op": op, "id": ident, "valor": valor})
+
+    d = acoes.executar("serie_abrir", {"p": p})["dados"]
+    assert [m["id"] for m in d["momentos"]] == _roteiro_de(serie_na_tela)["ordem"] and len(d["reservas"]) == 3
+    assert d["episodios"][0]["zonas"][0][:2] == [0, 20] and d["resumo"]["momentos"] == 9
+    d = mudar("tirar", "ep01_03", "muito papo")["dados"]
+    assert "ep01_03" in [m["id"] for m in d["reservas"]]
+    d = mudar("por", "ep01_02")["dados"]  # entra no lugar certo do episodio dele
+    assert [m["id"] for m in d["momentos"]][:3] == ["ep01_00", "ep01_01", "ep01_02"]
+    d = mudar("trocar", "ep02_03", "ep02_02")["dados"]
+    assert "ep02_02" in [m["id"] for m in d["momentos"]] and "ep02_03" not in [m["id"] for m in d["momentos"]]
+    d = mudar("ajustar", "ep01_00", [-1, 0])["dados"]  # 60.0 cairia dentro de "oi" (60.0 a 60.6)
+    assert d["momentos"][0]["inicio"] == pytest.approx(60.0, abs=0.05)
+    d = mudar("ajustar", "ep01_00", [0, 2.3])["dados"]  # 100.3 e no meio de "oi" (100 a 100.6): vai para o fim dela
+    assert d["momentos"][0]["fim"] == pytest.approx(100.63, abs=0.01)
+    d = mudar("efeito", "ep01_00", "zoom")["dados"]
+    assert d["momentos"][0]["efeitos"] == ["zoom"]
+    d = mudar("mover", "ep01_01", 0)["dados"]
+    assert d["momentos"][0]["id"] == "ep01_01" and _roteiro_de(serie_na_tela)["blocos"][0]["abre_com"] == "ep01_01"
+    d = mudar("cartela", "2", "EP 2 · a virada")["dados"]
+    assert _roteiro_de(serie_na_tela)["capitulos"][1]["titulo"] == "EP 2 · a virada"
+    assert "aviso" in mudar("trocar", "ep01_01", "ep01_00") and "aviso" in mudar("tirar", "nao existe")
+    for _ in range(d["desfazer"]):
+        d = mudar("desfazer")["dados"]
+    assert len(d["momentos"]) == 9 and d["momentos"][0]["inicio"] == 61.0 and "aviso" in mudar("desfazer")
+
+
+def test_checklist_barra_e_deixa_gerar_mesmo_assim(serie_na_tela, monkeypatch):
+    from interface_web import serie
+    from nucleo.comum import gravar_json
+    from videos_longos import revisao_serie as rev
+
+    rodou = []
+    monkeypatch.setattr(serie, "rodar_script", lambda *a, **k: rodou.append(a) or type("T", (), {"id": "t1"})())
+    rot = _roteiro_de(serie_na_tela)
+    bom = {x["texto"]: x["ok"] for x in rev.checklist(rot, rev.contexto(serie_na_tela))}
+    for texto in ("Nenhum momento em intro, despedida, outro ou espera", "Nenhuma palavra cortada ao meio",
+                  "O 1º momento é forte", "Capítulos começando em 0:00", "Efeitos dentro do limite"):  # fmt: skip
+        assert bom[texto], texto
+    ruim = {**rot, "candidatos": [{**m, "inicio": 10.3} if m["id"] == "ep01_00" else m for m in rot["candidatos"]],
+            "ordem": ["ep01_03", *[i for i in rot["ordem"] if i != "ep01_03"]]}  # fmt: skip
+    gravar_json(serie_na_tela / "roteiro.json", ruim)
+    r = serie.executar("serie_gerar", {"p": serie_na_tela.name})
+    erros = {x["texto"] for x in r["checklist"] if not x["ok"]}
+    assert not r["gerando"] and not rodou and {"Nenhum momento em intro, despedida, outro ou espera",
+        "Nenhuma palavra cortada ao meio", "O 1º momento é forte"} <= erros  # fmt: skip
+    r = serie.executar("serie_gerar", {"p": serie_na_tela.name, "mesmo_assim": True})
+    assert r["gerando"] and rodou[0][0] == "videos_longos.render_melhores"
+
+
+def test_fila_de_series_segue_depois_de_um_erro(tmp_path, monkeypatch):
+    from interface_web import serie
+    from videos_longos import serie_melhores as sm
+
+    raiz = tmp_path / "playlists"
+    for nome in ("A", "B", "vazia"):
+        (raiz / nome).mkdir(parents=True)
+        if nome != "vazia":
+            (raiz / nome / "01 - x.mp4").write_bytes(b"x")
+    rodou = []
+    monkeypatch.setattr(serie, "rodar_script", lambda *a, **k: rodou.append((a, k)) or type("T", (), {"id": "t"})())
+    achadas = serie.executar("serie_pasta", {"pasta": str(raiz)})["series"]
+    assert [s["serie"] for s in achadas] == ["A", "B"]
+    serie.executar("serie_nova", {"series": achadas, "top10": False})
+    (modulo, opcao, arq), extra = rodou[0]
+    assert modulo == "videos_longos.serie_melhores" and opcao == "--fila" and extra["projeto"] == ""
+
+    def analisar(pasta):
+        if pasta.name.startswith("A "):
+            raise RuntimeError("deu ruim")
+        assert json.loads((pasta / "projeto.json").read_text(encoding="utf-8"))["top10"] is False
+        return {"episodios": [1], "roteiro": {"momentos": 3}, "avisos": []}
+
+    monkeypatch.setattr(sm, "analisar", analisar)
+    assert sm.fila(arq) == [("A", "deu ruim"), ("B", "")] and not arq.exists()
+    assert "aviso" in __import__("interface_web.acoes", fromlist=["x"]).executar(
+        "serie_nova", {"series": [{"pasta": str(raiz / "A"), "serie": "X"}, {"pasta": str(raiz / "B"), "serie": "x"}]})
+
+
+def test_serie_feita_dos_projetos(tmp_path):
+    from nucleo.comum import PASTA_SHORTS, gravar_json
+    from videos_longos import serie_melhores as sm
+
+    for ep in (2, 1):
+        v = tmp_path / f"live {ep}.mp4"
+        v.write_bytes(b"x")
+        p = PASTA_SHORTS / f"proj serie Z {ep}"
+        p.mkdir(parents=True)
+        gravar_json(p / "projeto.json", {"video": str(v), "serie": {"nome": "Serie Z", "episodio": ep}, "duracao": 9})
+    fontes = sm.fontes(sm.criar(None, "Serie Z"))
+    assert [(f["ep"], f["projeto"], f["video"].name) for f in fontes] == [
+        (1, "proj serie Z 1", "live 1.mp4"), (2, "proj serie Z 2", "live 2.mp4")]  # fmt: skip
+    sm.anotar_episodio(fontes[0], "Serie Z")  # live de verdade nao vira "fonte baixada"
+    assert "fonte_baixada" not in json.loads((fontes[0]["pasta"] / "projeto.json").read_text(encoding="utf-8"))
+
+
+def test_perfil_e_config_pela_tela(serie_na_tela, config_temporaria):
+    from interface_web import acoes
+    from nucleo.comum import carregar_config
+
+    p = serie_na_tela.name
+    r = acoes.executar("serie_perfil", {"p": p, "perfil": {"jogo": "Jogo Y", "clima_musica": "tenso, epico",
+                                                          "duracao_alvo_min": "30", "top10": False}})  # fmt: skip
+    assert r["perfil"]["clima_musica"] == ["tenso", "epico"] and r["perfil"]["duracao_alvo_min"] == 30
+    assert json.loads((serie_na_tela / "projeto.json").read_text(encoding="utf-8"))["top10"] is False
+    assert acoes.executar("config_salvar", {"chave": "mm_nota_minima", "valor": "8"})["ok"]
+    assert carregar_config()["mm_nota_minima"] == 8
+    assert "aviso" in acoes.executar("config_salvar", {"chave": "mm_nota_minima", "valor": "50"})
+    assert "aviso" in acoes.executar("config_salvar", {"chave": "mm_modelo_roteiro", "valor": "inventado"})
+
+
+def test_aprende_com_a_revisao_e_com_a_retencao(serie_na_tela, monkeypatch, tmp_path):
+    from autoedit import momentos_v2
+    from nucleo.comum import gravar_json
+    from videos_longos import aprendizado_serie as ap
+    from videos_longos import revisao_serie as rev
+
+    monkeypatch.setattr(ap, "ARQUIVO", tmp_path / "aprendizado_melhores.json")
+    assert ap.resumo() == ""
+    c, rot = rev.contexto(serie_na_tela), _roteiro_de(serie_na_tela)
+    ap.registrar(rot, "Jogo Y", c["perfil"])
+    assert ap.resumo() == ""  # sem revisao nao ha preferencia
+    for i in ("ep01_03", "ep02_03", "ep03_03"):
+        rot = rev.mudar(rot, "tirar", c, i, "muito papo")
+    rot = rev.mudar(rot, "por", c, "ep01_02")
+    for _ in range(2):  # gerar duas vezes nao conta em dobro
+        s = ap.registrar(rot, "Jogo Y", c["perfil"])
+    assert len(s["tirou"]) == 3 and [x["id"] for x in s["pos"]] == ["ep01_02"] and s["ficou"] == {"fail": 6}
+    texto = ap.resumo("Jogo Y")
+    assert "TIRAR papo (3 de 3)" in texto and "MANTÉM: fail" in texto and "muito papo" in texto
+    assert "TIRAR papo" in momentos_v2.pedido("t", {"ep": 1}, {**c["perfil"], "aprendizado": texto}, [], [], 600)
+    # retencao: a queda cai no momento certo, e a revisao guardada continua
+    linha = rot["linha_do_tempo"]
+    gravar_json(serie_na_tela / "melhores.json", {"videos": [{"id": "completo", "titulo": "T", "duracao": 400,
+        "momentos": [{"id": x["id"], "inicio_video": x["inicio_video"], "fim_video": x["fim_video"]} for x in linha]}]})  # fmt: skip
+    with pytest.raises(RuntimeError):
+        ap.pedido_retencao(serie_na_tela)
+    projeto = json.loads((serie_na_tela / "projeto.json").read_text(encoding="utf-8"))
+    gravar_json(serie_na_tela / "projeto.json", {**projeto, "episodios_publicados": {"completo": {"link": "https://y/1"}}})
+    assert "https://y/1" in ap.pedido_retencao(serie_na_tela)
+    t = linha[1]["inicio_video"] + 5
+    gravar_json(serie_na_tela / "retencao.json", {"videos": [{"id": "completo", "quedas": [
+        {"inicio": f"00:{int(t // 60):02d}:{int(t % 60):02d}", "queda_pct": 9}, {"inicio": "09:00:00", "queda_pct": 5}]}]})  # fmt: skip
+    quedas = ap.aprender_retencao(serie_na_tela, "Jogo Y")
+    assert [q["id"] for q in quedas] == [linha[1]["id"]] and "o público foi embora" in ap.resumo()
+    # muita coisa aprendida: o resumo nunca passa do limite
+    dados = ap.ler()
+    for k in range(60):
+        dados["series"][f"S{k}"] = {**s, "quando": f"2026-01-{k % 28 + 1:02d}",
+                                    "tirou": [{**x, "motivo": "m" * 150} for x in s["tirou"]]}
+    ap._gravar(dados)
+    assert len(ap.resumo()) <= ap.LETRAS and len(ap.ler()["series"]) == ap.SERIES_GUARDADAS
+
+
+def test_ponte_revisa_e_confere_antes_de_gerar(serie_na_tela, monkeypatch):
+    from interface_web import automacao, serie
+    from nucleo.comum import gravar_json
+
+    rodou = []
+    monkeypatch.setattr(serie, "rodar_script", lambda *a, **k: rodou.append(a) or type("T", (), {"id": "t"})())
+    p = serie_na_tela.name
+    assert automacao.executar("serie_mudar", {"p": p, "op": "tirar", "id": "ep01_03"})["ok"]
+    rot = _roteiro_de(serie_na_tela)
+    gravar_json(serie_na_tela / "roteiro.json", {**rot, "ordem": ["ep01_01", "ep01_00", *rot["ordem"][2:]],
+        "candidatos": [{**m, "inicio": 5.0} if m["id"] == "ep01_00" else m for m in rot["candidatos"]]})  # fmt: skip
+    pedido = {"pasta": json.loads((serie_na_tela / "projeto.json").read_text(encoding="utf-8"))["pasta_playlist"],
+              "serie": "Jogo Y", "fazer": "gerar"}  # fmt: skip
+    r = automacao.executar("melhores_momentos_serie", pedido)
+    assert not r["ok"] and "Nenhum momento em intro" in r["aviso"] and not rodou
+    assert automacao.executar("melhores_momentos_serie", {**pedido, "mesmo_assim": True})["ok"] and len(rodou) == 1
+    assert not automacao.executar("serie_pasta", {})["ok"]
+    manual = automacao.MANUAL.read_text(encoding="utf-8") if hasattr(automacao, "MANUAL") else ""
+    assert not manual or "`serie_mudar`" in manual

@@ -25,6 +25,7 @@ NOMES = {"nucleo.transcrever": "Transcrever", "shorts.gerar_shorts": "Gerar Shor
          "videos_longos.juntar": "Juntar vídeos", "redes_sociais.postar": "Postar no TikTok e Reels",
          "redes_sociais.conectar": "Robô: conectar conta", "videos_longos.compilacao": "Montar a retrospectiva",
          "videos_longos.gerar_compilacao": "Gerar a retrospectiva", "autoedit.analisar": "Analisar a live",
+         "videos_longos.serie_melhores": "Analisar a série", "videos_longos.render_melhores": "Gerar os vídeos da série",
          "nucleo.medir_transcricao": "Medir a transcrição"}  # fmt: skip
 GERUNDIO = {"Transcrever": "Transcrevendo", "Gerar Shorts": "Gerando os Shorts", "Gerar o episódio": "Gerando o episódio",
             "Ativar a placa de vídeo": "Ativando a placa de vídeo", "Juntar vídeos": "Juntando os vídeos",
@@ -32,6 +33,7 @@ GERUNDIO = {"Transcrever": "Transcrevendo", "Gerar Shorts": "Gerando os Shorts",
             "Escolher os cortes": "O Claude está escolhendo os cortes", "Analisar a live": "Analisando a live",
             "Publicar no YouTube": "Preparando a publicação", "Título do episódio": "O Claude está escrevendo o título",
             "Liberar espaço": "Mandando para a Lixeira", "Postar no TikTok e Reels": "O robô está postando",
+            "Analisar a série": "Analisando a série", "Gerar os vídeos da série": "Gerando os vídeos da série",
             "Medir a transcrição": "Medindo a velocidade da transcrição"}  # fmt: skip
 
 _tarefas = {}  # id -> Tarefa (as que terminaram ficam ate a tela dispensar ou o Studio fechar)
@@ -515,23 +517,30 @@ def lembrar_pasta(tipos: str, pasta: Path):
         registrar("não consegui lembrar a última pasta", e)
 
 
-def escolher_pasta_de_videos(titulo: str = "Escolha a pasta com as partes") -> list:
-    """Escolhe uma PASTA e devolve todos os videos dela na ordem das partes (01, 02... pelo numero do nome).
-    Para muitas partes: a caixa de escolher arquivos so cabe uns poucos nomes compridos de cada vez."""
+def escolher_pasta() -> Path | None:
+    """A caixa de escolher uma pasta (None = cancelou)."""
     import webview
-
-    from videos_longos.juntar import ordem_natural
 
     janela = JANELA["webview"]
     if janela is None:
         raise Aviso("Escolher pasta só funciona na janela do Studio.")
-    from nucleo.comum import EXTENSOES_VIDEO
-
     r = janela.create_file_dialog(webview.FOLDER_DIALOG, directory=ultima_pasta("video"))
     if not r:
-        return []
+        return None
     pasta = Path(r[0] if isinstance(r, (list, tuple)) else r)
     lembrar_pasta("video", pasta)
+    return pasta
+
+
+def escolher_pasta_de_videos(titulo: str = "Escolha a pasta com as partes") -> list:
+    """Escolhe uma PASTA e devolve todos os videos dela na ordem das partes (01, 02... pelo numero do nome).
+    Para muitas partes: a caixa de escolher arquivos so cabe uns poucos nomes compridos de cada vez."""
+    from nucleo.comum import EXTENSOES_VIDEO
+    from videos_longos.juntar import ordem_natural
+
+    pasta = escolher_pasta()
+    if pasta is None:
+        return []
     videos = sorted((a for a in pasta.iterdir() if a.is_file() and a.suffix.lower() in EXTENSOES_VIDEO), key=ordem_natural)
     if not videos:
         raise Aviso(f"Não achei vídeos (mp4, mkv, mov...) na pasta {pasta.name}.")

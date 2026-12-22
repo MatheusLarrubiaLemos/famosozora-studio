@@ -335,7 +335,7 @@ class Busca {
       ["redes", "Reels e TikTok"], ["tarefas", "Rodando agora"], ["config", "Configurações"]];
     const lista = telas.map(([t, nome]) => ({ texto: nome, onde: "tela", fazer: () => app.mostrarTela(t) }));
     const acoes = [["Adicionar live", () => app.adicionarLive(false)], ["Juntar partes de uma live", () => app.janelas.juntar([])],
-      ["Nova retrospectiva", () => app.janelas.novaRetrospectiva()], ["Liberar espaço", () => app.janelas.espaco()],
+      ["Melhores momentos de série", () => app.janelas.novaSerie()], ["Nova retrospectiva", () => app.janelas.novaRetrospectiva()], ["Liberar espaço", () => app.janelas.espaco()],
       ["Publicar todos os Shorts prontos", () => app.janelas.publicarDe(api("publicar_todos"))],
       ["Contas do robô (Reels e TikTok)", () => { app.mostrarTela("redes"); setTimeout(() => app.janelas.contasDoRobo(app.telas.redes), 600); }],
       ["Abrir o Studio de antes", () => api("studio_classico")]];

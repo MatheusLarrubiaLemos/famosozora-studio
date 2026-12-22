@@ -325,8 +325,14 @@ def melhores_momentos_serie(dados: dict) -> dict:
         projeto = serie_melhores.pasta_da_serie(serie)
         if not roteiro_melhores.guardado(projeto):
             raise Aviso("Ainda não tem roteiro desta série: rode antes com \"fazer\": \"analisar\".")
-        t = acoes.rodar_script("videos_longos.render_melhores", projeto, projeto=projeto.name)
-        return {"tarefa": t.id, "projeto": projeto.name, "roteiro": relativo(projeto / roteiro_melhores.ARQUIVO),
+        from interface_web import serie as tela
+
+        r = tela.gerar(projeto.name, bool(dados.get("mesmo_assim")), str(dados.get("so") or ""))
+        if not r["gerando"]:
+            erros = [f"{x['texto']}: {x['detalhe']}" for x in r["checklist"] if not x["ok"]]
+            raise Aviso("O checklist achou problemas: " + " | ".join(erros) + ". Conserte com \"serie_mudar\" ou mande "
+                        "de novo com \"mesmo_assim\": true (conte à pessoa o que ficou).")  # fmt: skip
+        return {"tarefa": r["tarefa"], "projeto": projeto.name, "roteiro": relativo(projeto / roteiro_melhores.ARQUIVO),
                 "texto": "Gerando o vídeo da série pelo roteiro. Acompanhe a tarefa; no fim, o resultado fica em "
                          "melhores.json na pasta do projeto."}  # fmt: skip
     if fazer != "analisar":
@@ -430,6 +436,16 @@ def executar(acao: str, dados: dict) -> dict:
         return {"ok": False, "aviso": str(e)}
     if acao == "transcrever" and dados.get("video"):
         dados = {**dados, "video": str(caminho_do_claude(dados["video"]))}
+    if acao == "serie_pasta":  # na tela abre a caixa do Windows; aqui a pasta vem no pedido
+        pasta = caminho_do_claude(dados.get("pasta") or "")
+        if not str(dados.get("pasta") or "").strip() or not pasta.is_dir():
+            return {"ok": False, "aviso": "Mande \"pasta\": a pasta da playlist (ou a que tem várias dentro)."}
+        dados = {**dados, "pasta": str(pasta)}
+    elif acao == "serie_nova":
+        dados = {**dados, "series": [{**s, "pasta": str(caminho_do_claude(s["pasta"])) if s.get("pasta") else ""}
+                                     for s in dados.get("series") or [] if isinstance(s, dict)]}  # fmt: skip
+    elif acao == "serie_retencao":
+        dados = {**dados, "so_texto": True}  # nao mexe na area de transferencia da pessoa
     return acoes.executar(acao, dados)
 
 

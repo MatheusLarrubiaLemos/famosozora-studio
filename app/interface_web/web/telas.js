@@ -6,7 +6,8 @@
 "use strict";
 
 const COR_SITUACAO = { pronto: "ok", agendar: "vez", revisar: "vez", publicar: "vez", gerar: "vez", cortes: "vez",
-  transcrever: "vez", editar: "vez", retro_revisar: "vez", retro_montar: "" };
+  transcrever: "vez", editar: "vez", retro_revisar: "vez", retro_montar: "",
+  serie_revisar: "vez", serie_analisar: "vez" };
 
 function topoDaTela(titulo, sub, botoes = "") {
   return `<header class="tela-topo"><div><h1>${esc(titulo)}</h1>${sub ? `<div class="sub" data-sub>${esc(sub)}</div>` : ""}</div>
@@ -35,7 +36,8 @@ class TelaProjetos {
     const botoes = shorts
       ? `<button class="botao" data-b="publicar_todos">${icone("enviar")} Publicar todos os prontos</button>
          <button class="botao principal" data-b="adicionar">${icone("mais")} Adicionar live</button>`
-      : `<button class="botao" data-b="retro_nova">${icone("estrela")} Nova retrospectiva</button>
+      : `<button class="botao" data-b="serie_nova">${icone("estrela")} Melhores de uma série</button>
+         <button class="botao" data-b="retro_nova">${icone("estrela")} Retrospectiva</button>
          <button class="botao" data-b="juntar">${icone("juntar")} Juntar partes</button>
          <button class="botao principal" data-b="adicionar">${icone("mais")} Adicionar live</button>`;
     this.el.innerHTML = `${topoDaTela(shorts ? "Shorts" : "Vídeos longos", "", botoes)}
@@ -56,6 +58,7 @@ class TelaProjetos {
       else if (qual === "publicar_todos") this.app.janelas.publicarDe(api("publicar_todos"));
       else if (qual === "juntar") this.app.janelas.juntar([]);
       else if (qual === "retro_nova") this.app.janelas.novaRetrospectiva();
+      else if (qual === "serie_nova") this.app.janelas.novaSerie();
     };
     this.el.querySelector("[data-lista]").onclick = (e) => {
       const linha = e.target.closest("[data-nome]");
@@ -133,6 +136,14 @@ class TelaProjetos {
       return [b("retro_revisar", "Revisar a retrospectiva", "editar"), b("retro_montar", "Montar de novo (Claude)", "de_novo"),
         b("retro_gerar", "Gerar a retrospectiva", "tocar"), b("publicar_episodio", "Publicar", "enviar", i.tem_episodio),
         b("pasta_episodio", "Abrir a pasta do vídeo", "pasta", i.tem_episodio), b("pasta", "Abrir a pasta do projeto", "pasta"),
+        `<button class="botao perigo-leve" data-acao="excluir">${icone("lixo")} Excluir…</button>`].join("");
+    }
+    if (i.tipo === "melhores_serie") {
+      const tem = i.codigo !== "serie_analisar";
+      return [b("serie_revisar", "Revisar os momentos", "editar", tem), b("serie_gerar", "Gerar os vídeos", "tocar", tem),
+        b("serie_analisar", "Analisar de novo", "de_novo"), b("serie_perfil", "Perfil da série", "pessoa"),
+        b("publicar_episodio", "Publicar", "enviar", i.tem_episodio), b("serie_retencao", "Pedir ao Claude para ler a retenção", "olho", i.tem_episodio),
+        b("pasta_episodio", "Abrir a pasta dos vídeos", "pasta", i.tem_episodio), b("pasta", "Abrir a pasta do projeto", "pasta"),
         `<button class="botao perigo-leve" data-acao="excluir">${icone("lixo")} Excluir…</button>`].join("");
     }
     return [
@@ -223,6 +234,12 @@ class TelaProjetos {
       if (await api(acao, { p })) app.avisar("Gerando. Acompanhe em Rodando agora.");
     } else if (acao === "publicar_episodio") {
       this._publicarEpisodio(p, {});
+    } else if (acao === "serie_revisar") app.janelas.revisarSerie(p);
+    else if (acao === "serie_gerar") app.janelas.gerarSerie(p);
+    else if (acao === "serie_perfil") app.janelas.perfilDaSerie(p);
+    else if (acao === "serie_retencao") app.janelas.retencaoDaSerie(p);
+    else if (acao === "serie_analisar") {
+      if (await api("serie_analisar", { p })) app.avisar("Analisando a série. Acompanhe em Rodando agora.");
     } else if (acao === "retro_revisar") app.janelas.retrospectiva(p);
     else if (acao === "retro_montar") {
       if (!(await app.dialogo.confirmar({ titulo: "Montar de novo", texto: "O Claude escolhe os momentos de novo e a lista de agora (com o que você mexeu) é trocada.\n\nMontar de novo?", sim: "Montar de novo" }))) return;
@@ -658,6 +675,9 @@ class TelaConfig {
           numero("limite_espaco_gb", "Limite do Studio (GB)", c.limite_espaco_gb) + numero("espaco_livre_minimo_gb", "Avisar com menos de (GB livres no disco)", c.espaco_livre_minimo_gb) + b("espaco", "Liberar espaço…"))}
         ${secao("Claude", "Publicar no YouTube: o Claude agenda pelo YouTube Studio no seu Chrome. Nada é publicado sem você revisar e clicar em Confirmar.",
           modos + caixa("traducao_ingles", "Pôr título e descrição em inglês como tradução no YouTube", c.ingles) + `<div class="sub config-resultado" data-resultado></div>` + b("testar", "Testar: achar o Claude neste computador") + b("abrir:publicar", "Abrir a pasta dos pacotes de postagem"))}
+        ${secao("Melhores momentos de série", "Vale para todas as séries novas. O que é de uma série só (jogo, música, frases da intro) fica no perfil dela.",
+          c.melhores.escolhas.map(([k, t, op, v]) => `<label class="linha-numero"><span>${esc(t)}</span><select class="campo medio" data-chave="${k}">${Object.entries(op).map(([o, n]) => `<option value="${o}" ${o === v ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>`).join("") +
+          c.melhores.numeros.map(([k, t, v]) => numero(k, t, v)).join("") + c.melhores.liga.map(([k, t, v]) => caixa(k, t, v)).join(""))}
         ${secao("Atualizações", `Você está na versão ${c.versao}.`, caixa("verificar_atualizacoes", "Procurar atualizações (ao abrir e de hora em hora)", c.verificar_atualizacoes) + b("atualizacao", "Procurar atualização agora") + `<div class="sub config-resultado" data-atualizacao></div>`)}
         ${secao("Interface", "O Studio abre nesta interface. O Studio de antes continua aqui para o que ainda só existe nele (botão “Studio de antes” embaixo, na barra da esquerda).", caixa("interface_classica", "Abrir sempre no Studio de antes", c.interface_classica))}
         ${secao("Ajuda", "", b("guia:como_usar", "Guia: COMO USAR") + b("guia:publicar", "Guia: PUBLICAR no YouTube") + b("guia:diretrizes", "Diretrizes do canal (o que o Claude segue)") + (c.instalado ? b("gpu", "Ativar placa de vídeo NVIDIA") : antes("Atualizar dependências (modo desenvolvedor)")))}

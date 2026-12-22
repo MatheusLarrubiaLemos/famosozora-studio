@@ -76,16 +76,25 @@ def e_serie(pasta: Path) -> bool:
     return (ler_json(Path(pasta) / "projeto.json", {}) or {}).get("tipo") == TIPO
 
 
-def criar(pasta_playlist: Path, serie: str, perfil: str = "", top10: bool | None = None) -> Path:
-    """Cria (ou atualiza) o projeto da serie com os episodios da pasta. Cria tambem o perfil da serie (copia do
-    padrao do canal) se ele ainda nao existe. Devolve a pasta do projeto."""
+def episodios_dos_projetos(serie: str) -> list:
+    """Os episodios de uma serie que ja esta nos projetos do Studio (projeto.json "serie"), com o video no PC."""
+    from videos_longos.compilacao import da_serie
+
+    return [{"video": Path(str(f["video"])), "ep": int(f["ep"] or k), "titulo": f["nome"], "projeto": f["nome"]}
+            for k, f in enumerate(da_serie(serie), 1) if f["video_existe"]]  # fmt: skip
+
+
+def criar(pasta_playlist: Path | None, serie: str, perfil: str = "", top10: bool | None = None) -> Path:
+    """Cria (ou atualiza) o projeto da serie com os episodios da pasta (None = os projetos do Studio com essa
+    serie). Cria tambem o perfil da serie (copia do padrao do canal) se ele ainda nao existe. Devolve a pasta."""
     from nucleo.video import duracao_video
     from videos_longos import perfil_serie
 
-    serie = str(serie or "").strip() or Path(pasta_playlist).name
-    eps = episodios_da_pasta(pasta_playlist)
+    serie = str(serie or "").strip() or Path(pasta_playlist or "Série").name
+    eps = episodios_da_pasta(pasta_playlist) if pasta_playlist else episodios_dos_projetos(serie)
     if not eps:
-        raise RuntimeError(f"Não achei vídeos na pasta {pasta_playlist}.")
+        raise RuntimeError(f"Não achei vídeos na pasta {pasta_playlist}." if pasta_playlist else
+                           f"Nenhum projeto da série {serie} tem o vídeo no PC.")  # fmt: skip
     nome_perfil = str(perfil or "").strip() or serie
     dados_perfil = perfil_serie.criar(nome_perfil)  # perfil de outra serie = reaproveita; novo = copia do padrao
     pasta = pasta_da_serie(serie)
@@ -95,14 +104,15 @@ def criar(pasta_playlist: Path, serie: str, perfil: str = "", top10: bool | None
     antigas = {f.get("arquivo"): f for f in atual.get("fontes") or [] if isinstance(f, dict)}
     fontes = []
     for e in eps:
-        velha = antigas.get(e["video"].name) or {}
-        fontes.append({**velha, "arquivo": e["video"].name, "ep": e["ep"], "titulo_ep": e["titulo"],
+        arquivo = e["video"].name if pasta_playlist else str(e["video"])  # de projetos: o caminho inteiro
+        velha = antigas.get(arquivo) or {}
+        fontes.append({**velha, "arquivo": arquivo, "ep": e["ep"], "titulo_ep": e["titulo"],
                        "duracao": round(duracao_video(e["video"]) or float(velha.get("duracao") or 0), 3),
-                       "projeto": projeto_do_episodio(e["video"]).name})  # fmt: skip
+                       "projeto": e.get("projeto") or projeto_do_episodio(e["video"]).name})  # fmt: skip
     pasta.mkdir(parents=True, exist_ok=True)
     gravar_json(pasta / "projeto.json", {
         **atual, "tipo": TIPO, "nome": f"{serie} - melhores momentos", "serie": serie, "perfil": nome_perfil,
-        "pasta_playlist": str(Path(pasta_playlist).resolve()),
+        "pasta_playlist": str(Path(pasta_playlist).resolve()) if pasta_playlist else "",
         "top10": bool(dados_perfil.get("top10", True)) if top10 is None else bool(top10), "fontes": fontes,
         "criado_em": atual.get("criado_em") or datetime.now().isoformat(timespec="seconds"),
         "atualizado_em": datetime.now().isoformat(timespec="seconds")})  # fmt: skip
@@ -228,6 +238,9 @@ def analisar(pasta: Path, pedir=None, pedir_roteiro=None) -> dict:
     if projeto.get("top10") is not None:
         perfil = {**perfil, "top10": bool(projeto["top10"])}
     serie = str(projeto.get("serie") or "")
+    from videos_longos import aprendizado_serie
+
+    perfil = {**perfil, "aprendizado": aprendizado_serie.resumo(str(perfil.get("jogo") or serie))}
     lista = fontes(pasta)
     outro = outro_mod.achar_outro()
     info = outro_mod.info_outro(outro) if outro else None
@@ -293,7 +306,38 @@ def ler_argumentos(args: list) -> dict:
             "top10": False if "--sem-top10" in args else None}  # fmt: skip
 
 
+def fila(arq: Path) -> list:
+    """Varias series, uma depois da outra (um erro numa nao para as outras). O arquivo (feito pela tela) tem
+    [{"pasta", "serie", "perfil", "top10"}] e some no fim. Devolve [(serie, erro ou "")]."""
+    from nucleo.registro import registrar
+
+    pedidos, out = ler_json(arq, []) or [], []
+    for k, x in enumerate(pedidos, 1):
+        nome = str(x.get("serie") or Path(str(x.get("pasta"))).name)
+        print(f"\n######## Série {k} de {len(pedidos)}: {nome}", flush=True)
+        try:
+            pasta = Path(str(x["projeto"])) if x.get("projeto") else criar(
+                Path(str(x["pasta"])) if x.get("pasta") else None, nome, str(x.get("perfil") or ""), x.get("top10"))
+            r = analisar(pasta)
+            print(f" {nome}: {len(r['episodios'])} episódio(s), "
+                  f"{r['roteiro']['momentos']} momento(s) no roteiro", flush=True)  # fmt: skip
+            for aviso in r["avisos"]:
+                print(f" [AVISO] {aviso}")
+            out.append((nome, ""))
+        except Exception as e:  # noqa: BLE001 - as outras series da fila seguem
+            registrar(f"fila de séries: {nome}", e)
+            print(f"[ERRO] {nome}: {e}", flush=True)
+            out.append((nome, str(e)))
+    Path(arq).unlink(missing_ok=True)
+    if out and all(erro for _n, erro in out):
+        raise RuntimeError("Nenhuma série da fila deu certo (veja acima).")
+    return out
+
+
 def main():
+    if sys.argv[1:2] == ["--fila"] and len(sys.argv) > 2:
+        fila(Path(sys.argv[2]))
+        return
     a = ler_argumentos(sys.argv[1:])
     pasta = criar(a["pasta"], a["serie"], a["perfil"], a["top10"])
     r = analisar(pasta)

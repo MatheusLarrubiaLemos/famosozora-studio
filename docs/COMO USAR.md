@@ -369,6 +369,24 @@ num vídeo só.
 
 ---
 
+### Melhores momentos de uma série (desde a 1.20.0)
+
+Uma playlist de episódios **já publicados** vira um vídeo com os melhores momentos e um Top 10. Não use "Juntar partes"
+para isso: cada episódio tem intro, despedida e outro, e ia tudo junto.
+
+1. Ponha o vídeo do seu outro na pasta do outro (seção 5): é por ele que o Studio acha e tira o outro de cada episódio.
+2. Em **Vídeos longos > Melhores de uma série**, escolha a pasta da playlist (`01 - título.mp4`, `02 - ...`). Pode
+   escolher uma pasta com várias playlists: elas entram na fila.
+3. Clique em **Analisar** e deixe rodando. Ele transcreve o que falta, marca os momentos e monta o roteiro.
+4. Abra a série e clique em **Revisar a série**: ouça, arraste, troque por um de reserva, ajuste o começo e o fim, tire
+   o que não gostar (se escrever o motivo, o Studio aprende para a próxima). O que está em vermelho no mapa é proibido.
+5. **Gerar os vídeos**: ele confere a lista antes. Sai o completo (em duas partes se passar de 2 horas), o Top 10, as
+   legendas `.srt`, 3 ideias de thumb e sugestões de Shorts nos episódios. Se parar no meio, gere de novo: ele continua.
+6. **Publicar**: um rascunho para cada vídeo, um por dia.
+7. Alguns dias depois, **Pedir ao Claude para ler a retenção**: o Studio descobre em quais momentos o público saiu.
+
+O **Perfil da série** guarda o jogo, o gênero (terror libera mais efeitos), a música e as frases da sua intro.
+
 ## 5. O outro (final padrão dos vídeos longos)
 
 - Abra a pasta **`outro\`** da pasta de trabalho (*Configurações → Pasta do outro*, ou **Pasta do outro** na revisão) e coloque lá o seu outro, por exemplo `outro.mp4`. O `LEIA-ME.txt` explica tudo.

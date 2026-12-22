@@ -16,6 +16,7 @@ STATUS = {"transcrever": "Falta transcrever", "editar": "Falta editar", "revisar
           "publicar": "Episódio pronto: publicar", "pronto": "✓ Publicado",
           # retrospectiva (Fase 6) e live antiga baixada (so serve de fonte para as retrospectivas)
           "retro_montar": "Retrospectiva: montando", "retro_revisar": "Retrospectiva: revisar e gerar",
+          "serie_analisar": "Série: falta analisar", "serie_revisar": "Série: revisar e gerar",
           "fonte": "Fonte de retrospectiva"}  # fmt: skip
 
 
@@ -39,6 +40,8 @@ class AbaVideosLongos(AbaProjetos):
               "pronto": ("Abrir a pasta do episódio", "abrir_pasta"),
               "retro_montar": ("Revisar a retrospectiva", "revisar_retrospectiva"),
               "retro_revisar": ("Revisar e gerar a retrospectiva", "revisar_retrospectiva"),
+              "serie_analisar": ("Abrir na interface nova", "serie_na_tela_nova"),
+              "serie_revisar": ("Abrir na interface nova", "serie_na_tela_nova"),
               "fonte": ("Nova retrospectiva", "nova_retrospectiva")}  # fmt: skip
 
     ETAPAS = "etapas_longo"
@@ -46,6 +49,7 @@ class AbaVideosLongos(AbaProjetos):
     ACOES_ETAPAS = {"transcrito": "transcrever_selecionado", "analisado": "editor", "revisados": "editor",
                     "episodio": "editor", "agendado": "publicar",
                     "aprovados": "editor", "gerados": "editor", "agendados": "publicar",
+                    "analisada": "serie_na_tela_nova", "roteiro": "serie_na_tela_nova",
                     "montada": "revisar_retrospectiva", "gerada": "revisar_retrospectiva"}  # fmt: skip
 
     def botoes_do_topo(self) -> list:
@@ -77,6 +81,9 @@ class AbaVideosLongos(AbaProjetos):
         rodar_script("nucleo.transcrever", "--analisar", *([video] if video else []))
 
     def itens_do_menu(self, i: dict) -> list:
+        if i.get("tipo") == "melhores_serie":  # a revisao da serie so existe na interface nova (1.20.0)
+            return [(tema.com_icone("editar", "Revisar a série (na interface nova)"), self.serie_na_tela_nova),
+                    None, (tema.com_icone("pasta", "Abrir a pasta"), self.abrir_pasta)]  # fmt: skip
         if i.get("tipo") == "compilacao":
             return [(tema.com_icone("editar", "Revisar a retrospectiva (lista de clipes)"), self.revisar_retrospectiva),
                     (tema.com_icone("de_novo", "Montar de novo (Claude)"), self.montar_de_novo),
@@ -112,6 +119,8 @@ class AbaVideosLongos(AbaProjetos):
     def valores(self, i: dict) -> tuple:
         if i.get("tipo") == "compilacao":
             return ("retrospectiva", STATUS.get(i.get("proximo_longo", ""), ""))
+        if i.get("tipo") == "melhores_serie":
+            return ("série", STATUS.get(i.get("proximo_longo", ""), ""))
         if i.get("fonte_baixada"):
             return ("baixada", STATUS.get(i.get("proximo_longo", ""), "Preparando"))
         quem = (i.get("numeros_longo") or {}).get("quem_editou") or texto_edicao(i["pasta"])
@@ -202,6 +211,11 @@ class AbaVideosLongos(AbaProjetos):
         return "\n".join(linhas)
 
     # ---------------------------------------------------------- retrospectiva (Fase 6)
+    def serie_na_tela_nova(self):
+        """1.20.0: revisar, gerar e publicar os melhores momentos de serie so existe na interface nova."""
+        messagebox.showinfo("Melhores momentos de série", "Revisar, gerar e publicar a série fica na interface nova: "
+                            "feche este Studio e abra o FamosoZora Studio de novo (Vídeos longos > a série).")  # fmt: skip
+
     def nova_retrospectiva(self):
         from interface.janela_nova_retrospectiva import JanelaNovaRetrospectiva
 
@@ -267,6 +281,8 @@ class AbaVideosLongos(AbaProjetos):
         i = self.exigir()
         if not i:
             return
+        if i.get("tipo") == "melhores_serie":
+            return self.serie_na_tela_nova()
         if i.get("tipo") == "compilacao":  # a retrospectiva nao tem live: a revisao dela e a lista de clipes
             return self.revisar_retrospectiva()
         if not i["transcrito"] and not messagebox.askyesno(
@@ -326,7 +342,9 @@ class AbaVideosLongos(AbaProjetos):
 
     def publicar(self):
         i = self.exigir()
-        if i:
+        if i and i.get("tipo") == "melhores_serie":
+            self.serie_na_tela_nova()
+        elif i:
             self.studio.publicar_longo(i)
 
     def editar_com_claude(self, parent=None):

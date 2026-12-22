@@ -622,6 +622,46 @@ def acao_redes(acao: str, ids: list, dados: dict) -> dict:
 
 
 # ====================================================================== CONFIGURACOES
+MM_LIGA = {"mm_top10": "Fazer o Top 10", "mm_camera_destaque": "Câmera em destaque na grande reação",
+           "mm_zoom": "Zoom leve", "mm_camera_lenta": "Câmera lenta curta (só no clímax)",
+           "mm_texto_contexto": "Texto pequeno de contexto (“5ª tentativa”)",
+           "mm_legenda_queimada": "Legenda queimada no vídeo (o normal é o .srt)"}  # fmt: skip
+MM_NUMERO = {"mm_min_por_hora": ("Minutos de vídeo por hora de gameplay", 1, 3),
+             "mm_nota_minima": ("Nota mínima do material bom", 5, 9.5),
+             "mm_piso_min": ("Duração mínima (min)", 5, 120), "mm_teto_parte": ("Passou disto (min), vira 2 partes", 30, 240),
+             "mm_momento_min": ("Momento mais curto (s)", 5, 60), "mm_momento_max": ("Momento mais longo (s)", 30, 300),
+             "mm_por_ep_max": ("Máximo de momentos por episódio", 1, 20)}  # fmt: skip
+MM_ESCOLHA = {
+    "mm_modelo_momentos": ("Quem marca os momentos", {"sonnet": "Sonnet (padrão)", "opus": "Opus", "haiku": "Haiku (mais barato)"}),
+    "mm_modelo_roteiro": ("Quem monta o roteiro", {"opus": "Opus (padrão)", "sonnet": "Sonnet"}),
+    "mm_musica_modo": ("Música", {"pontual": "Alguns pontos (padrão)", "cama": "O tempo todo, baixinha",
+                                  "nenhuma": "Sem música"})}  # fmt: skip
+
+
+def _melhores(cfg: dict) -> dict:
+    return {"liga": [[c, t, bool(cfg.get(c))] for c, t in MM_LIGA.items()],
+            "numeros": [[c, t[0], cfg.get(c)] for c, t in MM_NUMERO.items()],
+            "escolhas": [[c, t, op, cfg.get(c)] for c, (t, op) in MM_ESCOLHA.items()]}  # fmt: skip
+
+
+def _salvar_melhores(chave: str, valor):
+    if chave in MM_LIGA:
+        salvar_config({chave: bool(valor)})
+    elif chave in MM_NUMERO:
+        nome, a, b = MM_NUMERO[chave]
+        try:
+            numero = float(str(valor).replace(",", "."))
+        except ValueError:
+            raise Aviso("Use só números.") from None
+        if not a <= numero <= b:
+            raise Aviso(f"{nome}: use de {a:g} a {b:g}.")
+        salvar_config({chave: int(numero) if numero == int(numero) else numero})
+    elif chave in MM_ESCOLHA and valor in MM_ESCOLHA[chave][1]:
+        salvar_config({chave: valor})
+    else:
+        raise Aviso("Esse ajuste não existe.")
+
+
 def config_da_tela() -> dict:
     from nucleo import espaco
     from nucleo.comum import APP_INSTALADO, MODELOS_CPU, PASTA_CANAL, com_ingles
@@ -638,7 +678,7 @@ def config_da_tela() -> dict:
             "verificar_atualizacoes": bool(ler_ajustes().get("verificar_atualizacoes", True)),
             "interface_classica": bool(ler_ajustes().get("interface_classica")),
             "maximo_shorts": maximo_de_shorts(cfg) or "", "whisper_threads": cfg.get("whisper_threads", 0), "modelo_cpu": cfg.get("modelo_cpu"),
-            "modelos_cpu": MODELOS_CPU,
+            "modelos_cpu": MODELOS_CPU, "melhores": _melhores(cfg),
             "nucleos_fisicos": nucleos_fisicos(), "nucleos_logicos": os.cpu_count() or 1}  # fmt: skip
 
 
@@ -711,6 +751,8 @@ def acao_config(acao: str, dados: dict) -> dict:
             salvar_ajustes({"verificar_atualizacoes": bool(valor)})
         elif chave == "interface_classica":
             salvar_ajustes({"interface_classica": bool(valor)})
+        elif chave.startswith("mm_"):
+            _salvar_melhores(chave, valor)
         else:
             raise Aviso("Esse ajuste não existe.")
         return {}
