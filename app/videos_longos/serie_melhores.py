@@ -187,6 +187,18 @@ def _resultado(pasta: Path, dados: dict):
         pass
 
 
+def config_da_marcacao(cfg: dict, perfil: dict, horas: float) -> dict:
+    """O config com os minutos por hora que esta serie precisa: se o dono escreveu a duracao no perfil e ela pede mais
+    que o normal, o Claude marca mais momentos por hora (senao nao haveria o que escolher)."""
+    from autoedit import momentos_v2
+
+    try:
+        pedido = float(perfil.get("duracao_alvo_min") or 0) / horas if horas > 0 else 0.0
+    except (TypeError, ValueError):
+        pedido = 0.0
+    return {**cfg, "mm_min_por_hora": max(pedido, momentos_v2.minutos_por_hora(cfg))}
+
+
 def _marcar_momentos(prontos: list, perfil: dict, pedir=None) -> None:
     """Fase 3: o Claude marca os momentos de cada episodio, ate 2 episodios ao mesmo tempo. Completa cada item
     (momentos, fonte, zonas; aviso_momentos se algo deu errado). Um episodio com erro nao para os outros."""
@@ -196,7 +208,7 @@ def _marcar_momentos(prontos: list, perfil: dict, pedir=None) -> None:
     from nucleo.comum import carregar_config
     from nucleo.registro import registrar
 
-    cfg = carregar_config()
+    cfg = config_da_marcacao(carregar_config(), perfil, sum(r["fim_util"] for _f, r, _i in prontos) / 3600)
 
     def um(f, r, item):
         try:

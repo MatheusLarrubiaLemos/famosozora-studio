@@ -1,5 +1,6 @@
 # KIT DA SERIE (1.20.0, Fase 9; Parte C do plano): o que sai de cada serie, a partir do mesmo roteiro.json:
-#   1. o video completo (ou Parte 1 / Parte 2, se passar de mm_teto_parte);
+#   1. o video completo (ou Parte 1 / Parte 2, se passar de mm_teto_parte); para comparar, tambem a versao curta do
+#      mesmo roteiro (videos_longos/duas_duracoes.py, 1.21.0);
 #   2. o Top 10: os melhores em contagem regressiva, cada um com a cartela "#10 · titulo" (mesma identidade);
 #   3. sugestoes de Shorts: os momentos marcados no roteiro entram no cortes.json do episodio deles (sem mexer nos
 #      cortes que ja existem), com o link do completo na descricao;
@@ -10,6 +11,7 @@ from pathlib import Path
 from nucleo.comum import gravar_json, ler_json, ler_tempo, nome_seguro
 
 TOP_MINIMO = 5  # com menos momentos que isso nao ha Top
+TITULO_MAX = 100  # limite do YouTube
 ORIGEM = "melhores_serie"
 THUMBS = "thumbs_sugeridas"
 
@@ -31,9 +33,14 @@ def lista_do_top(roteiro: dict, quantos: int = 10) -> list:
     return (ids + resto)[:quantos]
 
 
-def videos(roteiro: dict, conf: dict, serie: str, perfil: dict) -> list:
+def com_fim(titulo: str, fim: str) -> str:
+    """O titulo com "(Parte 2)" ou "(versao curta)" no fim, dentro do limite do YouTube (quem encolhe e o titulo)."""
+    return f"{titulo[: TITULO_MAX - len(fim) - 1].rstrip()} {fim}" if titulo and fim else titulo
+
+
+def videos(roteiro: dict, conf: dict, serie: str, perfil: dict, comparar: bool = False) -> list:
     """Os videos do kit: [{"id", "rotulo", "titulo", "titulo_en", "descricao", "descricao_en", "roteiro",
-    "cartelas" ({id: texto}, so no Top)}]."""
+    "cartelas" ({id: texto}, so no Top)}]. comparar = tambem a versao curta, para o dono escolher a duracao."""
     por_id = _por_id(roteiro)
     ordem = [i for i in roteiro.get("ordem") or [] if i in por_id]
     textos = {k: str(roteiro.get(k) or "") for k in ("titulo", "titulo_en", "descricao", "descricao_en")}
@@ -52,9 +59,14 @@ def videos(roteiro: dict, conf: dict, serie: str, perfil: dict) -> list:
         eps = {por_id[i]["ep"] for i in ids}
         r = {**roteiro, "ordem": ids, "blocos": [b for b in roteiro.get("blocos") or [] if b.get("ep") in eps]}
         out.append({"id": f"completo_{k}" if varias else "completo", "rotulo": f"Parte {k}" if varias else "Completo",
-                    **textos, "titulo": textos["titulo"] + (f" (Parte {k})" if varias else ""),
-                    "titulo_en": textos["titulo_en"] + (f" (Part {k})" if varias else ""), "roteiro": r,
+                    **textos, "titulo": com_fim(textos["titulo"], f"(Parte {k})" if varias else ""),
+                    "titulo_en": com_fim(textos["titulo_en"], f"(Part {k})" if varias else ""), "roteiro": r,
                     "cartelas": None})  # fmt: skip
+    if comparar:
+        from videos_longos import duas_duracoes
+
+        curta = duas_duracoes.video_da_curta(roteiro, conf)
+        out += [curta] if curta else []
     top = lista_do_top(roteiro) if conf.get("top10") else []
     if len(top) >= TOP_MINIMO:
         n = len(top)
@@ -145,7 +157,7 @@ def link_do_completo(projeto_da_serie: str, ep: int | None = None) -> str:
     projeto = ler_json(pasta / "projeto.json", {}) or {}
     pub = projeto.get("episodios_publicados") or {}
     for v in (ler_json(pasta / "melhores.json", {}) or {}).get("videos") or []:
-        if v.get("id") != "top10" and (ep is None or ep in (v.get("eps") or [])):
+        if str(v.get("id")).startswith("completo") and (ep is None or ep in (v.get("eps") or [])):
             link = (pub.get(v["id"]) or {}).get("link")
             if link:
                 return link

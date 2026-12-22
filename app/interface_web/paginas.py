@@ -364,6 +364,8 @@ def revisar_longo(nome: str, com_shorts: bool | None = None) -> dict:
 
     info = _info(nome)
     if info.get("tipo") == "melhores_serie":  # completo (ou partes) + Top 10
+        if info.get("proximo_longo") == "serie_escolher":
+            raise Aviso("Esta série tem duas durações prontas: escolha antes qual vai ao ar (“Assistir e escolher”).")
         itens = rascunhos_da_serie(info)
         if not itens:
             raise Aviso("Nenhum vídeo desta série esperando publicação: gere o vídeo antes (os já agendados estão na "
@@ -691,15 +693,17 @@ def acao_redes(acao: str, ids: list, dados: dict) -> dict:
 
 
 # ====================================================================== CONFIGURACOES
-MM_LIGA = {"mm_top10": "Fazer o Top 10", "mm_camera_destaque": "Câmera em destaque na grande reação",
+MM_LIGA = {"mm_top10": "Fazer o Top 10", "mm_comparar_duracao": "Oferecer a versão curta junto, para eu escolher a duração",
+           "mm_camera_destaque": "Câmera em destaque na grande reação",
            "mm_zoom": "Zoom leve", "mm_camera_lenta": "Câmera lenta curta (só no clímax)",
            "mm_texto_contexto": "Texto pequeno de contexto (“5ª tentativa”)",
            "mm_legenda_queimada": "Legenda queimada no vídeo (o normal é o .srt)"}  # fmt: skip
-MM_NUMERO = {"mm_min_por_hora": ("Minutos de vídeo por hora de gameplay", 1, 3),
+MM_NUMERO = {"mm_min_por_hora": ("Minutos de vídeo por hora de gameplay", 0.5, 15),
              "mm_nota_minima": ("Nota mínima do material bom", 5, 9.5),
-             "mm_piso_min": ("Duração mínima (min)", 5, 120), "mm_teto_parte": ("Passou disto (min), vira 2 partes", 30, 240),
+             "mm_piso_min": ("Duração mínima (min), se houver material bom", 0, 180),
+             "mm_teto_parte": ("Passou disto (min), vira 2 partes", 30, 600),
              "mm_momento_min": ("Momento mais curto (s)", 5, 60), "mm_momento_max": ("Momento mais longo (s)", 30, 300),
-             "mm_por_ep_max": ("Máximo de momentos por episódio", 1, 20)}  # fmt: skip
+             "mm_por_ep_max": ("Máximo de momentos por episódio (0 = o Studio calcula)", 0, 60)}  # fmt: skip
 MM_ESCOLHA = {
     "mm_modelo_momentos": ("Quem marca os momentos", {"sonnet": "Sonnet (padrão)", "opus": "Opus", "haiku": "Haiku (mais barato)"}),
     "mm_modelo_roteiro": ("Quem monta o roteiro", {"opus": "Opus (padrão)", "sonnet": "Sonnet"}),

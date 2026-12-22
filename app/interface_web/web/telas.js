@@ -7,7 +7,7 @@
 
 const COR_SITUACAO = { pronto: "ok", agendar: "vez", revisar: "vez", publicar: "vez", gerar: "vez", cortes: "vez",
   transcrever: "vez", editar: "vez", retro_revisar: "vez", retro_montar: "",
-  serie_revisar: "vez", serie_analisar: "vez" };
+  serie_revisar: "vez", serie_analisar: "vez", serie_escolher: "vez" };
 
 function topoDaTela(titulo, sub, botoes = "") {
   return `<header class="tela-topo"><div><h1>${esc(titulo)}</h1>${sub ? `<div class="sub" data-sub>${esc(sub)}</div>` : ""}</div>
@@ -142,7 +142,8 @@ class TelaProjetos {
       const tem = i.codigo !== "serie_analisar";
       return [b("serie_revisar", "Revisar os momentos", "editar", tem), b("serie_gerar", "Gerar os vídeos", "tocar", tem),
         b("serie_analisar", "Analisar de novo", "de_novo"), b("serie_perfil", "Perfil da série", "pessoa"),
-        b("publicar_episodio", "Publicar", "enviar", i.tem_episodio), b("serie_retencao", "Pedir ao Claude para ler a retenção", "olho", i.tem_episodio),
+        b("serie_escolher", "Escolher a duração", "comparar", i.codigo === "serie_escolher"),
+        b("publicar_episodio", "Publicar", "enviar", i.tem_episodio && i.codigo !== "serie_escolher"), b("serie_retencao", "Pedir ao Claude para ler a retenção", "olho", i.tem_episodio),
         b("pasta_episodio", "Abrir a pasta dos vídeos", "pasta", i.tem_episodio), b("pasta", "Abrir a pasta do projeto", "pasta"),
         `<button class="botao perigo-leve" data-acao="excluir">${icone("lixo")} Excluir…</button>`].join("");
     }
@@ -236,6 +237,7 @@ class TelaProjetos {
       this._publicarEpisodio(p, {});
     } else if (acao === "serie_revisar") app.janelas.revisarSerie(p);
     else if (acao === "serie_gerar") app.janelas.gerarSerie(p);
+    else if (acao === "serie_escolher") app.janelas.escolherDuracao(p);
     else if (acao === "serie_perfil") app.janelas.perfilDaSerie(p);
     else if (acao === "serie_retencao") app.janelas.retencaoDaSerie(p);
     else if (acao === "serie_analisar") {

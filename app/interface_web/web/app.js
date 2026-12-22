@@ -6,7 +6,7 @@
 "use strict";
 
 const BOTAO_PASSO = { revisar: "Revisar", gerar: "Gerar os Shorts", cortes: "Escolher os cortes", transcrever: "Transcrever",
-  publicar: "Publicar", lote: "Retomar o lote" };
+  publicar: "Publicar", lote: "Retomar o lote", serie_revisar: "Revisar", serie_escolher: "Assistir e escolher" };
 const TELAS = ["inicio", "shorts", "longos", "publicacao", "redes", "tarefas", "config", "editor"];
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const PASSOS = [["transcrito", "Transcrito"], ["cortes", "Cortes"], ["shorts", "Shorts"], ["publicado", "Publicado"]];

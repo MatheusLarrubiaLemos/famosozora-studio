@@ -4,13 +4,14 @@
 from bisect import bisect_left
 from pathlib import Path
 
+from autoedit import momentos_v2
 from autoedit import zonas as zn
 from nucleo.comum import carregar_config, gravar_json, ler_json, tempo_txt
 from videos_longos import roteiro_melhores as rm
 
 DESFAZER_MAX = 30
 MUDAM = ("candidatos", "ordem", "blocos", "climax", "efeitos", "musica", "top10", "thumbs", "shorts", "titulo",
-         "motivos", "capitulos", "linha_do_tempo", "duracao_video")  # fmt: skip
+         "motivos", "capitulos", "linha_do_tempo", "duracao_video", "partes", "duracao", "ordem_original")  # fmt: skip
 
 
 def contexto(pasta: Path) -> dict:
@@ -223,10 +224,8 @@ def checklist(rot: dict, c: dict) -> list:
     cortadas = [m for m in ordem if any(_palavra_em(t, (eps.get(m["ep"]) or {}).get("palavras") or [])
                                         for t in (m["inicio"], m["fim"]))]  # fmt: skip
     item(not cortadas, "Nenhuma palavra cortada ao meio", nomes(cortadas))
-    try:
-        minimo, maximo = float(cfg.get("mm_momento_min", 12)), float(cfg.get("mm_momento_max", 90))
-    except (TypeError, ValueError):
-        minimo, maximo = 12.0, 90.0
+    limites = momentos_v2.config_momentos(cfg)
+    minimo, maximo = limites["minimo"], limites["maximo"]
     fora = [m for m in ordem if m["fim"] - m["inicio"] < minimo - 0.5
             or (m["fim"] - m["inicio"] > maximo + 0.5 and not m.get("por_que_longo"))]  # fmt: skip
     item(not fora, f"Momentos de {minimo:.0f} a {maximo:.0f} s", nomes(fora))

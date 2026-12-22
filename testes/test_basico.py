@@ -67,9 +67,10 @@ def test_modo_desenvolvedor_usa_as_configuracoes_do_github():
 
 
 def test_preparar_pasta_de_trabalho_cria_so_as_pastas_de_producao():
+    ja_tinha = (PASTA_TRABALHO / "configuracoes").exists()  # outro teste pode ter gravado a fila de publicacao antes
     comum.preparar_pasta_trabalho()
     assert (PASTA_TRABALHO / "shorts").is_dir() and (PASTA_TRABALHO / "videos").is_dir()
-    assert not (PASTA_TRABALHO / "configuracoes").exists()
+    assert (PASTA_TRABALHO / "configuracoes").exists() == ja_tinha
 
 
 def test_gravar_json_a_prova_de_queda(tmp_path):

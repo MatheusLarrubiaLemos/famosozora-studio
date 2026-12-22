@@ -68,7 +68,7 @@ Conferido lendo o código em 22/12/2026. Os 16 pontos se confirmaram.
 | 11 | Thumb sugerida só existe para a série, e é um quadro puro | `videos_longos/kit_serie.py:158` | 5 |
 | 12 | Sem placa NVIDIA vai tudo para o x264 (o PC do canal tem Intel Iris) | `nucleo/video.py:164` e quem usa | 2 |
 | 13 | O zoom treme e mira sempre o centro da tela | `videos_longos/imagem_melhores.py:159`, `transicoes.py:137` | feito já |
-| 14 | O vídeo da série sai curto (2 min por hora, trava de 1 a 3) | `videos_longos/roteiro_melhores.py:47-95`, `interface_web/paginas.py:629-633` | 1 |
+| 14 | O vídeo da série sai curto (2 min por hora, trava de 1 a 3) | `videos_longos/roteiro_melhores.py:47-95`, `interface_web/paginas.py:629-633` | feito já |
 | 15 | O Short sugerido pela série entra cru no `cortes.json` | `videos_longos/kit_serie.py:95-131` | 3 |
 | 16 | O "vídeo relacionado" do YouTube não é preenchido nem cobrado | `publicacao/pacote.py` (`texto_pedido`) | feito já |
 
@@ -101,10 +101,12 @@ As versões são pequenas para dar para lançar aos poucos. Cada uma tem a sua s
   repositório.
 - **Pronta quando:** a linha de base está na seção 4 com números e arquivos.
 
-### Fase 1 · Série na duração certa e retrospectiva 2026 (1.21.0) ⬜
+### Fase 1 · Série na duração certa e retrospectiva 2026 (1.21.0) 🟨
 É a única com data marcada.
-1. Duração: soltar a trava de minutos por hora (código e tela), pedir mais candidatos por hora, rever piso, momentos por
+1. 🟦 Duração: soltar a trava de minutos por hora (código e tela), pedir mais candidatos por hora, rever piso, momentos por
    episódio, tamanho do momento e o teto da parte, e atualizar a seção B1 do manual. O freio continua sendo o material bom.
+   Pronta no código, com a versão curta para comparar (`videos_longos/duas_duracoes.py`). **Falta o dono assistir às duas
+   durações de uma série de verdade e escolher.**
 2. A retrospectiva usa o motor da série (zonas, bordas, momentos, roteiro, render, trilha e volume). Fontes em ordem de
    data; cartela e selo "Jogo · mês"; no máximo 30% do tempo por jogo; cada fonte com a sua câmera e o seu tamanho.
    Projetos antigos de `compilacao.py` continuam abrindo.
@@ -171,6 +173,10 @@ e explicam, sem prometer que o YouTube vai aprovar.
 | D7 | Vídeo relacionado: pedido na hora de agendar quando o longo já está no ar; senão, vira pendência e um segundo pedido curto, só com os Shorts que o dono marcar | o YouTube só aceita vídeo público ou não listado nesse campo |
 | D8 | Zoom no jogo não mexe na câmera: ela fica parada e inteira | na folha de quadros o rosto saía cortado ao meio na beirada da tela |
 | D9 | Cor dos efeitos só com filtro YUV, e vinheta clara em volta do foco | os filtros de RGB mudavam a peça inteira (até 25 em 255 fora do efeito) e a vinheta comum apagava a câmera do canto |
+| D10 | Série: 6 min por hora jogada, piso de 60 min, duas partes a partir de 150 min, momento de até 120 s, limite de momentos por episódio calculado pelo tamanho dele | ponto de partida do pedido (5 a 7 min por hora); tudo muda em Configurações |
+| D11 | Versão curta para comparar = a regra da 1.20.0 (2 min por hora, piso de 20 min), tirada do mesmo roteiro | o dono compara só a duração, e as peças iguais não são renderizadas de novo |
+| D12 | Bloco abre com o **primeiro** momento de nota 8 ou mais, e não com o mais forte | com mais momentos por episódio, o mais forte (a vitória) aparecia antes das tentativas e contava o fim |
+| D13 | Momento leve = não avança a história **e** nota abaixo de 8; no máximo 1 a cada 4 do bloco | antes só cabia 1 por episódio, e a melhor piada do dia podia ficar de fora |
 
 ---
 
@@ -182,6 +188,8 @@ e explicam, sem prometer que o YouTube vai aprovar.
 |---|---|---|---|---|
 | Zoom: maior solavanco de um ponto parado, em 1080p, aproximando 10% em 3 s | 3,02 px, e voltava 1,30 px | 0,09 px, nunca volta | `testes/medir_zoom.py` (tem um teste automático que barra se passar de 0,3 px) | ver num vídeo de jogo de verdade; tempo no PC do canal |
 | Zoom na cartela de troca de episódio | 3,02 px | 0,98 px, nunca volta | o mesmo | o mesmo |
+| Duração da série, com material bom de sobra (momentos sorteados, 5 tamanhos de série) | 2,8% a 4,1% do tempo jogado: 20 min para 10 h, 56 min para 30 h | 9,1% a 9,7%: 54 min para 10 h, 163 min (em 2 partes) para 30 h; nenhum momento abaixo da nota 7 | sorteio repetível: 8 candidatos por hora na conta antiga, 17 na nova; e teste automático `testes/test_1_21_0.py` | se o Claude acha mesmo 14 a 20 momentos bons por hora numa série real; se o vídeo mais longo segura quem assiste |
+| Nota média dos momentos da série (mesmo sorteio) | 8,42 a 8,59 | 8,07 a 8,18 | o mesmo | **ficou um pouco menor**, como era de esperar num vídeo mais longo: por isso existe a versão curta |
 | Rosto cortado no zoom do jogo | cortado ao meio na beirada | inteiro e parado | folha de quadros dos 12 efeitos, que eu olhei (imagem desenhada, câmera colada e com margem) | câmera recortada, sem fundo: pode aparecer o retângulo em volta |
 
 ---
@@ -217,5 +225,8 @@ e explicam, sem prometer que o YouTube vai aprovar.
 
 1. ✅ Correção do zoom, catálogo de efeitos e vídeo relacionado dos Shorts.
 2. Em andamento: detector de sons (`autoedit/eventos.py`) e o comando de "antes e depois" da Fase 0 (`app/qualidade/`).
-3. Fase 1 inteira, porque a retrospectiva tem data.
+3. Fase 1, porque a retrospectiva tem data:
+   - ✅ no código: duração da série e as duas versões para comparar;
+   - **agora:** retrospectiva no motor da série (fontes de jogos diferentes, blocos por jogo, etiqueta "Jogo · mês");
+   - depois: banco de momentos e triagem barata do ano (usa o detector de sons).
 4. Depois: painel dos efeitos nas Configurações e o pacote de sons para o dono ouvir e aprovar.

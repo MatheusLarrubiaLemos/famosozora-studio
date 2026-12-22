@@ -165,16 +165,48 @@ def mudar(nome: str, op: str, ident: str, valor) -> dict:
     return abrir(nome, novo, c)
 
 
-def gerar(nome: str, mesmo_assim: bool, so: str = "") -> dict:
-    """Confere o checklist; com algo errado, devolve a lista (a tela pergunta) em vez de gerar."""
+def gerar(nome: str, mesmo_assim: bool, so: str = "", comparar: bool | None = None) -> dict:
+    """Confere o checklist; com algo errado, devolve a lista (a tela pergunta) em vez de gerar. comparar = fazer
+    tambem a versao curta (None = se valer a pena, a tela pergunta: {"comparar": {"completa", "curta"}})."""
+    from videos_longos import duas_duracoes
+
     pasta = _pasta(nome)
     _livre(nome)
-    lista = rev.checklist(_roteiro(pasta), rev.contexto(pasta))
+    rot, c = _roteiro(pasta), rev.contexto(pasta)
+    lista = rev.checklist(rot, c)
     if not mesmo_assim and not all(x["ok"] for x in lista):
         return {"checklist": lista, "gerando": False}
-    args = ["--so", so] if so in ("completo", "top10") else []
+    if comparar is None and not so:
+        duas = duas_duracoes.convem_comparar(rot, c["conf"], c["cfg"])
+        if duas:
+            return {"checklist": lista, "gerando": False, "comparar": duas}
+    args = ["--so", so] if so in ("completo", duas_duracoes.CURTA, "top10") else []
+    args += ["--comparar"] if comparar else []
     t = rodar_script("videos_longos.render_melhores", pasta, *args, projeto=nome)
     return {"checklist": lista, "gerando": True, "tarefa": t.id}
+
+
+def duracoes(nome: str) -> dict:
+    """As duas versoes prontas para assistir e escolher."""
+    from videos_longos import duas_duracoes
+
+    versoes = duas_duracoes.para_escolher(_pasta(nome))
+    if not versoes:
+        raise Aviso("As duas durações ainda não estão prontas: clique em “Gerar os vídeos” e escolha fazer as duas.")
+    return {"versoes": versoes}
+
+
+def escolher_duracao(nome: str, qual: str, sempre: bool) -> None:
+    from videos_longos import duas_duracoes
+
+    pasta = _pasta(nome)
+    _livre(nome)
+    try:
+        duas_duracoes.escolher(pasta, qual, sempre)
+    except ValueError as e:
+        raise Aviso(str(e)) from None
+    except OSError:
+        raise Aviso("O Windows está segurando o vídeo (ele está aberto em algum player?). Feche e tente de novo.") from None
 
 
 def perfil(nome: str, dados: dict | None) -> dict:
@@ -216,7 +248,13 @@ def executar(acao: str, dados: dict) -> dict | None:
         pasta = _pasta(p)
         return {"checklist": rev.checklist(_roteiro(pasta), rev.contexto(pasta))}
     if acao == "serie_gerar":
-        return gerar(p, bool(dados.get("mesmo_assim")), str(dados.get("so") or ""))
+        comparar = None if dados.get("comparar") is None else bool(dados["comparar"])
+        return gerar(p, bool(dados.get("mesmo_assim")), str(dados.get("so") or ""), comparar)
+    if acao == "serie_duracoes":
+        return duracoes(p)
+    if acao == "serie_escolher":
+        escolher_duracao(p, str(dados.get("qual") or ""), bool(dados.get("sempre")))
+        return {}
     if acao == "serie_perfil":
         return perfil(p, dados.get("perfil") if isinstance(dados.get("perfil"), dict) else None)
     if acao == "serie_retencao":  # o pedido para o Claude ler o grafico no YouTube Studio

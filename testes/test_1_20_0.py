@@ -511,7 +511,7 @@ def test_pedido_v2_leva_o_manual_as_zonas_os_picos_e_o_perfil():
                       [(160.0, 0.9), (320.5, 0.5)], 3600.0)  # fmt: skip
     for pedaco in ("### B3.", "### B4.", "Setup", "Crash Bandicoot", "plataforma",
                    "Episódio 3: A ponte", "00:00:00 a 00:00:23: intro", "00:09:32 a 00:10:00: despedida",
-                   "00:02:40 (100%)", "00:05:20 (56%)", "de 6 a 10 candidatos", "inicio_setup", "trechos_nao_usar",
+                   "00:02:40 (100%)", "00:05:20 (56%)", "de 14 a 20 candidatos", "inicio_setup", "trechos_nao_usar",
                    "por_que_longo", "fala galera"):  # fmt: skip
         assert pedaco in texto, pedaco
     assert "B5" not in texto and "### B6" not in texto  # so as secoes B3 e B4
@@ -533,8 +533,9 @@ def test_validador_v2_confere_o_arco_a_duracao_as_zonas_e_as_listas():
     erros = lambda *ms, t=(): " | ".join(validar({"momentos": list(ms), "trechos_nao_usar": list(t)}))  # noqa: E731
     assert "inicio_setup < pico < fim_reacao" in erros(m(pico=140))
     assert "o mínimo é 12" in erros(m(fim_reacao=105, pico=103))
-    assert "explique" in erros(m(fim_reacao=200))
-    assert erros(m(fim_reacao=200, por_que_longo="o chefe inteiro")) == ""
+    assert erros(m(fim_reacao=200)) == ""  # 100 s: ate 120 pode (1.21.0; eram 90)
+    assert "explique" in erros(m(fim_reacao=230))
+    assert erros(m(fim_reacao=230, por_que_longo="o chefe inteiro")) == ""
     assert "zona proibida intro" in erros(m(inicio_setup=10, pico=25, fim_reacao=40))
     assert erros(m(inicio_setup=18.5, pico=25, fim_reacao=40)) == ""  # encostar 1,5 s pode: a borda recua
     assert "zona proibida papo" in erros(m(), t=[{"inicio": 105, "fim": 125, "tipo": "papo"}])
@@ -649,20 +650,21 @@ def test_roteiro_duracao_o_material_manda():
     from videos_longos import roteiro_melhores as rm
 
     conf = rm.config_roteiro({}, {})
-    bom = [{"inicio": 0, "fim": 600, "nota": 8}] * 3  # 30 min de material bom
-    assert rm.duracao_alvo(bom, 10, conf)["alvo"] == 20 * 60  # 10 h x 2 min
-    assert rm.duracao_alvo(bom, 3, conf)["alvo"] == 20 * 60  # 6 min sobe para o piso de 20 (tem material)
+    bom = [{"inicio": 0, "fim": 1800, "nota": 8}] * 4  # 2 h de material bom
+    assert rm.duracao_alvo(bom, 15, conf)["alvo"] == 90 * 60  # 15 h x 6 min (1.21.0; eram 2 min por hora)
+    assert rm.duracao_alvo(bom, 3, conf)["alvo"] == 60 * 60  # 18 min sobe para o piso de 60 (tem material)
     pouco = [{"inicio": 0, "fim": 600, "nota": 8}, {"inicio": 0, "fim": 900, "nota": 5}]  # 10 min bons
     assert rm.duracao_alvo(pouco, 3, conf)["alvo"] == 10 * 60  # menos que o piso: usa tudo o que e bom
     assert rm.duracao_alvo([], 3, conf)["alvo"] == 0
     assert rm.duracao_alvo(bom, 3, rm.config_roteiro({}, {"duracao_alvo_min": 10}))["alvo"] == 10 * 60  # o pedido vale
     assert rm.duracao_alvo(pouco, 30, conf)["alvo"] == 10 * 60  # nunca passa do material bom
     muito = [{"inicio": 0, "fim": 3600, "nota": 9}] * 4
-    d = rm.duracao_alvo(muito, 70, conf)
-    assert d["alvo"] == 140 * 60 and d["partes_sugeridas"] == 2
-    assert d["texto"] == "material bom: 4h00 · alvo: 2h20 · 2 partes"
+    d = rm.duracao_alvo(muito, 30, conf)
+    assert d["alvo"] == 180 * 60 and d["partes_sugeridas"] == 2
+    assert d["texto"] == "material bom: 4h00 · alvo: 3h00 · 2 partes"
     assert rm.duracao_alvo(muito, 70, rm.config_roteiro({}, {"duracao_alvo_min": 45}))["alvo"] == 45 * 60
-    assert rm.config_roteiro({"mm_min_por_hora": 9}, {})["min_por_hora"] == 3  # maximo 3
+    assert rm.config_roteiro({"mm_min_por_hora": 9}, {})["min_por_hora"] == 9  # a trava dos 3 min saiu
+    assert rm.config_roteiro({"mm_min_por_hora": 99}, {})["min_por_hora"] == 15
     eps = [{"duracao": 3600, "fim_util": 3590, "zonas": [{"inicio": 0, "fim": 30, "tipo": "intro"},
                                                          {"inicio": 3560, "fim": 3600, "tipo": "despedida"}]}]
     assert rm.horas_de_gameplay(eps) == pytest.approx((3590 - 30 - 30) / 3600)
@@ -683,7 +685,7 @@ def test_roteiro_pre_selecao_cota_por_episodio_e_episodio_fraco():
     assert 1.5 * 12 * 60 <= total <= 2 * 12 * 60 + 40
     assert all(sum(m["fim"] - m["inicio"] for m in cand if m["ep"] == ep) <= 0.25 * 2 * 12 * 60 for ep in por_ep)
     assert cand == sorted(cand, key=lambda m: (m["ep"], m["inicio"]))
-    partes = rm.dividir_em_partes(cand, 250 * 60.0, conf)  # 250 min > 120: 3 partes por arco
+    partes = rm.dividir_em_partes(cand, 400 * 60.0, conf)  # 400 min > 150: 3 partes por arco
     assert len(partes) == 3 and partes[0]["de_ep"] == 1 and partes[-1]["ate_ep"] == 8
     assert all(a["ate_ep"] < b["de_ep"] for a, b in zip(partes, partes[1:]))
 
@@ -992,6 +994,26 @@ def test_ponta_a_ponta_render_da_serie(tmp_path, monkeypatch):
     antes = {p: p.stat().st_mtime_ns for p in (pasta / "_temp" / "pecas").glob("*.mp4")}
     r.gerar(pasta, cod="x264")
     assert antes == {p: p.stat().st_mtime_ns for p in (pasta / "_temp" / "pecas").glob("*.mp4")}
+    # as duas duracoes para o dono comparar (1.21.0): o que e igual nas duas nao e renderizado de novo
+    from nucleo import projetos
+    from videos_longos import duas_duracoes
+
+    monkeypatch.setattr(duas_duracoes, "alvo_da_curta", lambda _roteiro: 0.5 * res["duracao"])
+    duas = r.gerar(pasta, cod="x264", comparar=True)["videos"]
+    assert [v["id"] for v in duas] == ["completo", "curta", "top10"]
+    curta = duas[1]
+    assert 0.3 * res["duracao"] < curta["duracao"] < 0.8 * res["duracao"]
+    assert {m["id"] for m in curta["momentos"]} < set(ordem) and curta["arquivo"] != duas[0]["arquivo"]
+    assert duracao_video(ap.Path(curta["arquivo"])) == pytest.approx(curta["duracao"], abs=0.2)
+    assert mix.medir("ffmpeg", ["-i", curta["arquivo"]])["i"] == pytest.approx(-14, abs=1)
+    assert antes == {p: p.stat().st_mtime_ns for p in antes}
+    novas = [p for p in (pasta / "_temp" / "pecas").glob("*.mp4") if p not in antes]
+    assert len(novas) < curta["pecas"], (len(novas), curta["pecas"])
+    assert projetos.info_projeto(pasta)["proximo_longo"] == "serie_escolher"
+    duas_duracoes.escolher(pasta, "curta")
+    final = json.loads((pasta / "melhores.json").read_text(encoding="utf-8"))["videos"]
+    assert [v["id"] for v in final] == ["completo", "top10"] and final[0]["arquivo"] == curta["arquivo"]
+    assert projetos.info_projeto(pasta)["proximo_longo"] == "publicar"
 
 
 # ------------------------------------------------------------------ Fase 7: trilha e mixagem
@@ -1280,52 +1302,6 @@ def test_kit_rascunhos_e_link_dos_shorts(tmp_path, monkeypatch):
 
 
 # ------------------------------------------------------------------ Fases 10 e 11: revisao, checklist, fila e aprender
-@pytest.fixture
-def sem_ffprobe(monkeypatch):
-    """Os videos destes testes sao de mentira (e o GitHub nao tem ffmpeg nos testes rapidos): nada de medir."""
-    from nucleo import video
-
-    monkeypatch.setattr(video, "duracao_video", lambda _arq: 0.0)
-
-
-@pytest.fixture
-def serie_na_tela(tmp_path, sem_ffprobe):
-    """Uma serie com 3 episodios (videos de mentira), zonas, palavras e um roteiro pronto."""
-    from autoedit import zonas as zn
-    from nucleo.comum import PASTA_SHORTS, gravar_json
-    from videos_longos import revisao_serie as rev
-    from videos_longos import serie_melhores as sm
-
-    playlist = tmp_path / "Jogo Y"
-    playlist.mkdir()
-    for ep in (1, 2, 3):
-        (playlist / f"{ep:02d} - parte.mp4").write_bytes(b"x" * ep)
-    pasta = sm.criar(playlist, "Jogo Y")
-    for f in sm.fontes(pasta):
-        sm.anotar_episodio(f, "Jogo Y")
-        projeto = json.loads((f["pasta"] / "projeto.json").read_text(encoding="utf-8"))
-        gravar_json(f["pasta"] / "projeto.json", {**projeto, "duracao": 600})
-        palavras = [{"i": 10.0 * k, "f": 10.0 * k + 0.6, "p": "oi"} for k in range(60)]
-        gravar_json(f["pasta"] / "transcricao.json",
-                    {"segmentos": [{"inicio": p["i"], "fim": p["f"], "texto": "oi", "palavras": [p]} for p in palavras]})
-        (f["pasta"] / "analise").mkdir(exist_ok=True)
-        gravar_json(f["pasta"] / "analise" / zn.ARQUIVO, {"versao": zn.VERSAO, "zonas": [
-            {"inicio": 0, "fim": 20, "tipo": "intro"}, {"inicio": 560, "fim": 600, "tipo": "despedida"}]})  # fmt: skip
-    projeto = json.loads((pasta / "projeto.json").read_text(encoding="utf-8"))
-    gravar_json(pasta / "projeto.json", {**projeto, "fontes": [{**f, "duracao": 600} for f in projeto["fontes"]]})
-    cands = [{"id": f"ep{e:02d}_{k:02d}", "ep": e, "inicio": 61.0 + 100 * k, "fim": 98.0 + 100 * k, "nota": 9 - k,
-              "pico": 80.0 + 100 * k, "titulo": f"lance {e}.{k}", "tipo": "papo" if k == 3 else "fail",
-              "clima": "engracado"} for e in (1, 2, 3) for k in range(4)]  # fmt: skip
-    ordem = [m["id"] for m in cands if not m["id"].endswith("_02")]
-    rot = {"versao": 1, "candidatos": cands, "ordem": ordem, "ordem_original": list(ordem), "titulo": "T",
-           "blocos": [{"ep": e, "cartela": f"EP {e}", "clima_musica": "engracado"} for e in (1, 2, 3)],
-           "duracao": {"alvo": 300, "material_bom": 400, "texto": "x"}}  # fmt: skip
-    rot = rev.refazer(rot, rev.contexto(pasta)["conf"])
-    gravar_json(pasta / "roteiro.json", rot)
-    assert (PASTA_SHORTS / pasta.name).is_dir()
-    return pasta
-
-
 def _roteiro_de(pasta):
     return json.loads((pasta / "roteiro.json").read_text(encoding="utf-8"))
 

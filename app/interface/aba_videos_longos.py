@@ -17,6 +17,7 @@ STATUS = {"transcrever": "Falta transcrever", "editar": "Falta editar", "revisar
           # retrospectiva (Fase 6) e live antiga baixada (so serve de fonte para as retrospectivas)
           "retro_montar": "Retrospectiva: montando", "retro_revisar": "Retrospectiva: revisar e gerar",
           "serie_analisar": "Série: falta analisar", "serie_revisar": "Série: revisar e gerar",
+          "serie_escolher": "Série: escolher a duração",
           "fonte": "Fonte de retrospectiva"}  # fmt: skip
 
 
@@ -42,6 +43,7 @@ class AbaVideosLongos(AbaProjetos):
               "retro_revisar": ("Revisar e gerar a retrospectiva", "revisar_retrospectiva"),
               "serie_analisar": ("Abrir na interface nova", "serie_na_tela_nova"),
               "serie_revisar": ("Abrir na interface nova", "serie_na_tela_nova"),
+              "serie_escolher": ("Abrir na interface nova", "serie_na_tela_nova"),
               "fonte": ("Nova retrospectiva", "nova_retrospectiva")}  # fmt: skip
 
     ETAPAS = "etapas_longo"

@@ -213,14 +213,52 @@ Object.assign(Janelas.prototype, {
   },
 
   async gerarSerie(nome) {
-    let r = await api("serie_gerar", { p: nome });
-    if (r && !r.gerando) {
+    const pedido = { p: nome };
+    let r = await api("serie_gerar", pedido);
+    if (r && !r.gerando && !r.comparar) {
       if (!(await this._checklist(r.checklist, true))) return false;
-      r = await api("serie_gerar", { p: nome, mesmo_assim: true });
+      pedido.mesmo_assim = true;
+      r = await api("serie_gerar", pedido);
+    }
+    if (r && r.comparar) { // a mesma serie em duas duracoes: quem escolhe e voce, assistindo
+      const quais = await this.app.dialogo.escolher({ titulo: "Quanto tempo o vídeo deve ter?",
+        texto: `Os momentos bons desta série dão um vídeo de ${r.comparar.completa}. Também dá para fazer uma versão curta, de ${r.comparar.curta}, só com os mais fortes.\n\nO Studio pode gerar as duas: você assiste e escolhe qual vai ao ar. Demora um pouco mais, mas o que é igual nas duas só é feito uma vez.`,
+        opcoes: [{ valor: null, texto: "Cancelar" }, { valor: "completa", texto: `Só a de ${r.comparar.completa}` }, { valor: "duas", texto: "Gerar as duas", tipo: "principal" }] });
+      if (!quais) return false;
+      r = await api("serie_gerar", { ...pedido, comparar: quais === "duas" });
     }
     if (!r) return false;
     this.app.avisar("Gerando os vídeos da série. Acompanhe em Rodando agora; se parar no meio, gere de novo que ele continua de onde parou.");
     return true;
+  },
+
+  // ==================================================================== A MESMA SERIE EM DUAS DURACOES
+  async escolherDuracao(nome) {
+    const app = this.app;
+    const r = await api("serie_duracoes", { p: nome });
+    if (!r) return;
+    const el = this.abrir({ titulo: "Qual duração ficou melhor?", sub: `“${nome}”: os mesmos momentos em duas durações. Assista e escolha a que vai ao ar.`, tamanho: "g" });
+    el.innerHTML = `<div class="serie-perfil"><div class="duas-colunas serie-duas">${r.versoes.map((v) => `
+        <section class="bloco"><div class="bloco-topo"><h2>${esc(v.rotulo)}</h2><span class="sub">${esc(v.duracao)} · ${v.momentos} momentos</span></div>
+          ${v.arquivos.map((a) => `<video controls preload="metadata" src="${arq(a)}"></video>`).join("")}
+          <button class="botao principal" data-ficar="${esc(v.id)}">Ficar com esta</button></section>`).join("")}</div>
+      <label class="opcao"><input type="checkbox" data-sempre checked><span>Usar esta duração nas próximas séries também<small>Dá para mudar depois em Configurações, em “Melhores momentos de série”.</small></span></label></div>
+      <footer class="janela-pe"><span class="espaco"></span><button class="botao" data-fechar>Decidir depois</button></footer>`;
+    const videos = [...el.querySelectorAll("video")];
+    videos.forEach((v) => { v.onplay = () => videos.forEach((x) => { if (x !== v) x.pause(); }); });
+    el.onclick = async (e) => {
+      if (e.target.closest("[data-fechar]")) return this._fecharJa();
+      const b = e.target.closest("[data-ficar]");
+      if (!b) return;
+      const v = r.versoes.find((x) => x.id === b.dataset.ficar);
+      if (!(await app.dialogo.confirmar({ titulo: `Ficar com a ${v.rotulo.toLowerCase()} (${v.duracao})?`, sim: "Ficar com esta",
+        texto: "É ela que vai ser publicada. A outra não é apagada: vai para a pasta “antigos”, dentro da pasta dos vídeos da série." }))) return;
+      const sempre = el.querySelector("[data-sempre]").checked;
+      videos.forEach((x) => { x.pause(); x.removeAttribute("src"); x.load(); }); // solta o arquivo: o Windows nao move video aberto
+      if (!(await api("serie_escolher", { p: nome, qual: v.id, sempre }))) { this._fecharJa(); return; }
+      this._fecharJa();
+      app.avisar("Escolhido! Agora é só publicar.", "ok");
+    };
   },
 
   // ==================================================================== PERFIL DA SERIE

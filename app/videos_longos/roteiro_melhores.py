@@ -1,10 +1,11 @@
 # ROTEIRO DOS MELHORES MOMENTOS DE SERIE (1.20.0, Fase 4): decide quanto o video dura, pre-seleciona os momentos
 # e monta o roteiro (ordem, blocos por episodio, cartelas, climax, musica, Top 10, titulo, capitulos, thumbs).
-#   1. Duracao: horas de gameplay x mm_min_por_hora (2 min por hora), limitado pelo "material bom" (soma dos
-#      momentos de nota >= mm_nota_minima); piso de 20 min (so se houver material); acima de mm_teto_parte (120 min)
-#      propoe Parte 1 / Parte 2 por arco (grupos de episodios seguidos).
-#   2. Pre-selecao pelo Studio: 1 a 5 momentos por episodio, no maximo 25% do video por episodio, candidatos de
-#      1,5x a 2x o alvo.
+#   1. Duracao: horas de gameplay x mm_min_por_hora (6 min por hora desde a 1.21.0; antes eram 2, e 44 min foi pouco
+#      para muitas horas), limitado pelo "material bom" (soma dos momentos de nota >= mm_nota_minima); piso de 60 min
+#      (so se houver material); acima de mm_teto_parte (150 min) propoe Parte 1 / Parte 2 por arco (grupos de
+#      episodios seguidos).
+#   2. Pre-selecao pelo Studio: o melhor de cada episodio e depois os de maior nota, ate 2x o alvo. Um episodio leva no
+#      maximo o dobro da parte justa dele (pelo tamanho) e uns 25% do video.
 #   3. O Claude (mm_modelo_roteiro) monta o roteiro com as regras B1, B2, B6, B7 e B9 do manual; o validador confere
 #      (1o momento forte, cada bloco abrindo forte, episodios em ordem, tetos de efeitos, termina no pico).
 #      Sem o Claude: o Studio monta um roteiro simples com as mesmas regras.
@@ -25,6 +26,8 @@ MOTIVOS_MUSICA = ("cartela", "montagem", "climax", "acao")
 FAIXA_DURACAO = (0.75, 1.25)  # o roteiro do Claude fica entre 75% e 125% do alvo
 GENEROS_COM_FLASH = ("terror", "horror", "susto")  # o perfil libera flash no susto
 CAPITULO_MINIMO = 10.0  # o YouTube pede capitulos de pelo menos 10 s
+LEVE_NOTA = 8.0  # momento "leve" (manual B2) = nao avanca a historia E tem nota abaixo disso (piada forte nao e leve)
+LEVE_A_CADA = 4  # no maximo 1 leve a cada tantos momentos do bloco (bloco curto: 1)
 
 
 def config_roteiro(cfg: dict | None = None, perfil: dict | None = None) -> dict:
@@ -44,11 +47,11 @@ def config_roteiro(cfg: dict | None = None, perfil: dict | None = None) -> dict:
     top10 = perfil.get("top10")
     return {
         "modelo": str(cfg.get("mm_modelo_roteiro") or "opus"),
-        "min_por_hora": num("mm_min_por_hora", 2, 1, 3),
+        "min_por_hora": momentos_v2.minutos_por_hora(cfg),
         "nota_minima": num("mm_nota_minima", 7, 1, 10),
-        "piso": num("mm_piso_min", 20, 0) * 60,
-        "teto_parte": num("mm_teto_parte", 120, 30) * 60,
-        "por_ep_max": int(num("mm_por_ep_max", 5, 1)),
+        "piso": num("mm_piso_min", 60, 0) * 60,
+        "teto_parte": num("mm_teto_parte", 150, 30) * 60,
+        "por_ep_max": int(num("mm_por_ep_max", 0, 0)),  # 0 = o Studio calcula pelo tamanho do episodio
         "teto_por_ep": num("mm_teto_por_ep", 0.25, 0.05, 1),
         "abertura": "trailer" if cfg.get("mm_abertura") == "trailer" else "direto",
         "ordem_por_episodio": bool(cfg.get("mm_ordem_por_episodio", True)),
@@ -106,22 +109,39 @@ def _hm(seg: float) -> str:
 # --------------------------------------------------------------------------- 2. pre-selecao
 
 
-def pre_selecionar(momentos: list, alvo: float, conf: dict) -> tuple:
-    """Os candidatos (ate 2x o alvo) com 1 a 5 por episodio e no maximo 'teto_por_ep' do total por episodio.
+def tetos_por_episodio(eps: list, limite: float, conf: dict, horas_ep: dict | None = None) -> tuple:
+    """({ep: segundos}, {ep: quantos}): ate onde um episodio pode ir na pre-selecao. A parte justa dele e pelo
+    tamanho (horas_ep); ele leva ate 'teto_por_ep' do total (ou 1,5x a parte justa, se ela for grande) e ate o dobro
+    dos momentos que a parte justa daria (mm_por_ep_max > 0 = o numero que o dono escreveu)."""
+    horas_ep = horas_ep or {}
+    todas = sum(horas_ep.get(ep, 0) for ep in eps)
+    tempo, quantos = {}, {}
+    for ep in eps:
+        justo = horas_ep.get(ep, 0) / todas if todas > 0 else 1.0 / len(eps)
+        tempo[ep] = max(conf["teto_por_ep"], 1.5 * justo) * limite  # com poucos episodios o teto de 25% nao cabe
+        quantos[ep] = conf["por_ep_max"] or max(5, math.ceil(2 * justo * limite / momentos_v2.MOMENTO_TIPICO))
+    return tempo, quantos
+
+
+def pre_selecionar(momentos: list, alvo: float, conf: dict, horas_ep: dict | None = None) -> tuple:
+    """Os candidatos (ate 2x o alvo), com pelo menos 1 de cada episodio bom e nenhum episodio tomando conta.
     Devolve (candidatos na ordem do episodio e do tempo, avisos)."""
     if not momentos or alvo <= 0:
         return [], []
     eps = sorted({m["ep"] for m in momentos})
     limite = 2.0 * alvo
-    teto_ep = max(conf["teto_por_ep"], 1.5 / len(eps)) * limite  # com poucos episodios o teto de 25% nao cabe
+    teto_tempo, teto_quantos = tetos_por_episodio(eps, limite, conf, horas_ep)
     por_ep, tempo_ep, escolhidos, total, avisos = Counter(), Counter(), [], 0.0, []
+    pegos = set()
 
     def cabe(m):
-        return por_ep[m["ep"]] < conf["por_ep_max"] and tempo_ep[m["ep"]] + _dur(m) <= teto_ep
+        ep = m["ep"]
+        return por_ep[ep] < teto_quantos[ep] and tempo_ep[ep] + _dur(m) <= teto_tempo[ep]
 
     def pega(m):
         nonlocal total
         escolhidos.append(m)
+        pegos.add(m["id"])
         por_ep[m["ep"]] += 1
         tempo_ep[m["ep"]] += _dur(m)
         total += _dur(m)
@@ -135,7 +155,7 @@ def pre_selecionar(momentos: list, alvo: float, conf: dict) -> tuple:
     for m in sorted(momentos, key=lambda m: (-m["nota"], m["ep"], m["inicio"])):
         if total >= limite:
             break
-        if m in escolhidos or not cabe(m) or (total >= 1.5 * alvo and m["nota"] < conf["nota_minima"]):
+        if m["id"] in pegos or not cabe(m) or (total >= 1.5 * alvo and m["nota"] < conf["nota_minima"]):
             continue
         pega(m)
     return sorted(escolhidos, key=lambda m: (m["ep"], m["inicio"])), avisos
@@ -201,16 +221,20 @@ def pedido(candidatos: list, titulos_ep: dict, duracao: dict, perfil: dict, seri
         "Você é o editor-chefe do canal FamosoZora. Monte o ROTEIRO do vídeo de MELHORES MOMENTOS DA SÉRIE "
         f"\"{serie}\" (jogo: {perfil.get('jogo') or serie}, gênero: {perfil.get('genero') or 'não informado'}).\n"
         f"Duração: {duracao['texto']}. Escolha momentos que somem perto do alvo ({tempo_txt(duracao['alvo'])}); "
-        "descarte os mornos (kill your darlings).\n"
+        f"descarte os mornos (kill your darlings). Nota abaixo de {conf['nota_minima']:g} só entra se for o melhor do "
+        "episódio ou se a história não fizer sentido sem ele: melhor um vídeo mais curto que um momento morno.\n"
         + (f"O material passa do teto: divida em {len(partes)} partes por arco (episódios seguidos).\n"
            if len(partes) > 1 else "")
         + "Regras do manual do editor (siga à risca):\n" + regras + "\n\n"
         + (f"{perfil['aprendizado']}\n\n" if perfil.get("aprendizado") else "")
         + "O que o Studio confere na sua resposta:\n"
         "- ordem: ids dos candidatos, sem repetir. Um bloco por episódio, episódios em ordem; dentro do bloco, o "
-        "abre_com primeiro e depois ordem cronológica (o último momento do vídeo pode ser o clímax fora de ordem).\n"
+        "abre_com primeiro e depois ordem cronológica (o último momento do vídeo pode ser o clímax fora de ordem). "
+        "Prefira abrir com o primeiro momento forte do episódio, na ordem em que aconteceu: puxar um de mais adiante só "
+        "vale se ele não entregar o desfecho do que vem depois.\n"
         "- o 1º momento do vídeo tem nota 8 ou mais; cada bloco abre com nota 7 ou mais; o vídeo termina num "
-        "momento de nota 8 ou mais. No máximo 1 momento sem progresso por bloco.\n"
+        f"momento de nota 8 ou mais. Momento leve (progresso: não E nota abaixo de {LEVE_NOTA:g}): no máximo 1 a cada "
+        f"{LEVE_A_CADA} do bloco (bloco curto: 1). Piada forte não é leve.\n"
         f"- abertura: {conf['abertura']} (direto = sem trailer, sem intro: começa no 1º momento).\n"
         f"- efeitos ({', '.join(EFEITOS)}; tempo relativo ao começo do momento): {efeitos}.\n"
         f"- musica: motivo um de {', '.join(MOTIVOS_MUSICA)}; clima um de {', '.join(momentos_v2.CLIMAS)}; "
@@ -224,6 +248,22 @@ def pedido(candidatos: list, titulos_ep: dict, duracao: dict, perfil: dict, seri
         + "\n".join(_linha_candidato(m) for m in candidatos)
         + "\n\nResponda SÓ com um JSON válido neste formato:\n" + FORMATO
     )  # fmt: skip
+
+
+def leve(m: dict) -> bool:
+    """Momento que nao avanca a historia e tambem nao e forte (manual B2.3)."""
+    return not m.get("progresso", True) and m["nota"] < LEVE_NOTA
+
+
+def maximo_de_leves(quantos: int) -> int:
+    return max(1, quantos // LEVE_A_CADA)
+
+
+def quem_abre(bloco: list) -> dict:
+    """O momento que abre o bloco: o PRIMEIRO forte (nota 8 ou mais) na ordem em que aconteceu; sem nenhum, o de maior
+    nota. 1.21.0: antes era sempre o de maior nota, e num bloco comprido isso mostrava a vitoria antes das tentativas."""
+    bloco = sorted(bloco, key=lambda m: m["inicio"])
+    return next((m for m in bloco if m["nota"] >= 8), None) or max(bloco, key=lambda m: m["nota"])
 
 
 def blocos_da_ordem(ordem: list, por_id: dict) -> list:
@@ -241,7 +281,8 @@ def blocos_da_ordem(ordem: list, por_id: dict) -> list:
 def validador(candidatos: list, alvo: float, conf: dict):
     """validar(dados) -> [erros] do roteiro (o pedir_json pede de novo com os erros)."""
     por_id = {m["id"]: m for m in candidatos}
-    total_candidatos = sum(_dur(m) for m in candidatos)
+    bons = sum(_dur(m) for m in candidatos if m["nota"] >= conf["nota_minima"])
+    aguenta = bons or sum(_dur(m) for m in candidatos)  # nunca cobra mais do que os momentos bons aguentam
     melhor_do_ep = {}
     for m in candidatos:
         melhor_do_ep[m["ep"]] = max(melhor_do_ep.get(m["ep"], 0), m["nota"])
@@ -260,7 +301,7 @@ def validador(candidatos: list, alvo: float, conf: dict):
         if conf["ordem_por_episodio"] and (eps != sorted(eps) or len(set(eps)) != len(eps)):
             erros.append(f"os episódios precisam vir em ordem, um bloco por episódio (veio {eps})")
         total = sum(_dur(por_id[i]) for i in ordem)
-        base = min(alvo, total_candidatos)
+        base = min(alvo, aguenta)
         if not FAIXA_DURACAO[0] * base <= total <= FAIXA_DURACAO[1] * max(alvo, base):
             erros.append(f"os momentos somam {tempo_txt(total)}; o alvo é {tempo_txt(alvo)} (de "
                          f"{tempo_txt(FAIXA_DURACAO[0] * base)} a {tempo_txt(FAIXA_DURACAO[1] * max(alvo, base))})")  # fmt: skip
@@ -277,8 +318,10 @@ def validador(candidatos: list, alvo: float, conf: dict):
             inicios = [por_id[i]["inicio"] for i in resto]
             if inicios != sorted(inicios):
                 erros.append(f"no bloco do EP {ep}, depois do abre_com, os momentos vão em ordem cronológica")
-            if sum(1 for i in ids if not por_id[i].get("progresso", True)) > 1:
-                erros.append(f"o bloco do EP {ep} tem mais de 1 momento sem progresso")
+            leves = sum(1 for i in ids if leve(por_id[i]))
+            if leves > maximo_de_leves(len(ids)):
+                erros.append(f"o bloco do EP {ep} tem {leves} momentos leves (sem progresso e nota abaixo de "
+                             f"{LEVE_NOTA:g}); com {len(ids)} momentos, o máximo é {maximo_de_leves(len(ids))}")  # fmt: skip
         erros += _validar_blocos(dados.get("blocos"), blocos)
         erros += _validar_efeitos(dados.get("efeitos") or [], por_id, set(ordem), total, conf)
         erros += _validar_musica(dados.get("musica") or [], set(ordem), {ep for ep, _ in blocos})
@@ -373,9 +416,20 @@ def _efeitos_do_studio(ordem: list, por_id: dict, conf: dict) -> list:
     return out
 
 
+def _sem_leves_demais(bloco: list) -> list:
+    """Os ids do bloco, sem os momentos leves que passam do limite (saem os de menor nota; quem abre fica)."""
+    leves = sorted((m for m in bloco[1:] if leve(m)), key=lambda m: -m["nota"])
+    fortes = len(bloco) - len(leves)  # o que abre conta aqui: ele nunca sai
+    cota = 1 if leve(bloco[0]) else 0  # ...mas, se ele for leve, ja gasta a cota
+    while leves and len(leves) + cota > maximo_de_leves(fortes + len(leves)):
+        leves.pop()
+    ficam = {m["id"] for m in leves}
+    return [m["id"] for k, m in enumerate(bloco) if k == 0 or not leve(m) or m["id"] in ficam]
+
+
 def pelo_studio(candidatos: list, alvo: float, titulos_ep: dict, perfil: dict, serie: str, conf: dict) -> dict:
     """Roteiro simples com as mesmas regras: as notas mais altas ate o alvo; um bloco por episodio abrindo com o
-    melhor dele; o resto em ordem cronologica; termina no melhor momento do ultimo bloco."""
+    primeiro momento forte dele; o resto em ordem cronologica; termina no melhor momento do ultimo bloco."""
     from videos_longos import perfil_serie
 
     escolhidos, total = [], 0.0
@@ -389,22 +443,21 @@ def pelo_studio(candidatos: list, alvo: float, titulos_ep: dict, perfil: dict, s
             break
         if escolhidos and total + _dur(m) > alvo * FAIXA_DURACAO[1]:
             continue
+        if m["nota"] < conf["nota_minima"] and m["id"] not in primeiros:  # morno nao entra para completar a duracao
+            continue
         escolhidos.append(m)
         total += _dur(m)
     ordem, blocos = [], []
     eps = sorted({m["ep"] for m in escolhidos})
     for k, ep in enumerate(eps):
         doep = sorted((m for m in escolhidos if m["ep"] == ep), key=lambda m: m["inicio"])
-        abre = max(doep, key=lambda m: (m["nota"], -m["inicio"]))
+        abre = quem_abre(doep)
         resto = [m for m in doep if m is not abre]
         if k == len(eps) - 1 and resto:  # termina no pico
             fim = max(resto, key=lambda m: (m["nota"], m["inicio"]))
             if fim["nota"] >= 8 or fim["nota"] >= abre["nota"]:
                 resto = [m for m in resto if m is not fim] + [fim]
-        pode = 0 if not abre.get("progresso", True) else 1  # no maximo 1 sem progresso por bloco
-        sem_progresso = [m for m in resto if not m.get("progresso", True)][pode:]
-        resto = [m for m in resto if m not in sem_progresso]
-        ids = [abre["id"]] + [m["id"] for m in resto]
+        ids = _sem_leves_demais([abre, *resto])
         ordem += ids
         clima = Counter(m.get("clima") for m in doep if m.get("clima")).most_common(1)
         cartela = f"EP {ep} · {titulos_ep.get(ep, '')}".strip(" ·")
@@ -483,8 +536,9 @@ def montar(pasta: Path, episodios: list, perfil: dict, serie: str, pedir=None, c
         titulos_ep[e["ep"]] = e.get("titulo") or ""
         momentos += [m for m in momentos_v2.guardados(e["pasta"]) or [] if m.get("id")]
         para_horas.append({**e, "zonas": zn.guardadas(e["pasta"])})
-    duracao = duracao_alvo(momentos, horas_de_gameplay(para_horas), conf)
-    candidatos, avisos = pre_selecionar(momentos, duracao["alvo"], conf)
+    horas_ep = {e["ep"]: horas_de_gameplay([e]) for e in para_horas}
+    duracao = duracao_alvo(momentos, sum(horas_ep.values()), conf)
+    candidatos, avisos = pre_selecionar(momentos, duracao["alvo"], conf, horas_ep)
     if not candidatos:
         dados = {"versao": VERSAO, "fonte": "", "duracao": duracao, "candidatos": [], "ordem": [],
                  "avisos": avisos + ["Nenhum momento bom para montar o vídeo."]}  # fmt: skip

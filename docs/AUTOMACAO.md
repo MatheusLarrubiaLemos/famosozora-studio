@@ -73,6 +73,10 @@ vídeo).
    `avisos`. Se parar no meio, mande de novo: ele continua de onde parou. `"so": "completo"` ou `"top10"` faz um só.
    Antes de renderizar ele confere um **checklist** (zonas proibidas, palavra cortada, 1º momento forte, efeitos,
    música, outro...). Se achar algo, responde `"ok": false` com a lista: conserte ou mande `"mesmo_assim": true`.
+4. **Duas durações (1.21.0):** com `"comparar": true` sai também a versão curta. Quem escolhe é a **pessoa, assistindo**:
+   `serie_duracoes` com `"p"` diz quais são e onde estão os arquivos, e `serie_escolher` com `"p"`, `"qual"`
+   (`completo` ou `curta`) e `"sempre"` (vale para as próximas séries) grava a escolha dela. Nunca escolha por ela.
+   Enquanto não houver escolha, `publicar` recusa a série.
 
 **Revisar o roteiro** (o mesmo da tela): `serie_abrir` com `"p"` = nome do projeto da série devolve `momentos` (na
 ordem do vídeo), `reservas`, `episodios` (com as zonas proibidas) e `resumo` (agora / alvo / material bom).
@@ -168,10 +172,11 @@ Para descobrir qual modelo e quantas threads transcrevem mais rápido aqui, sem 
 | `gerar` | `p`, `refazer` (opcional) | gera os Shorts |
 | `renderizar` | `p`, `n` | gera de novo só o Short `n` |
 | `pedido_edicao` / `salvar_edicao` | `p` / `p`, `edicao` | o pedido de edição do longo para você / grava a sua edição |
-| `melhores_momentos_serie` | `pasta`, `serie`, `fazer` (`analisar` ou `gerar`), `perfil`, `top10`, `so`, `mesmo_assim` (opcionais) | melhores momentos de uma série a partir da pasta da playlist (veja acima) |
+| `melhores_momentos_serie` | `pasta`, `serie`, `fazer` (`analisar` ou `gerar`), `perfil`, `top10`, `so`, `mesmo_assim`, `comparar` (opcionais) | melhores momentos de uma série a partir da pasta da playlist (veja acima) |
 | `serie_abrir` / `serie_mudar` / `serie_checklist` | `p` (+ `op`, `id`, `valor` no mudar) | ver, mudar e conferir o roteiro da série |
 | `serie_pasta` / `serie_nova` / `serie_analisar` | `pasta` / `series`, `perfil`, `top10` / `p` | achar playlists, pôr na fila, analisar de novo |
 | `serie_perfil` | `p` (+ `perfil` para mudar) | o jogo, a música e as frases de intro/despedida da série |
+| `serie_duracoes` / `serie_escolher` | `p` (+ `qual`, `sempre` no escolher) | as duas durações da mesma série e a escolha da pessoa |
 | `serie_retencao` / `serie_aprender` | `p` | pedido de leitura da retenção / aprender com ela |
 | `escolher_versao` | `p`, `versao` (`padrao`, `enxuto`, `bem_enxuto`, `melhores`, `resumao`) | o mesmo que escolher a versão no editor e salvar |
 | `gerar_episodio` / `previa_episodio` | `p` | gera o episódio (inteiro / 10 primeiros minutos) |

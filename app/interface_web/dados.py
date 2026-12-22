@@ -14,6 +14,7 @@ STATUS_LONGO = {"transcrever": "Falta transcrever", "editar": "Falta editar", "r
                 "publicar": "Episódio pronto: publicar", "pronto": "Publicado",
                 "retro_montar": "Retrospectiva: montando", "retro_revisar": "Retrospectiva: revisar e gerar",
                 "serie_analisar": "Série: falta analisar", "serie_revisar": "Série: revisar e gerar",
+                "serie_escolher": "Série: escolher a duração",
                 "fonte": "Fonte de retrospectiva"}  # fmt: skip
 # o botao laranja de cada passo: (texto, acao). A acao e o nome que a tela manda para o motor (/api/acao).
 BOTAO_SHORTS = {"transcrever": ("Transcrever", "transcrever"), "cortes": ("Escolher os cortes", "cortes"),
@@ -25,7 +26,8 @@ BOTAO_LONGO = {"transcrever": ("Transcrever", "transcrever_longo"), "editar": ("
                "retro_montar": ("Montar a retrospectiva", "retro_montar"),
                "retro_revisar": ("Revisar a retrospectiva", "retro_revisar"),
                "serie_analisar": ("Analisar a série", "serie_analisar"),
-               "serie_revisar": ("Revisar a série", "serie_revisar")}  # fmt: skip
+               "serie_revisar": ("Revisar a série", "serie_revisar"),
+               "serie_escolher": ("Assistir e escolher a duração", "serie_escolher")}  # fmt: skip
 
 
 def _trilha(etapas: list, numeros: dict | None = None) -> list:

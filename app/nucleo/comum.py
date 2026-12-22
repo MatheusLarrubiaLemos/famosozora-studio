@@ -253,12 +253,12 @@ def carregar_config() -> dict:
         "mm_modelo_momentos": "sonnet",  # marca os momentos de cada episodio
         "mm_modelo_roteiro": "opus",  # monta o roteiro da serie (Fase 4)
         "mm_momento_min": 12,
-        "mm_momento_max": 90,
-        "mm_min_por_hora": 2,  # minutos de video por hora de gameplay (1 a 3); o material bom limita
+        "mm_momento_max": 120,
+        "mm_min_por_hora": 6,  # minutos de video por hora de gameplay (0,5 a 15); o material bom limita
         "mm_nota_minima": 7,  # nota minima do "material bom"
-        "mm_piso_min": 20,  # duracao minima (min), so se houver material
-        "mm_teto_parte": 120,  # acima disso (min) o video vira Parte 1 / Parte 2
-        "mm_por_ep_max": 5,  # momentos por episodio na pre-selecao
+        "mm_piso_min": 60,  # duracao minima (min), so se houver material
+        "mm_teto_parte": 150,  # acima disso (min) o video vira Parte 1 / Parte 2
+        "mm_por_ep_max": 0,  # momentos por episodio na pre-selecao (0 = o Studio calcula pelo tamanho dele)
         "mm_teto_por_ep": 0.25,  # no maximo 25% do video de um episodio so
         "mm_abertura": "direto",  # direto (padrao) ou trailer (as diretrizes dizem que video longo nao tem gancho)
         "mm_ordem_por_episodio": True,
@@ -275,6 +275,7 @@ def carregar_config() -> dict:
         "mm_legenda_queimada": False,  # legenda no video (o perfil da serie tambem liga)
         "mm_texto_impacto": False,
         "mm_top10": True,
+        "mm_comparar_duracao": True,  # oferece a versao curta junto, para o dono escolher a duracao assistindo
         "mm_shorts_nota": 9,  # nota a partir da qual o momento vira Short
         "mm_musica_modo": "pontual",  # pontual (cartela, climax, montagem, acao sem fala), cama (o tempo todo) ou nenhuma
         "mm_musica_fracao": [0.10, 0.25],  # quanto do video tem musica no modo pontual

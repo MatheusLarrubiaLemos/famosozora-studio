@@ -447,13 +447,22 @@ Plano completo nas fases da 1.20.0 (CHANGELOG). O diagnóstico do jeito antigo e
   `{ep, momentos: [{id "ep03_01", inicio, pico, fim, nota, tipo, clima, titulo, contexto_tela, tentativas,
   reacao_forte, progresso, por_que}], trechos_nao_usar, fonte}`. Sem o Claude (ou se ele falhar): `pelos_sinais`
   (volume + energia da voz, não quantidade de fala). O `serie_melhores.analisar` marca até 2 episódios juntos.
+- **Quantos momentos pedir** (1.21.0): `momentos_v2.por_hora(min_por_hora)` = de 1,6 a 2,2 vezes o que cabe no vídeo
+  (momento típico de 40 s; nunca menos de 6 a 10). `_ainda_vale`: os momentos guardados servem se foram pedidos pelo menos
+  tantos por hora quanto agora. Duração escrita no perfil sobe esse número (`serie_melhores.config_da_marcacao`).
 - `videos_longos/roteiro_melhores.py` (Fase 4): `duracao_alvo` (horas de gameplay fora das zonas × `mm_min_por_hora`,
   limitado pelo material de nota ≥ `mm_nota_minima`, piso `mm_piso_min` só com material, `mm_teto_parte` → partes),
-  `pre_selecionar` (melhor de cada episódio se for bom, depois por nota até 2× o alvo, `mm_por_ep_max` e
-  `mm_teto_por_ep`), `dividir_em_partes` (episódios seguidos), `pedido` (regras B1/B2/B6/B7/B9, `mm_modelo_roteiro`),
+  `pre_selecionar` (melhor de cada episódio se for bom, depois por nota até 2× o alvo; `tetos_por_episodio` pelo tamanho
+  de cada um, `mm_por_ep_max` e `mm_teto_por_ep`), `quem_abre` (o 1º momento de nota 8+ do episódio), `leve` (sem
+  progresso **e** nota < 8; no máximo 1 a cada 4 do bloco), `dividir_em_partes` (episódios seguidos), `pedido` (regras B1/B2/B6/B7/B9, `mm_modelo_roteiro`),
   `validador` e `pelo_studio` (sem o Claude). `montar` grava `<projeto da série>\roteiro.json` `{fonte, duracao,
   partes, candidatos, ordem, blocos, climax, efeitos, musica, top10, titulo(_en), descricao(_en), capitulos,
   thumbs, shorts, linha_do_tempo, duracao_video, avisos}`. **A ordem do roteiro vale** (o render não reordena).
+- `videos_longos/duas_duracoes.py` (1.21.0): a mesma série em duas durações para o dono escolher assistindo.
+  `render_melhores … --comparar` faz também o vídeo `curta` (mesmo roteiro, 2 min por hora, peças iguais aproveitadas).
+  Com `completo` e `curta` no `melhores.json`, o passo do projeto é `serie_escolher` e nada é publicado; `escolher()` deixa
+  só a escolhida (com o id `completo`), leva a outra para `episodio\antigos` e acerta o `roteiro.json` (dá para desfazer).
+  "Usar nas próximas" grava `mm_comparar_duracao: false` e, se for a curta, `mm_min_por_hora` e `mm_piso_min`.
 - `autoedit/bordas.py` (Fase 5): borda de momento na fronteira de palavra ou silêncio (`Pausas` + busca binária).
   Já numa pausa: fica (setup/reação sem fala é jogo), a 0,05 s da palavra; no meio da fala: a pausa a até 1 s; sem
   pausa: estende até 8 s; mais que isso, só até a ponta da palavra. Usado no `momentos_v2`, nas versões Melhores e

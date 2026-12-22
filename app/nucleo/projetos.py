@@ -114,6 +114,9 @@ def _passo_da_serie(info: dict):
     info["proximo"] = "pronto"  # nao aparece na aba Shorts
     if num["videos"] and num["agendados"] >= len(num["videos"]):
         info["proximo_longo"], info["passo_longo"] = "pronto", "Série publicada! Para liberar espaço: Excluir."
+    elif num["gerado_atual"] and num["escolher"]:
+        info["proximo_longo"] = "serie_escolher"
+        info["passo_longo"] = "As duas durações estão prontas: assista às duas e escolha qual ficou melhor."
     elif num["gerado_atual"]:
         info["proximo_longo"] = "publicar"
         info["passo_longo"] = "Vídeos gerados (" + ", ".join(num["videos"]) + "): publique."

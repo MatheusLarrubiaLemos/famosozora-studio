@@ -23,6 +23,7 @@ const ICONES = {
   estrela: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
   olho: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   parar: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
+  comparar: '<rect x="3" y="5" width="8" height="14" rx="1.5"/><rect x="13" y="5" width="8" height="14" rx="1.5"/>',
   pessoa: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   disco: '<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/>',
 };
@@ -227,6 +228,11 @@ function acoesDepois(app, t) {
     lista.push({ texto: "Revisar a retrospectiva", fazer: () => app.janelas.retrospectiva(p) });
   } else if (m === "videos_longos.gerar_compilacao" && p) {
     lista.push({ texto: "Publicar", fazer: () => app.telas.longos.fazer("publicar_episodio", p) });
+  } else if (m === "videos_longos.serie_melhores" && p) {
+    lista.push({ texto: "Revisar os momentos", fazer: () => app.janelas.revisarSerie(p) });
+  } else if (m === "videos_longos.render_melhores" && p) { // publicar, ou escolher entre as duas duracoes
+    lista.push({ texto: "Próximo passo", fazer: async () => { await app.telas.longos.carregar(); app.fazer({ tipo: "longo", projeto: p }); } });
+    lista.push({ texto: "Abrir a pasta", fazer: () => api("pasta", { p, sub: "episodio" }) });
   } else if (m === "autoedit.analisar" && p) {
     lista.push({ texto: "Abrir no editor", fazer: () => app.abrirEditor(p) });
   } else if (t.nome === "Escolher os cortes" && p) {

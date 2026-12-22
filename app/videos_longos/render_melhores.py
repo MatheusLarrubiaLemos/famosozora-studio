@@ -11,9 +11,11 @@
 # O mesmo render faz o completo (ou as partes) e o Top 10 (videos_longos/kit_serie.py).
 # Saida: <projeto da serie>\episodio\<titulo>.mp4 + melhores.json (videos, capitulos com os tempos de verdade).
 #
-# Uso: python -m videos_longos.render_melhores <pasta do projeto da serie>
+# Uso: python -m videos_longos.render_melhores <pasta do projeto da serie> [--so completo|curta|top10] [--comparar]
+#      --comparar = tambem a versao curta, para o dono escolher a duracao assistindo (duas_duracoes.py)
 import hashlib
 import json
+import re
 import subprocess
 import sys
 import threading
@@ -508,6 +510,14 @@ def _renderizar(pecas: list, bases: list, c: dict, nome: str):
         raise RuntimeError("Alguma peça do vídeo falhou (veja acima). Rode de novo: o que ficou pronto é aproveitado.")
 
 
+def nome_do_arquivo(titulo: str) -> str:
+    """O titulo vira o nome do arquivo. "(Parte 2)" e "(versao curta)" nunca sao cortados: com um titulo comprido, um
+    video gravaria por cima do outro (acontecia com a Parte 2 ate a 1.20.0)."""
+    fim = re.search(r" \((Parte \d+|versão curta)\)$", titulo)
+    fim = fim.group() if fim else ""
+    return nome_seguro(titulo.removesuffix(fim), 90 - len(fim)) + fim
+
+
 def _um_video(v: dict, c: dict) -> tuple:
     """Um video do kit (completo, parte ou Top 10), do plano ao .mp4. (dados para o melhores.json, pecas usadas)."""
     from videos_longos import editar_episodio as ee
@@ -526,7 +536,7 @@ def _um_video(v: dict, c: dict) -> tuple:
     _renderizar(pecas, bases, c, v["rotulo"])
     duracao = inicios[-1]
     caps = capitulos_finais(pecas, inicios, roteiro)
-    saida = c["pasta"] / PASTA_VIDEO / f"{nome_seguro(v['titulo'], 90)}.mp4"
+    saida = c["pasta"] / PASTA_VIDEO / f"{nome_do_arquivo(v['titulo'])}.mp4"
     saida.parent.mkdir(parents=True, exist_ok=True)
     meta = metadados_capitulos([(x["tempo"], x["titulo"], None) for x in caps], duracao, v["titulo"])
     som, medida, trilha = _mixar(c["ffmpeg"], bases, pecas, inicios, roteiro, c["sinais"], c["cfg"], c["perfil"],
@@ -554,15 +564,19 @@ def _um_video(v: dict, c: dict) -> tuple:
     }, bases  # fmt: skip
 
 
-def gerar(pasta: Path, cod: str | None = None, so: str = "") -> dict:
-    """Renderiza os videos do kit pelo roteiro.json (so = "completo" ou "top10": so ele) e grava o melhores.json:
-    {"videos": [...], "avisos", "shorts", "thumbs"}."""
-    from videos_longos import aprendizado_serie, kit_serie
+def gerar(pasta: Path, cod: str | None = None, so: str = "", comparar: bool = False) -> dict:
+    """Renderiza os videos do kit pelo roteiro.json (so = "completo", "curta" ou "top10": so ele; comparar = tambem a
+    versao curta) e grava o melhores.json: {"videos": [...], "avisos", "shorts", "thumbs"}."""
+    from videos_longos import aprendizado_serie, duas_duracoes, kit_serie
 
     pasta = Path(pasta)
     antes = ler_json(pasta / ARQ_FINAL, {}) or {}
     c = _contexto(pasta, cod)
-    lista = kit_serie.videos(c["roteiro"], c["conf"], c["serie"], c["perfil"])
+    comparar = comparar or so == duas_duracoes.CURTA
+    lista = kit_serie.videos(c["roteiro"], c["conf"], c["serie"], c["perfil"], comparar)
+    if comparar and not any(v["id"] == duas_duracoes.CURTA for v in lista):
+        c["avisos"].append("As duas durações dariam quase o mesmo vídeo (pouco material bom): fiz só a completa.")
+        so = "completo" if so == duas_duracoes.CURTA else so
     if c["conf"]["top10"] and not any(v["id"] == "top10" for v in lista):
         c["avisos"].append(f"São menos de {kit_serie.TOP_MINIMO} momentos: não dá para fazer um Top 10.")
     prontos, usadas = [], set()
@@ -574,7 +588,7 @@ def gerar(pasta: Path, cod: str | None = None, so: str = "") -> dict:
         dados, bases = _um_video(v, c)
         prontos.append(dados)
         usadas |= {b.name for b in bases}
-    ids = {v["id"] for v in lista}
+    ids = {v["id"] for v in lista} | {duas_duracoes.CURTA}
     if so:  # os outros videos do kit continuam como estavam
         prontos += [v for v in antes.get("videos") or [] if v.get("id") in ids - {x["id"] for x in prontos}
                     and Path(str(v.get("arquivo"))).exists()]  # fmt: skip
@@ -609,9 +623,9 @@ def assinatura_do_roteiro(roteiro: dict) -> str:
 
 def main():
     if len(sys.argv) < 2:
-        raise SystemExit("Uso: render_melhores <pasta do projeto da série> [--so completo|top10]")
+        raise SystemExit("Uso: render_melhores <pasta do projeto da série> [--so completo|curta|top10] [--comparar]")
     so = sys.argv[sys.argv.index("--so") + 1] if "--so" in sys.argv[:-1] else ""
-    r = gerar(Path(sys.argv[1]), so=so)
+    r = gerar(Path(sys.argv[1]), so=so, comparar="--comparar" in sys.argv)
     print("\n" + "=" * 60)
     for v in r["videos"]:
         print(f" {v['rotulo']}: {v['arquivo']} ({tempo_txt(v['duracao'])})")

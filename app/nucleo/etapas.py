@@ -265,12 +265,13 @@ def etapas_compilacao(info: dict, numeros: dict) -> list:
 def numeros_serie(info: dict) -> dict:
     """{serie, fontes, momentos, duracao, resumo, videos, gerado, gerado_atual, agendados, titulo} do projeto de serie.
     gerado_atual = os videos gerados sao os do roteiro de agora (a revisao nao mudou nada depois)."""
-    from videos_longos import render_melhores, roteiro_melhores
+    from videos_longos import duas_duracoes, render_melhores, roteiro_melhores
 
     pasta, projeto = info["pasta"], info.get("projeto") or {}
     roteiro = lido(pasta / roteiro_melhores.ARQUIVO, roteiro_do_arquivo, None) or {}
     final = lido(pasta / render_melhores.ARQ_FINAL, ler_json, {}) or {}
     videos = [v for v in final.get("videos") or [] if Path(str(v.get("arquivo") or "_")).exists()]
+    escolher = duas_duracoes.falta_escolher(videos)  # as duas duracoes prontas: o dono assiste e escolhe
     pub = projeto.get("episodios_publicados") if isinstance(projeto.get("episodios_publicados"), dict) else {}
     horarios = sorted(str(p.get("horario")) for p in pub.values() if isinstance(p, dict) and p.get("horario"))
     return {"serie": True, "fontes": len(projeto.get("fontes") or []), "momentos": len(roteiro.get("ordem") or []),
@@ -278,7 +279,7 @@ def numeros_serie(info: dict) -> dict:
             "resumo": (roteiro.get("duracao") or {}).get("texto") or "", "titulo": str(roteiro.get("titulo") or ""),
             "videos": [str(v.get("rotulo") or "") for v in videos], "gerado": bool(videos),
             "gerado_atual": bool(videos) and final.get("assinatura") == roteiro.get("assinatura_agora"),
-            "agendados": sum(1 for v in videos if v.get("id") in pub),
+            "escolher": escolher, "agendados": sum(1 for v in videos if v.get("id") in pub),
             "agendado_para": horarios[0] if horarios else None}  # fmt: skip
 
 

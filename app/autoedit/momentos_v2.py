@@ -18,9 +18,12 @@ VERSAO = 2
 ARQUIVO = "momentos_v2.json"
 TIPOS = ("fail", "clutch", "virada", "chefe", "susto", "risada", "historia", "tentativas", "descoberta")
 CLIMAS = ("engracado", "caotico", "epico", "tenso", "emocionante", "calmo")
-PICOS_NO_PEDIDO = 30  # os maiores picos de volume que vao no pedido
+PICOS_NO_PEDIDO = 30  # os maiores picos de volume que vao no pedido (episodio de mais de 2 h: 15 por hora)
 PICOS_SEPARADOS = 10.0  # dois picos do pedido ficam a pelo menos isso um do outro (s)
-POR_HORA = (6, 10)  # candidatos por hora de episodio (pede mais do que vai usar)
+POR_HORA = (6, 10)  # candidatos por hora de episodio: o minimo pedido, mesmo para um video curto
+SOBRA = (1.6, 2.2)  # quantas vezes o que cabe no video: o Studio pede mais e descarta os mornos (1.21.0)
+MOMENTO_TIPICO = 40.0  # segundos de um momento comum (para saber quantos pedir)
+MIN_POR_HORA, MIN_POR_HORA_LIMITES = 6.0, (0.5, 15.0)  # minutos de video por hora de gameplay (mm_min_por_hora)
 CONTEXTO_MAX = 30  # letras do "contexto_tela"
 SOBRA_NA_ZONA = 2.0  # o momento pode encostar ate isso numa zona (a borda recua depois); mais = erro
 SOBREPOR = 0.5  # dois momentos podem se tocar ate isso (s)
@@ -50,7 +53,24 @@ def config_momentos(cfg: dict | None = None) -> dict:
             return float(padrao)
 
     return {"modelo": str(cfg.get("mm_modelo_momentos") or "sonnet"), "minimo": numero("mm_momento_min", 12),
-            "maximo": numero("mm_momento_max", 90)}  # fmt: skip
+            "maximo": numero("mm_momento_max", 120), "por_hora": por_hora(minutos_por_hora(cfg))}  # fmt: skip
+
+
+def minutos_por_hora(cfg: dict) -> float:
+    """Quantos minutos de video cada hora de gameplay rende (mm_min_por_hora). Quem segura e o material bom."""
+    menor, maior = MIN_POR_HORA_LIMITES
+    try:
+        return min(maior, max(menor, float(cfg.get("mm_min_por_hora", MIN_POR_HORA))))
+    except (TypeError, ValueError):
+        return MIN_POR_HORA
+
+
+def por_hora(minutos: float) -> tuple:
+    """(de, ate): quantos candidatos pedir por hora de episodio para um video de 'minutos' por hora de gameplay.
+    1.21.0: antes eram sempre 6 a 10. Com 6 min por hora cabem uns 9 momentos no video: pedindo 10, nao sobrava o
+    que descartar e os mornos entravam."""
+    cabem = minutos * 60 / MOMENTO_TIPICO
+    return max(POR_HORA[0], round(SOBRA[0] * cabem)), max(POR_HORA[1], round(SOBRA[1] * cabem))
 
 
 def secoes_do_manual(*nomes: str) -> str:
@@ -136,7 +156,7 @@ def pelos_sinais(vol: list, falas: list, duracao: float, zonas=(), cfg: dict | N
     if not vol or duracao <= 0:
         return []
     horas = duracao / 3600.0
-    quantos = max(3, round(POR_HORA[1] * horas))
+    quantos = max(3, round(conf["por_hora"][1] * horas))
     v = np.asarray(_suave(vol), dtype=float)
     voz = energia_da_voz(vol, falas)
     base = float(np.median(v)) if len(v) else 0.0
@@ -177,8 +197,8 @@ def pedido(transcricao: str, episodio: dict, perfil: dict, zonas: list, lista_pi
            cfg: dict | None = None, parte: int = 1, total: int = 1) -> str:  # fmt: skip
     """O texto do pedido de um episodio (ou de uma parte dele, se a transcricao for grande demais)."""
     conf = config_momentos(cfg)
-    horas = max(duracao, 60.0) / 3600.0
-    de, ate = max(3, round(POR_HORA[0] * horas)), max(5, round(POR_HORA[1] * horas))
+    horas = max(duracao, 60.0) / 3600.0 / max(1, total)  # episodio dividido: cada parte pede so a parte dela
+    de, ate = max(3, round(conf["por_hora"][0] * horas)), max(5, round(conf["por_hora"][1] * horas))
     jogo = str(perfil.get("jogo") or perfil.get("nome") or "o jogo da série")
     genero = str(perfil.get("genero") or "não informado")
     sobre = (f"ATENÇÃO: a transcrição veio dividida; esta é a PARTE {parte} de {total}. Marque só o que está nesta "
@@ -377,6 +397,15 @@ def _marca(zonas: list) -> str:
     return hashlib.sha1(texto.encode("utf-8")).hexdigest()[:12]
 
 
+def _ainda_vale(guardado: dict | None, ajustes: dict) -> dict | None:
+    """Os momentos guardados servem se tudo e igual e ja foram pedidos pelo menos tantos por hora quanto agora
+    (quem diminui a duracao do video nao precisa perguntar de novo ao Claude)."""
+    velhos = (guardado or {}).get("ajustes")
+    if not isinstance(velhos, dict) or {**velhos, "por_hora": 0} != {**ajustes, "por_hora": 0}:
+        return None
+    return guardado if velhos.get("por_hora", POR_HORA[1]) >= ajustes["por_hora"] else None
+
+
 def marcar(pasta: Path, video: Path, duracao: float, episodio: dict, perfil: dict | None = None,
            pedir=None, cancelar=None, avisar=print, cfg: dict | None = None) -> dict:  # fmt: skip
     """Os momentos de UM episodio (projeto leve do episodio). pedir(pedido, validar) = o Claude de teste.
@@ -393,16 +422,16 @@ def marcar(pasta: Path, video: Path, duracao: float, episodio: dict, perfil: dic
     usar_claude = pedir is not None or claude_local.disponivel()
     ajustes = {"transcricao": int(arq_txt.stat().st_mtime) if arq_txt.exists() else 0, "zonas": _marca(zonas_regra),
                "modelo": conf["modelo"], "jogo": perfil.get("jogo") or "", "genero": perfil.get("genero") or "",
-               "limites": [conf["minimo"], conf["maximo"]]}  # fmt: skip
+               "limites": [conf["minimo"], conf["maximo"]], "por_hora": conf["por_hora"][1]}  # fmt: skip
     arq = pasta_analise(pasta) / ARQUIVO
-    pronto = cache_valido(arq, video, VERSAO, ajustes)
+    pronto = _ainda_vale(cache_valido(arq, video, VERSAO), ajustes)
     if pronto and not (pronto.get("fonte") == "sinais" and usar_claude):  # sem o Claude antes, com ele agora: refaz
         zn.calcular(pasta, duracao, perfil, pronto.get("trechos_nao_usar") or [])
         return pronto
     vol = volumes(pasta, video, duracao)
     aviso, fonte, trechos = "", "claude", []
     if usar_claude and arq_txt.exists():
-        lista_picos = picos(vol, PICOS_NO_PEDIDO, PICOS_SEPARADOS)
+        lista_picos = picos(vol, max(PICOS_NO_PEDIDO, round(15 * duracao / 3600)), PICOS_SEPARADOS)
         partes = claude_local.dividir_transcricao(arq_txt.read_text(encoding="utf-8"))
         pedidos = [pedido(p, episodio, perfil, zonas_regra, lista_picos, duracao, cfg, k, len(partes))
                    for k, p in enumerate(partes, 1)]  # fmt: skip

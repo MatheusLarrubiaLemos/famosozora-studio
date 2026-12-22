@@ -8,17 +8,20 @@ fontes, **[R]** é ponto de partida para calibrar com a retenção do canal.
 
 ### B1. Duração: o material manda, não um número fixo
 1. **O vídeo dura o que o material bom aguenta.** Não esticar e não espremer. [C]
-2. **Ponto de partida:** de 1 a 3 min de destaque por hora de gameplay bruto, só com momentos de nota alta. [R]
-   - Faixa confortável na TV: **45 a 90 min**. Até **2 h** se o material for muito bom. [C: a TV é a tela nº 1 do
-     YouTube nos EUA; em 2024, o tempo assistido em vídeos de 30 min ou mais subiu de 65% para 73%]
+2. **Ponto de partida:** de 8 a 12% das horas jogadas, ou seja, de 5 a 7 min de destaque por hora de gameplay bruto,
+   e pelo menos 60 min quando houver material. Só com momentos de nota alta. [R: até a 1.20.0 eram de 1 a 3 min por
+   hora, e o dono achou 44 min pouco para muitas horas de série]
+   - Vídeo longo funciona na TV e no nicho. [C: a TV é a tela nº 1 do YouTube nos EUA; em 2024, o tempo assistido em
+     vídeos de 30 min ou mais subiu de 65% para 73%. Medido em 12/2026: um canal brasileiro grande do nicho tem
+     mediana de 2h10 por vídeo]
    - Referência do nicho:
      - SMzinho: os "Best Moments" oficiais têm de 31 a 34 min e as "Mega compilações", ~1 h;
      - mediana dos vídeos editados de streamers grandes: Jynxzi 37 min, Ludwig 52 min (até quase 2 h), CaseOh 1h40
        [dado de amostra de 12 vídeos por canal, umbrellacreators.com].
-   - **Acima de ~2 h de material bom:** dividir em **Parte 1 / Parte 2** por arco natural (ex.: Eps. 1–10, 11–20).
-     Desde 2025 o YouTube recomenda menos os vídeos de 2 h ou mais.
+   - **Acima de ~2h30 de material bom:** dividir em **Parte 1 / Parte 2** por arco natural (ex.: Eps. 1–10, 11–20).
+     [R]
 3. **Corte duro:** juntar o dobro de candidatos e descartar ~50%. "Kill your darlings": momento morno não entra só
-   para cobrir um episódio. [C]
+   para cobrir um episódio nem para chegar na duração. [C]
 
 ### B2. Estrutura
 1. **Nada de intro, logo, vinheta ou "fala galera".** Abrir com **ação em até 3 s**. Mostre, não anuncie. [E: memo
@@ -26,12 +29,14 @@ fontes, **[R]** é ponto de partida para calibrar com a retenção do canal.
 2. **Ordem:** um **bloco por episódio**, em ordem de episódio. É uma série e o espectador acompanha a progressão.
    Dentro do bloco, os momentos vão em ordem cronológica.
    - O 1º momento do vídeo é forte (nota 8 ou mais).
-   - **Cada bloco abre com um momento forte.** É o "rehook" a cada poucos minutos.
+   - **Cada bloco abre com um momento forte.** É o "rehook" a cada poucos minutos. De preferência, o primeiro momento
+     forte do episódio, na ordem em que aconteceu: mostrar a vitória antes das tentativas estraga a história. [R]
    - Alternar intensidade. Pôr um dos mais fortes a ~60–70% do vídeo e **terminar no pico** (vitória, chefe final,
      piada), sem fade longo. Depois vem o outro padrão, uma vez só. [E: MrBeast/Beast Games; C]
-3. **Ritmo vem de informação nova, não da velocidade dos cortes.** No máximo 1 momento "leve, sem progresso" por
-   bloco. [E: Mario Joos] Corte rápido é coisa de Short. O próprio MrBeast desacelerou em 2024 e o público do
-   Jacksepticeye rejeitou um vídeo hipercortado. [E]
+3. **Ritmo vem de informação nova, não da velocidade dos cortes.** Momento leve (não faz a história andar e tem nota
+   abaixo de 8): no máximo 1 a cada 4 do bloco; em bloco curto, 1. Piada forte não é momento leve. [E: Mario Joos; a
+   conta é R] Corte rápido é coisa de Short. O próprio MrBeast desacelerou em 2024 e o público do Jacksepticeye
+   rejeitou um vídeo hipercortado. [E]
 4. **Mostrar onde estamos:** cartela curta na troca de episódio + selo pequeno "EP 3" num canto, durante o bloco
    (como o Jynxzi faz com os meses). Capítulos: um por episódio. [E: Joos; referência: Jynxzi]
 5. **Fio de história, não uma lista de clipes.** Montagem de "fails" solta está fora de moda; o que prende é saber
@@ -63,8 +68,8 @@ fontes, **[R]** é ponto de partida para calibrar com a retenção do canal.
 - **Comédia:** "chegue tarde, saia cedo". Cortar tudo entre o setup e a punchline e cortar **~6 quadros (0,25 s)
   depois da punchline** antes da reação, que fica. O corte seco depois de uma piada visual provoca a risada.
   [E: Austen Menges; editores do Seinfeld]
-- **Duração de cada momento:** de 12 a 90 s (alvo de 20 a 60 s). Só passa disso se o arco pedir (chefe inteiro, uma
-  história), e o Claude tem que justificar. [R]
+- **Duração de cada momento:** de 12 a 120 s (alvo de 20 a 75 s: o vídeo é longo, então cabe o contexto). Só passa
+  disso se o arco pedir (chefe inteiro, uma história), e o Claude tem que justificar. [R]
 - Só entra **gameplay ativo** (diretriz do canal).
 
 ### B5. Cortes

@@ -383,10 +383,12 @@ para isso: cada episódio tem intro, despedida e outro, e ia tudo junto.
 3. Clique em **Analisar** e deixe rodando. Ele transcreve o que falta, marca os momentos e monta o roteiro.
 4. Abra a série e clique em **Revisar a série**: ouça, arraste, troque por um de reserva, ajuste o começo e o fim, tire
    o que não gostar (se escrever o motivo, o Studio aprende para a próxima). O que está em vermelho no mapa é proibido.
-5. **Gerar os vídeos**: ele confere a lista antes. Sai o completo (em duas partes se passar de 2 horas), o Top 10, as
-   legendas `.srt`, 3 ideias de thumb e sugestões de Shorts nos episódios. Se parar no meio, gere de novo: ele continua.
-6. **Publicar**: um rascunho para cada vídeo, um por dia.
-7. Alguns dias depois, **Pedir ao Claude para ler a retenção**: o Studio descobre em quais momentos o público saiu.
+5. **Gerar os vídeos**: ele confere a lista antes. Sai o completo (em duas partes se passar de 2 horas e meia), o Top 10,
+   as legendas `.srt`, 3 ideias de thumb e sugestões de Shorts nos episódios. Se parar no meio, gere de novo: ele continua.
+6. **Duas durações:** o Studio pergunta se você quer também uma versão curta do mesmo vídeo. Se quiser, assista às duas em
+   **Assistir e escolher a duração** e clique em **Ficar com esta**. Marcando a caixa, as próximas séries já saem assim.
+7. **Publicar**: um rascunho para cada vídeo, um por dia.
+8. Alguns dias depois, **Pedir ao Claude para ler a retenção**: o Studio descobre em quais momentos o público saiu.
 
 O **Perfil da série** guarda o jogo, o gênero (terror libera mais efeitos), a música e as frases da sua intro.
 
@@ -599,10 +601,11 @@ Abra em *Configurações → Configurações avançadas (config.json)* (Bloco de
 | `episodio_pedaco_max_s` | Trechos longos do episódio são montados em pedaços de até tantos segundos. Cada pedaço pronto fica guardado: se o Studio fechar no meio, ele continua do último pedaço (`0` = trechos inteiros) | `300` |
 | `episodios_duracao_min_min` | Live separada em vários episódios: episódio com menos que tantos **minutos** (depois dos cortes) ganha um aviso e a sugestão de juntar com o vizinho. É só aviso, não regra; não existe máximo (`0` = sem aviso) | `10` |
 | `mm_modelo_momentos` / `mm_modelo_roteiro` | Melhores momentos de série: modelo do Claude que marca os momentos de cada episódio / que monta o roteiro da série | `sonnet` / `opus` |
-| `mm_momento_min` / `mm_momento_max` | Melhores momentos de série: segundos mínimos e máximos de cada momento (passar do máximo só se o Claude explicar por quê) | `12` / `90` |
-| `mm_min_por_hora` | Melhores momentos de série: minutos de vídeo por hora de gameplay (de 1 a 3). O material bom limita: nunca passa da soma dos momentos de nota alta | `2` |
-| `mm_nota_minima` / `mm_piso_min` / `mm_teto_parte` | Nota mínima do "material bom" / duração mínima em minutos (só se houver material) / acima de tantos minutos o vídeo vira Parte 1 e Parte 2 | `7` / `20` / `120` |
-| `mm_por_ep_max` / `mm_teto_por_ep` | Na pré-seleção: até tantos momentos por episódio / no máximo esta fração do vídeo para um episódio só | `5` / `0.25` |
+| `mm_momento_min` / `mm_momento_max` | Melhores momentos de série: segundos mínimos e máximos de cada momento (passar do máximo só se o Claude explicar por quê) | `12` / `120` |
+| `mm_min_por_hora` | Melhores momentos de série: minutos de vídeo por hora de gameplay (de 0,5 a 15). Também diz quantos momentos o Claude marca em cada episódio. O material bom limita: nunca passa da soma dos momentos de nota alta | `6` |
+| `mm_comparar_duracao` | Antes de gerar uma série, o Studio oferece fazer também uma **versão curta** (a duração da 1.20.0: 2 min por hora), para você assistir às duas e escolher | `true` |
+| `mm_nota_minima` / `mm_piso_min` / `mm_teto_parte` | Nota mínima do "material bom" / duração mínima em minutos (só se houver material) / acima de tantos minutos o vídeo vira Parte 1 e Parte 2 | `7` / `60` / `150` |
+| `mm_por_ep_max` / `mm_teto_por_ep` | Na pré-seleção: até tantos momentos por episódio (`0` = o Studio calcula pelo tamanho do episódio) / no máximo esta fração do vídeo para um episódio só | `0` / `0.25` |
 | `mm_abertura` / `mm_ordem_por_episodio` | `direto` (começa no 1º momento forte) ou `trailer` (as diretrizes dizem que vídeo longo não tem gancho) / episódios em ordem, um bloco por episódio | `direto` / `true` |
 | `mm_cartela_duracao` / `mm_respiro` / `mm_jl_cut` | Segundos da cartela "EP 3 · título" / do respiro entre dois momentos / do som de um momento que continua por cima do próximo (L-cut) | `1.2` / `0.7` / `0.3` |
 | `mm_teto_flash_min` / `mm_teto_camera_min` / `mm_teto_zoom_min` | Efeitos: 1 flash a cada tantos minutos (série de terror: livre) / câmera em destaque / zoom | `15` / `3` / `1` |

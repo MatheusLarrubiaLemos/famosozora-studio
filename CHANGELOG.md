@@ -40,6 +40,25 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
 - Os **Shorts antigos** sem o link também aparecem nessa lista. Dá para trocar o vídeo, dizer que já está ligado ou tirar da
   lista. Nada muda no YouTube sem você marcar o Short e confirmar.
 
+### Melhores momentos de série na duração certa
+- O vídeo mirava **2 minutos por hora de jogo** e não deixava passar de 3. Agora o ponto de partida é **6 minutos por hora**
+  (perto de 10% do que foi jogado), com pelo menos 60 minutos quando há material. Dá para mudar em Configurações. Quem já
+  tinha mexido nesses números continua com os seus.
+- Só mudar esse número não bastava, porque uma peça segurava a outra: o Claude marcava no máximo 10 momentos por hora e cada
+  episódio podia dar no máximo 5. Agora ele marca o dobro do que cabe no vídeo, e o limite de cada episódio acompanha o
+  tamanho dele. Episódio de live comprida pode dar mais momentos que um episódio curto.
+- O que manda continua sendo o **material bom**: momento morno não entra para completar a duração. Com pouco material, o vídeo
+  sai mais curto.
+- **Duas durações para você comparar:** antes de gerar, o Studio oferece fazer também uma versão curta (a duração de antes).
+  Você assiste às duas lado a lado, clica em **Ficar com esta** e escolhe se vale para as próximas séries. A outra vai para a
+  pasta `antigos`, sem apagar nada. Enquanto você não escolhe, a série não pode ser publicada.
+- Cada episódio agora abre com o **primeiro** momento forte dele, e não com o mais forte de todos. Num episódio com muitos
+  momentos, isso mostrava a vitória antes das tentativas.
+- Uma piada forte não conta mais como momento parado: antes, só podia entrar uma por episódio.
+- Consertado: com um título muito comprido, a **Parte 2** era gravada por cima da Parte 1, e as duas iam para o YouTube com o
+  mesmo título.
+- Quando a análise ou a geração de uma série termina, o aviso no canto da tela já tem o botão do próximo passo.
+
 ## [1.20.0] - 2026-12-22
 
 **Melhores momentos de série:** uma playlist de episódios já publicados vira um vídeo com os melhores momentos e um Top 10,

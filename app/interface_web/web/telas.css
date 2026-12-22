@@ -327,6 +327,7 @@ textarea.campo { resize: vertical; line-height: 1.5; }
 .ficha.ligada { border-color: var(--destaque); color: var(--destaque); }
 .serie-ajustes { display: flex; flex-direction: column; gap: 4px; }
 .serie-ajustes .retro-ajuste { justify-content: flex-end; }
+.serie-duas video { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: var(--raio); }
 
 /* contas do robo */
 .conta-bloco .linha .botao { height: 40px; border-radius: 10px; }

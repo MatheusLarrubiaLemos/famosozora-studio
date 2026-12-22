@@ -327,14 +327,17 @@ def melhores_momentos_serie(dados: dict) -> dict:
             raise Aviso("Ainda não tem roteiro desta série: rode antes com \"fazer\": \"analisar\".")
         from interface_web import serie as tela
 
-        r = tela.gerar(projeto.name, bool(dados.get("mesmo_assim")), str(dados.get("so") or ""))
+        r = tela.gerar(projeto.name, bool(dados.get("mesmo_assim")), str(dados.get("so") or ""),
+                       bool(dados.get("comparar")))  # fmt: skip
         if not r["gerando"]:
             erros = [f"{x['texto']}: {x['detalhe']}" for x in r["checklist"] if not x["ok"]]
             raise Aviso("O checklist achou problemas: " + " | ".join(erros) + ". Conserte com \"serie_mudar\" ou mande "
                         "de novo com \"mesmo_assim\": true (conte à pessoa o que ficou).")  # fmt: skip
         return {"tarefa": r["tarefa"], "projeto": projeto.name, "roteiro": relativo(projeto / roteiro_melhores.ARQUIVO),
                 "texto": "Gerando o vídeo da série pelo roteiro. Acompanhe a tarefa; no fim, o resultado fica em "
-                         "melhores.json na pasta do projeto."}  # fmt: skip
+                         "melhores.json na pasta do projeto."
+                         + (" Com as duas durações prontas, peça para a pessoa assistir e escolher na tela (ou mande "
+                            "a escolha dela com \"serie_escolher\")." if dados.get("comparar") else "")}  # fmt: skip
     if fazer != "analisar":
         raise Aviso('"fazer" precisa ser "analisar" ou "gerar".')
     args = [pasta, "--serie", serie]
