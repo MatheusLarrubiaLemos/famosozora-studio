@@ -201,7 +201,7 @@ def _nome_da_live(projeto: str) -> str:
     return str((ler_json(_pasta(projeto) / "projeto.json") or {}).get("projeto_original") or projeto.split("/")[-1])
 
 
-def _chave(texto) -> str:
+def chave_do_nome(texto) -> str:
     """ "Hytale", "hytale " e "HYTALE!" sao o mesmo jogo."""
     limpo = unicodedata.normalize("NFKD", str(texto or "")).encode("ascii", "ignore").decode().lower()
     return re.sub(r"[^a-z0-9]+", " ", limpo).strip()
@@ -337,6 +337,15 @@ def _marcas_da_live(pasta: Path) -> list:
     return out
 
 
+def momentos_do_projeto(pasta: Path, duracao: float = 0.0) -> list:
+    """Tudo o que ja foi escolhido desta live, lista por lista ("lista" = de qual JSON veio; a mesma cena pode vir de mais
+    de uma): {"lista", "id_no_projeto", "fonte", "inicio", "pico" (ou None), "fim", "nota" (ou None), "tipo", "clima",
+    "titulo", "por_que", "pessoas"}. A triagem do ano tambem usa (videos_longos/triagem.py)."""
+    edicao = ler_json(pasta / "edicao.json")
+    do_editor = _do_editor(edicao if isinstance(edicao, dict) else {}, duracao)
+    return _da_analise(pasta) + _dos_cortes(pasta) + do_editor + _marcas_da_live(pasta)
+
+
 def _com_sinais(momentos: list, pasta: Path, marcas: list) -> dict | None:
     """Completa cada momento com o que o detector de sons ouviu dentro dele (e o pico, se a lista nao diz) e se o dono
     marcou aquele ponto. Devolve quantos sons de cada tipo a live tem."""
@@ -449,11 +458,8 @@ def _ler_projeto(pasta: Path) -> dict | None:
         return {"live": None, "momentos": [], "usos": usos, "fontes": fontes}
     info = compilacao.info_fonte(pasta)
     leve = str(projeto.get("projeto_original") or "")  # a pasta leve da triagem fala da live que esta em shorts\
-    edicao = ler_json(pasta / "edicao.json")
-    cortes, marcas = _dos_cortes(pasta), _marcas_da_live(pasta)
-    momentos = _da_analise(pasta) + cortes + _do_editor(edicao if isinstance(edicao, dict) else {}, info["duracao"])
-    momentos += marcas
-    ouvido = _com_sinais(momentos, pasta, marcas)
+    momentos = momentos_do_projeto(pasta, info["duracao"])
+    ouvido = _com_sinais(momentos, pasta, [m for m in momentos if m["lista"] == "marcas"])
     analises = [pasta / "analise" / f"{n}.json" for n in ("momentos_v2", "momentos_janelas", "melhores", "analise")]
     feitas = [a.stat().st_mtime for a in analises if a.exists()]
     tamanho = assinatura(info["video"])["tamanho"] if projeto.get("video") else 0
@@ -468,7 +474,7 @@ def _ler_projeto(pasta: Path) -> dict | None:
             "analisada_em": datetime.fromtimestamp(max(feitas)).isoformat(timespec="seconds")
             if feitas else ""}  # fmt: skip
     return {"live": live, "leve": bool(leve), "momentos": momentos, "fontes": [],
-            "usos": [] if leve else _usos_da_live(pasta, projeto, cortes)}  # fmt: skip
+            "usos": [] if leve else _usos_da_live(pasta, projeto, [m for m in momentos if m["lista"] == "cortes"])}  # fmt: skip
 
 
 def _live_no_banco(con, live: dict):
@@ -706,8 +712,8 @@ def consultar(ano=None, jogo=None, serie=None, nota_min=None, tipos=None, limite
 
     def serve(live) -> bool:
         return ((not ano or str(live["data"] or "")[:4] == str(ano))
-                and (not jogo or _chave(live["jogo"]) == _chave(jogo))
-                and (not serie or _chave(live["serie"]) == _chave(serie))
+                and (not jogo or chave_do_nome(live["jogo"]) == chave_do_nome(jogo))
+                and (not serie or chave_do_nome(live["serie"]) == chave_do_nome(serie))
                 and (not so_com_video or bool(live["video"]) and Path(live["video"]).exists()))  # fmt: skip
 
     def achar() -> list:
@@ -737,7 +743,7 @@ def _resumir() -> dict:
     lives, momentos = _tudo()
     jogos, meses, nomes = {}, {}, {}
     for x in lives:
-        chave = _chave(x["jogo"])
+        chave = chave_do_nome(x["jogo"])
         nomes.setdefault(chave, Counter())[x["jogo"] or ""] += 1
         for grupo, qual in ((jogos, chave), (meses, str(x["data"] or "")[:7])):
             soma = grupo.setdefault(qual, {"lives": 0, "horas": 0.0, "momentos": 0})

@@ -168,27 +168,36 @@ def outros_no_meio(video: Path, eps: list) -> list:
     return out
 
 
-def calcular(pasta: Path, duracao: float, perfil: dict | None = None, trechos_nao_usar=(), video=None) -> dict:
-    """Todas as zonas do projeto (regra + sinais + preparo + Claude) e grava em analise\\zonas.json.
-    video = o video (so para achar o outro no fim de cada episodio de um video juntado)."""
-    from autoedit.base import pasta_analise
-
+def achar(pasta: Path, duracao: float, perfil: dict | None = None, trechos_nao_usar=(), video=None,
+          preparo: dict | None = None) -> dict:  # fmt: skip
+    """Todas as zonas do projeto (regra + sinais + preparo + Claude), sem gravar nada.
+    video = o video (so para achar o outro no fim de cada episodio de um video juntado).
+    preparo = onde o video acaba de verdade ({"duracao", "fim_util"...}); None = o do analise\\episodio_serie.json."""
     pasta = Path(pasta)
+    preparo = preparo if preparo is not None else ler_json(pasta / "analise" / "episodio_serie.json", None)
     segs = (ler_json(pasta / "transcricao.json", {}) or {}).get("segmentos") or []
     eps = episodios_do_projeto(pasta, duracao)
     zonas = []
     for a, b in eps:
         zonas += pela_regra(segs, a, b, perfil)
     zonas += pelos_sinais((ler_json(pasta / "analise" / "cenas.json", {}) or {}).get("cenas") or [])
-    zonas += do_preparo(ler_json(pasta / "analise" / "episodio_serie.json", None))
+    zonas += do_preparo(preparo)
     zonas += do_claude(trechos_nao_usar)
     if video is not None and len(eps) > 1:
         zonas += outros_no_meio(Path(video), eps)
-    if len(eps) > 1 or not (pasta / "analise" / "episodio_serie.json").exists():
+    if len(eps) > 1 or not isinstance(preparo, dict) or "alucinacoes" not in preparo:
         from autoedit import alucinacao
 
         zonas += [_zona(x["inicio"], x["fim"], "alucinacao", "preparo") for x in alucinacao.marcar(segs)]
-    dados = {"versao": VERSAO, "zonas": juntar(zonas), "episodios": [{"inicio": a, "fim": b} for a, b in eps]}
+    return {"versao": VERSAO, "zonas": juntar(zonas), "episodios": [{"inicio": a, "fim": b} for a, b in eps]}
+
+
+def calcular(pasta: Path, duracao: float, perfil: dict | None = None, trechos_nao_usar=(), video=None,
+             preparo: dict | None = None) -> dict:  # fmt: skip
+    """Acha todas as zonas do projeto (veja achar) e grava em analise\\zonas.json."""
+    from autoedit.base import pasta_analise
+
+    dados = achar(pasta, duracao, perfil, trechos_nao_usar, video, preparo)
     gravar_json(pasta_analise(pasta) / ARQUIVO, dados)
     return dados
 

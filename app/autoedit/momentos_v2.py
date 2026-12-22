@@ -5,13 +5,16 @@
 # nao devem entrar (viram zonas proibidas). O validador confere tudo e o pedir_json pede de novo com os erros.
 # Sem o Claude: nota pelos picos de volume e pela energia da voz (nao pela quantidade de fala), fora das zonas.
 # Guarda em <projeto do episodio>\analise\momentos_v2.json (cache: video, transcricao, zonas e modelo).
+# marcar_janelas() faz o mesmo lendo so alguns pedacos da live (a triagem do ano: videos_longos/triagem.py) e guarda em
+# analise\momentos_janelas.json.
 import hashlib
 import json
 import threading
+from bisect import bisect_left
 from pathlib import Path
 
 from autoedit import zonas as zn
-from autoedit.base import PASSO, cache_valido, gravar_cache, pasta_analise
+from autoedit.base import PASSO, assinatura, cache_valido, gravar_cache, pasta_analise
 from nucleo.comum import PASTA_APP, carregar_config, ler_json, ler_tempo, tempo_txt
 
 VERSAO = 2
@@ -29,6 +32,11 @@ SOBRA_NA_ZONA = 2.0  # o momento pode encostar ate isso numa zona (a borda recua
 SOBREPOR = 0.5  # dois momentos podem se tocar ate isso (s)
 SINAIS_SETUP, SINAIS_REACAO = 10.0, 5.0  # sem o Claude: momento de 10 s antes do pico ate 5 s depois
 SINAIS_SEPARADOS = 20.0  # sem o Claude: dois momentos ficam a pelo menos isso um do outro (s)
+VERSAO_JANELAS = 1
+ARQUIVO_JANELAS = "momentos_janelas.json"
+CANDIDATO_A_CADA = 75.0  # lendo so pedacos da live: ate um candidato para cada 75 s deles
+FALA_COLADA = 0.5  # fala a menos disso da beirada do pedaco pode ser so o fim (ou o comeco) de uma palavra (s)
+APARAR_MAX = 15.0  # o quanto a beirada pode andar ate achar uma pausa (s)
 MANUAIS = (PASTA_APP / "MANUAL MELHORES MOMENTOS.md", PASTA_APP / "docs" / "MANUAL MELHORES MOMENTOS.md")
 
 FORMATO = """{
@@ -90,15 +98,36 @@ def secoes_do_manual(*nomes: str) -> str:
 # --------------------------------------------------------------------------- sinais de audio
 
 
+def volumes_guardados(pasta: Path, video: Path) -> list:
+    """O volume a cada PASSO (0 a 1) que o Studio ja mediu desta live, sem medir nada ([] = ainda nao mediu): o som.json
+    ou o que o detector de sons guardou."""
+    from autoedit import eventos, proxy, sinais_audio
+
+    pa = Path(pasta) / "analise"
+    arq = pa / sinais_audio.nome_arquivo(0.0, None)
+    som = cache_valido(arq, video, sinais_audio.VERSAO)
+    leve = ler_json(pa / "proxy.json", {}) or {}
+    if som is None and leve.get("versao") == proxy.VERSAO and leve.get("assinatura") == assinatura(video):
+        # a analise da live mede na versao leve dela. A versao leve pode ter ido para a Lixeira (tela Liberar espaco):
+        # a medida continua valendo
+        guardado, arq_leve = ler_json(arq, {}) or {}, proxy.arq_proxy(pa)
+        if guardado.get("versao") == sinais_audio.VERSAO and (
+            not arq_leve.exists() or guardado.get("assinatura") == assinatura(arq_leve)
+        ):
+            som = guardado
+    if som and som.get("volume"):
+        return list(som["volume"])
+    leitura = cache_valido(pa / eventos.ARQ_LEITURA, video, eventos.VERSAO_LEITURA)
+    return (eventos._numeros(leitura["volume"]) / 255).round(3).tolist() if leitura else []
+
+
 def volumes(pasta: Path, video: Path, duracao: float) -> list:
-    """O volume a cada PASSO (0 a 1) do som.json do projeto; mede (sem o VAD) se ainda nao tem."""
+    """O volume a cada PASSO (0 a 1): o que ja foi medido ou, se ainda nao foi, mede agora (sem o VAD)."""
     from autoedit import sinais_audio
 
-    pa = pasta_analise(pasta)
-    dados = cache_valido(pa / sinais_audio.nome_arquivo(0.0, None), video, sinais_audio.VERSAO)
-    if dados is None:
-        dados = sinais_audio.medir(video, pa, duracao, usar_vad=False)
-    return list(dados.get("volume") or [])
+    return volumes_guardados(pasta, video) or list(
+        sinais_audio.medir(video, pasta_analise(pasta), duracao, usar_vad=False).get("volume") or []
+    )
 
 
 def _suave(vol: list, janela: int = 10):
@@ -194,25 +223,48 @@ def _linhas_picos(lista: list) -> str:
 
 
 def pedido(transcricao: str, episodio: dict, perfil: dict, zonas: list, lista_picos: list, duracao: float,
-           cfg: dict | None = None, parte: int = 1, total: int = 1) -> str:  # fmt: skip
-    """O texto do pedido de um episodio (ou de uma parte dele, se a transcricao for grande demais)."""
+           cfg: dict | None = None, parte: int = 1, total: int = 1, janelas: list | None = None) -> str:  # fmt: skip
+    """O texto do pedido de um episodio (ou de uma parte dele, se a transcricao for grande demais).
+    episodio["do_ano"] = True: e uma live da retrospectiva, e nao o episodio de uma serie.
+    janelas = [(inicio, fim)]: a transcricao so tem estes pedacos da live (marcar_janelas)."""
     conf = config_momentos(cfg)
     horas = max(duracao, 60.0) / 3600.0 / max(1, total)  # episodio dividido: cada parte pede so a parte dela
     de, ate = max(3, round(conf["por_hora"][0] * horas)), max(5, round(conf["por_hora"][1] * horas))
+    quantos = f"de {de} a {ate} candidatos (peça mais do que vai usar: o Studio descarta metade)"
     jogo = str(perfil.get("jogo") or perfil.get("nome") or "o jogo da série")
     genero = str(perfil.get("genero") or "não informado")
+    objetivo = (
+        "Vamos montar um vídeo de MELHORES MOMENTOS DA SÉRIE. Agora você vai ler UM episódio e marcar os candidatos a "
+        f"melhores momentos dele.\nSérie: {perfil.get('nome') or ''} · Jogo: {jogo} · Gênero: {genero}\n"
+        f"Episódio {episodio.get('ep', '?')}: {episodio.get('titulo') or ''} · duração {tempo_txt(duracao)}\n\n"
+    )
+    regua = ""
+    if episodio.get("do_ano"):
+        objetivo = (
+            "Vamos montar a RETROSPECTIVA DO ANO: um vídeo só, com os melhores momentos de muitas lives e jogos. Agora "
+            "você vai ler UMA live (ou episódio) e marcar os candidatos a melhores momentos dela.\n"
+            f"Jogo: {perfil.get('jogo') or 'não informado'} · Gênero: {genero} · Data: {episodio.get('data') or '-'}\n"
+            f"Live: {episodio.get('titulo') or ''} · duração {tempo_txt(duracao)}\n\n"
+        )
+        regua = " A nota compara com o ano inteiro, e não só com esta live: 10 é um dos melhores momentos do ano."
+    so_pedacos = ""
+    if janelas:
+        ate = max(2, round(sum(b - a for a, b in janelas) / CANDIDATO_A_CADA / max(1, total)))
+        quantos = f"até {ate} candidatos (o Studio descarta os mais fracos)"
+        so_pedacos = (
+            "ATENÇÃO: a transcrição abaixo NÃO é a live inteira. São pedaços que o Studio separou porque ouviu alguma "
+            "reação ali ou porque aquele ponto já tinha sido escolhido antes. Cada pedaço começa com uma linha "
+            '"[=== PEDAÇO 2: 00:41:10 a 00:43:50 ===]". Cada momento tem que caber inteiro em UM pedaço, com o começo e '
+            "o fim. Pedaço sem nada de bom: não marque nada dele.\n\n"
+        )
     sobre = (f"ATENÇÃO: a transcrição veio dividida; esta é a PARTE {parte} de {total}. Marque só o que está nesta "
              "parte (tempos do episódio inteiro).\n\n") if total > 1 else ""  # fmt: skip
     return (
-        "Você é editor do canal FamosoZora (gameplay com reação e humor). Vamos montar um vídeo de MELHORES "
-        "MOMENTOS DA SÉRIE. Agora você vai ler UM episódio e marcar os candidatos a melhores momentos dele.\n"
-        f"Série: {perfil.get('nome') or ''} · Jogo: {jogo} · Gênero: {genero}\n"
-        f"Episódio {episodio.get('ep', '?')}: {episodio.get('titulo') or ''} · duração {tempo_txt(duracao)}\n\n"
-        "Regras do manual do editor (siga à risca):\n" + secoes_do_manual("B3", "B4") + "\n\n"
+        "Você é editor do canal FamosoZora (gameplay com reação e humor). " + objetivo
+        + "Regras do manual do editor (siga à risca):\n" + secoes_do_manual("B3", "B4") + "\n\n"
         + (f"{perfil['aprendizado']}\n\n" if perfil.get("aprendizado") else "")
         + "Como responder:\n"
-        f"- Marque de {de} a {ate} candidatos (peça mais do que vai usar: o Studio descarta metade). Seja exigente "
-        "na nota (10 = imperdível; momento morno é nota baixa).\n"
+        f"- Marque {quantos}. Seja exigente na nota (10 = imperdível; momento morno é nota baixa).{regua}\n"
         "- Cada momento tem o arco completo: inicio_setup (quando a situação começa) < pico (o lance) < fim_reacao "
         f"(o fim da reação). De {int(conf['minimo'])} a {int(conf['maximo'])} s; passou de {int(conf['maximo'])} s "
         "só se o arco pedir, explicando em por_que_longo.\n"
@@ -226,7 +278,7 @@ def pedido(transcricao: str, episodio: dict, perfil: dict, zonas: list, lista_pi
         "(frase inventada pela transcrição) que você achar além das zonas abaixo.\n\n"
         "Zonas proibidas já marcadas pela regra:\n" + _linhas_zonas(zonas) + "\n\n"
         "Os maiores picos de volume do episódio (um clutch silencioso não aparece na fala; olhe estes também):\n"
-        + _linhas_picos(lista_picos) + "\n\n" + sobre
+        + _linhas_picos(lista_picos) + "\n\n" + so_pedacos + sobre
         + "Responda SÓ com um JSON válido neste formato (tempos HH:MM:SS do episódio):\n" + FORMATO
         + "\n\n=== TRANSCRIÇÃO ===\n" + transcricao
     )  # fmt: skip
@@ -246,8 +298,9 @@ def _sobra_em_zona(a: float, b: float, zonas: list) -> tuple:
     return pior, qual
 
 
-def validador(duracao: float, zonas: list, cfg: dict | None = None):
-    """A funcao validar(dados) -> [erros] para o pedir_json (o Claude recebe os erros e responde de novo)."""
+def validador(duracao: float, zonas: list, cfg: dict | None = None, janelas: list | None = None):
+    """A funcao validar(dados) -> [erros] para o pedir_json (o Claude recebe os erros e responde de novo).
+    janelas = [(inicio, fim)]: cada momento tem que caber inteiro numa delas (com 1 s de folga: a borda recua depois)."""
     conf = config_momentos(cfg)
 
     def validar(dados) -> list:
@@ -282,6 +335,9 @@ def validador(duracao: float, zonas: list, cfg: dict | None = None):
                 erros.append(f"momento {k}: precisa de inicio_setup < pico < fim_reacao")
             if a < 0 or b > duracao + 1:
                 erros.append(f"momento {k}: fora do episódio (ele tem {tempo_txt(duracao)})")
+            elif janelas and not any(x - 1 <= a and b <= y + 1 for x, y in janelas):
+                erros.append(f"momento {k}: não cabe inteiro em nenhum dos pedaços enviados (um momento não passa de um "
+                             "pedaço para o outro)")  # fmt: skip
             dur = b - a
             if dur < conf["minimo"]:
                 erros.append(f"momento {k}: tem {dur:.0f} s; o mínimo é {conf['minimo']:.0f} s")
@@ -464,6 +520,141 @@ def marcar(pasta: Path, video: Path, duracao: float, episodio: dict, perfil: dic
     gravar_cache(arq, video, VERSAO, dados, ajustes)
     banco_momentos.guardar_projeto(pasta)  # o banco de momentos do ano (nunca da erro)
     return {"versao": VERSAO, "ajustes": ajustes, **dados}
+
+
+# --------------------------------------------------------------------------- so alguns pedacos da live
+
+
+def _parte_util(a: float, b: float, pausas) -> tuple:
+    """O pedaco sem a fala que o corte do som pode ter partido: se alguem fala colado na beirada, ela anda ate a pausa
+    mais perto (ou, sem pausa, ate o comeco/fim de uma palavra inteira)."""
+    from autoedit.bordas import LONGE
+
+    p = pausas.dentro(a)
+    if a > 0.05 and p and p[1] - a < FALA_COLADA:
+        q = pausas.depois(p[1] + 0.001)
+        k = bisect_left(pausas.comecos, a + APARAR_MAX)
+        limite = pausas.comecos[k] if k < len(pausas.comecos) else b
+        a = min(q[0] + LONGE if q else limite, limite)
+    p = pausas.dentro(b)
+    if p and p[0] > a and b - p[0] < FALA_COLADA:
+        q = pausas.antes(p[0] - 0.001)
+        antes = [f for _i, f in pausas.palavras[: bisect_left(pausas.comecos, b - APARAR_MAX)]][-1:]
+        limite = antes[0] if antes else a
+        b = max(q[1] - LONGE if q else limite, limite)
+    return round(a, 3), round(b, 3)
+
+
+def _em_qual(pedacos: list, t: float) -> dict | None:
+    return next((p for p in pedacos if p["inicio"] - 1 <= t <= p["fim"] + 1), None)
+
+
+def _dentro_do_pedaco(momentos: list, pedacos: list, minimo: float) -> list:
+    """Cada momento fica dentro do pedaco em que esta o pico dele: a borda que passou recua; sobrou pouco, ele sai."""
+    out = []
+    for m in momentos:
+        p = _em_qual(pedacos, m["pico"])
+        a, b = (max(m["inicio"], p["inicio"]), min(m["fim"], p["fim"])) if p else (0.0, 0.0)
+        if b - a >= minimo:
+            out.append({**m, "inicio": round(a, 3), "fim": round(b, 3), "pico": round(min(max(m["pico"], a), b), 3)})
+    return out
+
+
+def marcar_janelas(pasta: Path, video: Path, duracao: float, episodio: dict, janelas: list, perfil: dict | None = None,
+                   reserva=(), preparo: dict | None = None, pedir=None, cancelar=None, avisar=print,
+                   cfg: dict | None = None) -> dict:  # fmt: skip
+    """Como o marcar(), lendo so alguns pedacos da live (a triagem do ano). janelas = [{"inicio", "fim", "pista" (o que ja
+    se sabe daquele ponto; pode faltar)}]; nenhum momento passa de um pedaco para outro. preparo = onde o video acaba sem
+    o outro do canal (zonas.achar). Guarda em analise\\momentos_janelas.json, pedaco por pedaco: o que o Claude ja leu nao
+    e pedido de novo. reserva = momentos pelos sinais, para os pedacos que ficarem sem o Claude.
+    Devolve {"momentos" (o mesmo formato do marcar), "trechos_nao_usar", "fonte", "aviso", "pedidos" (quantos fez)}."""
+    from autoedit import banco_momentos, bordas, eventos
+    from autoedit.analisar import palavras_do_projeto
+    from nucleo import claude_local
+
+    pasta, video, perfil = Path(pasta), Path(video), perfil or {}
+    cfg = cfg if cfg is not None else carregar_config()
+    conf, ep = config_momentos(cfg), int(episodio.get("ep") or 1)
+    palavras = palavras_do_projeto(pasta)
+    pausas = bordas.Pausas(palavras)
+    regra = zn.achar(pasta, duracao, perfil, preparo=preparo)["zonas"]
+    vale_para = [conf["modelo"], conf["minimo"], conf["maximo"], perfil.get("jogo") or "", perfil.get("genero") or ""]
+    pedacos = []
+    for j in janelas:
+        a, b = _parte_util(float(j["inicio"]), float(j["fim"]), pausas)
+        if b - a < conf["minimo"]:
+            continue
+        falas = [x for x in eventos.transcricao_com_marcas(pasta, a, b).splitlines() if x != "[...]"]
+        pista = [f"({j['pista']})"] if j.get("pista") else []
+        texto = "\n".join(pista + (falas or ["(ninguém fala neste pedaço)"]))
+        zonas = [z for z in regra if z["fim"] > a and z["inicio"] < b]
+        marca = json.dumps([round(a, 1), round(b, 1), texto, _marca(zonas), vale_para], ensure_ascii=False)
+        pedacos.append({"inicio": a, "fim": b, "texto": texto, "zonas": zonas,
+                        "marca": hashlib.sha1(marca.encode("utf-8")).hexdigest()[:12]})  # fmt: skip
+    arq = pasta_analise(pasta) / ARQUIVO_JANELAS
+    velho = cache_valido(arq, video, VERSAO_JANELAS) or {}
+    lidos = {j["marca"] for j in velho.get("janelas") or [] if j.get("fonte") == "claude"}
+    faltam = [p for p in pedacos if p["marca"] not in lidos]
+    usar_claude = pedir is not None or claude_local.disponivel()
+    aviso, novos, trechos, pedidos = "", [], [], []
+    if faltam and usar_claude:
+        limites = [(p["inicio"], p["fim"]) for p in faltam]
+        inteira = len(limites) == 1 and limites[0][1] - limites[0][0] >= 0.9 * duracao
+        corpo = faltam[0]["texto"] if inteira else "\n\n".join(
+            f"[=== PEDAÇO {k}: {tempo_txt(p['inicio'])} a {tempo_txt(p['fim'])} ===]\n{p['texto']}"
+            for k, p in enumerate(faltam, 1))  # fmt: skip
+        zonas = [z for p in faltam for z in p["zonas"]]
+        lista_picos = _picos_dentro(volumes_guardados(pasta, video), limites)
+        partes = claude_local.dividir_transcricao(corpo)
+        pedidos = [pedido(p, episodio, perfil, zonas, lista_picos, duracao, cfg, k, len(partes),
+                          None if inteira else limites) for k, p in enumerate(partes, 1)]  # fmt: skip
+        validar = validador(duracao, zonas, cfg, limites)
+        parar = cancelar or threading.Event()
+        try:
+            respostas = [pedir(p, validar) if pedir else claude_local.pedir_json(p, validar, parar, avisar, conf["modelo"])
+                         for p in pedidos]  # fmt: skip
+            novos, trechos = normalizar(respostas, duracao)
+        except claude_local.Cancelado:
+            raise
+        except Exception as e:  # noqa: BLE001 - o Claude falhou: estes pedacos ficam pelos sinais, com aviso
+            usar_claude = False
+            aviso = f"O Claude não conseguiu marcar os momentos ({e}); usei os sons e o que já tinha sido escolhido."
+    elif faltam:
+        aviso = "Sem o Claude Code: os momentos foram escolhidos pelos sons e pelo que já tinha sido escolhido."
+    if faltam and not usar_claude:
+        novos = [m for m in reserva if _em_qual(faltam, m["pico"])]
+    finais = zn.achar(pasta, duracao, perfil, trechos, preparo=preparo)["zonas"]
+    novos = _dentro_do_pedaco(nas_fronteiras(novos, palavras, duracao), faltam, conf["minimo"])
+    novos = fora_das_zonas(novos, finais, cfg)
+    # no arquivo ficam todos os pedacos ja lidos (tambem os que nao entraram desta vez); os refeitos trocam os velhos
+    ficam = [j for j in velho.get("janelas") or []
+             if not any(j["inicio"] < p["fim"] and p["inicio"] < j["fim"] for p in faltam)]  # fmt: skip
+    velhos = [m for m in velho.get("momentos") or [] if _em_qual(ficam, m["pico"])]
+    fonte = "claude" if usar_claude else "sinais"
+    todos = sorted([{k: v for k, v in m.items() if k not in ("id", "ep")} for m in velhos + novos],
+                   key=lambda m: m["inicio"])  # fmt: skip
+    dados = {
+        "ep": ep, "fonte": "sinais" if faltam and not usar_claude else "claude", "aviso": aviso,
+        "momentos": com_ids(todos, ep),
+        "janelas": ficam + [{**{k: p[k] for k in ("inicio", "fim", "marca")}, "fonte": fonte} for p in faltam],
+        "trechos_nao_usar": [t for t in velho.get("trechos_nao_usar") or []
+                             if _em_qual(ficam, (t["inicio"] + t["fim"]) / 2)] + trechos,
+    }  # fmt: skip
+    if faltam:
+        gravar_cache(arq, video, VERSAO_JANELAS, dados)
+        banco_momentos.guardar_projeto(pasta)  # o banco de momentos do ano (nunca da erro)
+    return {**dados, "momentos": [m for m in dados["momentos"] if _em_qual(pedacos, m["pico"])], "pedidos": len(pedidos)}
+
+
+def _picos_dentro(vol: list, limites: list) -> list:
+    """Os maiores picos de volume que caem dentro dos pedacos [(inicio, fim)]: uns 3 por pedaco."""
+    import numpy as np
+
+    todos, so_dentro = np.asarray(vol, dtype=float), np.zeros(len(vol))
+    for a, b in limites:
+        so_dentro[int(a / PASSO) : int(b / PASSO)] = todos[int(a / PASSO) : int(b / PASSO)]
+    quantos = min(PICOS_NO_PEDIDO, 3 * len(limites) + 3)
+    return [(t, n) for t, n in picos(so_dentro.tolist(), quantos, PICOS_SEPARADOS) if n > 0]
 
 
 def guardados(pasta: Path) -> list | None:

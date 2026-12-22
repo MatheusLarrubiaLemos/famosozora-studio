@@ -131,6 +131,53 @@ def opcoes_do_whisper(cfg: dict) -> dict:
     return opcoes
 
 
+def _segmentos(modelo, audio, pos: float, opcoes: dict):
+    """As falas de um pedaco de som que comeca em 'pos' (s), uma a uma, com o tempo do video inteiro em cada palavra."""
+    try:
+        segmentos, _ = modelo.transcribe(audio, **opcoes)
+    except TypeError:  # versao antiga sem 'hotwords'
+        opcoes.pop("hotwords", None)
+        segmentos, _ = modelo.transcribe(audio, **opcoes)
+    for s in segmentos:
+        palavras = [
+            {"i": round(pos + w.start, 3), "f": round(pos + w.end, 3), "p": w.word.strip()}
+            for w in (s.words or [])
+            if w.word.strip()
+        ]
+        # nsp / lp (1.20.0): o quanto o Whisper acha que NAO tem voz e a confianca dele (filtro de alucinacao)
+        yield {"inicio": round(pos + s.start, 3), "fim": round(pos + s.end, 3), "texto": s.text.strip(),
+               "palavras": palavras, "nsp": round(float(getattr(s, "no_speech_prob", 0) or 0), 3),
+               "lp": round(float(getattr(s, "avg_logprob", 0) or 0), 3)}  # fmt: skip
+
+
+def transcrever_janelas(video: Path, janelas: list, cancelar=None, ao_andar=None):
+    """So os pedacos [(inicio, fim)] do video (a triagem do ano: videos_longos/triagem.py). Entrega (inicio, fim, falas)
+    de um pedaco por vez, com os tempos do video inteiro: quem chama guarda cada um assim que fica pronto e, se o PC
+    desligar no meio, so falta o resto. Pedaco de mais de ~30 min (um video inteiro) sai em blocos, como a live longa. O
+    Whisper e carregado uma vez so. cancelar() = True: para, e o pedaco que estava pela metade nao sai.
+    ao_andar(segundos de som ja transcritos)."""
+    opcoes, feito, bloco = opcoes_do_whisper(CFG), 0.0, BLOCO_S + MARGEM_S
+    for inicio, fim in janelas:
+        while fim - inicio > 1:
+            if cancelar and cancelar():
+                return
+            audio, ate, falas = extrair_audio(video, inicio, min(bloco, fim - inicio)), fim, []
+            if fim - inicio > bloco and len(audio) >= bloco * 16000 * 0.99:  # menos que isso: o som do video ja acabou
+                audio = audio[: ponto_de_corte(audio, BLOCO_S * 16000, MARGEM_S * 16000)]
+                ate = round(inicio + len(audio) / 16000, 3)
+            for s in _segmentos(modelo_whisper(), audio, inicio, opcoes):
+                if cancelar and cancelar():
+                    return
+                falas.append(s)
+                if ao_andar:
+                    ao_andar(feito + s["fim"] - inicio)
+            feito += ate - inicio
+            if ao_andar:
+                ao_andar(feito)
+            yield inicio, ate, falas
+            inicio = ate
+
+
 def transcrever_audio(video: Path, total: float) -> list:
     """Roda o Whisper e devolve os segmentos (com o tempo de cada palavra), mostrando o progresso.
     Desde a 1.15.1 vai em blocos de ~30 min: antes o audio inteiro ia de uma vez e, numa live juntada de 14 h, o
@@ -159,28 +206,15 @@ def transcrever_audio(video: Path, total: float) -> list:
             audio = extrair_audio(video)
             ultimo = True
             print(f"Audio pronto ({tempo_txt(len(audio) / 16000)}). Transcrevendo...\n")
-        try:
-            segmentos, _ = modelo.transcribe(audio, **opcoes)
-        except TypeError:  # versao antiga sem 'hotwords'
-            opcoes.pop("hotwords", None)
-            segmentos, _ = modelo.transcribe(audio, **opcoes)
-        for s in segmentos:
-            ini_s, fim_s = pos + s.start, pos + s.end
-            palavras = [
-                {"i": round(pos + w.start, 3), "f": round(pos + w.end, 3), "p": w.word.strip()}
-                for w in (s.words or [])
-                if w.word.strip()
-            ]
-            # nsp / lp (1.20.0): o quanto o Whisper acha que NAO tem voz e a confianca dele (filtro de alucinacao)
-            dados.append({"inicio": round(ini_s, 3), "fim": round(fim_s, 3), "texto": s.text.strip(),
-                          "palavras": palavras, "nsp": round(float(getattr(s, "no_speech_prob", 0) or 0), 3),
-                          "lp": round(float(getattr(s, "avg_logprob", 0) or 0), 3)})  # fmt: skip
+        for s in _segmentos(modelo, audio, pos, opcoes):
+            dados.append(s)
+            fim_s = s["fim"]
             pct = (fim_s / total * 100) if total else 0
             decorrido = time.time() - inicio
             resta = (decorrido / fim_s * (total - fim_s)) if fim_s > 0 and total else 0
             print(
                 f"[{tempo_txt(fim_s)} / {tempo_txt(total)}] {min(pct, 100):5.1f}%  (falta ~{tempo_txt(max(resta, 0))})"
-                f"  {s.text.strip()[:70]}",
+                f"  {s['texto'][:70]}",
                 flush=True,
             )
         if ultimo:
@@ -189,12 +223,15 @@ def transcrever_audio(video: Path, total: float) -> list:
         del audio
 
 
-def gravar_arquivos(pasta: Path, video: Path, total: float, dados: list):
-    """transcricao.json, legenda .srt do video completo, texto para o Claude e projeto.json."""
+def gravar_arquivos(pasta: Path, video: Path, total: float, dados: list, janelas: list | None = None):
+    """transcricao.json, legenda .srt do video completo, texto para o Claude e projeto.json.
+    janelas = [[inicio, fim]] quando so alguns pedacos do video foram transcritos (transcrever_janelas): fica anotado no
+    transcricao.json, e o texto para o Claude ganha "[...]" onde pula um pedaco."""
     from videos_longos.juntar import ler_partes, marca_de_episodio
 
     partes = ler_partes(video)
-    gravar_json(pasta / "transcricao.json", {"segmentos": dados})
+    gravar_json(pasta / "transcricao.json", {"segmentos": dados, **({"janelas": janelas} if janelas else {})})
+    pulos = [a for a, _fim in (janelas or [])[1:]]
 
     with open(pasta / "legenda_video_completo.srt", "w", encoding="utf-8") as f:
         for n, s in enumerate(dados, 1):
@@ -208,6 +245,9 @@ def gravar_arquivos(pasta: Path, video: Path, total: float, dados: list):
         for s in dados:
             while marcas and float(marcas[0]["inicio"]) <= s["inicio"] + 0.01:
                 f.write(marca_de_episodio(marcas.pop(0)) + "\n")
+            if pulos and pulos[0] <= s["inicio"] + 0.01:
+                f.write("[...]\n")
+                pulos = [a for a in pulos if a > s["inicio"] + 0.01]
             f.write(f"[{tempo_txt(s['inicio'])}-{tempo_txt(s['fim'])}] {s['texto']}\n")
 
     projeto = ler_json(pasta / "projeto.json", {}) or {}
