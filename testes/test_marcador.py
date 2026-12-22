@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from autoedit import chat_da_live as C
 from autoedit import marcador as M
 
 
@@ -158,3 +159,47 @@ def test_le_capitulos_de_um_mp4_de_verdade(tmp_path):
         check=True,
     )  # fmt: skip
     assert [(m["t"], m["tipo"]) for m in M.ler(video)] == [(4.0, "marca"), (9.0, "risada")]
+
+
+# ------------------------------------------------------------------ chat da live
+
+CFG_CHAT = {"chat_atraso_seg": 20, "chat_minimo_mensagens": 40}
+
+
+def _chat(pasta, mensagens):
+    linhas = [json.dumps({"t": t, "autor": a, "texto": x}, ensure_ascii=False) for t, a, x in mensagens]
+    (pasta / "chat.jsonl").write_text("\n".join(linhas + ["linha estragada", "[1]"]) + "\n", encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    "texto", ["kkkkk", "KKKK que isso", "kk", "hahaha", "ahahah", "rsrs", "huehue", "😂", "morrikkk"]
+)
+def test_reconhece_riso(texto):
+    assert C.eh_riso(texto)
+
+
+@pytest.mark.parametrize("texto", ["boa noite", "ok", "aha", "parsa", "hahn", "que jogo é esse", "Bahia"])
+def test_nao_confunde_palavra_com_riso(texto):
+    assert not C.eh_riso(texto)
+
+
+def test_pico_de_risada_descontando_o_atraso(tmp_path):
+    normal = [(t, f"a{t % 7}", "oi") for t in range(0, 3600, 20)]
+    risada = [(1800 + k, f"b{k}", "kkkkkk") for k in range(20)]
+    _chat(tmp_path, normal + risada)
+    achados = C.picos(tmp_path, CFG_CHAT)
+    assert len(achados) == 1
+    p = achados[0]
+    assert abs(p["t"] - 1790) <= 30 and p["forca"] == 1.0 and p["risos"] == 20
+    assert set(p) == {"t", "forca", "mensagens", "risos"}  # nada de quem falou
+
+
+def test_uma_pessoa_repetindo_nao_faz_pico(tmp_path):
+    _chat(tmp_path, [(t, f"a{t % 7}", "oi") for t in range(0, 3600, 20)] + [(1800 + k, "x", "kkkk") for k in range(50)])
+    assert C.picos(tmp_path, CFG_CHAT) == []
+
+
+def test_chat_pequeno_ou_sem_arquivo_nao_opina(tmp_path):
+    assert C.picos(tmp_path, CFG_CHAT) == []
+    _chat(tmp_path, [(100 + k, f"a{k}", "kkkk") for k in range(10)])
+    assert C.picos(tmp_path, CFG_CHAT) == []
