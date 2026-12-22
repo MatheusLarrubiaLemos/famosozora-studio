@@ -113,9 +113,9 @@ inicio: 20:00:03
 
 ### Cuidado: juntar partes
 
-Se a live ficou em mais de um arquivo e você usar **Juntar partes** no Studio, os marcadores gravados dentro dos vídeos
-não passam para o vídeo juntado, e quando as partes são diferentes entre si só a primeira faixa de áudio sobra. Prefira
-gravar a live num arquivo só.
+Se a live ficou em mais de um arquivo e você usar **Juntar partes** no Studio, os marcadores vão junto (ele grava um arquivo
+`.marcas.txt` ao lado do vídeo juntado). Mas quando as partes são diferentes entre si (tamanho ou FPS), só a primeira
+faixa de áudio sobra. Prefira gravar a live num arquivo só.
 
 ## 3. Teste de 1 minuto
 

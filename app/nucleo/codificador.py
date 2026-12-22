@@ -154,8 +154,11 @@ def medir(arquivo: Path, segundos: float = 20.0, inicio: float | None = None) ->
                 "ultrafast", "-qp", "0", "-pix_fmt", "yuv420p", str(referencia)])  # fmt: skip
         tamanho = "x".join(str(n) for n in video.dimensoes_video(referencia))
         saida = Path(tmp) / "teste.mp4"
-        for perfil in PERFIS:
+        passos, feitos = len(PERFIS) * (len(AJUSTES) + 1), 0
+        for n, perfil in enumerate(PERFIS):
             args_de, crf, preset = _opcoes_de_hoje(perfil)
+            feitos = n * (len(AJUSTES) + 1)
+            print(f"Medindo a placa Intel  {100 * feitos / passos:.0f}%", flush=True)
             print(f"\n== {perfil} (crf {crf}, {preset})", flush=True)
             x264 = _medir_um(ffmpeg, referencia, saida, args_de("x264"), vmaf)
             _mostrar("x264 (hoje)", x264)
@@ -168,6 +171,7 @@ def medir(arquivo: Path, segundos: float = 20.0, inicio: float | None = None) ->
                 t = {"ajuste": ajuste, **_medir_um(ffmpeg, referencia, saida, qsv, vmaf)}
                 tentativas.append(t)
                 _mostrar(f"Intel (qualidade {crf + ajuste})", t)
+                print(f"Medindo a placa Intel  {100 * (feitos + 1 + len(tentativas)) / passos:.0f}%", flush=True)
             perfis[perfil] = {**aprovar(x264, tentativas, cfg), "crf": crf, "preset": preset, "x264": x264,
                               "intel": tentativas}  # fmt: skip
             if video.codificador_funciona(ffmpeg, args_de("nvenc"), tamanho):  # so para comparar
@@ -180,6 +184,46 @@ def medir(arquivo: Path, segundos: float = 20.0, inicio: float | None = None) ->
     ARQ_MEDICAO.parent.mkdir(parents=True, exist_ok=True)
     gravar_json(ARQ_MEDICAO, dados)
     return dados
+
+
+def video_para_medir() -> Path | None:
+    """Um video do canal: o mais novo da pasta de videos ou, se ela estiver vazia, o do projeto mexido por ultimo."""
+    from nucleo.comum import EXTENSOES_VIDEO, PASTA_SHORTS, PASTA_VIDEOS
+
+    def data(p):
+        return p.stat().st_mtime
+
+    candidatos = [p for p in PASTA_VIDEOS.glob("*") if p.is_file() and p.suffix.lower() in EXTENSOES_VIDEO]
+    if candidatos:
+        return max(candidatos, key=data)
+    for info in sorted(PASTA_SHORTS.glob("*/projeto.json"), key=data, reverse=True):
+        arq = str((ler_json(info, {}) or {}).get("video") or "")
+        if arq and Path(arq).is_file():
+            return Path(arq)
+    return None
+
+
+def resumo(cfg: dict | None = None) -> str:
+    """O resultado da medicao deste PC numa frase, para a tela de Configuracoes."""
+    cfg = cfg if cfg is not None else carregar_config()
+    if video.tem_placa_nvidia() and not video.placa_desligada(cfg):
+        return "Este PC tem placa NVIDIA: o Studio usa ela, e a da Intel não faz falta."
+    dados = ler_json(ARQ_MEDICAO, {}) or {}
+    perfis = (dados.get("perfis") or {}) if dados.get("versao") == VERSAO else {}
+    if not perfis:
+        return "Ainda não medida: por enquanto os vídeos são montados no processador."
+    if not any(p.get("intel") for p in perfis.values()):
+        return f"Medida em {dados.get('quando')}: a placa Intel não funciona neste PC (fica o processador)."
+    partes = []
+    for perfil, texto in (("shorts", "Shorts"), ("episodio", "vídeo longo")):
+        p = perfis.get(perfil) or {}
+        if p.get("aprovado"):
+            usado = next((t for t in p["intel"] if t["ajuste"] == p["ajuste"]), p["intel"][0])
+            vezes = p["x264"]["tempo_s"] / max(0.01, usado["tempo_s"])
+            partes.append(f"{texto}: aprovada ({vezes:.1f} vezes mais rápida)".replace(".", ","))
+        else:
+            partes.append(f"{texto}: reprovada, fica o processador")
+    return f"Medida em {dados.get('quando')}. " + "; ".join(partes) + "."
 
 
 def _mostrar(rotulo: str, r: dict):
@@ -195,7 +239,7 @@ def main():
     p.add_argument("--inicio", type=float, default=None)
     a = p.parse_args()
     medir(a.medir, a.segundos, a.inicio)
-    print(f"\nAnotado em {ARQ_MEDICAO}")
+    print(f"\nAnotado em {ARQ_MEDICAO}\n{resumo()}")
 
 
 if __name__ == "__main__":

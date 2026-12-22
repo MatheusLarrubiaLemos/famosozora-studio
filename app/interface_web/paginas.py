@@ -736,7 +736,7 @@ def _salvar_melhores(chave: str, valor):
 
 
 def config_da_tela() -> dict:
-    from nucleo import espaco
+    from nucleo import codificador, espaco
     from nucleo.comum import APP_INSTALADO, MODELOS_CPU, PASTA_CANAL, com_ingles
     from nucleo.whisper import nucleos_fisicos
     from publicacao import claude_pc
@@ -751,8 +751,13 @@ def config_da_tela() -> dict:
             "verificar_atualizacoes": bool(ler_ajustes().get("verificar_atualizacoes", True)),
             "interface_classica": bool(ler_ajustes().get("interface_classica")),
             "maximo_shorts": maximo_de_shorts(cfg) or "", "whisper_threads": cfg.get("whisper_threads", 0), "modelo_cpu": cfg.get("modelo_cpu"),
-            "modelos_cpu": MODELOS_CPU, "melhores": _melhores(cfg),
+            "modelos_cpu": MODELOS_CPU, "melhores": _melhores(cfg), "intel": codificador.resumo(cfg),
             "nucleos_fisicos": nucleos_fisicos(), "nucleos_logicos": os.cpu_count() or 1}  # fmt: skip
+
+
+# os guias que os botoes abrem (docs\ no codigo; no app instalado, o montar_app.ps1 copia para a pasta do app)
+GUIAS = {"como_usar": "COMO USAR.md", "publicar": "PUBLICAR.md", "diretrizes": "DIRETRIZES DO CANAL.md",
+         "redes": "REDES SOCIAIS.md", "obs": "GRAVAR NO OBS.md"}  # fmt: skip
 
 
 def acao_config(acao: str, dados: dict) -> dict:
@@ -780,9 +785,7 @@ def acao_config(acao: str, dados: dict) -> dict:
     if acao == "config_guia":
         from nucleo.comum import PASTA_APP
 
-        nomes = {"como_usar": "COMO USAR.md", "publicar": "PUBLICAR NO YOUTUBE.md",
-                 "diretrizes": "DIRETRIZES DO CANAL.md", "redes": "REDES SOCIAIS.md"}  # fmt: skip
-        nome = nomes.get(str(dados.get("qual") or ""), "COMO USAR.md")
+        nome = GUIAS.get(str(dados.get("qual") or ""), "COMO USAR.md")
         for arq in (PASTA_APP / nome, PASTA_APP / "docs" / nome):
             if arq.exists():
                 acoes.abrir(arq)

@@ -16,7 +16,7 @@ from datetime import datetime
 from pathlib import Path
 
 from autoedit.base import SEM_JANELA, cache_valido, gravar_cache, pasta_analise
-from nucleo.comum import EXTENSOES_VIDEO, carregar_config
+from nucleo.comum import EXTENSOES_VIDEO, carregar_config, tempo_txt
 from nucleo.video import achar_programa, duracao_video
 
 VERSAO = 1
@@ -227,6 +227,21 @@ def do_arquivo(arq: Path, video: Path, duracao: float, dividido: bool = False, a
     if fora and not dividido:
         avisar(f"[AVISO] {arq.name}: {fora} marca(s) caem fora do vídeo e não entraram.")
     return marcas
+
+
+def gravar_arquivo(video: Path, marcas: list) -> Path | None:
+    """Grava as marcas em <video>.marcas.txt, no formato que ler() entende (o video juntado nao tem os capitulos das
+    partes). Sem marcas, nao grava nada. Nunca passa por cima de um arquivo que ja existe."""
+    arq = Path(video).with_name(Path(video).stem + ".marcas.txt")
+    if not marcas or arq.exists():
+        return None
+    linhas = ["posicao"]
+    for m in marcas:
+        campos = [tempo_txt(m["t"], ms=True)] + ([m["tipo"]] if m["tipo"] != GENERICO else [])
+        texto = " ".join(str(m.get("texto") or "").replace("#", " ").split())
+        linhas.append(";".join(campos + ([texto] if texto else [])))
+    arq.write_text("\n".join(linhas) + "\n", encoding="utf-8")
+    return arq
 
 
 # ------------------------------------------------------------------ tudo junto

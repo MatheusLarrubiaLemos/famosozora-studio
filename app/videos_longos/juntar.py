@@ -8,6 +8,8 @@
 # abre na pasta dele).
 # 1.20.0: grava tambem "<video final>.partes.json" com onde cada parte (episodio) comeca e termina no video juntado;
 # o Transcrever le esse arquivo, guarda as divisas no projeto.json e marca cada episodio na transcricao.
+# 1.21.0: as marcas feitas na live (autoedit/marcador.py) de cada parte vao para "<video final>.marcas.txt", com o tempo
+# do video juntado (os capitulos das gravacoes nao passam para ele).
 # Uso: python -m videos_longos.juntar <arquivo final.mp4> <parte 1> <parte 2> ... (a tela e interface/janela_juntar.py)
 import re
 import subprocess
@@ -174,7 +176,7 @@ def comando(partes: list, infos: list, saida: Path, lista_txt: Path) -> list:
         linhas = ["file '" + str(p).replace("'", "'\\''") + "'" for p in partes]
         lista_txt.write_text("\n".join(linhas) + "\n", encoding="utf-8")
         return [*comum, "-f", "concat", "-safe", "0", "-i", str(lista_txt), "-map", "0:v:0", "-map", "0:a?",
-                "-c", "copy", str(saida)]  # fmt: skip
+                "-map_chapters", "-1", "-c", "copy", str(saida)]  # fmt: skip
     ref = infos[0]
     w, h, fps = ref["largura"] or 1920, ref["altura"] or 1080, f"{ref['fps'] or 30:g}"
     entradas, filtro, juntar = [], "", ""
@@ -188,9 +190,21 @@ def comando(partes: list, infos: list, saida: Path, lista_txt: Path) -> list:
             filtro += f"anullsrc=r=48000:cl=stereo,atrim=duration={i['duracao']:.3f}[a{k}];"
         juntar += f"[v{k}][a{k}]"
     filtro += f"{juntar}concat=n={len(partes)}:v=1:a=1[v][a]"
-    return [*comum, *entradas, "-filter_complex", filtro, "-map", "[v]", "-map", "[a]", "-c:v", "libx264",
-            "-preset", "veryfast", "-crf", "18", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",
+    # sem os capitulos: o ffmpeg copiaria os da primeira parte que tiver, no tempo errado (as marcas vao no .marcas.txt)
+    return [*comum, *entradas, "-filter_complex", filtro, "-map", "[v]", "-map", "[a]", "-map_chapters", "-1", "-c:v",
+            "libx264", "-preset", "veryfast", "-crf", "18", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",
             str(saida)]  # fmt: skip
+
+
+def marcas_do_juntado(partes: list, infos: list) -> list:
+    """As marcas da live de todas as partes, com o tempo do video juntado."""
+    from autoedit import marcador
+
+    out, pos = [], 0.0
+    for p, i in zip(partes, infos):
+        out += [{**m, "t": pos + m["t"]} for m in marcador.ler(p, duracao=i["duracao"])]
+        pos += i["duracao"]
+    return out
 
 
 def juntar(saida: Path, partes: list) -> Path:
@@ -243,6 +257,14 @@ def juntar(saida: Path, partes: list) -> Path:
         gravar_json(arq_partes(saida), {"video": saida.name, "partes": partes_do_juntado(partes, infos)})
     except OSError as e:
         print(f"[AVISO] Não consegui anotar onde cada parte começa ({e}).")
+    try:
+        from autoedit import marcador
+
+        marcas = marcas_do_juntado(partes, infos)
+        if marcador.gravar_arquivo(saida, marcas):
+            print(f"Marcas da live: {len(marcas)} (guardadas ao lado do vídeo).")
+    except Exception as e:  # noqa: BLE001 - o video ja esta pronto: as marcas nao podem estragar a juncao
+        print(f"[AVISO] Não consegui passar as marcas da live para o vídeo juntado ({str(e)[:120]}).")
     try:
         ARQ_ULTIMO_JUNTADO.parent.mkdir(parents=True, exist_ok=True)
         ARQ_ULTIMO_JUNTADO.write_text(str(saida), encoding="utf-8")

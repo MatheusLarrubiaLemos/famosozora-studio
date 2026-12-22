@@ -90,15 +90,22 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
 - Para desligar: `"detector_sons": false` no `config.json`.
 
 ### Marcar momentos durante a live, e o OBS
-- Guia novo, **`docs/GRAVAR NO OBS.md`**: como gravar a sua voz separada do jogo e dos amigos (é o que mais ajuda o Studio a
+- Guia novo, **`docs/GRAVAR NO OBS.md`** (botão em Configurações > Ajuda): como gravar a sua voz separada do jogo e dos amigos (é o que mais ajuda o Studio a
   achar os gritos) e como ligar um atalho que marca o momento na hora.
 - O Studio sabe ler essas marcas: os capítulos que o OBS grava no vídeo, um arquivo `<nome do vídeo>.marcas.txt` ou a hora do
   relógio. (Ainda falta ligar as marcas na escolha dos momentos: vem na próxima etapa.)
+- **Juntar partes** não perde mais as marcas: elas vão para o vídeo juntado, com o tempo certo. Antes, os capítulos sumiam ou,
+  quando só a segunda parte tinha, apareciam no lugar errado.
 
 ### Placa de vídeo da Intel
 - O Studio pode usar a placa da Intel para gerar os vídeos mais rápido, mas **só depois de medir no seu PC** que a imagem não
   piora: ele compara com o jeito de hoje e só libera se ficar igual, não crescer demais e for mais rápido. Sem a medição,
   nada muda. Se a placa falhar no meio, ele refaz o trecho do jeito de hoje.
+- Para medir: **Configurações > Placa da Intel > Medir a placa da Intel**. Ele usa o vídeo mais novo da pasta de vídeos e mostra
+  o resultado ali mesmo.
+
+### Consertado
+- O botão **Guia: PUBLICAR no YouTube** (Configurações) não abria nada: procurava um arquivo com o nome errado.
 
 ### Qualidade: antes e depois
 - **Comparar com a versão anterior** (Configurações > Qualidade, ou `Medir qualidade.bat` no modo desenvolvedor): o Studio faz

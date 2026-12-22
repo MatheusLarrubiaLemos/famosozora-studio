@@ -27,7 +27,8 @@ NOMES = {"nucleo.transcrever": "Transcrever", "shorts.gerar_shorts": "Gerar Shor
          "videos_longos.gerar_compilacao": "Gerar a retrospectiva", "autoedit.analisar": "Analisar a live",
          "videos_longos.serie_melhores": "Analisar a série", "videos_longos.render_melhores": "Gerar os vídeos da série",
          "videos_longos.retrospectiva": "Analisar as lives do ano",
-         "nucleo.medir_transcricao": "Medir a transcrição", "qualidade.comparar": "Comparar as versões"}  # fmt: skip
+         "nucleo.medir_transcricao": "Medir a transcrição", "qualidade.comparar": "Comparar as versões",
+         "nucleo.codificador": "Medir a placa Intel"}  # fmt: skip
 GERUNDIO = {"Transcrever": "Transcrevendo", "Gerar Shorts": "Gerando os Shorts", "Gerar o episódio": "Gerando o episódio",
             "Ativar a placa de vídeo": "Ativando a placa de vídeo", "Juntar vídeos": "Juntando os vídeos",
             "Montar a retrospectiva": "Montando a retrospectiva", "Gerar a retrospectiva": "Gerando a retrospectiva",

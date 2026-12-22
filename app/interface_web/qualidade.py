@@ -1,5 +1,5 @@
-# QUALIDADE nas telas novas (Configuracoes > Qualidade): marcar Shorts bons e ruins (o kit ouro) e comparar a versao
-# anterior do Studio com a nova. As contas ficam em qualidade/kit_ouro.py e qualidade/comparar.py; a tela, em
+# QUALIDADE nas telas novas (Configuracoes > Qualidade): marcar Shorts bons e ruins (o kit ouro), comparar a versao
+# anterior do Studio com a nova e medir a placa Intel (nucleo/codificador.py). As contas ficam em qualidade/kit_ouro.py e qualidade/comparar.py; a tela, em
 # web/qualidade.js. A pasta qualidade\ so e importada quando um botao daqui e apertado: este arquivo e consultado em TODO
 # botao do Studio, e um problema nela nao pode parar os outros.
 from interface_web.acoes import Aviso, rodar_script, tarefas
@@ -57,6 +57,17 @@ def comparar(dados: dict) -> dict:
     return {"tarefa": t.id}
 
 
+def medir_intel() -> dict:
+    from nucleo import codificador
+
+    if any(t["situacao"] == "rodando" and t["modulo"] == "nucleo.codificador" for t in tarefas()):
+        raise Aviso("A medição já está rodando (veja em Rodando agora).")
+    video = codificador.video_para_medir()
+    if not video:
+        raise Aviso("Não achei nenhum vídeo para medir. Ponha um vídeo do canal na pasta de vídeos e tente de novo.")
+    return {"tarefa": rodar_script("nucleo.codificador", "--medir", video).id, "video": video.name}
+
+
 def executar(acao: str, dados: dict) -> dict | None:
     """As acoes desta tela (chamado pelo acoes.executar). None = nao e daqui."""
     if acao == "kit_abrir":
@@ -69,4 +80,6 @@ def executar(acao: str, dados: dict) -> dict | None:
         return opcoes()
     if acao == "qualidade_comparar":
         return comparar(dados)
+    if acao == "qualidade_intel":
+        return medir_intel()
     return None

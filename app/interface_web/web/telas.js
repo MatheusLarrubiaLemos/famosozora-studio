@@ -703,9 +703,11 @@ class TelaConfig {
           c.melhores.numeros.map(([k, t, v]) => numero(k, t, v)).join("") + c.melhores.liga.map(([k, t, v]) => caixa(k, t, v)).join(""))}
         ${secao("Qualidade", "Para saber se o vídeo que sai está ficando melhor: compare o mesmo material feito pela versão anterior e por esta, e marque quais dos seus Shorts são bons e quais são ruins.",
           b("comparar", "Comparar com a versão anterior…") + b("kit", "Marcar Shorts bons e ruins (kit ouro)…"))}
+        ${secao("Placa da Intel", "Para PC sem placa NVIDIA. O Studio monta 20 segundos de um vídeo seu nos dois jeitos (processador e placa da Intel) e só passa a usar a placa se a imagem sair igual e for mais rápido. Leva alguns minutos.",
+          `<div class="sub config-resultado">${esc(c.intel)}</div>` + b("intel", "Medir a placa da Intel"))}
         ${secao("Atualizações", `Você está na versão ${c.versao}.`, caixa("verificar_atualizacoes", "Procurar atualizações (ao abrir e de hora em hora)", c.verificar_atualizacoes) + b("atualizacao", "Procurar atualização agora") + `<div class="sub config-resultado" data-atualizacao></div>`)}
         ${secao("Interface", "O Studio abre nesta interface. O Studio de antes continua aqui para o que ainda só existe nele (botão “Studio de antes” embaixo, na barra da esquerda).", caixa("interface_classica", "Abrir sempre no Studio de antes", c.interface_classica))}
-        ${secao("Ajuda", "", b("guia:como_usar", "Guia: COMO USAR") + b("guia:publicar", "Guia: PUBLICAR no YouTube") + b("guia:diretrizes", "Diretrizes do canal (o que o Claude segue)") + (c.instalado ? b("gpu", "Ativar placa de vídeo NVIDIA") : antes("Atualizar dependências (modo desenvolvedor)")))}
+        ${secao("Ajuda", "", b("guia:como_usar", "Guia: COMO USAR") + b("guia:publicar", "Guia: PUBLICAR no YouTube") + b("guia:obs", "Guia: gravar no OBS (voz separada e atalho para marcar momentos)") + b("guia:diretrizes", "Diretrizes do canal (o que o Claude segue)") + (c.instalado ? b("gpu", "Ativar placa de vídeo NVIDIA") : antes("Atualizar dependências (modo desenvolvedor)")))}
       </div></div>`;
   }
 
@@ -720,6 +722,7 @@ class TelaConfig {
     else if (acao === "espaco") app.janelas.espaco();
     else if (acao === "comparar") app.janelas.compararVersoes();
     else if (acao === "kit") app.janelas.kitOuro();
+    else if (acao === "intel") { const r = await api("qualidade_intel"); if (r) app.avisar(`Medindo com o vídeo “${r.video}”. Acompanhe em Rodando agora; o resultado aparece aqui.`, "info"); }
     else if (acao === "gpu") { if (await api("config_gpu")) app.avisar("Ativando a placa de vídeo. Acompanhe em Rodando agora."); }
     else if (acao === "atualizacao") {
       const caixa = this.el.querySelector("[data-atualizacao]");

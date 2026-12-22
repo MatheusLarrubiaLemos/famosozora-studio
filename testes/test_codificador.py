@@ -71,6 +71,48 @@ def test_args_do_qsv(pc):
     assert "-look_ahead" in C.args_qsv(20, "medium", {"codificador_intel_look_ahead": True}, "shorts")
 
 
+def test_resultado_em_uma_frase_para_a_tela(pc):
+    assert "Ainda não medida" in C.resumo(CFG)
+    x264 = {"tempo_s": 12.0, "bytes": 100, "ssim": 0.98}
+    intel = [{"ajuste": -5, "tempo_s": 4.0, "bytes": 200, "ssim": 0.99}, {"ajuste": -3, "tempo_s": 5.0, "bytes": 110, "ssim": 0.98}]
+    perfis = {"shorts": {"aprovado": True, "ajuste": -3, "x264": x264, "intel": intel},
+              "episodio": {"aprovado": False, "ajuste": 0, "x264": x264, "intel": intel}}  # fmt: skip
+    dados = {"versao": C.VERSAO, "quando": "2026-12-22 20:00", "perfis": perfis}
+    C.ARQ_MEDICAO.write_text(json.dumps(dados), encoding="utf-8")
+    texto = C.resumo(CFG)
+    assert "Shorts: aprovada (2,4 vezes mais rápida)" in texto and "vídeo longo: reprovada, fica o processador" in texto
+    perfis["shorts"]["intel"], perfis["episodio"]["intel"] = [], []
+    C.ARQ_MEDICAO.write_text(json.dumps(dados), encoding="utf-8")
+    assert "não funciona neste PC" in C.resumo(CFG)
+
+
+def test_botao_de_medir_escolhe_o_video_mais_novo(pc, monkeypatch, tmp_path):
+    import os
+
+    from interface_web import qualidade
+    from interface_web.acoes import Aviso
+    from nucleo import comum
+
+    videos, projetos, pedidos = tmp_path / "videos", tmp_path / "shorts", []
+    for p in (videos, projetos / "live"):
+        p.mkdir(parents=True)
+    monkeypatch.setattr(comum, "PASTA_VIDEOS", videos)
+    monkeypatch.setattr(comum, "PASTA_SHORTS", projetos)
+    monkeypatch.setattr(qualidade, "tarefas", lambda: [])
+    monkeypatch.setattr(qualidade, "rodar_script", lambda *a: pedidos.append(a) or type("T", (), {"id": "x"}))
+    with pytest.raises(Aviso, match="Não achei nenhum vídeo"):
+        qualidade.executar("qualidade_intel", {})
+    baixado = tmp_path / "live baixada.mkv"
+    baixado.write_bytes(b"x")
+    (projetos / "live" / "projeto.json").write_text(json.dumps({"video": str(baixado)}), encoding="utf-8")
+    assert qualidade.executar("qualidade_intel", {})["video"] == baixado.name  # sem video na pasta: o do projeto
+    for k, nome in enumerate(("nova.mp4", "velha.mp4", "notas.txt")):
+        (videos / nome).write_bytes(b"x")
+        os.utime(videos / nome, (1000 - k if nome != "notas.txt" else 9000,) * 2)
+    assert qualidade.executar("qualidade_intel", {}) == {"tarefa": "x", "video": "nova.mp4"}
+    assert pedidos[-1] == ("nucleo.codificador", "--medir", videos / "nova.mp4")
+
+
 def test_aprovacao_pela_qualidade_tamanho_e_tempo():
     x264 = {"ssim": 0.980, "bytes": 1000, "tempo_s": 10}
     tentativas = [

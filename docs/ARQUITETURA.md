@@ -560,6 +560,26 @@ O plano, as decisões e as medições ficam em `docs/PLANO QUALIDADE.md`. Aqui f
   o claro no foco, porque o filtro `vignette` escurece os cantos, que é onde fica a câmera.
 - Medir: `python testes/medir_zoom.py`. Testes: `testes/test_efeitos_video.py`.
 
+### Sinais da live: som, marcas e chat
+- **`autoedit/eventos.py`** escuta a live (modelo CED-tiny pelo `sherpa-onnx`, baixado da página oficial para
+  `DADOS_APP\modelos`) e grava `analise\eventos.json`: risada, grito, susto, silêncio e silêncio que estoura.
+  `transcricao_com_marcas(pasta)` devolve a transcrição com `[RISADA 3s]`, `[GRITO]`...
+- **`autoedit/marcador.py`** lê as marcas feitas durante a live: capítulos do vídeo (OBS em MP4 híbrido), `<vídeo>.marcas.txt`
+  ou `marcas.txt` (posição no vídeo ou hora do relógio, quando a hora de início é certa). Cache em `analise\marcas.json`.
+  `janela(marca)` diz o trecho que ela aponta (a pessoa aperta **depois** do acontecimento). É o sinal de maior peso. O
+  `juntar.py` passa as marcas das partes para `<vídeo juntado>.marcas.txt` e tira os capítulos do ffmpeg, que copiaria os da
+  primeira parte que tiver, no tempo errado.
+- **`autoedit/chat_da_live.py`** acha os picos de mensagem e de risada em `<projeto>\chat.jsonl` (`{"t", "autor", "texto"}`),
+  descontando o atraso do chat. Sinal fraco. O resultado não guarda quem falou nem o que falou. A coleta ainda não existe.
+- Guia do dono: `docs/GRAVAR NO OBS.md`. Testes: `test_eventos.py`, `test_marcador.py`; medir: `testes/medir_eventos.py`.
+
+### Codificador de vídeo (`nucleo/codificador.py`)
+- A escolha é NVIDIA → Intel → processador, sempre depois de um teste de verdade no tamanho do vídeo que vai sair. Quem
+  renderiza refaz no `x264` a peça que falhar em qualquer placa.
+- A placa Intel só vale depois de medida **neste PC** (`python -m nucleo.codificador --medir <vídeo>`, ou o botão em
+  Configurações): mesmo trecho no jeito de hoje e no `h264_qsv`, com SSIM, tamanho e tempo. O resultado fica em
+  `DADOS_APP\codificador_intel.json`, separado para Shorts e vídeo longo. Chave `codificador_intel`: `medir`, `sempre`, `nunca`.
+
 ### Antes e depois (`app/qualidade/`)
 - **`medidas.py`** separa **medir** (`medir(vídeo)` só devolve números: volume, pico, preto, congelado, clarões, silêncios,
   começo do som contra a imagem) de **julgar** (`julgar(medida, tipo, esperados)` diz o que bloqueia e o que só avisa).

@@ -355,3 +355,18 @@ def test_a_tela_pergunta_se_quer_as_duas(serie_na_tela, monkeypatch):
     r = automacao.executar("melhores_momentos_serie", {"pasta": playlist, "serie": "Jogo Y", "fazer": "gerar",
                                                        "mesmo_assim": True, "comparar": True})  # fmt: skip
     assert r["ok"] and "--comparar" in rodou[-1] and "escolher" in r["texto"]
+
+
+def test_todo_guia_com_botao_existe_e_vai_no_instalador(monkeypatch):
+    """O botao "Guia: PUBLICAR" procurava um arquivo que nao existe (nome errado)."""
+    from interface_web import acoes, paginas
+
+    raiz = Path(__file__).resolve().parent.parent
+    botoes = set(re.findall(r'b\("guia:(\w+)"', (raiz / "app/interface_web/web/telas.js").read_text(encoding="utf-8")))
+    assert {"como_usar", "publicar", "diretrizes", "obs"} <= botoes <= set(paginas.GUIAS)
+    pacote = (raiz / "build" / "montar_app.ps1").read_text(encoding="utf-8")
+    abertos = []
+    monkeypatch.setattr(acoes, "abrir", lambda p: abertos.append(Path(p).name) or True)
+    for qual, nome in paginas.GUIAS.items():
+        paginas.acao_config("config_guia", {"qual": qual})
+        assert abertos[-1] == nome and f"docs\\{nome}" in pacote, nome

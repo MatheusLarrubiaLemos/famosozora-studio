@@ -57,6 +57,9 @@ Os vídeos originais **nunca são alterados**: o Studio só lê os vídeos e cri
 
 ## 3. Shorts
 
+### Antes da live — gravar do jeito que ajuda o Studio (1.21.0)
+- Com a **sua voz numa faixa separada** e um **atalho para marcar os momentos na hora**, o Studio acha muito melhor as risadas, os gritos e as partes boas. O passo a passo do OBS está em *Configurações → Guia: gravar no OBS* (arquivo `GRAVAR NO OBS.md`). Leva uns 10 minutos, uma vez só, e não é obrigatório.
+
 ### Passo 1 — Transcrever vídeo novo
 - Arraste o vídeo para a janela, ou clique em **+ Adicionar live** (no alto das abas e do Início) e escolha o vídeo. Para escolher **vários**: segure `Ctrl` e clique em cada um, ou clique no primeiro, segure `Shift` e clique no último (ou `Ctrl` + `A` para todos da pasta). Eles são transcritos um depois do outro.
 - Uma janela preta mostra o progresso. Com placa de vídeo, 3h de vídeo levam uns 10 a 20 minutos.
@@ -595,6 +598,9 @@ Abra em *Configurações → Configurações avançadas (config.json)* (Bloco de
 | Ajuste | O que faz | Padrão |
 |---|---|---|
 | `codificar_na_gpu` | `auto` usa a placa NVIDIA pra montar os vídeos (mais rápido); `false` usa só o processador | `auto` |
+| `codificador_intel` | Placa da Intel: `medir` = só usa depois que você medir e ela for aprovada neste PC; `sempre` = usa se funcionar, sem medir; `nunca` = não usa | `medir` |
+| `codificador_intel_folga_ssim` / `codificador_intel_folga_tamanho` | O quanto a imagem pode ser pior que a do processador (nota SSIM) / quantas vezes o arquivo pode ser maior, para a placa da Intel ser aprovada | `0.003` / `1.25` |
+| `codificador_intel_look_ahead` | Placa da Intel: olha os quadros seguintes antes de decidir (nem toda placa aceita) | `false` |
 | `episodio_preset` | Velocidade do episódio no processador: `superfast` (mais rápido, arquivo maior), `veryfast` ou `faster` (mais lento, arquivo menor) | `veryfast` |
 | `episodio_crf` | Qualidade do episódio (menor = mais qualidade e arquivo maior) | `20` |
 | `episodio_ajuste_silencio` | Até quantos segundos a borda do corte anda até a pausa mais próxima (`0` desliga) | `2.0` |
@@ -630,6 +636,8 @@ Abra em *Configurações → Configurações avançadas (config.json)* (Bloco de
 | `sons_limiar_risada` / `sons_limiar_grito` | Nota mínima (de 0 a 1) para contar: menor = acha mais e erra mais | `0.25` / `0.4` |
 | `sons_grito_db` | Quantos dB a sua voz precisa passar da média dela para ser grito | `5` |
 | `sons_passo` | De quantos em quantos segundos ele escuta (`0.5` acha um pouco mais e demora o dobro) | `1` |
+| `marcador_antes_s` / `marcador_depois_s` / `marcador_pico_s` | Marca feita na live (atalho do OBS): segundos antes e depois da marca que contam como o momento / quantos segundos antes da marca foi o auge (você sempre aperta depois) | `45` / `10` / `8` |
+| `chat_atraso_seg` / `chat_minimo_mensagens` | Chat da live: quantos segundos a reação do chat demora / abaixo de tantas mensagens na live inteira, o chat não conta | `20` / `40` |
 | `mm_modelo_momentos` / `mm_modelo_roteiro` | Melhores momentos de série: modelo do Claude que marca os momentos de cada episódio / que monta o roteiro da série | `sonnet` / `opus` |
 | `mm_momento_min` / `mm_momento_max` | Melhores momentos de série: segundos mínimos e máximos de cada momento (passar do máximo só se o Claude explicar por quê) | `12` / `120` |
 | `mm_min_por_hora` | Melhores momentos de série: minutos de vídeo por hora de gameplay (de 0,5 a 15). Também diz quantos momentos o Claude marca em cada episódio. O material bom limita: nunca passa da soma dos momentos de nota alta | `6` |
@@ -647,7 +655,10 @@ Abra em *Configurações → Configurações avançadas (config.json)* (Bloco de
 | `mm_camera_destaque` / `mm_zoom` / `mm_camera_lenta` | Melhores momentos: câmera que cresce na grande reação / zoom leve / câmera lenta curta no clímax | `true` |
 | `mm_texto_contexto` / `mm_legenda_queimada` | Texto pequeno ("5ª tentativa") / legenda gravada no vídeo (desligada: atrapalha a dublagem automática; o perfil da série também liga) | `true` / `false` |
 | `mm_palavras_intro` / `mm_palavras_despedida` | Melhores momentos: palavras a mais que marcam a intro (começo do episódio) e a despedida (fim). Ex.: `["fala galera"]`. Somam com as do Studio e as do perfil da série | `[]` / `[]` |
-| `compilacao_transicao` | Retrospectiva: segundos de escurecer/clarear entre um clipe e outro (`0` = corte seco) | `0.5` |
+| `mm_retro_min` / `mm_retro_max` | Retrospectiva do ano: duração mínima e máxima em minutos (a mínima só se houver material) | `30` / `60` |
+| `mm_retro_fracao` / `mm_retro_teto_jogo` | Retrospectiva do ano: quanto do material bom entra no vídeo / no máximo esta fração do vídeo para um jogo só | `0.5` / `0.30` |
+| `mm_agradecimento_seg` | Retrospectiva do ano: segundos da frase do fim | `2.5` |
+| `compilacao_transicao` | Retrospectiva antiga: segundos de escurecer/clarear entre um clipe e outro (`0` = corte seco) | `0.5` |
 
 ---
 
@@ -698,6 +709,7 @@ Abra em *Configurações → Configurações avançadas (config.json)* (Bloco de
 | Meu PC tem placa Intel (Iris) ou AMD e a transcrição não usa a placa | É esperado: o Whisper só acelera em placa NVIDIA (CUDA). O log avisa e usa o processador. |
 | A transcrição usa só uns 50% do processador | Normal: o Studio usa uma thread por núcleo físico, e o Gerenciador de Tarefas conta também as do Hyper-Threading. Dá para mudar em *Configurações → Transcrição*. |
 | Quero saber qual ajuste transcreve mais rápido neste PC | Rode a medição (não mexe em nenhum projeto). Instalado: abra o PowerShell na pasta `ferramentas` do app e rode `..\python\python.exe -m nucleo.medir_transcricao "C:\caminho\do\video.mp4"`. Modo desenvolvedor: na pasta `app`, `..\.venv\Scripts\python.exe -m nucleo.medir_transcricao "..."`. Para comparar modelos: `--modelos small,large-v3-turbo`. |
+| Meu PC só tem placa Intel e quero gerar os vídeos mais rápido | *Configurações → Placa da Intel → Medir a placa da Intel*. Ele compara a imagem dos dois jeitos e só passa a usar a placa se ela ficar igual e for mais rápida. |
 | Aparece "Achei uma placa NVIDIA, mas ela não aceitou montar o vídeo" | O driver da NVIDIA está antigo. Funciona assim mesmo, pelo processador; atualizar o driver deixa mais rápido. |
 | Falta alguma coisa / deu erro estranho depois de atualizar | Instale de novo o `.exe` mais novo por cima (seus vídeos e projetos não são apagados). |
 | A parte de cima do Short não mostra seu rosto | **Marcar câmera e gameplay** de novo, num vídeo em que o rosto apareça. |

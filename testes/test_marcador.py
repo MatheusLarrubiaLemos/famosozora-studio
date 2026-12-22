@@ -143,22 +143,67 @@ def test_janela_e_perto():
     assert M.perto([], 1, 1, 1) == []
 
 
-@pytest.mark.lento
-def test_le_capitulos_de_um_mp4_de_verdade(tmp_path):
+def test_gravar_e_ler_de_volta_sem_passar_por_cima(tmp_path):
+    video = _video(tmp_path, "Live completa.mp4")
+    marcas = [{"t": 61.5, "tipo": "risada", "texto": "caiu #1 da\nponte", "origem": "capitulo"},
+              {"t": 3700.0, "tipo": "marca", "texto": "", "origem": "arquivo"},
+              {"t": 3800.0, "tipo": "marca", "texto": "discussão; e a pizza", "origem": "arquivo"}]  # fmt: skip
+    arq = M.gravar_arquivo(video, marcas)
+    lidas = M.do_arquivo(arq, video, 7200)
+    assert [(m["t"], m["tipo"], m["texto"]) for m in lidas] == [
+        (61.5, "risada", "caiu 1 da ponte"),
+        (3700.0, "marca", ""),
+        (3800.0, "marca", "discussão; e a pizza"),
+    ]
+    assert M.gravar_arquivo(video, marcas[:1]) is None and len(M.do_arquivo(arq, video, 7200)) == 3  # o do dono fica
+    assert M.gravar_arquivo(_video(tmp_path, "outra.mp4"), []) is None and not (tmp_path / "outra.marcas.txt").exists()
+
+
+def test_as_marcas_de_cada_parte_ganham_o_tempo_do_video_juntado(tmp_path):
+    from videos_longos import juntar
+
+    partes = [_video(tmp_path, f"parte {k}.mp4") for k in (1, 2, 3)]
+    (tmp_path / "parte 1.marcas.txt").write_text("10;risada\n", encoding="utf-8")
+    (tmp_path / "parte 3.marcas.txt").write_text("5;susto;o bicho\n", encoding="utf-8")
+    marcas = juntar.marcas_do_juntado(partes, [{"duracao": 100.0}, {"duracao": 50.5}, {"duracao": 60.0}])
+    assert [(m["t"], m["tipo"], m["texto"]) for m in marcas] == [(10.0, "risada", ""), (155.5, "susto", "o bicho")]
+
+
+def _com_capitulos(video: Path, segundos: int, capitulos: list, tamanho="64x64"):
     from nucleo.video import achar_programa
 
-    meta = tmp_path / "meta.txt"
+    meta = video.with_suffix(".txt")
     partes = [";FFMETADATA1"]
-    for a, b, nome in ((0, 4000, "Start"), (4000, 9000, "Unnamed 1"), (9000, 12000, "risada")):
+    for a, b, nome in capitulos:
         partes += ["[CHAPTER]", "TIMEBASE=1/1000", f"START={a}", f"END={b}", f"title={nome}"]
     meta.write_text("\n".join(partes) + "\n", encoding="utf-8")
-    video = tmp_path / "live.mp4"
     subprocess.run(
-        [achar_programa("ffmpeg"), "-v", "error", "-f", "lavfi", "-i", "color=c=black:s=64x64:r=10:d=12", "-i",
-         str(meta), "-map", "0:v", "-map_chapters", "1", "-c:v", "libx264", "-preset", "ultrafast", str(video)],
+        [achar_programa("ffmpeg"), "-v", "error", "-f", "lavfi", "-i", f"color=c=black:s={tamanho}:r=10:d={segundos}",
+         "-i", str(meta), "-map", "0:v", "-map_chapters", "1", "-c:v", "libx264", "-preset", "ultrafast", str(video)],
         check=True,
     )  # fmt: skip
+
+
+@pytest.mark.lento
+def test_le_capitulos_de_um_mp4_de_verdade(tmp_path):
+    video = tmp_path / "live.mp4"
+    _com_capitulos(video, 12, [(0, 4000, "Start"), (4000, 9000, "Unnamed 1"), (9000, 12000, "risada")])
     assert [(m["t"], m["tipo"]) for m in M.ler(video)] == [(4.0, "marca"), (9.0, "risada")]
+
+
+@pytest.mark.lento
+def test_juntar_partes_nao_perde_as_marcas(tmp_path, monkeypatch):
+    """Nos dois jeitos de juntar. So a 2a parte tem capitulos: e quando o ffmpeg copiaria eles no tempo errado."""
+    from videos_longos import juntar
+
+    monkeypatch.setattr(juntar, "ARQ_ULTIMO_JUNTADO", tmp_path / "ultimo.txt")
+    capitulos = [(0, 3000, "Start"), (3000, 6000, "risada")]
+    _com_capitulos(tmp_path / "p1.mp4", 6, [])
+    _com_capitulos(tmp_path / "p2.mp4", 6, capitulos)
+    _com_capitulos(tmp_path / "p2 menor.mp4", 6, capitulos, "48x48")
+    for saida, segunda in (("rapido.mp4", "p2.mp4"), ("recodificado.mp4", "p2 menor.mp4")):
+        video = juntar.juntar(tmp_path / saida, [tmp_path / "p1.mp4", tmp_path / segunda])
+        assert [(m["t"], m["tipo"], m["origem"]) for m in M.ler(video)] == [(9.0, "risada", "arquivo")], saida
 
 
 # ------------------------------------------------------------------ chat da live
