@@ -26,7 +26,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 from pathlib import Path
 
-from nucleo import comum
+from nucleo import codificador, comum
 from nucleo.comum import carregar_config, gravar_json, mover_para_antigos, nome_seguro, pausar_e_sair, rodar, tempo_txt
 from nucleo.video import achar_programa, dimensoes_video, nvenc_funciona
 from videos_longos import episodios as episodios_mod
@@ -55,6 +55,8 @@ PREFIXO = ""  # live separada em varios episodios: "[2/4] Episódio 2" na frente
 # ================================================================== codificador
 def args_video(cod: str) -> list:
     crf = int(CFG.get("episodio_crf", 20))
+    if cod == "qsv":
+        return codificador.args_qsv(crf, CFG.get("episodio_preset", "veryfast"), CFG, "episodio")
     if cod == "nvenc":
         return [
             "-c:v",
@@ -86,6 +88,11 @@ def args_video(cod: str) -> list:
 
 def testar_nvenc(ffmpeg) -> bool:
     return nvenc_funciona(ffmpeg, CFG, args_video("nvenc"), "1920x1080")
+
+
+def escolher_codificador(ffmpeg) -> str:
+    """Devolve "nvenc", "qsv" ou "x264", cada um so depois de funcionar de verdade em 1080p."""
+    return codificador.escolher(ffmpeg, CFG, args_video, "1920x1080", "episodio", nvenc=lambda: testar_nvenc(ffmpeg))
 
 
 # ================================================================== progresso
@@ -308,7 +315,7 @@ def render_lista(ffmpeg, video, partes, fps, temp: Path, cod, prog: Progresso, o
                                 cont_ini, cont_fim)  # fmt: skip
 
         r = render(cod)
-        if r != 0 and cod == "nvenc":
+        if r != 0 and cod != "x264":
             print(f"\n   [AVISO] a placa de vídeo falhou no trecho {k}; tentando no processador...")
             r = render("x264")
         if r == 0:
@@ -571,7 +578,7 @@ def preparar(pasta: Path, modo: str) -> dict:
         conferir_se_cortou(plano, dur)
     pasta_ep = pasta / "episodio"
     temp_raiz = pasta_ep / "_temp"
-    cod = "nvenc" if testar_nvenc(ffmpeg) else "x264"
+    cod = escolher_codificador(ffmpeg)
     outro, dur_outro = None, 0.0
     if modo == "episodio":
         arq, info, texto, _ = outro_mod.situacao(dados.get("incluir_outro", True) is not False)
@@ -580,9 +587,7 @@ def preparar(pasta: Path, modo: str) -> dict:
             d = min(float(CFG.get("outro_transicao", outro_mod.TRANSICAO)), plano["dur_final"] / 2, info["duracao"] / 2)
             dur_outro = info["duracao"] - d
         print(("[AVISO] " if not outro and dados.get("incluir_outro", True) is not False else "") + texto)
-    nome_cod = (
-        "PLACA DE VIDEO (NVENC)" if cod == "nvenc" else f"PROCESSADOR (x264 {CFG.get('episodio_preset', 'veryfast')})"
-    )
+    nome_cod = codificador.nome(cod, CFG.get("episodio_preset", "veryfast"))
     lista = episodios_mod.da_edicao(dados, dur)
     return {
         "episodios": lista,

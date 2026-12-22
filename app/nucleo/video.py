@@ -161,10 +161,8 @@ def tem_placa_nvidia() -> bool:
     return bool(which("nvidia-smi")) or sistema.exists()
 
 
-def nvenc_funciona(ffmpeg, cfg: dict, args_nvenc: list, tamanho: str) -> bool:
-    """Testa de verdade se a placa NVIDIA consegue montar video (NVENC). Avisa quando a placa existe e falha."""
-    if str(cfg.get("codificar_na_gpu", "auto")).lower() in ("false", "nao", "não", "0", "off"):
-        return False
+def codificador_funciona(ffmpeg, args: list, tamanho: str) -> bool:
+    """Teste de verdade: codifica uns quadros nesse tamanho, com exatamente os argumentos que o render vai usar."""
     try:
         r = subprocess.run(
             [
@@ -176,7 +174,7 @@ def nvenc_funciona(ffmpeg, cfg: dict, args_nvenc: list, tamanho: str) -> bool:
                 "lavfi",
                 "-i",
                 f"color=c=black:s={tamanho}:d=0.3",
-                *args_nvenc,
+                *args,
                 "-f",
                 "null",
                 "-",
@@ -186,10 +184,22 @@ def nvenc_funciona(ffmpeg, cfg: dict, args_nvenc: list, tamanho: str) -> bool:
             timeout=60,
             creationflags=SEM_JANELA,
         )
-        if r.returncode == 0:
-            return True
+        return r.returncode == 0
     except Exception:
-        pass
+        return False
+
+
+def placa_desligada(cfg: dict) -> bool:
+    """ "codificar_na_gpu": false no config.json = nada de placa de video, so o processador."""
+    return str(cfg.get("codificar_na_gpu", "auto")).lower() in ("false", "nao", "não", "0", "off")
+
+
+def nvenc_funciona(ffmpeg, cfg: dict, args_nvenc: list, tamanho: str) -> bool:
+    """Testa de verdade se a placa NVIDIA consegue montar video (NVENC). Avisa quando a placa existe e falha."""
+    if placa_desligada(cfg):
+        return False
+    if codificador_funciona(ffmpeg, args_nvenc, tamanho):
+        return True
     if tem_placa_nvidia():
         print("[AVISO] Achei uma placa NVIDIA, mas ela nao aceitou montar o video (driver antigo?).")
         print("        Vou usar o processador. Atualizar o driver da NVIDIA deixa isso mais rapido.\n")
