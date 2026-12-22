@@ -20,8 +20,9 @@ São cinco produtos, todos feitos das lives do canal: **a live** (só a embalage
 2. Trabalhe na branch deste plano (hoje `claude/jolly-meitner-bbaxhx`), nunca direto na `main`. Uma sessão do Claude por
    vez nos mesmos arquivos.
 3. Ambiente no Linux: Python 3.12 com `tkinter`, `pip install -r requirements-dev.txt`, `ffmpeg` e `xvfb-run`.
-4. Testes: `python -m pytest -q -n 4` (rápidos) e `xvfb-run -a python -m pytest -q -m lento` (de ponta a ponta, uns 9
-   minutos se forem divididos em 4 grupos ao mesmo tempo). Código: `python -m ruff check app testes`.
+4. Testes: `python -m pytest -q -n 4` (rápidos) e `xvfb-run -a python -m pytest -q -m lento` (de ponta a ponta, uns 11
+   minutos se forem divididos em 4 grupos ao mesmo tempo). As telas antigas (`test_telas.py`) vão **sozinhas** num processo:
+   junto com outros testes, o Tkinter derruba tudo no meio. Código: `python -m ruff check app testes`.
 5. Trabalho dividido entre ajudantes (subagentes): cada um numa cópia própria do repositório (`git worktree`), criada a
    partir desta branch, e com arquivos diferentes. No fim de cada fase, um ajudante que **não escreveu** o código tenta
    quebrar o resultado.
@@ -123,15 +124,15 @@ As versões são pequenas para dar para lançar aos poucos. Cada uma tem a sua s
    episódio, tamanho do momento e o teto da parte, e atualizar a seção B1 do manual. O freio continua sendo o material bom.
    Pronta no código, com a versão curta para comparar (`videos_longos/duas_duracoes.py`). **Falta o dono assistir às duas
    durações de uma série de verdade e escolher.**
-2. A retrospectiva usa o motor da série (zonas, bordas, momentos, roteiro, render, trilha e volume). Fontes em ordem de
+2. 🟦 A retrospectiva usa o motor da série (zonas, bordas, momentos, roteiro, render, trilha e volume). Fontes em ordem de
    data; cartela e selo "Jogo · mês"; no máximo 30% do tempo por jogo; cada fonte com a sua câmera e o seu tamanho.
-   Projetos antigos de `compilacao.py` continuam abrindo.
-3. Banco de momentos (`sqlite3`, na pasta de trabalho): toda live analisada alimenta.
-4. Triagem barata do ano: sons e volume em tudo, juntar o que já foi escolhido, transcrever só as janelas candidatas (com
-   60 a 90 s de folga) e só então pedir ao Claude.
-5. Estrutura: abre num dos melhores momentos; blocos por jogo em ordem do ano; até 2 blocos temáticos fora da ordem;
+   Projetos antigos de `compilacao.py` continuam abrindo. Pronta no código, com tela de criação, revisão e ponte.
+3. 🟨 Banco de momentos (`sqlite3`, na pasta de trabalho): toda live analisada alimenta.
+4. 🟨 Triagem barata do ano: sons e volume em tudo, juntar o que já foi escolhido, transcrever só as janelas candidatas (com
+   60 a 90 s de folga) e só então pedir ao Claude. **Enquanto ela não entra, a análise da retrospectiva não roda.**
+5. 🟦 Estrutura: abre num dos melhores momentos; blocos por jogo em ordem do ano; até 2 blocos temáticos fora da ordem;
    termina no auge, com agradecimento curto e o outro. De 30 a 60 min para começar. Número na tela só se for real.
-6. Uma live nunca entra duas vezes com trecho sobreposto.
+6. 🟦 Uma live nunca entra duas vezes com trecho sobreposto.
 - **Pronta quando:** a série e a retrospectiva saem de ponta a ponta sem intro, despedida ou outro no meio, sem palavra
   cortada, em −14 LUFS e com capítulos válidos; o dono escolheu a duração, assistiu e aprovou.
 
@@ -140,18 +141,26 @@ As versões são pequenas para dar para lançar aos poucos. Cada uma tem a sua s
 live ouvindo (uma linha por acontecimento, `tempo;tipo`) e rodar `python testes/medir_eventos.py real <pasta do projeto>
 --gabarito marcas.txt`. É isso que decide os limiares. Choro e comemoração ficam desligados até ter com o que medir.
 
-Risada, grito e susto (`autoedit/eventos.py` → `analise\eventos.json`); voz do dono contra a média dela mesma; várias vozes
-ao mesmo tempo; chat da live (peso baixo); olhar a tela (o acontecimento é visível? dá para ler no celular? onde está a
-ação?); marcador do dono durante a live (maior peso); passo a passo do OBS com microfone em faixa separada; codificador da
-Intel (`h264_qsv`) com teste real antes de usar.
+O que a fase pede e como está:
+- 🟦 risada, grito e susto (`autoedit/eventos.py` → `analise\eventos.json`) e a voz do dono contra a média dela mesma;
+- 🟦 marcador do dono durante a live, o sinal de maior peso (`autoedit/marcador.py`): capítulos do OBS, `<vídeo>.marcas.txt` ou
+  hora do relógio. O "Juntar partes" leva as marcas junto;
+- 🟦 passo a passo do OBS com o microfone em faixa separada (`docs/GRAVAR NO OBS.md`) e o detector usando essa faixa;
+- 🟦 codificador da Intel (`nucleo/codificador.py`): só entra depois de medido no PC do dono (botão em Configurações);
+- 🟨 chat da live: a análise existe (`autoedit/chat_da_live.py`); a coleta é da Fase 5;
+- 🟨 várias vozes ao mesmo tempo (`autoedit/vozes.py`) e olhar a tela (`autoedit/olhar_tela.py`: o acontecimento é visível? dá
+  para entender no celular? onde está a ação?);
+- ⬜ série, Shorts e episódio usarem as marcas do detector, do marcador e do chat.
 - **Pronta quando:** `eventos.json` sai para uma live de 3 h em poucos minutos, com o acerto medido no kit ouro, e série,
   Shorts e episódio leem dele.
 
-### Fase 3 · Shorts engraçados de verdade (1.22.0) ⬜
+### Fase 3 · Shorts engraçados de verdade (1.22.0) 🟨
 Candidatos de várias fontes, nota de 0 a 100 com a frase da piada como prova, vetos, juiz separado que compara de dois em
 dois nas duas ordens, no máximo 2 Shorts seguidos do mesmo jogo. Montagem: quadro 0 com ação, abrir direto ou com gancho
 curto que não entrega a piada, texto de 3 a 7 palavras no começo, enquadramento por corte, 1 ou 2 efeitos, −14 LUFS.
 Preserva o que o dono editou. A revisão mostra nota, motivo, vetados e "trocar por outro candidato".
+Dividida em três partes: **escolha** (`shorts/candidatos.py`, `avaliar.py`, `juiz.py`), **montagem** (`shorts/plano_visual.py`,
+`montagem.py`) e **telas, ponte e ordem de publicação**. O `cortes.json` passa para a versão 4: só campos novos e opcionais.
 - **Pronta quando:** no teste cego o dono prefere o novo na maioria, nenhum Short sai com piada cortada e o kit ouro
   separa bom de ruim melhor que a nota antiga.
 
@@ -197,6 +206,13 @@ e explicam, sem prometer que o YouTube vai aprovar.
 | D11 | Versão curta para comparar = a regra da 1.20.0 (2 min por hora, piso de 20 min), tirada do mesmo roteiro | o dono compara só a duração, e as peças iguais não são renderizadas de novo |
 | D12 | Bloco abre com o **primeiro** momento de nota 8 ou mais, e não com o mais forte | com mais momentos por episódio, o mais forte (a vitória) aparecia antes das tentativas e contava o fim |
 | D13 | Momento leve = não avança a história **e** nota abaixo de 8; no máximo 1 a cada 4 do bloco | antes só cabia 1 por episódio, e a melhor piada do dia podia ficar de fora |
+| D14 | A retrospectiva é um projeto de série com `modo: retrospectiva`, e não um motor separado | tudo o que melhora a série melhora a retrospectiva de graça |
+| D15 | Data de live que o Studio não tem certeza (só a do arquivo) não vira "mês" na tela até o dono confirmar | uma etiqueta errada é pior que nenhuma |
+| D16 | A retrospectiva abre direto num dos melhores momentos, sem apresentação antes | é o que o pedido manda; a regra "sem gancho, mantém a introdução" vale para o episódio, e uma retrospectiva não tem introdução de episódio |
+| D17 | Marca feita durante a live: quem marca aperta **depois** do acontecimento, então a marca aponta para trás | é a reação natural; o tamanho da janela muda em `marcador_*` |
+| D18 | Placa Intel só depois de medida no PC do dono, com SSIM, tamanho e tempo; sem medição, fica o x264 | aqui não há placa Intel para testar, e trocar no escuro pode piorar a imagem |
+| D19 | Escolha do Short: um pedido acha os candidatos, outro dá a nota, outro (o juiz) compara sem ver as notas, e só os aprovados ganham texto | quem achou não dá a própria nota; e escrever título e legenda para 40 candidatos seria gasto à toa |
+| D20 | Ao escolher de novo, os Shorts já gerados, editados ou publicados ficam no número deles | o número é a posição no `cortes.json`: mudar bagunçaria a legenda e a edição do dono |
 
 ---
 
@@ -214,6 +230,8 @@ e explicam, sem prometer que o YouTube vai aprovar.
 | Grito achado (não existia) | — | 20% no geral: 91% com o jogo baixo e a voz pouco comprimida, 35% com o jogo no volume da voz, 0% com o jogo mais alto; 5 alarmes falsos em 6,7 h | o mesmo, com 863 frases gritadas por 10 atores | live real, com o microfone e o compressor do canal: **é o ponto mais fraco** |
 | Silêncio, silêncio que estoura e susto (não existiam) | — | 200 de 200, 136 de 140 e 26 de 80; 2 alarmes falsos no estouro e 1 no susto, em 2 h | o mesmo, com 260 cenas montadas | live real |
 | Tempo do detector | — | 40 s por hora de live (20 min em 13,3 s, 4 núcleos) | `testes/medir_eventos.py tempo` | o PC do canal |
+| Marca da live depois de "Juntar partes" (recodificando) | caía em 3,0 s em vez de 9,0 s, ou sumia | no lugar certo nos dois modos | teste de ponta a ponta com duas partes de mentira | gravação real do OBS com capítulos |
+| Retrospectiva: um jogo passa de 30% do vídeo? | (o motor antigo não controlava) | em 2.100 anos inventados, 2 passaram 1 a 2 pontos do teto | sorteio repetível com lives, jogos e notas inventadas | um ano de verdade |
 | Rosto cortado no zoom do jogo | cortado ao meio na beirada | inteiro e parado | folha de quadros dos 12 efeitos, que eu olhei (imagem desenhada, câmera colada e com margem) | câmera recortada, sem fundo: pode aparecer o retângulo em volta |
 
 ---
@@ -247,14 +265,18 @@ e explicam, sem prometer que o YouTube vai aprovar.
 
 ## 9. Próximo passo
 
-1. ✅ Correção do zoom, catálogo de efeitos e vídeo relacionado dos Shorts.
-2. ✅ no código: "antes e depois" e kit ouro (`app/qualidade/`) e detector de sons (`autoedit/eventos.py`). Falta usar as marcas
-   do detector nos pedidos ao Claude (série, Shorts e episódio).
-3. Fase 1, porque a retrospectiva tem data:
-   - ✅ no código: duração da série e as duas versões para comparar;
-   - **agora:** retrospectiva no motor da série. ✅ no código: roteiro (`videos_longos/roteiro_retrospectiva.py`), render com
-     blocos por jogo, etiqueta "Jogo · mês", fontes de tamanhos diferentes, agradecimento + outro, revisão e checklist. Falta:
-     criar e analisar (`videos_longos/retrospectiva.py`, usa a triagem), a janela de criação, a revisão na tela, a ponte,
-     testes próprios e os textos dos manuais;
-   - depois: banco de momentos e triagem barata do ano (usa o detector de sons).
-4. Depois: painel dos efeitos nas Configurações e o pacote de sons para o dono ouvir e aprovar.
+**Para lançar a 1.21.0** (Fase 0, detector, zoom, vídeo relacionado, série na duração certa, retrospectiva, marcador, OBS e Intel):
+1. Juntar o banco de momentos e a triagem do ano (`autoedit/banco_momentos.py`, `videos_longos/triagem.py`): sem a triagem a
+   análise da retrospectiva não roda.
+2. Ligar as marcas (detector, marcador, chat) em quem escolhe os momentos; o render da série também lê o som pela versão leve
+   (hoje ele procura pelo vídeo original e não acha).
+3. Um ajudante que não escreveu o código tenta quebrar a série e a retrospectiva.
+4. Bateria lenta completa e o "pode lançar" do dono.
+
+**Ao mesmo tempo, para a 1.22.0:** olhar a tela e vozes juntas (resto da Fase 2); escolha e montagem dos Shorts (Fase 3); depois as
+telas, a ponte e a ordem de publicação dos Shorts (no máximo 2 seguidos do mesmo jogo).
+
+**Depois:** painel dos efeitos nas Configurações, pacote de sons para o dono ouvir e aprovar, Fases 4 a 7.
+
+**Ideias guardadas:** separar os melhores pedaços de cada live antes de apagar o vídeo original, para a retrospectiva do ano seguinte
+não depender de guardar tudo.
