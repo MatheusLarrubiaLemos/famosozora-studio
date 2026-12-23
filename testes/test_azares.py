@@ -174,3 +174,41 @@ def test_video_sem_nenhum_som_sai_com_aviso(tmp_path):
     _ffmpeg("-f", "lavfi", "-i", "color=c=blue:s=160x90:r=10:d=1", "-pix_fmt", "yuv420p", so_imagem)
     with pytest.raises(RuntimeError, match="não tem som"):
         extrair_audio(so_imagem)
+
+
+@pytest.mark.lento
+def test_quadro_parado_nao_muda_de_cor(tmp_path):
+    """Gravacao de verdade vem marcada como bt709. O quadro parado do fim (agradecimento) passava por um .png e voltava
+    com a cor um pouco trocada: dava um pulo visivel na emenda com o momento."""
+    import subprocess
+    from fractions import Fraction
+
+    import numpy as np
+
+    from nucleo.video import achar_programa
+    from videos_longos import editar_episodio as ee
+    from videos_longos import render_melhores as rm
+    from videos_longos import transicoes
+
+    ffmpeg, video = achar_programa("ffmpeg"), tmp_path / "live.mp4"
+    subprocess.run([ffmpeg, "-loglevel", "error", "-y", "-f", "lavfi", "-i", "smptehdbars=size=640x360:rate=30:duration=2",
+                    "-f", "lavfi", "-t", "2", "-i", "anullsrc=r=48000:cl=stereo", "-vf",
+                    "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=colorspace=bt709:"
+                    "color_primaries=bt709:color_trc=bt709:range=tv", "-c:v", "libx264", "-crf", "10", str(video)],
+                   check=True)  # fmt: skip
+    peca = {"tipo": "fim", "ep": 1, "id": "x", "video": str(video), "t": 1.5, "b": 1.5, "cauda": 0.0, "cartao": 1.0, "j": 0.5,
+            "dur": 1.5, "outro": None, "tem_audio": False, "texto": "Valeu"}  # fmt: skip
+    ctx = {"largura": 640, "altura": 360, "fps": Fraction(30), "ident": transicoes.identidade({}, {}), "som": None,
+           "cod_args": ee.args_video("x264")}  # fmt: skip
+    base = tmp_path / "peca"
+    base.with_suffix(".ass").write_text(transicoes.ass_cartela("Valeu", 1.0, 640, 360, ctx["ident"]), encoding="utf-8")
+    assert rm._quadro_da_cartela(ffmpeg, peca, base, ctx) == 0
+    assert rm._rodar(rm.comando(peca, ffmpeg, base, ctx), tmp_path) == 0
+
+    def quadro(arq, t):
+        cru = subprocess.run([ffmpeg, "-loglevel", "error", "-ss", str(t), "-i", str(arq), "-frames:v", "1", "-f",
+                              "rawvideo", "-pix_fmt", "yuv420p", "-"], capture_output=True, check=True).stdout  # fmt: skip
+        return np.frombuffer(cru, np.uint8).astype(int)
+
+    diferenca = np.abs(quadro(video, 1.5) - quadro(base.with_suffix(".mp4"), 0))
+    assert diferenca.mean() < 1.0  # com o .png: 5,1
