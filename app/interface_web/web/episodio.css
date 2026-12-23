@@ -1,0 +1,48 @@
+/* ESTILO da janela "Revisar o episodio" (o que vai sair, cartoes, recapitulacao e efeitos). So usa as cores do estilo.css. */
+.janela-corpo > .epi { flex: 1; min-height: 0; padding: 0; display: grid; grid-template-columns: minmax(460px, 1fr) minmax(0, 46%); gap: 0; }
+.epi-lista { overflow-y: auto; padding: 18px 20px 26px; display: flex; flex-direction: column; gap: 24px; user-select: text; }
+.epi-lista section { display: flex; flex-direction: column; gap: 4px; }
+.epi-lista p { margin: 0; }
+.epi-titulo { font-size: 16px; margin-bottom: 6px; }
+.epi-titulo .sub { font: 400 13px var(--fonte); letter-spacing: 0; margin-left: 6px; }
+.epi-abas { display: flex; flex-wrap: wrap; gap: 6px; }
+.epi-abas .ligado { background: var(--selecao); box-shadow: inset 0 -2px 0 var(--destaque); }
+.epi-aviso { display: flex; align-items: center; gap: 14px; margin-bottom: 4px; }
+.epi-aviso span { flex: 1; }
+.epi-ok { display: flex; align-items: center; gap: 8px; color: var(--verde); }
+.epi-item { display: grid; grid-template-columns: 58px minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 9px 10px; border-radius: var(--raio); cursor: pointer; }
+.epi-item:hover { background: var(--painel); }
+.epi-item.ativo { background: var(--selecao); box-shadow: inset 3px 0 0 var(--destaque); }
+.epi-item.apagado .epi-hora, .epi-item.apagado strong, .epi-item.apagado .campo { color: var(--texto-2); }
+.epi-hora { font-size: 13px; font-variant-numeric: tabular-nums; }
+.epi-dura { font-size: 13px; color: var(--texto-2); font-variant-numeric: tabular-nums; }
+.epi-textos { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.epi-textos strong { font-weight: 600; line-height: 1.35; }
+.epi-textos small { font-size: 12.5px; color: var(--texto-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.epi-textos .campo { padding: 6px 10px; }
+.epi-item .botao { padding: 6px 14px; }
+.epi-item .interruptor { margin: 0; }
+.epi-espera summary { cursor: pointer; padding: 6px 10px; border-radius: var(--raio); }
+.epi-espera summary:hover { background: var(--painel); }
+.epi-pausas { display: flex; align-items: center; gap: 12px; padding: 6px 10px; }
+.epi-pausas > span:first-child { flex: 1; }
+.epi-recap { background: var(--painel); border: 1px solid var(--borda); border-radius: var(--raio-g); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.epi-recap .epi-item:hover { background: var(--painel-2); }
+.epi-recap-topo { display: flex; align-items: flex-start; gap: 16px; }
+.epi-recap-topo > div { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.epi-recap .linha:empty { display: none; }
+.epi-anterior { display: grid; grid-template-columns: 130px minmax(0, 1fr); align-items: center; gap: 10px; }
+.epi-lado { display: flex; flex-direction: column; gap: 14px; padding: 18px 20px; border-left: 1px solid var(--borda); min-height: 0; overflow-y: auto; }
+.epi-lado .kit-video { flex: none; width: 100%; aspect-ratio: 16 / 9; }
+.epi-detalhe { display: flex; flex-direction: column; gap: 6px; user-select: text; }
+.epi-detalhe h3 { font-size: 17px; line-height: 1.35; }
+.epi-detalhe p { margin: 0; }
+.epi-conta { flex: 1; min-width: 220px; }
+.epi-conta strong { font: 600 18px var(--fonte-titulo); font-variant-numeric: tabular-nums; }
+.epi-conta .sub { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 1020px) { /* janela pequena: o video fica preso em cima e a lista rola embaixo dele */
+  .janela-corpo > .epi { display: flex; flex-direction: column; overflow-y: auto; }
+  .epi-lista { flex: none; overflow: visible; }
+  .epi-lado { order: -1; flex: none; flex-direction: row; overflow: visible; position: sticky; top: 0; z-index: 2; padding: 12px 20px; background: var(--fundo); border-left: 0; border-bottom: 1px solid var(--borda); }
+  .epi-lado .kit-video { width: 280px; }
+}

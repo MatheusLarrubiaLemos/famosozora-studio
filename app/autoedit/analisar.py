@@ -23,6 +23,7 @@ from autoedit import (
     decidir_cortes,
     eventos,
     melhores_momentos,
+    papeis,
     predefinicoes,
     proxy,
     sinais_audio,
@@ -67,7 +68,16 @@ def carregar_sinais(pasta: Path, inicio: float = 0.0, fim: float | None = None) 
     if (som is None or img is None) and (inicio or fim is not None):  # janela de Short: usa a analise da live toda
         som = som or ler(pa / "som.json")
         img = img or ler(pa / "imagem.json")
-    return {"som": som, "imagem": img, "cenas": ler(pa / "cenas.json"), "fala": ler(pa / "fala.json")}
+    return {"som": som, "imagem": img, "cenas": ler(pa / "cenas.json"), "fala": papeis.ler(pasta)}
+
+
+def regras_dos_papeis(pasta: Path, sinais: dict, palavras: list | None = None) -> papeis.Regras:
+    """O que a leitura do Claude (o papel de cada trecho) e os sons ouvidos mudam nos cortes automaticos.
+    palavras = None: le da transcricao, e so se precisar (a montagem das tentativas acerta as bordas nelas)."""
+    leitura = sinais.get("fala") or {}
+    if palavras is None and leitura.get("tentativas"):
+        palavras = palavras_do_projeto(pasta)
+    return papeis.regras(leitura, eventos.guardados(pasta), palavras or [], carregar_config())
 
 
 def linha_do_tempo(pasta: Path, inicio: float, fim: float, sinais: dict | None = None,
@@ -88,8 +98,10 @@ def sugerir(pasta: Path, tipo: str, regras: dict | None = None, inicio: float = 
         fim = duracao if duracao else info_projeto(pasta)[1]
     sinais = carregar_sinais(pasta, inicio, None if tipo == "longo" else fim)
     linha = linha_do_tempo(pasta, inicio, fim, sinais)
-    papo = ((sinais.get("fala") or {}).get("papo_fora") or []) if tipo == "longo" else []
-    return decidir_cortes.decidir(linha, regras, papo)
+    if tipo != "longo":
+        return decidir_cortes.decidir(linha, regras)
+    return decidir_cortes.decidir(linha, regras, (sinais.get("fala") or {}).get("papo_fora") or [],
+                                  regras_dos_papeis(pasta, sinais, linha.palavras))  # fmt: skip
 
 
 def gravar_no_edicao(pasta: Path, sugestoes: list, regras: dict, introducao, video: Path, duracao: float,
@@ -113,6 +125,7 @@ def gravar_no_edicao(pasta: Path, sugestoes: list, regras: dict, introducao, vid
         dados["versao_edicao"] = versao  # qual versao (Padrao, Enxuto, Melhores momentos...) esta no editor
     if introducao and not dados.get("introducao"):
         dados["introducao"] = introducao
+    papeis.aplicar_na_edicao(dados, papeis.ler(pasta), palavras_do_projeto(pasta), duracao)  # a regra do desfecho
     gravar_edicao(arq, dados)
     return dados
 
@@ -213,7 +226,7 @@ def _etapas_longo(pasta, video, dur, pa, cfg, camera, jogo, evento, parar, aviso
     som, img = r["som"], r["imagem"]
     linha = decidir_cortes.Linha(0.0, dur, palavras_do_projeto(pasta), som, img)
     cenas = {"cenas": []}
-    fala = {"papo_fora": [], "introducao": None}
+    fala = dict(classificar_fala.VAZIO)
     if usar_claude:
         if parar():
             raise Cancelado()

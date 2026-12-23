@@ -50,6 +50,7 @@ PERMITIDAS = {
     "salvar_edicao", "melhores_momentos_serie", "retrospectiva_do_ano", "serie_abrir", "serie_mudar", "serie_checklist",
     "serie_pasta", "serie_nova", "serie_analisar", "serie_perfil", "serie_duracoes", "serie_escolher", "serie_retencao",
     "serie_aprender", "escolher_versao", "gerar_episodio", "previa_episodio", "link", "publicar", "publicar_confirmar",
+    "episodio_revisar", "episodio_mudar", "episodio_desfazer", "episodio_recapitular",
     "fila", "relacionados", "relacionado_pedir", "relacionado_alvo", "relacionado_feito", "relacionado_dispensar",
     "escolha_ver", "escolha_trocar", "escolha_sugestoes", "efeitos", "efeito_ver", "sons", "tarefa", "parar",
     "responder", "dispensar",
@@ -290,9 +291,9 @@ def salvar_edicao(nome: str, resposta) -> dict:
     if erros:
         raise Aviso("A edição tem problemas: " + "; ".join(erros[:10]))
     dados, _, avisos = normalizar(resposta, duracao)
-    gravar_edicao(pasta, dados)
-    return {"texto": "edicao.json gravado. Próximo passo: \"gerar_episodio\" (ou \"previa_episodio\").",
-            "avisos": avisos}  # fmt: skip
+    mudou = gravar_edicao(pasta, dados)  # as regras da casa: conversa vira sugestao, desfecho fica com a explicacao
+    return {"texto": "edicao.json gravado. Próximo passo: \"episodio_revisar\" (o que vai sair) e depois \"gerar_episodio\".",
+            "avisos": [*avisos, *mudou]}  # fmt: skip
 
 
 def escolher_versao(nome: str, versao: str) -> dict:

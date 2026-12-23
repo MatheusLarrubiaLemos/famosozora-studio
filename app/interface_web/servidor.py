@@ -99,14 +99,15 @@ def protegidos(dados: dict) -> list:
     return out
 
 
-def resolver(trechos_crus: list, duracao: float, prot: list) -> dict:
-    """A conta do Studio (autoedit/trechos.py): o que sai, o que acelera e quanto o video fica."""
+def resolver(trechos_crus: list, duracao: float, prot: list, do_claude: list = ()) -> dict:
+    """A conta do Studio (autoedit/trechos.py): o que sai, o que acelera e quanto o video fica. do_claude = [(a, b)] dos
+    cortes da edicao do Claude: eles nao sao trechos do editor, mas tambem saem do episodio."""
     lista = tr.normalizar(trechos_crus, duracao)
-    res = tr.resolver(lista, duracao, prot)
+    res = tr.com_cortes(tr.resolver(lista, duracao, prot), do_claude)
     return {
         "trechos": lista,
         "resultado": [{"inicio": a, "fim": b, "acao": acao, "velocidade": v} for a, b, acao, v in res],
-        "duracao_final": tr.duracao_final(lista, duracao, prot),
+        "duracao_final": tr.MapaTempo(res).final(duracao),
     }
 
 
@@ -117,7 +118,7 @@ def _duracao(pasta: Path) -> float:
 
 
 def dados_editor(pasta: Path) -> dict:
-    from editor.arquivos import ler_edicao_longo
+    from editor.arquivos import ler_edicao_longo, saem_pelo_claude
 
     dados = ler_edicao_longo(pasta)
     analise = pasta / "analise"
@@ -132,6 +133,7 @@ def dados_editor(pasta: Path) -> dict:
         except (TypeError, ValueError):
             continue
     marcadores = [m for m in dados.get("marcadores") or [] if isinstance(m, dict) and "tempo" in m]
+    do_claude = saem_pelo_claude(dados)
     return {
         "nome": pasta.name,
         "duracao": duracao,
@@ -143,18 +145,21 @@ def dados_editor(pasta: Path) -> dict:
         "marcadores": marcadores,
         "capitulos": capitulos,
         "versao_edicao": dados.get("versao_edicao") or "padrao",
-        **resolver(dados.get("trechos") or [], duracao, prot),
+        "cortes_do_claude": {"n": len(do_claude), "segundos": sum(b - a for a, b in do_claude)},
+        **resolver(dados.get("trechos") or [], duracao, prot, do_claude),
     }
 
 
 def versoes(pasta: Path) -> list:
     """Padrao / Enxuto / Bem enxuto / Melhores / Resumao, com quanto cada uma dura (a mesma conta do editor)."""
     from autoedit import versoes as vs
-    from editor.arquivos import ler_edicao_longo
+    from editor.arquivos import ler_edicao_longo, saem_pelo_claude
 
-    prot = protegidos(ler_edicao_longo(pasta))
+    dados = ler_edicao_longo(pasta)
     out = []
-    for chave, (sugestoes, dur) in vs.todas(pasta, _duracao(pasta), prot).items():
+    for chave, (sugestoes, dur) in vs.todas(
+        pasta, _duracao(pasta), protegidos(dados), do_claude=saem_pelo_claude(dados)
+    ).items():
         out.append({"chave": chave, "nome": vs.NOMES[chave], "duracao_final": dur, "sugestoes": sugestoes})
     return out
 
@@ -176,7 +181,7 @@ _gravadores = {}  # um por projeto: a copia edicao.anterior.json e feita so na 1
 def salvar(pasta: Path, trechos: list, marcadores: list, versao: str | None) -> dict:
     """Grava os trechos e marcadores no edicao.json (o resto do arquivo, como capitulos e o "remover" do Claude,
     fica como estava). Devolve a conta nova (para a tela conferir que gravou o mesmo que mostra)."""
-    from editor.arquivos import GravadorLongo, ler_edicao_longo
+    from editor.arquivos import GravadorLongo, ler_edicao_longo, saem_pelo_claude
     from videos_longos.pedido_edicao import gravar_edicao, para_interno
 
     duracao = _duracao(pasta)
@@ -197,7 +202,7 @@ def salvar(pasta: Path, trechos: list, marcadores: list, versao: str | None) -> 
         dados["versao_edicao"] = versao
         gravar_edicao(arq, dados)
     registrar(f"interface nova: edição salva em {pasta.name} ({len(lista)} trechos)")
-    return resolver(lista, duracao, protegidos(atual))
+    return resolver(lista, duracao, protegidos(atual), saem_pelo_claude(atual))
 
 
 # ------------------------------------------------------------------ servidor
@@ -387,8 +392,10 @@ class Pedido(BaseHTTPRequestHandler):
             return self._json({"erro": "projeto não encontrado"}, 404)
         try:
             if url.path == "/api/resolver":
-                prot = [(p["inicio"], p["fim"]) for p in dados_editor(pasta)["protegidos"]]
-                return self._json(resolver(corpo.get("trechos") or [], _duracao(pasta), prot))
+                from editor.arquivos import ler_edicao_longo, saem_pelo_claude
+
+                atual = ler_edicao_longo(pasta)
+                return self._json(resolver(corpo.get("trechos") or [], _duracao(pasta), protegidos(atual), saem_pelo_claude(atual)))
             if url.path == "/api/salvar":
                 return self._json(salvar(pasta, corpo.get("trechos") or [], corpo.get("marcadores") or [],
                                          corpo.get("versao")))  # fmt: skip

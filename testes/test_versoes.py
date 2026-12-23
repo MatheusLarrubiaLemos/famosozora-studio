@@ -43,7 +43,7 @@ def test_resposta_do_claude_e_sem_claude():
 def test_versoes_com_duracao(tmp_path, monkeypatch):
     from autoedit import analisar, versoes
 
-    def decidir(pasta, versao, duracao, linha=None, papo=None):  # Padrao corta 1 silencio; as mais rigidas, mais
+    def decidir(pasta, versao, duracao, linha=None, papo=None, papeis=None):  # Padrao corta 1 silencio; as rigidas, mais
         n = {"padrao": 1, "enxuto": 2, "bem_enxuto": 3}[versao]
         return [{"inicio": 100 * k, "fim": 100 * k + 50, "acao": "cortar", "motivo": "silencio", "origem": "auto"}
                 for k in range(1, n + 1)]  # fmt: skip

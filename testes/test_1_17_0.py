@@ -71,8 +71,9 @@ def test_lista_os_projetos_e_os_dados_do_editor(motor, projeto):
     _, corpo, _ = _get(motor + "/api/editor?p=Live%20de%20teste%201.17")
     d = json.loads(corpo)
     assert d["duracao"] == 600 and d["tem_video"] and d["miniaturas"]["folhas"] == ["folha_001.png"]
-    assert d["resultado"] == [{"inicio": 100, "fim": 200, "acao": "cortar", "velocidade": 1.0}]
-    assert d["duracao_final"] == pytest.approx(500)
+    # 1.23.0: o corte do Claude (9:00 a 9:30) tambem aparece e conta (a geracao sempre tirou os dois; so a tela nao dizia)
+    assert [(x["inicio"], x["fim"], x["acao"]) for x in d["resultado"]] == [(100, 200, "cortar"), (540, 570, "cortar")]
+    assert d["duracao_final"] == pytest.approx(470) and d["cortes_do_claude"] == {"n": 1, "segundos": 30}
     assert d["marcadores"][0]["texto"] == "oi"
 
 
@@ -96,8 +97,9 @@ def test_conta_dos_cortes_manual_vence_sugestao(motor, projeto):
     assert [(x["inicio"], x["fim"], x["acao"]) for x in r["resultado"]] == [
         (100, 150, "cortar"),
         (150, 250, "acelerar"),
+        (540, 570, "cortar"),  # o do Claude
     ]
-    assert r["duracao_final"] == pytest.approx(600 - 50 - 50)
+    assert r["duracao_final"] == pytest.approx(600 - 50 - 50 - 30)
 
 
 def test_salvar_grava_o_edicao_json_e_guarda_o_de_antes(motor, projeto):
@@ -106,7 +108,7 @@ def test_salvar_grava_o_edicao_json_e_guarda_o_de_antes(motor, projeto):
     marcas = [{"tempo": 50.0, "tipo": "nota", "texto": "oi"}, {"tempo": 400, "tipo": "capitulo", "texto": "Boss"}]
     r = _post(motor + "/api/salvar", {"p": "Live de teste 1.17", "trechos": novos, "marcadores": marcas,
                                       "versao": "enxuto"})  # fmt: skip
-    assert r["duracao_final"] == pytest.approx(580)
+    assert r["duracao_final"] == pytest.approx(580 - 30)
     dados = json.loads((projeto / "edicao.json").read_text(encoding="utf-8"))
     assert [(t["inicio"], t["acao"]) for t in dados["trechos"]] == [(100, "manter"), (300, "cortar")]
     assert dados["versao_edicao"] == "enxuto" and dados["versao"] == 3

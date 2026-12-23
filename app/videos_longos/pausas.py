@@ -56,17 +56,24 @@ def falas(palavras, juntar: float = JUNTAR_FALA) -> list:
 
 
 # ------------------------------------------------------------------ som do jogo (acao)
-def medir_atividade(ffmpeg: str, video: Path, pasta: Path, avisar=print) -> dict:
-    """Volume do video a cada PASSO segundos (em dB), guardado em atividade.json. Le o audio uma vez so."""
-    import numpy as np
-
-    arq = Path(pasta) / "atividade.json"
-    guardado = ler_json(arq, None)
+def atividade_guardada(pasta: Path, video: Path) -> dict | None:
+    """O volume ja medido deste video (atividade.json), ou None se falta medir."""
+    guardado = ler_json(Path(pasta) / "atividade.json", None)
     if (
         isinstance(guardado, dict)
         and guardado.get("versao") == VERSAO_ATIVIDADE
         and guardado.get("video") == str(video)
     ):
+        return guardado
+    return None
+
+
+def medir_atividade(ffmpeg: str, video: Path, pasta: Path, avisar=print) -> dict:
+    """Volume do video a cada PASSO segundos (em dB), guardado em atividade.json. Le o audio uma vez so."""
+    import numpy as np
+
+    arq, guardado = Path(pasta) / "atividade.json", atividade_guardada(pasta, video)
+    if guardado:
         return guardado
     avisar("Medindo o som do jogo para achar os momentos de acao (so na primeira vez)...")
     taxa = 4000

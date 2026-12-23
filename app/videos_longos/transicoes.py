@@ -149,8 +149,9 @@ def segundos_da_cartela(texto: str, base: float) -> float:
     return round(max(base, min(3.0, 0.28 * palavras)), 2)
 
 
-def filtro_cartela(largura: int, altura: int, quadros: int, fps, ident: dict, legenda: str) -> str:
-    """O quadro parado (entrada [0:v]) desfocado a 1/4 do tamanho, um pouco escuro, com zoom leve e a legenda."""
+def filtro_cartela(largura: int, altura: int, quadros: int, fps, ident: dict, legenda: str, parado: bool = False) -> str:
+    """O quadro parado (entrada [0:v]) desfocado a 1/4 do tamanho, um pouco escuro, com zoom leve e a legenda.
+    parado = a entrada e o proprio video: vale so o 1o quadro dela, repetido (sem passar por um arquivo de imagem)."""
     c = ident["cartela"]
     zoom, raio = float(c["zoom"]), int(c["desfoque"])
     # a cor tem a metade do tamanho da imagem: metade do raio, e nunca mais do que cabe (video pequeno dava erro)
@@ -158,8 +159,9 @@ def filtro_cartela(largura: int, altura: int, quadros: int, fps, ident: dict, le
                 f"chroma_radius='min({raio / 2:g},min(cw,ch)/2)':chroma_power=2")  # fmt: skip
     # o desfoque e ampliado para o DOBRO da tela antes do zoompan: ele anda de pixel em pixel, e no dobro do tamanho a
     # aproximacao lenta nao treme (medido em testes/medir_zoom.py)
-    return (f"[0:v]scale={max(2, largura // 4)}:{max(2, altura // 4)},{desfoque},"
-            f"scale={largura * 2}:{altura * 2}:flags=bicubic,eq=brightness={float(c['escurecer']):.3f},"
+    um, repete = ("trim=end_frame=1,", f"loop=loop={quadros + 1}:size=1:start=0,setpts=N/({fps})/TB,") if parado else ("", "")
+    return (f"[0:v]{um}scale={max(2, largura // 4)}:{max(2, altura // 4)},{desfoque},"
+            f"scale={largura * 2}:{altura * 2}:flags=bicubic,eq=brightness={float(c['escurecer']):.3f},{repete}"
             f"zoompan=z='1+{zoom:.4f}*on/{max(1, quadros)}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:"
             f"s={largura}x{altura}:fps={fps},subtitles={legenda},format=yuv420p[v]")  # fmt: skip
 

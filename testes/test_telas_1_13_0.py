@@ -102,7 +102,8 @@ def test_cartao_do_video_longo_mostra_os_numeros(studio):  # noqa: F811
     (PROJETO / "edicao.json").write_text(json.dumps(dados), encoding="utf-8")
     _selecionar(st, aba)
     texto = str(aba.lbl_passo.cget("text"))
-    assert "Duração: 00:10:00  →  00:08:00 (prevista)" in texto, texto
+    # dois minutos do editor e mais um do corte do Claude: o episodio pronto sai com os dois (antes ele nao era contado)
+    assert "Duração: 00:10:00  →  00:07:00 (prevista)" in texto, texto
     assert "Sugestões de corte revisadas: 1 de 2" in texto
     assert "Outro no final:" in texto
     assert "O Auto-Edit sugere" not in str(aba.lbl_extra.cget("text"))

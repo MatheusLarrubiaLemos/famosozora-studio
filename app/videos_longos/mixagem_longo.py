@@ -382,7 +382,8 @@ def ganho_do_clipe(ffmpeg: str, video: str, a: float, b: float) -> float:
 
 def gravar_trilha(ffmpeg: str, janelas: list, conversa: list, piadas: list, conf: dict, total: float,
                   destino: Path) -> bool:  # fmt: skip
-    """A trilha inteira (silencio onde nao toca) num arquivo de som cru do tamanho do video. False = sem musica."""
+    """A trilha inteira (silencio onde nao toca) num arquivo de som cru do tamanho do video. False = sem musica.
+    "ganho" na janela (dB) = quanto a voz dali esta acima ou abaixo de CLIPE_LUFS (no episodio a live nao e nivelada)."""
     import numpy as np
 
     from shorts import biblioteca
@@ -406,6 +407,7 @@ def gravar_trilha(ffmpeg: str, janelas: list, conversa: list, piadas: list, conf
             m = medir(ffmpeg, ["-i", str(arq)])
             volumes[x["faixa"]] = 10 ** ((CLIPE_LUFS - (m["i"] if m else CLIPE_LUFS)) / 20)
         pontos, ini, feito = pontos_do_volume(a, b, conversa, piadas, conf, fade), int(a * TAXA), 0
+        forca = volumes[x["faixa"]] * 10 ** (float(x.get("ganho") or 0) / 20)
         # um minuto de cada vez: com a janela inteira na memoria, uma hora de musica pedia uns 8 GB e travava o PC
         cmd = [ffmpeg, "-hide_banner", "-nostdin", "-loglevel", "error", "-stream_loop", "-1", "-ss",
                f"{posicao.get(x['faixa'], 0):.2f}", "-i", str(arq), "-t", f"{n / TAXA:.4f}", "-vn", "-f", "f32le", "-ar",
@@ -416,7 +418,7 @@ def gravar_trilha(ffmpeg: str, janelas: list, conversa: list, piadas: list, conf
                 som = np.frombuffer(cru[: len(cru) // 8 * 8], dtype=np.float32).reshape(-1, 2)
                 if not len(som):
                     break
-                ganho = curva(pontos, a + feito / TAXA, len(som)) * volumes[x["faixa"]]
+                ganho = curva(pontos, a + feito / TAXA, len(som)) * forca
                 onde = slice(ini + feito, ini + feito + len(som))
                 pedaco = trilha[onde].astype(np.float32) + som * ganho[:, None] * 32767
                 trilha[onde] = np.clip(pedaco, -32768, 32767).astype(np.int16)

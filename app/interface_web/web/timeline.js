@@ -10,10 +10,11 @@ const COR = {
   mantido: "#4f7a3f", corte: "#5a2523", corteLinha: "#a04040", acelera: "#3d6e9e", intro: "#6fa8dc",
   marcador: "#c9a6f2", cabeca: "#ffffff", passando: "rgba(255,255,255,0.35)", selecao: "#ffffff",
   sugestao: { silencio: "#d9534f", sem_jogo: "#8a8a8a", sem_acao: "#9b6bd6", papo_fora: "#e0b050",
-              duvida: "#e0b050", fora_melhores: "#5b6e86", manual: "#ff9f1c" },
+              duvida: "#e0b050", fora_melhores: "#5b6e86", tentativas: "#4fa3a5", manual: "#ff9f1c" },
 };
 const NOMES_MOTIVO = { silencio: "Silêncio", sem_jogo: "Sem jogo", sem_acao: "Sem ação", papo_fora: "Papo fora",
-                       duvida: "Dúvida", fora_melhores: "Fora dos melhores", manual: "Manual" };
+                       duvida: "Dúvida", fora_melhores: "Fora dos melhores", tentativas: "Tentativas repetidas",
+                       manual: "Manual" };
 const CALHA = 88; // coluna da esquerda, com o nome de cada faixa
 const FAIXAS = [
   ["regua", "Tempo", 0, 22], ["mini", "Imagens", 24, 54], ["onda", "Som", 80, 44],

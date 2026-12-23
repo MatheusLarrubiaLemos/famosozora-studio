@@ -56,6 +56,16 @@ def _novidades() -> str:
     return "\n\n".join(saida)[:20000]
 
 
+def _limpar_pedacos():
+    """Os pedacos do episodio ficam uns dias guardados, para refazer so o que mudar. Passou do prazo, saem."""
+    from videos_longos import retomar
+
+    try:
+        retomar.limpar_ao_abrir()
+    except Exception as e:
+        registrar("limpar pedaços do episódio", e)
+
+
 def _limpar_pacotes():
     """Pacotes de publicacao de video no ar ha mais de 7 dias vao para a Lixeira (em segundo plano)."""
     from interface_web import acoes
@@ -99,6 +109,7 @@ def abertura() -> dict:
     """Tudo de uma vez (a tela pede logo depois de abrir, sem travar nada: roda na linha do pedido)."""
     from nucleo.comum import ler_ajustes
 
+    _limpar_pedacos()
     return {"novidades": _novidades(), "atualizacao": procurar_atualizacao(), "espaco": _aviso_de_espaco(),
             "pacotes": _limpar_pacotes(), "sem_pasta": not ler_ajustes().get("pasta_trabalho")}  # fmt: skip
 

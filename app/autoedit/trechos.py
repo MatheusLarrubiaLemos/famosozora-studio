@@ -8,9 +8,10 @@
 import copy
 
 ACOES = ("manter", "cortar", "acelerar")
-MOTIVOS = ("silencio", "sem_jogo", "sem_acao", "papo_fora", "duvida", "fora_melhores", "manual")
+MOTIVOS = ("silencio", "sem_jogo", "sem_acao", "papo_fora", "duvida", "fora_melhores", "tentativas", "manual")
 NOMES_MOTIVO = {"silencio": "silêncio", "sem_jogo": "sem jogo", "sem_acao": "sem ação", "papo_fora": "papo fora",
-                "duvida": "dúvida", "fora_melhores": "fora dos melhores", "manual": "manual"}  # fmt: skip
+                "duvida": "dúvida", "fora_melhores": "fora dos melhores", "tentativas": "tentativas",
+                "manual": "manual"}  # fmt: skip
 
 
 # 1.20.0: nos MELHORES MOMENTOS nada e "protegido" (antes a introducao era: ela abria o video e o corte automatico
@@ -198,10 +199,12 @@ def mesclar_reanalise(antigos: list, novos: list) -> list:
 
 def duracao_final(trechos, duracao: float, protegidos=(), extras_cortados=()) -> float:
     """Quanto o video vai ter depois dos cortes (extras_cortados = cortes do Claude ja resolvidos [(a, b)])."""
-    res = resolver(trechos, duracao, protegidos)
-    res = res + [(a, b, "cortar", 1.0) for a, b in extras_cortados]
-    res = _sem_sobrepor(res)
-    return MapaTempo(res).final(duracao)
+    return MapaTempo(com_cortes(resolver(trechos, duracao, protegidos), extras_cortados)).final(duracao)
+
+
+def com_cortes(resolvidos: list, cortes) -> list:
+    """O que o resolver() devolveu + os cortes que nao sao trechos (os da edicao do Claude, [(a, b)]), sem sobrepor."""
+    return _sem_sobrepor(resolvidos + [(a, b, "cortar", 1.0) for a, b in cortes])
 
 
 def _sem_sobrepor(pedacos: list) -> list:

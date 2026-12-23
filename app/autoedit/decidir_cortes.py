@@ -8,8 +8,12 @@
 # Depois aplica as regras da predefinicao: tamanho minimo de cada tipo, margens antes/depois do que fica, nunca
 # cortar palavra, ima nas trocas de cena, juntar cortes proximos e nao deixar sobrinha sem fala entre dois cortes.
 # Papo fora do jogo (lido pelo Claude) e confianca baixa viram so SUGESTAO (amarelo): nao saem sozinhos.
+# 1.23.0: com a leitura do Claude (autoedit/papeis.py), dentro de conversa so sai pausa comprida, silencio protegido
+# (cutscene, chefe chegando, antes de um estouro) nao sai, desfecho que fica leva a preparacao, e as tentativas repetidas
+# viram montagem.
 import math
 
+from autoedit import bordas
 from autoedit.base import PASSO
 
 ORDEM_MOTIVOS = ("sem_jogo", "silencio", "sem_acao")  # desempate: o primeiro vence
@@ -202,14 +206,23 @@ def _juntar(cortes: list, linha: Linha, regras: dict) -> list:
     return out
 
 
-def decidir(linha: Linha, regras: dict, papo_fora=()) -> list:
-    """Sugestoes de corte: [{inicio, fim, acao, motivo, origem, confianca, revisado}] em ordem de tempo."""
+def decidir(linha: Linha, regras: dict, papo_fora=(), papeis=None) -> list:
+    """Sugestoes de corte: [{inicio, fim, acao, motivo, origem, confianca, revisado}] em ordem de tempo.
+    papeis = papeis.Regras (o papel de cada trecho, lido pelo Claude); None = so os sinais, como sempre foi."""
+    from autoedit import papeis as modulo_papeis
+
+    papeis = papeis or modulo_papeis.Regras()
     r = rotulos(linha, regras)
     candidatos = []
     for ka, kb in _corridas(r):
         motivo, conf = _motivo_e_confianca(linha, r, ka, kb, regras)
         a, b = linha.tempo(ka), linha.tempo(kb) if kb < linha.n else linha.fim
-        if b - a + 1e-6 < _minimo(motivo, regras):
+        minimo = _minimo(motivo, regras)
+        if papeis.em_conversa((a + b) / 2):
+            minimo = max(minimo, papeis.pausa)
+        elif conf == "baixa" and papeis.em_tempo_morto((a + b) / 2):  # a imagem quase parada E o Claude concordam
+            conf = "media"
+        if b - a + 1e-6 < minimo:
             continue
         if a > linha.inicio + 1e-6:
             a += float(regras["margem_depois"])
@@ -221,7 +234,11 @@ def decidir(linha: Linha, regras: dict, papo_fora=()) -> list:
         if b - a < CORTE_INUTIL:
             continue
         candidatos.append({"inicio": a, "fim": b, "motivo": motivo, "confianca": conf})
-    cortes = _juntar(candidatos, linha, regras)
+    cortes = []
+    for c in _juntar(candidatos, linha, regras):
+        inteiro = (c["inicio"], c["fim"])
+        cortes += [{**c, "inicio": a, "fim": b} for a, b in papeis.fora_dos_protegidos(*inteiro)
+                   if (a, b) == inteiro or b - a >= 1.0]  # fmt: skip
     acelerar = bool(regras.get("acelerar_em_vez_de_cortar"))
     motivos_acel = set(regras.get("acelerar_motivos") or [])
     out = []
@@ -233,12 +250,24 @@ def decidir(linha: Linha, regras: dict, papo_fora=()) -> list:
             item["acao"] = "acelerar"
             item["velocidade"] = float(regras.get("acelerar_velocidade", 2.0))
         out.append(item)
+    for c in papeis.montagem:
+        out.append({"inicio": c["inicio"], "fim": c["fim"], "acao": "cortar", "motivo": "tentativas", "origem": "auto",
+                    "confianca": "media", "revisado": False, "nota": c["nota"]})  # fmt: skip
+    prontos = [t for t in out if t["acao"] == "cortar"]
+    aparados, _ = modulo_papeis.com_preparacao(prontos, papeis.leitura, linha.palavras)
+    if aparados is not prontos:
+        out = [t for t in out if t["acao"] != "cortar"] + aparados
+    da_montagem = modulo_papeis.Regras(protegidos=[(c["inicio"], c["fim"]) for c in papeis.montagem])
+    pausas = bordas.Pausas([w[:2] for w in linha.palavras]) if papo_fora else None
     for p in papo_fora:  # so sugestao (amarelo): papo pode ser conteudo bom
         a, b = max(linha.inicio, float(p["inicio"])), min(linha.fim, float(p["fim"]))
-        if b - a >= 1:
-            out.append({"inicio": round(a, 3), "fim": round(b, 3), "acao": "manter", "motivo": "papo_fora",
-                        "origem": "auto", "confianca": "baixa", "revisado": False,
-                        "nota": str(p.get("motivo", ""))})  # fmt: skip
+        if b > a:  # a hora do Claude e a da linha da transcricao: numa pausa, o corte aceito nao come palavra
+            a, b = bordas.para_dentro(a, b, pausas, a > linha.inicio, b < linha.fim)
+        for x, y in da_montagem.fora_dos_protegidos(a, b) if b > a else []:  # um "manter" em cima desfaria a montagem
+            if y - x >= 1:
+                out.append({"inicio": round(x, 3), "fim": round(y, 3), "acao": "manter", "motivo": "papo_fora",
+                            "origem": "auto", "confianca": "baixa", "revisado": False,
+                            "nota": str(p.get("motivo", ""))})  # fmt: skip
     return sorted(out, key=lambda t: (t["inicio"], t["fim"]))
 
 

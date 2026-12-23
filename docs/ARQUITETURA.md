@@ -200,6 +200,30 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   som do jogo (`atividade.json`, medido no "Gerar") e o que o Claude marcou em `manter` no `edicao.json`.
   `plano["secas"]` = emendas de pausa (corte seco, sem fade de vídeo). `"cortar_pausas": false` no `edicao.json`
   desliga só naquele vídeo.
+- **Papel de cada trecho** (1.23.0, `autoedit/papeis.py`, só contas): `classificar_fala.py` (cache `analise\fala.json`, versão 2)
+  pede ao Claude `blocos` (`papel` preparacao/progresso/desfecho/contexto/conversa/tempo_morto, `depende_de`, `interesse`),
+  `silencios`, `tentativas`, `efeitos` (com `prova`), `objetivo`, `depende_do_anterior`. Regra dura: desfecho que fica leva a
+  preparação (`o_que_devolver`, `aparar`); conversa do corte do Claude vira sugestão (`conversa_vira_sugestao`: corte com
+  `ativo: false`); no Auto-Edit, papo sem interesse = trecho `manter`/`papo_fora`/`revisado: false`. `conferir_edicao(pasta, dados)`
+  aplica tudo numa edição que chega (`edicao_com_claude.salvar_edicao`: tela, ponte e "Colar edicao.json") e devolve as frases do
+  que mudou. `conversas_que_saem` = a lista com os minutos.
+- **Costura do episódio** (1.23.0, `videos_longos/costura.py`, só contas): `costurar(plano, material)` devolve o plano com `emendas`
+  (`l`, `j`, `escuro`, `recap`), `cartoes`, `recap`, `efeitos`, `contadores`, `musica`, `inseridos {k: quadros}` (capítulos e
+  `episodios.tempo_final` contam com eles) e `avisos`. Desligada (`episodio_costura`), o plano volta como veio. As escolhas do dono
+  ficam em `edicao.json["costura"]` (`cartoes`, `efeitos_fora`, `anterior`, `recapitulacao` por id do episódio) e valem para a
+  emenda a até 3 s do tempo que ele viu. Quem desenha é o `pecas_episodio.py`: pedaço = tupla de 8 campos, o último é um dicionário
+  (`som`, `fx`, `cartao`, `recap`...); `proteger_palavras` encolhe cada fade para caber no silêncio que existe ali.
+  `retomar.guardar_prontos` guarda os pedaços por `assinatura`, por `episodio_guardar_pedacos_dias`.
+- **Recapitulação** (1.23.0, `videos_longos/recapitulacao.py`): processo próprio; o Claude escolhe 3 ou 4 falas do que ficou no
+  episódio anterior (`o_que_ficou`: sem contar as pausas que o Studio tirou), a frase é conferida na transcrição e vira clipe com
+  respiro (`clipe`). Guardada em `analise\recapitulacao.json`, por episódio, com uma chave (anterior, data da edição dele, motivo).
+- **Tela "Revisar o episódio"** (1.23.0): contas em `videos_longos/revisao_episodio.py` (`contexto`, `mostrar`, `mudar`: o MESMO plano
+  da geração, e um teste de ponta a ponta confere), ações `episodio_revisar/mudar/desfazer/recapitular` em `interface_web/episodio.py`
+  (também na ponte), tela em `web/episodio.{js,css}`. "Manter" só muda cortes que existem e "Tirar" cria um corte em `cortes`: pôr um
+  trecho do editor num projeto que não tem nenhum desligaria o corte de pausas.
+- **Dois sinais** (1.23.0, `videos_longos/dois_sinais.py`): nos melhores momentos e na retrospectiva, câmera em destaque e zoom só
+  ficam no roteiro se o detector (ou o volume que pula 3 dB) confirma a reação, ou se o momento está `marcado`. O que o dono liga na
+  revisão não passa por aqui. No episódio, quem confere é `efeitos_video.aprovar`.
 - **Separador de episódios** (`videos_longos/episodios.py`, Fase 1 de 4 da próxima versão; ainda sem tela): campo
   `episodios` no `edicao.json` = `[{id, inicio, fim, titulo, descricao, tags, capitulos [{tempo, titulo}], motivo,
   origem claude|sinais|manual, aprovado}]`, tempos da LIVE ORIGINAL. `normalizar()` conserta (ordem, 1º em 0, sem

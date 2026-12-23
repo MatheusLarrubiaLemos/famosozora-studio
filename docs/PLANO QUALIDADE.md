@@ -173,7 +173,7 @@ O que a fase pede e como está:
 - 🟨 várias vozes ao mesmo tempo (`autoedit/vozes.py`) e olhar a tela (`autoedit/olhar_tela.py`: o acontecimento é visível? dá
   para entender no celular? onde está a ação?);
 - 🟨 usar as marcas do detector, do marcador e do chat: 🟦 série, retrospectiva e versão Melhores momentos (`autoedit/pistas.py`:
-  todo ponto que o dono marcou vira momento); 🟨 Shorts (na escolha nova da Fase 3); ⬜ episódio (Fase 4).
+  todo ponto que o dono marcou vira momento); 🟦 Shorts (escolha nova da Fase 3); 🟦 episódio (Fase 4: leitura e efeitos).
 - **Pronta quando:** `eventos.json` sai para uma live de 3 h em poucos minutos, com o acerto medido no kit ouro, e série,
   Shorts e episódio leem dele.
 
@@ -194,10 +194,21 @@ Dividida em três partes: **escolha** (`shorts/candidatos.py`, `avaliar.py`, `ju
   separa bom de ruim melhor que a nota antiga.
 
 ### Fase 4 · Episódio com cara de programa de TV (1.23.0) 🟨
-Papel de cada trecho (preparação, progresso, desfecho, contexto, conversa, tempo morto) e a regra dura: desfecho não entra
-sem a preparação dele. Conversa não é silêncio: fica por padrão, e o Studio mostra "conversas que vão sair" com os
-minutos. Silêncio protegido, cartões curtos, recapitulação de até 30 s na introdução, montagem de tentativas, J/L-cut,
-aviso se a promessa do título demora, efeitos com os tetos da 1.20.0.
+Tirar o tempo morto e manter a história. Pronto no código, falta a revisão feita para quebrar:
+1. 🟦 Papel de cada trecho e a regra dura: desfecho não entra sem a preparação dele (`autoedit/papeis.py`).
+2. 🟦 Conversa não é silêncio: fica por padrão. Antes de gerar, a tela **Revisar o episódio** mostra "conversas que vão sair" com o
+   total de minutos (`videos_longos/revisao_episodio.py`, `interface_web/episodio.py`).
+3. 🟦 Corte de pausa com as regras de sempre (3 a 4 s sem fala **e** sem ação); dentro de uma conversa, só a partir de 5 s.
+4. 🟦 Silêncio protegido: cena, chefe chegando, terror, furtividade, quebra-cabeça e os segundos antes de um estouro.
+5. 🟦 Costura (`videos_longos/costura.py` faz as contas, `pecas_episodio.py` desenha): cartões, som que atravessa a emenda, montagem de
+   tentativas com contador, fim de capítulo e recapitulação de até 30 s (`recapitulacao.py`).
+6. 🟦 Aviso se a promessa do título passa de 30 s, se a introdução é comprida e se o episódio 1 não se explica sozinho.
+7. 🟦 Poucos efeitos, com dois sinais de acordo. Vale também para a série e a retrospectiva (`dois_sinais.py`).
+8. 🟦 Continua de onde parou e refaz só o pedaço que mudou.
+
+**Falta o dono:** gerar 10 minutos de uma live de verdade do jeito antigo e do novo (Configurações > Qualidade) e dizer qual prefere;
+abrir "Revisar o episódio" numa live com amigos e ver se a lista de conversas faz sentido.
+**Deixado como está:** o editor de vídeo antigo (o do Studio de antes) não conta os cortes do Claude na duração dele.
 - **Pronta quando:** quem não viu a live entende o episódio, o dono aprova o antes e depois de 10 min e nenhuma conversa
   boa some sem aviso.
 
@@ -256,6 +267,12 @@ e explicam, sem prometer que o YouTube vai aprovar.
 | D32 | Trecho reprovado não some: fica na janela, com o motivo, e o dono pode usar assim mesmo | a nota é uma opinião; quem manda é o dono |
 | D33 | Trocar um Short acrescenta o trecho novo no fim da lista, e o antigo sai da fila de geração | o número do Short é a posição no `cortes.json` (ver D20) |
 | D34 | A 1.21.0 fecha no commit `b09306b`: é dele que ela sai quando o dono escrever "pode lançar" | a branch segue recebendo a 1.22.0; assim o lançamento não precisa esperar por ela |
+| D35 | A 1.23.0 já está nesta branch, junto com a 1.22.0, que ainda vai receber a montagem dos Shorts. O commit em que a 1.22.0 fecha, sem a 1.23.0, será anotado aqui | código parado só na máquina do Claude pode se perder; cada versão continua podendo sair separada |
+| D36 | Corte do Claude que leva conversa entra **desligado**, como sugestão; cortes curtos demais para ter conversa (menos de 10 s de fala) saem normalmente | moderador reclamou que a edição "cortou toda a fofoca"; e perguntar por cada frase solta cansaria |
+| D37 | As escolhas da revisão ficam no `edicao.json`, presas ao tempo da live, e "Manter" nunca cria trecho do editor | pôr um trecho do editor num projeto que não tem nenhum desligaria o corte de pausas do vídeo inteiro |
+| D38 | Recapitulação só depois da introdução; episódio sem introdução fica sem ela, a não ser que o dono peça | na abertura ela viraria um trailer, e vídeo longo do canal não tem gancho |
+| D39 | O fade do som encolhe até caber no silêncio que existe na emenda | perder a passagem suave é melhor que perder o fim de uma palavra |
+| D40 | Na série, efeito precisa do som (ou da marca do dono); sem análise do som, nenhum efeito | "na dúvida, nenhum": o Claude só lê a transcrição e não sabe se a reação foi grande |
 
 ---
 
@@ -292,6 +309,13 @@ e explicam, sem prometer que o YouTube vai aprovar.
 | Nota do Short: separa bom de ruim? | de 8 a 10 para tudo | bons de 74 a 96, armadilhas de 24 a 68 (a de 68 caiu pelo veto); a mesma nota varia até 5 pontos entre rodadas | os mesmos 24 momentos plantados | Shorts de verdade (`python -m shorts.calibrar`) |
 | Juiz dos Shorts | (não existia) | em 37 pares, discordou de si mesmo em 4 (11%); escolheu o primeiro da dupla em metade das vezes, então a ordem não pesa | as duas ordens de cada par, 4 rodadas | — |
 | Preço da escolha nova (live de 29 min) | 1 pedido, 43 s | 5 pedidos, 69 s: de 1,6 a 2,5 vezes o custo | o mesmo | **ficou mais cara e mais lenta**; o passo de olhar a tela ainda não rodou |
+| Episódio: som que some em cima do fim de uma palavra (25 lives sorteadas por linha, fala com pausas médias de 0,5, 1,0 e 1,8 s) | emendas comuns: 114 de 234 (49%), 26 de 64 (41%) e 3 de 10 (30%); fim de capítulo: 23 de 84 (27%), 12 de 84 (14%) e 6 de 100 (6%) | 0 em todas | conta em cima do plano, com o tempo de cada palavra; e `test_ponta_a_ponta_episodio.py` ouve o `.mp4` pronto | fala de verdade (o Whisper erra uns centésimos no tempo da palavra) |
+| Episódio: o que o vídeo pronto toca contra o que o plano diz | — | som a 5–10 ms, imagem certa quadro a quadro, vídeo e som com a mesma duração (273,6 s) | episódio inventado com cartão, recapitulação, montagem, efeito e outro: cada palavra é um tom e a imagem mostra a hora | live real |
+| Episódio: gerar de novo depois de mudar um cartão e um efeito | 33 s (tudo de novo) | 23,4 s: 18 de 23 pedaços aproveitados | o mesmo episódio | numa live de verdade o ganho deve ser maior: aqui o vídeo tem 4 minutos |
+| Leitura dos papéis, numa live inventada de 34 min | (não existia) | 31 s, 1 pedido; achou os 3 pedaços de tempo morto, a conversa boa (interesse 9) e a sem graça (3), as 6 tentativas, a cena sem fala e a preparação de cada desfecho | o Claude de verdade contra o gabarito que eu escrevi | **1 live só, e fácil**; live dividida em partes não foi medida |
+| Recapitulação, na mesma live inventada | falhou nas 2 tentativas: exigia clipe de 4 s ou mais, e 80 das 141 falas não cabiam (44 s gastos) | 1 pedido, 10 s: 4 falas em 15 s (o objetivo, a revelação, o desfecho e o gancho para hoje); as 141 falas cabem | o Claude de verdade | 1 live só; ninguém assistiu |
+| Duração prevista do episódio (live com cortes do Claude e do editor) | 31:44 | 21:08; o vídeo sai com 21:22 por causa dos cartões e da recapitulação | live inventada | — |
+| Tela "Revisar o episódio" numa live de 9 h | (não existia) | abre em uns 0,2 s e cada mudança leva 0,1 s | live inventada, só as contas | o PC do canal |
 | Rosto cortado no zoom do jogo | cortado ao meio na beirada | inteiro e parado | folha de quadros dos 12 efeitos, que eu olhei (imagem desenhada, câmera colada e com margem) | câmera recortada, sem fundo: pode aparecer o retângulo em volta |
 
 ---
@@ -336,9 +360,9 @@ seção 7 e no `CHANGELOG.md`). Ela termina no commit **`b09306b`**: os commits 
 da Fase 2). A escolha com nota, a janela dos trechos, a ordem de publicação, o painel dos efeitos e os sons do Studio já estão aqui.
 Depois: bateria lenta inteira, revisão feita para quebrar e o "sim" do dono para os textos das diretrizes (seção 2).
 
-**Em andamento, para a 1.23.0:** o episódio com cara de programa de TV (Fase 4). A leitura dos papéis (preparação, desfecho, conversa,
-tempo morto), a costura (cartões, som que atravessa a emenda, montagem de tentativas, efeitos), o render que refaz só o que mudou e
-a recapitulação do episódio anterior já existem, à parte; falta a tela "Revisar o episódio". **Depois:** Fases 5 a 7.
+**Para a 1.23.0** (Fase 4, episódio com cara de programa de TV): o código está pronto e já está nesta branch. Falta a revisão feita para
+quebrar, o "sim" do dono para a frase da conversa nas diretrizes (seção 2) e o antes e depois de 10 minutos com uma live de verdade.
+**Depois:** Fases 5 a 7.
 
 **Ideias guardadas:** separar os melhores pedaços de cada live antes de apagar o vídeo original, para a retrospectiva do ano seguinte
 não depender de guardar tudo.

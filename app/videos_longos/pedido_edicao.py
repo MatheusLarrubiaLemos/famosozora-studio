@@ -28,7 +28,8 @@ VERSAO_EDICAO = 3
 EXEMPLO = """{
   "versao": 3,
   "remover": [
-    {"inicio": "00:00:00", "fim": "00:01:13", "motivo": "controle nao funcionava, jogo parado"}
+    {"inicio": "00:00:00", "fim": "00:01:13", "motivo": "controle nao funcionava, jogo parado"},
+    {"inicio": "00:20:05", "fim": "00:21:10", "motivo": "papo sobre a conta de luz, com o jogo parado", "ativo": false}
   ],
   "manter": [
     {"inicio": "00:42:10", "fim": "00:43:05", "motivo": "cutscene do chefe, sem fala mas importante"}
@@ -38,6 +39,7 @@ EXEMPLO = """{
   ],
   "titulo": "...", "descricao": "...",
   "titulo_en": "...", "descricao_en": "...",
+  "promessa": "00:02:40",
   "opcoes_titulo": ["...", "...", "..."],
   "ideia_miniatura": "numero do episodio + 2 ou 3 palavras + personagem principal do dia",
   "tags": ["..."]
@@ -56,7 +58,9 @@ def _json_textos() -> str:
     """O JSON de resposta dos pedidos so de textos (resumo de live dividida e textos sem cortes)."""
     ingles = ' "titulo_en": "...", "descricao_en": "...",' if com_ingles() else ""
     return ('Responda SÓ com um JSON: {"titulo": "...", "descricao": "...",' + ingles
-            + ' "opcoes_titulo": ["...", "...", "..."], "ideia_miniatura": "...", "tags": ["..."]}')
+            + ' "opcoes_titulo": ["...", "...", "..."], "ideia_miniatura": "...", "tags": ["..."], '
+            '"promessa": "00:02:40"}\n("promessa" = o tempo do vídeo ORIGINAL em que começa a aparecer o que o título '
+            "promete; o título tem que ser cumprido cedo.)")  # fmt: skip
 
 
 # ================================================================== pedido para o Claude
@@ -88,10 +92,16 @@ def criterios() -> str:
     return (
         "ESTILO: programa de TV. Bem editado, mas SEM picotar: corte só onde realmente não acontece nada.\n"
         "- SEM GANCHO: o vídeo começa normal, do começo. A intro (a apresentação do começo) FICA.\n"
-        "- Sai: espera parada antes de tudo começar, menus e carregamentos longos, tela parada, pausas e papo "
-        "sem nada com o jogo parado.\n"
+        "- Sai: espera parada antes de tudo começar, problema de som, câmera ou internet, menus e carregamentos longos, "
+        "tela parada.\n"
         "- Fica: tudo em que estou jogando, incluindo conversa e piada durante o jogo.\n"
-        "- Tentativas repetidas da mesma missão: ficam a primeira, a que deu certo e as que tiveram reação boa.\n"
+        "- CONVERSA NÃO É TEMPO MORTO: fofoca, história, opinião e piada com os amigos ou com o chat FICAM, mesmo com o "
+        "jogo parado. Se um papo não interessa a quem não conhece o canal, ponha ele em \"remover\" com \"ativo\": false: "
+        "ele aparece para eu decidir, não sai sozinho.\n"
+        "- HISTÓRIA INTEIRA: se um resultado fica (venceu, morreu, descobriu, deu errado), fica também o que preparou ele. "
+        "Nunca deixe um desfecho sem a preparação.\n"
+        "- Tentativas repetidas da mesma missão: ficam a primeira, a que chegou mais perto, a que deu certo e as que "
+        "tiveram reação boa.\n"
         "- Nenhum trecho removido menor que 30 s. Todo corte começa e termina em fim de frase. "
         "Corte pequeno deixa o vídeo picotado. O Studio põe uma transição suave (fade curto) em cada emenda.\n"
         "- PAUSAS: o Studio corta SOZINHO as pausas em que eu fico calado (deixa 3 s antes de eu voltar a falar, "
@@ -106,6 +116,8 @@ def criterios() -> str:
         "- titulo: honesto e chamativo, com o objetivo do episódio. Palavrão pode. Se for série, cite o episódio.\n"
         f"- descricao (sem os capítulos, o Studio coloca), {textos_en}3 opcoes_titulo, "
         "ideia_miniatura (número do episódio + 2 ou 3 palavras + personagem principal do dia) e poucas tags.\n"
+        "- promessa: o tempo (do vídeo ORIGINAL) em que o vídeo começa a mostrar o que o título promete. O título tem que "
+        "ser cumprido cedo: se a promessa só aparece muito depois do começo, escolha outro título.\n"
         + _padrao_do_canal()
         + "\n"
     )
@@ -217,7 +229,7 @@ def tem_edicao_do_claude(dados) -> bool:
 
 # campos que a "Edicao do Claude" de novo NAO apaga (o separador de episodios tambem: a divisao continua)
 CAMPOS_AUTOEDIT = ("tipo", "video_original", "predefinicao", "introducao", "serie", "trechos", "marcadores",
-                   "historico_versao_app", "episodios")  # fmt: skip
+                   "historico_versao_app", "episodios", "costura", "versao_edicao")  # fmt: skip
 
 
 def campos_novos(dados: dict) -> dict:
@@ -312,6 +324,23 @@ def _tempo(valor, nome: str, erros: list):
         return None
 
 
+def _juntar_cortes(cortes: list, avisos: list) -> list:
+    """Os cortes que se sobrepoem viram um so."""
+    juntos = []
+    for c in sorted(cortes, key=lambda c: c["inicio"]):
+        if juntos and c["inicio"] <= juntos[-1]["fim"]:
+            u = juntos[-1]
+            avisos.append(
+                f"Cortes sobrepostos juntados: {fmt_tempo(u['inicio'])} → {fmt_tempo(max(u['fim'], c['fim']))}."
+            )
+            u["fim"] = max(u["fim"], c["fim"])
+            if c["motivo"] and c["motivo"] not in u["motivo"]:
+                u["motivo"] = (u["motivo"] + " + " + c["motivo"]).strip(" +")
+        else:
+            juntos.append(dict(c))
+    return juntos
+
+
 def _normalizar_cortes(dados: dict, duracao: float, dur_txt: str, erros: list, avisos: list) -> list:
     """Confere cada corte, junta os sobrepostos e devolve a lista pronta para gravar."""
     cortes = []
@@ -346,22 +375,18 @@ def _normalizar_cortes(dados: dict, duracao: float, dur_txt: str, erros: list, a
                 "ativo": c.get("ativo", True) is not False,
             }
         )
-    cortes.sort(key=lambda c: c["inicio"])
-    juntos = []
-    for c in cortes:
-        if juntos and c["inicio"] <= juntos[-1]["fim"]:
-            u = juntos[-1]
-            avisos.append(
-                f"Cortes sobrepostos juntados: {fmt_tempo(u['inicio'])} → {fmt_tempo(max(u['fim'], c['fim']))}."
-            )
-            u["fim"] = max(u["fim"], c["fim"])
-            if c["motivo"] and c["motivo"] not in u["motivo"]:
-                u["motivo"] = (u["motivo"] + " + " + c["motivo"]).strip(" +")
-            u["ativo"] = u["ativo"] or c["ativo"]
-        else:
-            juntos.append(dict(c))
+    juntos = _juntar_cortes([c for c in cortes if c["ativo"]], avisos)
+    # sugestao desligada (papo sem interesse): sobra so o pedaco que nao sai de qualquer jeito, e nunca vira corte
+    for c in _juntar_cortes([c for c in cortes if not c["ativo"]], avisos):
+        pos = c["inicio"]
+        for u in [u for u in juntos if u["ativo"] and u["inicio"] < c["fim"] and u["fim"] > c["inicio"]]:
+            if u["inicio"] - pos >= TRECHO_MINIMO:
+                juntos.append({**c, "inicio": pos, "fim": u["inicio"]})
+            pos = max(pos, u["fim"])
+        if c["fim"] - pos >= TRECHO_MINIMO or pos == c["inicio"]:
+            juntos.append({**c, "inicio": pos})
     prontos = []
-    for c in juntos:
+    for c in sorted(juntos, key=lambda c: c["inicio"]):
         item = {"inicio": fmt_tempo(c["inicio"]), "fim": fmt_tempo(c["fim"]), "motivo": c["motivo"]}
         if not c["ativo"]:
             item["ativo"] = False
@@ -445,6 +470,12 @@ def normalizar(dados, duracao: float):
     out["manter"] = _normalizar_manter(dados, duracao, avisos)
     out.update(_normalizar_autoedit(dados, duracao))
     caps = out["capitulos"] = _normalizar_capitulos(dados, duracao, dur_txt, erros)
+    if dados.get("promessa"):  # quando o titulo comeca a ser cumprido: so serve de aviso, tempo ruim nao barra nada
+        try:
+            t = ler_tempo(dados["promessa"])
+            out["promessa"] = fmt_tempo(t) if 0 <= t < (duracao or 1e9) else ""
+        except (TypeError, ValueError):
+            out["promessa"] = ""
 
     if "episodios" in dados:
         from videos_longos import episodios
@@ -830,14 +861,16 @@ def _cortar_pausas(trechos: list, dados: dict, fps: Fraction, palavras, cfg: dic
 
 
 def original_para_editado(t: float, plano: dict) -> float:
-    """Tempo do video original -> tempo no episodio editado (soma os trechos mantidos antes + a abertura)."""
+    """Tempo do video original -> tempo no episodio editado (soma os trechos mantidos antes + a abertura + o que a costura
+    pos no meio: cartoes e recapitulacao). O que foi cortado cai na emenda, antes do cartao dela."""
     fps = plano["fps"]
     q = _q(t, fps)
     soma = Fraction(plano["abertura"][1] if plano["abertura"] else 0)
-    velocidades = plano.get("velocidades") or {}
+    velocidades, inseridos = plano.get("velocidades") or {}, plano.get("inseridos") or {}
     for k, (a, n) in enumerate(plano["trechos"]):
         if q <= a:
             break
+        soma += inseridos.get(k, 0)
         soma += Fraction(min(n, q - a)) / Fraction(velocidades.get(k, 1)).limit_denominator(100)
     return float(soma / fps)
 

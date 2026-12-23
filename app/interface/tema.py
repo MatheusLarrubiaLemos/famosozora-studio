@@ -69,7 +69,8 @@ TL_EPISODIO_DIVISA = "#F2E6C9"  # a divisa entre dois episodios (arrastavel)
 TL_EPISODIO_SUGERIDA = AMARELO  # lugar bom para dividir (sem o Claude), so de dica
 # cor de cada motivo de corte sugerido pelo Auto-Edit
 TL_SUGESTAO = {"silencio": "#D9534F", "sem_jogo": "#8A8A8A", "sem_acao": "#9B6BD6", "papo_fora": "#E0B050",
-               "duvida": "#E0B050", "fora_melhores": "#5B6E86", "manual": DESTAQUE}  # fmt: skip
+               "duvida": "#E0B050", "fora_melhores": "#5B6E86", "tentativas": "#4FA3A5",
+               "manual": DESTAQUE}  # fmt: skip
 
 # cores sugeridas para a legenda de cada pessoa (janela Pessoas). Sao cores do VIDEO, nao da tela.
 FALANTES = ["#8CE6FF", "#FF96C8", "#96FF9B", "#FFB46E", "#C8A0FF", "#5AB4FF", "#FF6464"]

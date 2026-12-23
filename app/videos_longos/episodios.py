@@ -228,14 +228,16 @@ def grudar(tempo: float, sai: list, palavras=(), janela_corte: float = GRUDAR_CO
 
 # ================================================================== duracao e textos de cada episodio
 def tempo_final(plano: dict):
-    """Funcao t (live original) -> tempo no video editado, por bissecao nos trechos do plano (sem laco quadratico)."""
+    """Funcao t (live original) -> tempo no video editado, por bissecao nos trechos do plano (sem laco quadratico).
+    Conta o que a costura pos no meio (cartoes e recapitulacao): "acumulado" e onde o trecho k comeca no video."""
     fps = plano["fps"]
-    vel = plano.get("velocidades") or {}
+    vel, inseridos = plano.get("velocidades") or {}, plano.get("inseridos") or {}
     trechos = plano["trechos"]
     inicios = [q for q, _ in trechos]
-    acumulado = [Fraction(0)]
+    acumulado = [Fraction(inseridos.get(0, 0))]
     for k, (_, n) in enumerate(trechos):
-        acumulado.append(acumulado[-1] + Fraction(n) / Fraction(vel.get(k, 1)).limit_denominator(100))
+        acumulado.append(acumulado[-1] + Fraction(n) / Fraction(vel.get(k, 1)).limit_denominator(100)
+                         + inseridos.get(k + 1, 0))  # fmt: skip
 
     def final(t: float) -> float:
         q = int(round(Fraction(t).limit_denominator(100000) * fps))
@@ -244,7 +246,8 @@ def tempo_final(plano: dict):
             return 0.0
         a, n = trechos[k]
         dentro = Fraction(min(n, q - a)) / Fraction(vel.get(k, 1)).limit_denominator(100)
-        return float((acumulado[k] + dentro) / fps)
+        antes_do_cartao = inseridos.get(k, 0) if q == a else 0  # o instante do corte mostra o cartao
+        return float((acumulado[k] + dentro - antes_do_cartao) / fps)
 
     return final
 
@@ -283,6 +286,10 @@ def dados_do_episodio(dados: dict, lista: list, k: int) -> dict:
             d[campo] = ep[campo]
     if len(lista) > 1 and ep.get("titulo"):
         d.pop("opcoes_titulo", None)  # as opcoes eram da live inteira
+    if len(lista) > 1:  # a promessa era a do titulo da live inteira
+        d.pop("promessa", None)
+        d["episodio_id"] = ep["id"]  # as escolhas da recapitulacao sao de cada episodio (costura.py)
+        d["episodio_n"] = k + 1  # 1 = o que comeca com a live (so ele tem a introducao e o "depende do anterior" dela)
     if len(lista) > 1:  # o ingles da live inteira nao serve para um pedaco dela: so o do proprio episodio
         for campo in ("titulo_en", "descricao_en"):
             d[campo] = str(ep.get(campo) or "")

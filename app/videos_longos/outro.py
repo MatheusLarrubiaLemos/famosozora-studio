@@ -73,31 +73,46 @@ def situacao(incluir: bool = True) -> tuple:
     return arq, info, texto + "  ✓", True
 
 
+def juncao(n_quadros: int, fps, dur_outro: float, transicao: float = TRANSICAO) -> tuple:
+    """(segundos da transicao, quadros que o outro acrescenta ao video). n_quadros = o pedaco que termina no outro: a
+    transicao nunca passa da metade dele nem da metade do outro."""
+    d = min(transicao, float(n_quadros / fps) / 2, dur_outro / 2)
+    return d, int(round(dur_outro * fps)) - int(round(d * fps))
+
+
 def comando_com_outro(ffmpeg: str, video: Path, ini: float, n_quadros: int, fps: Fraction, outro: Path, info: dict,
                       largura: int, altura: int, args_video: list, base: Path, taxa_audio: int = 48000,
-                      fade_in: float = 0.0, transicao: float = TRANSICAO, continua: bool = False) -> tuple:  # fmt: skip
+                      fade_in: float = 0.0, transicao: float = TRANSICAO, continua: bool = False,
+                      parado: int = 0, som_ini: float | None = None) -> tuple:  # fmt: skip
     """O ultimo trecho do episodio + o outro, com xfade (video) e acrossfade (audio), num arquivo de video e num
     .wav do mesmo tamanho (para juntar com os outros trechos sem recodificar). Devolve (comando, quadros, segundos).
-    continua=True: este pedaco continua o anterior sem emenda (trecho longo dividido): o som nao tem fade no comeco."""
+    continua=True: este pedaco continua o anterior sem emenda (trecho longo dividido): o som nao tem fade no comeco.
+    parado = quantos quadros o ultimo fica na tela, para a transicao nao cobrir a ultima palavra.
+    som_ini = o maximo de tempo que o som leva para aparecer (a primeira palavra pode estar colada no corte)."""
+    dur_viva = n_quadros / fps
+    n_quadros, vivos = n_quadros + parado, n_quadros
     dur0 = n_quadros / fps
     d_outro = info["duracao"]
-    d = min(transicao, float(dur0) / 2, d_outro / 2)
-    n1 = int(round(d_outro * fps))
-    n_trans = int(round(d * fps))
-    total_q = n_quadros + n1 - n_trans
+    d, mais = juncao(n_quadros, fps, d_outro, transicao)
+    total_q = n_quadros + mais
     total = total_q / fps
     amostras = int(round(total * taxa_audio))
     fps_txt = f"{fps.numerator}/{fps.denominator}"
     entrada = "" if fade_in <= 0 else f",fade=t=in:st=0:d={fade_in:.3f}"
     aformat = f"{som_no_tempo(taxa_audio)},aformat=sample_fmts=s16:channel_layouts=stereo"
-    fi = max(0.015, fade_in)
+    fi = max(0.015, fade_in if som_ini is None else min(fade_in, som_ini))
     filtro = (
-        f"[0:v]trim=end_frame={n_quadros},setpts=PTS-STARTPTS,fps={fps_txt}{entrada},format=yuv420p,setsar=1[v0];"
+        f"[0:v]trim=end_frame={vivos},setpts=PTS-STARTPTS,fps={fps_txt}{entrada}"
+        + (f",tpad=stop_mode=clone:stop={parado}" if parado else "")
+        + ",format=yuv420p,setsar=1[v0];"
         f"[1:v]scale={largura}:{altura}:force_original_aspect_ratio=decrease,"
         f"pad={largura}:{altura}:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,fps={fps_txt},format=yuv420p,"
         f"setpts=PTS-STARTPTS[v1];"
         f"[v0][v1]xfade=transition=fade:duration={d:.3f}:offset={float(dur0) - d:.4f}[v];"
-        f"[0:a]{aformat},apad,atrim=end_sample={int(round(float(dur0) * taxa_audio))},"
+        f"[0:a]{aformat},apad,"
+        + (f"atrim=end_sample={int(round(float(dur_viva) * taxa_audio))},"
+           f"afade=t=out:st={max(0.0, float(dur_viva) - 0.05):.4f}:d=0.05,apad," if parado else "")
+        + f"atrim=end_sample={int(round(float(dur0) * taxa_audio))},"
         + ("anull[a0];" if continua else f"afade=t=in:st=0:d={fi:.3f}[a0];")
     )
     if info.get("tem_audio"):
