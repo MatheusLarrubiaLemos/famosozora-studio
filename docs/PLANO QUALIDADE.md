@@ -224,8 +224,9 @@ abrir "Revisar o episódio" numa live com amigos e ver se a lista de conversas f
 3. 🟦 Retenção em cima dos cortes: onde saíram, o que pularam e o que mais viram, e o que passava ali (`retencao.py`, `partes.py`).
 4. 🟦 Tela **Canal**: o que fazer hoje, os vídeos comparados com a mediana dos parecidos e a janela de cada vídeo.
 5. 🟦 Aprendizado lento com desfazer (Shorts, série e episódio), no lugar do pedido manual de retenção da série (`canal/aprender.py`).
-6. ⬜ Envio pela API, sempre privado e com horário, thumb e playlist junto; o jeito de hoje (Claude no navegador) continua.
-7. ⬜ Títulos, revisor de descrição, thumbs para episódio e live, pacote da live, correção em lote com a aprovação do dono.
+6. 🟦 Envio pela API, sempre privado e com horário, thumb e playlist junto; o jeito de hoje (Claude no navegador) continua. O que a API
+   não faz (tela final, Testar e Comparar) virou lista com pedido ao Claude (`publicacao/acabamento.py`).
+7. 🟦 Títulos, revisor de descrição, thumbs para episódio e live, pacote da live, correção em lote com a aprovação do dono.
 8. ⬜ Coleta do chat da live.
 
 **Falta o dono:** criar a chave no Google pelo guia e ligar o canal; responder à pergunta 5; aprovar **um** envio privado de teste.
@@ -295,6 +296,10 @@ e explicam, sem prometer que o YouTube vai aprovar.
 | D47 | Na revisão do episódio, a ponta de corte que o dono decidiu fica marcada (`justo`) e não anda mais até 2 s atrás de uma pausa | o que ele tirava voltava em parte, e o que ele mantinha podia sair com uma palavra partida |
 | D48 | A comparação do final do Short (seco × INSCREVA-SE) espera 30 Shorts com 7 dias e pelo menos 10 de cada; enquanto o dono não decide, a sugestão de peso da nota espera | um teste por vez: mudar as duas coisas juntas não diria qual ajudou |
 
+| D49 | O título sugerido precisa de uma prova: de 4 a 15 palavras ditas no vídeo. O da live, que ainda não aconteceu, só pode usar o que o dono escreveu | título honesto é regra do canal; assim o código confere, sem depender da opinião do Claude |
+| D50 | Palavrão no título e título repetido pedem um "publicar assim mesmo"; os outros avisos do revisor só aparecem | esses dois custam anúncio e clique. Quem decide continua sendo o dono |
+| D51 | A correção das descrições antigas troca só erros de uma lista fixa e põe o link do próximo episódio. Reescrever fica com o dono | mexe em vídeo que já está no ar: só entra o que dá para mostrar inteiro na tela antes do sim |
+
 ---
 
 ## 7. Medições (antes e depois)
@@ -343,6 +348,7 @@ e explicam, sem prometer que o YouTube vai aprovar.
 | Aprendizado da nota dos Shorts: acha o critério que manda? | — | se ele explica um quarto do resultado: 16% das vezes com 30 Shorts e 50% com 60 (aponta outro em 8% e 5%); se explica metade: 45% e 89% (8% e 2%) | o mesmo | **com 30 Shorts ele quase sempre vai dizer "nada para mudar"**, mesmo havendo algo. É de propósito |
 | Onde o público sai nos episódios: conclusão errada | (não existia) | em 1,5% das tabelas com 20 vídeos, 3% com 30 e 1,4% com 50; acha um tipo de trecho que espanta 2,5 vezes mais em 42%, 66% e 92%, e 4 vezes mais em 93%, 99% e 100% | 1.500 canais sorteados por linha | episódios de verdade |
 | Pedidos que o Studio faz ao YouTube | — | 171 pedidos conferidos contra os documentos oficiais da API, nenhum fora do contrato | Google de mentira + documentos de descoberta de 21/12/2026 | uma conta de verdade |
+| Títulos sugeridos (dados inventados, 1 pedido de cada) | (não existia) | vídeo longo: 5 de 5 com prova, em 8 s; live: 5 de 5 com o jogo, em 6 s | pedido de verdade ao Claude | um vídeo real do canal: se os títulos fazem clicar, só os números dizem |
 | Rosto cortado no zoom do jogo | cortado ao meio na beirada | inteiro e parado | folha de quadros dos 12 efeitos, que eu olhei (imagem desenhada, câmera colada e com margem) | câmera recortada, sem fundo: pode aparecer o retângulo em volta |
 
 ---
@@ -393,8 +399,8 @@ Depois: bateria lenta inteira, revisão feita para quebrar e o "sim" do dono par
 **Para a 1.23.0** (Fase 4, episódio com cara de programa de TV): o código está pronto, revisado e nesta branch. Faltam o "sim" do dono para a
 frase da conversa nas diretrizes (seção 2) e o antes e depois de 10 minutos com uma live de verdade.
 
-**Em andamento, para a 1.24.0** (Fase 5): a parte de ler os números e o aprendizado estão prontos (itens 1 a 5). Seguem o envio pela API, os
-títulos, a descrição, as thumbs, o pacote da live e o chat. **Depois:** Fases 6 e 7.
+**Em andamento, para a 1.24.0** (Fase 5): a parte de ler os números e o aprendizado estão prontos (itens 1 a 7). Segue o
+chat e a revisão feita para quebrar. **Depois:** Fases 6 e 7.
 
 **Ideias guardadas:** separar os melhores pedaços de cada live antes de apagar o vídeo original, para a retrospectiva do ano seguinte
 não depender de guardar tudo.

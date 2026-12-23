@@ -54,6 +54,12 @@ Antes de qualquer coisa ir para o YouTube, aparece a revisão com cada vídeo:
 | **Playlist** | Opcional. O Studio lembra a última que você usou. |
 | **Thumb** | Shorts: o YouTube não deixa trocar pelo computador (fica um quadro do vídeo). Vídeo longo: "Escolher thumb..." (senão vai um quadro do vídeo). |
 
+**Sugestões de título e thumb** (vídeo longo): 5 títulos, cada um com a frase do vídeo que prova o que ele diz, um resumo para a
+descrição e 3 thumbs. Clique em **Usar** no que gostar. Leva uns minutos e nada muda sem o seu clique.
+
+**Avisos do revisor:** erro de português (com **Corrigir**), descrição que fala mal do vídeo, título que não conta nada, palavrão no
+título e título repetido. Os dois últimos pedem uma confirmação a mais.
+
 Clique em **Confirmar e publicar**. O Studio:
 1. põe os vídeos na **fila de publicação**;
 2. monta um **pacote** para cada vídeo em `publicar\<data> <título>\` (o MP4, `thumb.png`, `dados.txt`, `dados.json`);
@@ -78,6 +84,9 @@ no ar, então o Studio trabalha em dois tempos:
   em **Pedir ao Claude**: ele muda só esse campo. Os antigos que ficaram sem o link também aparecem ali. Fez à mão? Marque e
   clique em **Já está ligado**.
 
+**Acabamento dos vídeos longos:** a tela final e o teste de thumbs só existem no site do YouTube. Quando faltam, a tela **Canal** avisa:
+em **Ver o que falta**, marque os passos e clique em **Pedir ao Claude**, ou em **Já fiz**.
+
 **Botão direito num item da fila:** Abrir no YouTube · Abrir o pacote · Assistir o vídeo · Mostrar na pasta · **Copiar pedido para o Claude** · **Mandar para o Claude de novo** · Marcar como agendado (se você fez à mão) · Marcar como publicado · Tirar da fila.
 
 ## 5. Quando dá erro
@@ -95,5 +104,5 @@ no ar, então o Studio trabalha em dois tempos:
 - **Tirar da fila não cancela no YouTube.** Se o vídeo já foi agendado, apague o agendamento no YouTube Studio.
 - O vídeo no pacote é uma **"ligação"** para o arquivo original (não ocupa espaço de novo) quando os dois estão no mesmo disco. Se não der, o Studio faz uma cópia.
 - O pedido de cada envio fica salvo em `publicar\pedido_<data>.txt`.
-- **API oficial do YouTube:** não é usada nesta versão (quem publica é o Claude no seu PC). Está no plano para uma próxima, com o jeito atual de reserva.
+- **Envio direto (opcional, desde a 1.24.0):** o próprio Studio manda o vídeo, sempre privado até a hora marcada. Liga em **Canal > Conta**, passo 4, depois de um envio de teste. Sem ele, quem publica é o Claude no seu PC, como sempre.
 - **TikTok e Reels:** desde a 1.12.0, depois que o Short sai no YouTube, a aba **Reels e TikTok** posta o mesmo Short nas duas redes com um clique. Veja o **REDES SOCIAIS.md**.

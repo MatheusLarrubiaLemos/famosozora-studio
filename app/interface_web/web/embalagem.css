@@ -10,6 +10,7 @@
 .emb-topo { display: flex; align-items: center; justify-content: space-between; padding: 18px 22px; border-bottom: 1px solid var(--borda); }
 .emb-topo h2 { margin: 0; font-size: 18px; }
 .emb-corpo { overflow-y: auto; padding: 18px 22px 22px; display: flex; flex-direction: column; gap: 12px; }
+.emb-corpo > * { flex: none; }
 .emb-corpo h3 { margin: 8px 0 0; font-size: 14px; }
 .emb-comeco { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; max-width: 64ch; }
 .emb-comeco p, .emb-titulo p { margin: 0; line-height: 1.5; }
@@ -32,3 +33,9 @@
 .emb-correcao > div { display: flex; flex-direction: column; gap: 5px; min-width: 0; font-size: 13px; }
 .emb-correcao del { color: var(--vermelho); }
 .emb-correcao ins { color: var(--verde); text-decoration: none; }
+.emb-correcao.sem-clique { cursor: default; }
+.emb-correcao label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.emb-correcao label input { margin: 0; }
+.emb-live .linha .campo { flex: 1; min-width: 200px; }
+.emb-live [data-pronto] { display: flex; flex-direction: column; gap: 12px; }
+.emb-texto { white-space: pre-line; }

@@ -935,6 +935,15 @@ link, conferir que está privado e clicar em **Usar o envio direto**. Depois dis
 privado, recebe a thumb e a playlist e só então ganha a data. Deixe o Studio aberto até terminar (se fechar, ele continua quando
 abrir). Para voltar ao Claude, use o mesmo passo 4 ou Configurações.
 
+### Preparar a live
+**Canal > Preparar a live.** Escreva o jogo e o que vai acontecer ("zerar sem usar poção"). Vêm 5 títulos, a descrição e até 3 thumbs com
+cenas antigas do mesmo jogo. Copie para o YouTube na hora de criar a live. O título só fala do que você escreveu.
+
+### Arrumar as descrições dos vídeos antigos
+Com o canal ligado, a lista de hoje avisa quando há descrição com erro ("Increvam-se"), sem o link do próximo episódio ou que fala mal do
+próprio vídeo. Em **Ver a lista** aparece o que muda em cada uma. Marque as que quiser e clique em **Arrumar** (com a permissão do envio
+direto) ou em **Pedir ao Claude**. Só a descrição muda, e **Desfazer** funciona por 30 dias.
+
 ### Ligar o canal
 Em **Canal > Ligar o canal > Abrir o guia**. O guia abre no navegador e mostra, com desenhos, como criar a sua chave no Google (de
 graça, uma vez só). É só leitura: nada muda no canal.

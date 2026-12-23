@@ -710,6 +710,17 @@ O plano, as decisões e as medições ficam em `docs/PLANO QUALIDADE.md`. Aqui f
   a data, se ainda estiver no futuro. `_comecar` recusa qualquer coisa que não seja privada. O endereço de um envio pela metade vale
   como senha: só no cofre (`envios`). `paginas.publicar` escolhe o jeito; o que tem `codigo` nunca vai para o Claude. `envio.vigiar`
   continua o que parou (2 vezes) e respeita o que o dono parou. Só liga com permissão e teste feito (`ajustes: publicar_envio`).
+- **Embalagem** (`publicacao/embalagem.py`, processo separado; tela em `interface_web/embalagem.py` e `web/embalagem.js`): 5 títulos com
+  `prova` (texto que tem que existir na fala que ficou no vídeo, nos momentos ou nos capítulos), resumo e 3 thumbs (`thumbs.py`, só
+  quadros do vídeo), em `<projeto>\embalagem\<id>\`. A thumb escolhida vira `escolhida *.png`, que "Fazer outras" não troca. `revisor.py`
+  é só código (sem Claude): `do_item` dá os avisos da revisão; nível `para` faz o `confirmar_revisao` devolver `perguntar` até vir
+  `assim_mesmo`. `thumbs_usadas.json` guarda o desenho (24x14 em cinza) das que foram para o YouTube, para avisar de parecida.
+- **Links da série** (`publicacao/ligacoes.py`): o anterior e a playlist entram no rascunho quando a série muda (`series.aplicar`); o
+  próximo entra pela correção dos antigos. O código das playlists fica nos ajustes (`playlists_do_canal`).
+- **Correção dos antigos** (`canal/corrigir.py`): lê a descrição **na hora**, troca só o que o revisor conhece, guarda o texto de antes
+  (30 dias) **antes** de mandar e devolve o `snippet` inteiro, porque o `videos.update` apaga o que não vier.
+- **Pacote da live** (`publicacao/pacote_live.py`, em `configuracoes\pacote_live\`) e **acabamento** (`publicacao/acabamento.py`: tela
+  final e Testar e Comparar, que a API não tem).
 - **Hoje** (`hoje.py`): a lista do que fazer; não precisa do canal ligado. A tela relê de 25 em 25 segundos.
 - **Testes sem internet:** `testes/google_de_mentira.py` responde como o Google e confere o que o Studio mandou.
 

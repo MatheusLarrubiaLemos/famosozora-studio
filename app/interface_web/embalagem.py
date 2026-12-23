@@ -1,5 +1,7 @@
 # EMBALAGEM nas telas novas (1.24.0): os avisos do revisor na revisao antes de publicar, as 5 opcoes de titulo, o resumo
-# revisado e as 3 thumbs (publicacao/embalagem.py). A tela fica em web/embalagem.js. Nada muda sem o clique do dono.
+# revisado e as 3 thumbs (publicacao/embalagem.py); o pacote da live (pacote_live.py) e o acabamento do video que ja saiu
+# (acabamento.py). A tela fica em web/embalagem.js. Nada muda sem o clique do dono.
+import shutil
 import threading
 import uuid
 from pathlib import Path
@@ -8,7 +10,7 @@ from interface_web.acoes import Aviso, rodar_script, tarefas
 from nucleo.comum import gravar_json
 from nucleo.registro import registrar
 
-MODULO = "publicacao.embalagem"
+MODULO, LIVE = "publicacao.embalagem", "publicacao.pacote_live"
 
 
 def achados(it: dict, outros: list) -> list:
@@ -121,7 +123,12 @@ def usar(dados: dict) -> dict:
         )
         it["titulo_en"] = escolhido.get("titulo_en") or it.get("titulo_en", "")
     elif qual == "thumb":
-        it["thumb"] = escolhido["arquivo"]
+        origem = Path(
+            escolhido["arquivo"]
+        )  # copia: "Fazer outras" troca as imagens, e a escolhida nao pode mudar sozinha
+        destino = origem.with_name(f"escolhida {uuid.uuid4().hex[:8]}{origem.suffix}")
+        shutil.copy2(origem, destino)
+        it["thumb"] = str(destino)
     elif escolhido:
         partes = it.setdefault("partes", {})
         it["descricao"] = embalagem.trocar_resumo(it.get("descricao"), partes.get("resumo"), escolhido)
@@ -144,6 +151,80 @@ def corrigir(dados: dict) -> dict:
     return _retrato(dados)
 
 
+# ------------------------------------------------------------------ o pacote da live
+def live_ver() -> dict:
+    from publicacao import pacote_live
+
+    rodando = next((t["id"] for t in tarefas() if t["situacao"] == "rodando" and t["modulo"] == LIVE), "")
+    return {"pacote": pacote_live.guardado(), "tarefa_rodando": rodando, "jogos": _jogos()}
+
+
+def _jogos() -> list:
+    from videos_longos import retrospectiva
+
+    try:
+        return sorted(retrospectiva.jogos_conhecidos(), key=str.casefold)
+    except Exception as e:  # noqa: BLE001 (e so a lista de sugestoes do campo)
+        registrar("pacote da live: não consegui listar os jogos", e)
+        return []
+
+
+def live_pedir(dados: dict) -> dict:
+    from publicacao import pacote_live
+
+    pedido = {k: str(dados.get(k) or "").strip()[:300] for k in ("jogo", "desafio", "com")}
+    if not pedido["jogo"] or not pedido["desafio"]:
+        raise Aviso("Escreva o jogo e o que vai acontecer na live.")
+    if live_ver()["tarefa_rodando"]:
+        raise Aviso("O pacote da live já está sendo feito.")
+    pasta = pacote_live.pasta()
+    pasta.mkdir(parents=True, exist_ok=True)
+    arq = pasta / f"pedido_{uuid.uuid4().hex[:6]}.json"
+    gravar_json(arq, pedido)
+    return {"tarefa": rodar_script(LIVE, str(arq)).id}
+
+
+def live_pasta() -> dict:
+    from interface_web.acoes import abrir
+    from publicacao import pacote_live
+
+    pasta = pacote_live.pasta()
+    pasta.mkdir(parents=True, exist_ok=True)
+    abrir(pasta)
+    return {}
+
+
+# ------------------------------------------------------------------ o acabamento (tela final, testar e comparar)
+def acabamento_ver() -> dict:
+    from publicacao import acabamento
+
+    return {"itens": [{**p, "faltam": [{"passo": x, "nome": acabamento.NOMES[x]} for x in p["faltam"]]}
+                      for p in acabamento.pendencias()]}  # fmt: skip
+
+
+def acabamento_fazer(dados: dict) -> dict:
+    """fazer: "pedir" (ao Claude), "feito" ou "dispensado"; marcados = {codigo: [passos]}."""
+    from interface_web.acoes import copiar
+    from publicacao import acabamento
+
+    marcados = {str(c): [str(x) for x in p] for c, p in (dados.get("marcados") or {}).items() if p}
+    if not marcados:
+        raise Aviso("Marque pelo menos um passo.")
+    fazer = str(dados.get("fazer"))
+    try:
+        if fazer == "pedir":
+            r = acabamento.mandar(marcados, copiar, bool(dados.get("so_arquivo")))
+            return {"texto": r["aviso"], "quantos": r["quantos"], "pedido": str(r["pedido"])}
+        if fazer not in ("feito", "dispensado"):
+            raise Aviso("Esse botão não existe.")
+        for codigo, passos in marcados.items():
+            for passo in passos:
+                acabamento.anotar(codigo, passo, fazer)
+    except (ValueError, RuntimeError, OSError) as e:
+        raise Aviso(str(e)) from None
+    return {"texto": "Anotado."}
+
+
 def _retrato(dados: dict) -> dict:
     from interface_web import paginas
 
@@ -152,5 +233,15 @@ def _retrato(dados: dict) -> dict:
 
 def executar(acao: str, dados: dict) -> dict | None:
     """As acoes desta tela (chamado pelo acoes.executar). None = nao e daqui."""
-    botoes = {"embalagem_ver": ver, "embalagem_pedir": pedir, "embalagem_usar": usar, "embalagem_corrigir": corrigir}
+    sem_dados = {"live_ver": live_ver, "live_pasta": live_pasta, "acabamento": acabamento_ver}
+    if acao in sem_dados:
+        return sem_dados[acao]()
+    botoes = {
+        "live_pedir": live_pedir,
+        "acabamento_fazer": acabamento_fazer,
+        "embalagem_ver": ver,
+        "embalagem_pedir": pedir,
+        "embalagem_usar": usar,
+        "embalagem_corrigir": corrigir,
+    }
     return botoes[acao](dados) if acao in botoes else None

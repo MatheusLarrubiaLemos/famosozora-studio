@@ -120,6 +120,10 @@ testes/                 testes automáticos (pytest)
 | Como o Studio acha e chama o Claude Code / Cowork | `app/publicacao/claude_pc.py` |
 | O que o Claude (Cowork) pode pedir ao Studio por arquivo (pasta `automacao`) | `app/interface_web/automacao.py` e o manual `docs/AUTOMACAO.md` |
 | Título, descrição e horário que aparecem na revisão | `app/publicacao/rascunhos.py` |
+| As 5 opções de título, o resumo e as 3 thumbs | `app/publicacao/embalagem.py` (pedido e conferência), `thumbs.py` (desenho) |
+| Os avisos de português, palavrão e título repetido | `app/publicacao/revisor.py` |
+| O pacote da live / a tela final e o teste de thumbs | `app/publicacao/pacote_live.py` / `acabamento.py` |
+| Arrumar as descrições dos vídeos antigos | `app/canal/corrigir.py` |
 | Pedir ao Claude sem janela (tentativas, partes ao mesmo tempo, JSON) | `app/nucleo/claude_local.py` e a janela `app/interface/janela_claude.py` |
 | Gerar cortes com o Claude (juntar partes, salvar) | `app/shorts/cortes_com_claude.py` |
 | Editar o vídeo longo com o Claude | `app/videos_longos/edicao_com_claude.py` |

@@ -200,7 +200,7 @@ def erro_do_titulo(t, mat: dict, texto: str, prontos: list) -> str:
     return f"“{titulo}”: {ruins[0]}" if ruins else ""
 
 
-def _erros_das_thumbs(thumbs, mat: dict) -> list:
+def erros_das_thumbs(thumbs, mat: dict) -> list:
     ids, out = {m["id"] for m in mat["momentos"]}, []
     for t in thumbs if isinstance(thumbs, list) else []:
         t = t if isinstance(t, dict) else {}
@@ -233,9 +233,21 @@ def validar(mat: dict):
         linha = revisor.fala_mal(dados["resumo"])
         if linha:
             erros.append(f"o resumo fala mal do próprio vídeo (“{linha[:80]}”)")
-        return erros + _erros_das_thumbs(dados.get("thumbs"), mat)
+        return erros + erros_das_thumbs(dados.get("thumbs"), mat)
 
     return exigente_uma_vez(essencial, detalhes)
+
+
+def thumbs_que_servem(pedidas, mat: dict) -> list:
+    """As ideias de thumb de momentos que existem, sem repetir; texto que nao serve fica de fora (sai so a imagem)."""
+    ids, thumbs = {m["id"] for m in mat["momentos"]}, []
+    for t in pedidas if isinstance(pedidas, list) else []:
+        if isinstance(t, dict) and t.get("momento") in ids and t["momento"] not in {x["momento"] for x in thumbs}:
+            certo = not revisor.da_thumb(t.get("texto"))
+            thumbs.append(
+                {"momento": t["momento"], "texto": " ".join(str(t.get("texto") or "").split()) if certo else ""}
+            )
+    return thumbs[:THUMBS]
 
 
 def limpar(dados: dict, mat: dict) -> dict:
@@ -249,18 +261,11 @@ def limpar(dados: dict, mat: dict) -> dict:
                             "por_que": str(t.get("por_que") or ""), "titulo_en": str(ingles[k]) if k < len(ingles) else ""})  # fmt: skip
     resumo = "\n".join(x for x in revisor.corrigir(dados["resumo"]).replace("<", "").replace(">", "").splitlines()
                        if not revisor.fala_mal(x)).strip()  # fmt: skip
-    ids, thumbs = {m["id"] for m in mat["momentos"]}, []
-    for t in dados.get("thumbs") or []:
-        if isinstance(t, dict) and t.get("momento") in ids and t["momento"] not in {x["momento"] for x in thumbs}:
-            certo = not revisor.da_thumb(t.get("texto"))
-            thumbs.append(
-                {"momento": t["momento"], "texto": " ".join(str(t.get("texto") or "").split()) if certo else ""}
-            )
     return {
         "titulos": titulos[:TITULOS],
         "resumo": resumo,
         "resumo_en": str(dados.get("resumo_en") or ""),
-        "thumbs": thumbs[:THUMBS],
+        "thumbs": thumbs_que_servem(dados.get("thumbs"), mat),
     }
 
 

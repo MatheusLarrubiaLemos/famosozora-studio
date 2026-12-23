@@ -8,6 +8,7 @@ from nucleo.registro import registrar
 ESTOQUE_BAIXO = 3  # Shorts prontos sem data
 LONGO_PARADO = 21  # dias sem video longo
 SERIE_PARADA = 14  # dias sem episodio novo da serie
+LIVE_NOVA = 14  # dias: live mais velha que isso nao cobra o que falta
 SERIE_LARGADA = 90  # serie sem episodio ha mais que isso acabou: nao cobra
 NUMEROS_VELHOS = 4  # dias
 
@@ -145,6 +146,8 @@ def lista(situacao: dict | None = None) -> list:
     juntar("vídeo longo", lambda: do_longo(_datas(longos, canal), _longos_prontos(), agora))
     juntar("séries", lambda: das_series(series.todas(), *_episodios_das_series(longos, agora), agora))
     juntar("links", lambda: _sem_link(relacionado.pendencias()))
+    juntar("depois da live", lambda: _depois_da_live(agora))
+    juntar("acabamento", _acabamento)
     juntar("títulos", lambda: titulos_iguais(canal))
     if situacao:
         juntar("números", lambda: _numeros(situacao, agora))
@@ -161,6 +164,39 @@ def _aprendizado() -> list:
         return []
     return [_item("aprendizado", "logo", "O Studio tem uma sugestão para a nota dos Shorts", "Ela saiu dos números dos seus Shorts. "
                   "Só muda se você aceitar, e dá para desfazer.", "Ver a sugestão", acao="aprendido")]  # fmt: skip
+
+
+def _depois_da_live(agora) -> list:
+    """A live mais nova que ainda tem coisa a fazer: a fila pronta dela (episodio e Shorts)."""
+    from nucleo.projetos import listar_projetos
+    from publicacao import pacote_live
+
+    novas = []
+    for i in listar_projetos():
+        try:
+            quando = (i["pasta"] / "transcricao.json").stat().st_mtime
+        except OSError:
+            continue
+        if agora.timestamp() - quando < LIVE_NOVA * 86400:
+            novas.append((quando, i))
+    faltam = pacote_live.depois_da_live([i for _q, i in sorted(novas, key=lambda x: -x[0])])
+    if not faltam:
+        return []
+    f = faltam[0]
+    outras = f" Mais {len(faltam) - 1} live(s) também têm o que fazer." if len(faltam) > 1 else ""
+    return [_item("depois_da_live", "logo", f"Live “{f['projeto']}”: falta {' e '.join(f['falta'])}", outras.strip(),
+                  "Ver os vídeos longos" if f["tela"] == "longos" else "Ver os Shorts", tela=f["tela"])]  # fmt: skip
+
+
+def _acabamento() -> list:
+    from publicacao import acabamento
+
+    p = acabamento.pendencias()
+    if not p:
+        return []
+    return [_item("acabamento", "logo", f"{len(p)} vídeos longos sem o acabamento" if len(p) > 1 else f"“{p[0]['titulo'][:60]}” está sem "
+                  "o acabamento", "Tela final e teste de thumbs: o YouTube só deixa fazer no site dele.", "Ver o que falta",
+                  acao="acabamento")]  # fmt: skip
 
 
 def _descricoes() -> list:

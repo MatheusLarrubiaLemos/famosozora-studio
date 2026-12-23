@@ -65,6 +65,11 @@ mandou embora, em cima dos cortes de cada vídeo.
 - **O episódio novo já sai com o link do anterior e o da playlist** na descrição.
 - **Arrumar as descrições dos vídeos antigos** (tela Canal): a lista do que está errado em cada um ("Increvam-se", "Me sigão") e do
   link do próximo episódio que falta. Só muda o que você marcar, só a descrição, e dá para desfazer por 30 dias.
+- **Preparar a live** (tela Canal): diga o jogo e o que vai acontecer e receba 5 títulos, a descrição e 3 thumbs com cenas antigas do
+  mesmo jogo. O título só fala do que você escreveu: número inventado e título sem o jogo não entram.
+- **Depois da live**, a lista de hoje diz o que falta fazer com ela: o episódio, os Shorts.
+- **Acabamento:** a tela final e o teste de thumbs só existem no site do YouTube. O Studio lista os vídeos em que faltam e o Claude faz
+  no Chrome, só nos que você marcar.
 - **Consertos na revisão:** a caixa da descrição ficava espremida e os campos da série, empilhados.
 
 ### Ligar o canal
