@@ -745,6 +745,27 @@ def test_o_layout_escolhido_vale_mesmo_sem_a_camera_marcada(pv, tmp_path, monkey
             assert any("câmera" in a for a in lido["avisos"]) == (layout == "camera")
 
 
+@pytest.mark.parametrize("errado", [None, "abc", []])
+def test_ajuste_escrito_errado_no_config_vale_o_padrao(pv, tmp_path, monkeypatch, errado):
+    """O config.json e escrito a mao: um ajuste errado nao pode parar a geracao de todos os Shorts."""
+    from shorts import duracao, legendas
+
+    pasta = _projeto(tmp_path, {**ms.CORTE, "titulo": "Um"})
+
+    def como_sai(cfg):
+        for chave, valor in cfg.items():
+            monkeypatch.setitem(legendas.CFG, chave, valor)
+        m = _medir(pv, pasta, cfg=cfg)
+        ass = legendas.montar_ass([], "", "", m["total"], None, texto_tela=m["plano"]["texto_tela"], camera=[(0.0, 99.0)])
+        return m, ass, duracao.fade_seco(cfg)
+
+    certo = como_sai(_cfg())
+    assert ",Tela," in certo[1].split("[Events]")[1] and certo[2] == 0.12
+    for chave in ("shorts_area_segura", "shorts_texto_tela_s", "tamanho_texto_tela", "shorts_gancho", "shorts_fusao_gancho",
+                  "shorts_final", "shorts_fade_seco"):  # fmt: skip
+        assert como_sai(_cfg(**{chave: errado})) == certo, chave
+
+
 def test_camera_marcada_depois_vale_no_short_refeito(pv, tmp_path):
     """O Short saiu sem a camera; o dono marcou e mandou refazer so ele: o plano guardado nao prende o layout antigo."""
     from shorts import edicao

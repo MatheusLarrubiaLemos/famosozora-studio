@@ -54,6 +54,14 @@ def duracao_do_final(cfg: dict, usado: str | None = None) -> float:
         return 3.5
 
 
+def fade_seco(cfg: dict) -> float:
+    """Em quantos segundos o som abaixa no fim do Short que acaba seco (so para nao dar estalo)."""
+    try:
+        return max(0.0, min(1.0, float(cfg.get("shorts_fade_seco", 0.12))))
+    except (TypeError, ValueError):
+        return 0.12
+
+
 def total_do_short(cfg: dict, dur_corte: float, dur_gancho: float = 0.0) -> float:
     """Tamanho do Short pronto, sem acelerar: gancho + corte + final (o gancho entra com transicao por cima)."""
     if dur_gancho > 0 and cfg.get("usar_abertura", True):

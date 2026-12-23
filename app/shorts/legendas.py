@@ -536,6 +536,7 @@ def _cabecalho_ass(fonte: str, borda: float, base: float) -> list:
 
 
 TAMANHO_TELA = 88  # letra do texto na tela dos primeiros segundos (diminui sozinha se nao couber)
+MENOR_TELA = 44  # menor que isso nao da para ler no celular
 CONTORNO_TELA = 7
 
 
@@ -545,6 +546,14 @@ def _so_letras(texto: str, maiusc: bool) -> str:
     return texto.upper() if maiusc else texto
 
 
+def _letra_do_texto_tela() -> int:
+    """"tamanho_texto_tela" do config. Numero errado = o que vem no Studio."""
+    try:
+        return max(MENOR_TELA, min(200, int(CFG.get("tamanho_texto_tela", TAMANHO_TELA))))
+    except (TypeError, ValueError):
+        return TAMANHO_TELA
+
+
 def _linhas_texto_tela(texto: str, dura: float, topo: float, fundo: float, maiusc: bool) -> list:
     """O texto curto que diz do que se trata, nos primeiros segundos, entre as alturas topo e fundo. Ja aparece inteiro no
     quadro 0 (que e a capa do Short no feed): nada de entrada suave. [] = nao coube em tamanho que de para ler."""
@@ -552,7 +561,7 @@ def _linhas_texto_tela(texto: str, dura: float, topo: float, fundo: float, maius
     if not palavras or dura <= 0:
         return []
     limite = LARG - 2 * margem_lateral() - 2 * CONTORNO_TELA
-    for tamanho in range(int(CFG.get("tamanho_texto_tela", TAMANHO_TELA)), 43, -4):
+    for tamanho in range(_letra_do_texto_tela(), MENOR_TELA - 1, -4):
         letra, linhas = encaixar(palavras, tamanho, limite, 3)
         if letra * len(linhas) + 2 * CONTORNO_TELA <= fundo - topo:
             break
