@@ -107,12 +107,12 @@ def _aviso_de_espaco() -> str:
 
 def abertura() -> dict:
     """Tudo de uma vez (a tela pede logo depois de abrir, sem travar nada: roda na linha do pedido)."""
-    from interface_web import canal
+    from interface_web import canal, envio
     from nucleo.comum import ler_ajustes
 
     _limpar_pedacos()
     return {"novidades": _novidades(), "atualizacao": procurar_atualizacao(), "espaco": _aviso_de_espaco(),
-            "pacotes": _limpar_pacotes(), "numeros": canal.ao_abrir(), "sem_pasta": not ler_ajustes().get("pasta_trabalho")}  # fmt: skip
+            "pacotes": _limpar_pacotes(), "numeros": canal.ao_abrir(), "envio": envio.ao_abrir(), "sem_pasta": not ler_ajustes().get("pasta_trabalho")}  # fmt: skip
 
 
 def executar(acao: str, dados: dict):

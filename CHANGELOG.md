@@ -39,9 +39,23 @@ mandou embora, em cima dos cortes de cada vídeo.
 - **O começo dos vídeos:** quanto do público ainda está aos 3 segundos (Shorts) ou aos 30 (vídeos longos e lives), e quais seguraram
   mais e menos.
 
+### Enviar direto pelo Studio (opcional)
+- **O Studio pode mandar os vídeos para o YouTube sozinho**, sem você arrastar arquivo. Funciona como antes: você revisa, clica em
+  Confirmar, e só então ele envia. Vem desligado: ligue em Canal > Conta (passo 4).
+- **Nunca sai sem querer:** o vídeo sobe sempre **privado**. A thumb, a playlist e as legendas vão em seguida, e a **data é a última
+  coisa**. Se o horário passou enquanto subia, ele fica privado e o Studio pede outra data (o YouTube publicaria na hora).
+- **Não sobe duas vezes:** caiu a internet ou o PC desligou, continua de onde parou. Antes de enviar, o Studio confere se o mesmo
+  arquivo já não está entre os 50 vídeos mais novos do canal.
+- **Envio de teste obrigatório:** antes de ligar, um vídeo de 5 segundos vai para o canal, privado, para você conferir.
+- Na tela Publicação: **Mudar a data** (muda também no YouTube) e **Completar o que faltou** (só a thumb ou a playlist que falhou).
+- Dá para pôr thumb em Short. O link do vídeo longo entra na descrição dos Shorts sozinho.
+- O “Vídeo relacionado”, a tela final e o Testar e Comparar o YouTube não deixa fazer assim: continuam no YouTube Studio.
+- O jeito de sempre, pelo Claude no Chrome, continua como padrão e como reserva.
+- **Conserto:** a lista de publicação não se perde mais se outro programa prender o arquivo dela por um instante.
+
 ### Ligar o canal
 - **Guia ilustrado** que abre cada página do Google no lugar certo: `LIGAR O CANAL.html` (Canal > Ligar o canal > Abrir o guia).
-- **Só leitura.** A senha é digitada na página do Google. A autorização fica só no seu PC, cifrada pelo Windows, e não aparece na
+- **Só leitura**, a não ser que você dê a permissão de enviar vídeos. A senha é digitada na página do Google. A autorização fica só no seu PC, cifrada pelo Windows, e não aparece na
   tela, no registro nem no relato de bug.
 - Os números se atualizam ao abrir o Studio, no máximo uma vez por dia. **Desligar o canal** apaga do PC tudo o que veio do YouTube
   e as contas feitas em cima. Os pesos que você aceitou ficam.

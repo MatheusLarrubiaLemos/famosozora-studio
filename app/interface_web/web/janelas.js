@@ -60,7 +60,7 @@ class Janelas {
     const estado = { rev, atual: 0, campos: {}, enviando: false };
     const n = rev.itens.length;
     const el = this.abrir({ titulo: `Revisar antes de publicar${n > 1 ? `  (${n} vídeos)` : ""}`, tamanho: "g",
-      sub: `Nada vai para o YouTube antes de você clicar em Confirmar. Vai por: ${rev.modo} (mude em Configurações > Claude).`,
+      sub: `Nada vai para o YouTube antes de você clicar em Confirmar. Vai por: ${rev.modo} (mude em Configurações).`,
       antesDeFechar: async () => !estado.enviando,
       aoFechar: () => { if (!estado.enviado) api("revisao_fechar", { id: estado.rev.id }); } });
     el.innerHTML = `<div class="pub">
@@ -113,8 +113,8 @@ class Janelas {
             <span class="sub">Episódio nº</span><input class="campo curto" name="serie_numero" value="${esc(String(it.serie.episodio))}">
             <span class="sub">Dia fixo</span><select class="campo" name="serie_dia">${estado.rev.dias.map((d) => `<option ${d === it.serie.dia ? "selected" : ""}>${esc(d)}</option>`).join("")}</select>
             <button class="botao" data-serie>Aplicar no título e na data</button></div>`}
-        <div class="linha pub-thumb"><span class="sub">${short ? "Thumb: o YouTube não deixa trocar a thumb de Short pelo computador (fica um quadro do vídeo)." : `Thumb: ${esc(it.thumb || "um quadro do vídeo (thumb.png)")}`}</span>
-          ${short ? "" : '<button class="botao" data-thumb>Escolher thumb…</button>'}</div>
+        <div class="linha pub-thumb"><span class="sub">${short && !it.pode_thumb ? "Thumb: pelo Claude não dá para trocar a thumb de Short (fica um quadro do vídeo)." : `Thumb: ${esc(it.thumb || (short ? "o YouTube escolhe um quadro" : "um quadro do vídeo (thumb.png)"))}`}</span>
+          ${short && !it.pode_thumb ? "" : '<button class="botao" data-thumb>Escolher thumb…</button>'}</div>
         ${it.relacionado ? `<div class="sub">${esc(it.relacionado)}</div>` : ""}
         ${it.avisos.length ? `<div class="aviso-amarelo">${it.avisos.map(esc).join("<br>")}</div>` : ""}`;
       contar();
@@ -168,7 +168,7 @@ class Janelas {
       estado.enviado = true;
       this._fecharJa();
       app.mostrarTela("publicacao");
-      app.avisar("Montando os pacotes de publicação... (acompanhe em Rodando agora)", "info");
+      app.avisar(rev.direto ? "Enviando para o YouTube... Deixe o Studio aberto e acompanhe em Rodando agora." : "Montando os pacotes de publicação... (acompanhe em Rodando agora)", "info");
     };
     desenhar();
   }

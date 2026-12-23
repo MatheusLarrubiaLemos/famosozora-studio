@@ -96,7 +96,9 @@ def tela() -> dict:
             linha.update(lado=c.get("lado") or "", vezes=c.get("vezes"), mediana=c.get("mediana"), de=c.get("de"))
         linhas.append(linha)
     q = videos.quando(dados["atualizado_em"])
-    return {"situacao": situacao, "contas": contas, "canal": {k: dados["canal"].get(k) for k in ("nome", "inscritos")},
+    from interface_web import envio
+
+    return {"situacao": situacao, "contas": contas, "envio": envio.tela(), "canal": {k: dados["canal"].get(k) for k in ("nome", "inscritos")},
             "atualizado": texto_horario(q) if q else "", "hoje": _hoje_e_agora(situacao), "videos": linhas,
             "regua": regua_do_assistiu(anotados), "rodando": _rodando(modulo=MODULO)}  # fmt: skip
 

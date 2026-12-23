@@ -187,6 +187,10 @@ Para descobrir qual modelo e quantas threads transcrevem mais rápido aqui, sem 
 - Confirmado, vira a tarefa "Publicar no YouTube". Quando ela terminar, o `"aviso"` dela diz onde está o **pedido de
   publicação** (em `publicar/pacotes/`): leia e faça o que ele pede no YouTube Studio pelo Chrome. O Studio **não**
   abre o app do Claude nem copia nada quando o pedido vem por aqui.
+- **Com o envio direto ligado** (o `"modo"` da resposta de `fila` começa com "direto pelo Studio"), confirmar **envia o vídeo
+  na hora**, sem pedido para você cumprir. Por isso `publicar` só devolve o rascunho: mostre o título e o horário de cada
+  vídeo, espere o sim da pessoa e mande `publicar_confirmar` com `"confirmado_pela_pessoa": true`. Nunca ponha isso sem o
+  sim dela, e não envie os mesmos vídeos pelo navegador. Acompanhe com `fila` (`"avisos"` = o que faltou).
 
 ### Vídeo relacionado dos Shorts (o link clicável do Short para o vídeo longo)
 1. `relacionados`: a lista dos Shorts sem o vídeo relacionado, inclusive os antigos. `"pode": true` = o vídeo longo já está no

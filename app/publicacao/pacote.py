@@ -10,6 +10,7 @@
 # Depois que o video entra no ar, o pacote nao serve mais: 7 dias depois ele vai para a Lixeira sozinho
 # ("publicar_limpar_pacotes_dias" no config.json; 0 = nunca), e o Excluir do projeto leva os pacotes dele.
 # (O video do pacote e uma LIGACAO do mesmo arquivo do Short: sem apagar o pacote, o espaco nao era liberado.)
+# No envio direto (1.24.0, canal/envio.py) o pacote nao leva o video: guarda os textos, a thumb e o envio.json (o que ja foi).
 # Desde a 1.11.3 a pasta publicar\ fica so com duas coisas: "ENVIAR ESTES VIDEOS" (os videos do envio juntos, para
 # voce arrastar de uma vez) e "pacotes" (um pacote por video + os pedidos: e onde o Claude grava o resultado.json).
 # Os pacotes antigos (direto em publicar\) continuam valendo: a fila guarda o caminho de cada um.
@@ -42,6 +43,8 @@ def problemas_do_item(item: dict) -> list:
         erros.append("o título não pode ter < nem > (o YouTube recusa)")
     if len(item.get("descricao") or "") > LIMITE_DESCRICAO:
         erros.append(f"a descrição passou de {LIMITE_DESCRICAO} caracteres")
+    if any(c in (item.get("descricao") or "") for c in "<>"):
+        erros.append("a descrição não pode ter < nem > (o YouTube recusa)")
     if not Path(item.get("video") or "").is_file():
         erros.append(f"o vídeo não foi encontrado: {item.get('video')}")
     return erros
@@ -122,8 +125,21 @@ def texto_dados(item: dict, relacionado: str = "") -> str:
     return "\n".join(linhas) + "\n"
 
 
-def montar_pacote(item: dict, progresso=None) -> Path:
-    """Cria (ou atualiza) a pasta do pacote. Devolve a pasta. Da OSError se nao conseguir."""
+def codigo_enviado(item: dict) -> str:
+    """O codigo do video no YouTube, se foi o proprio Studio que enviou (mesmo que ainda falte alguma coisa), ou ""."""
+    from nucleo.comum import ler_json
+
+    if not item.get("pacote"):
+        return ""
+    estado = ler_json(Path(item["pacote"]) / "envio.json", None)
+    if not isinstance(estado, dict) or estado.get("id") != item.get("id"):
+        return ""
+    return str(estado.get("codigo") or "")
+
+
+def montar_pacote(item: dict, progresso=None, com_video: bool = True) -> Path:
+    """Cria (ou atualiza) a pasta do pacote. Devolve a pasta. Da OSError se nao conseguir. com_video=False: o envio direto le
+    o video de onde ele esta."""
     from nucleo.miniatura import tirar_quadro
     from nucleo.video import duracao_video
     from publicacao.relacionado import Contexto, do_item
@@ -132,8 +148,9 @@ def montar_pacote(item: dict, progresso=None) -> Path:
     pasta.mkdir(parents=True, exist_ok=True)
     video = Path(item["video"])
     destino = pasta / video.name
-    ligar_ou_copiar(video, destino, progresso)
-    item["video_pacote"] = str(destino)
+    if com_video:
+        ligar_ou_copiar(video, destino, progresso)
+    item["video_pacote"] = str(destino) if com_video else ""
     thumb = pasta / "thumb.png"
     if item.get("thumb") and Path(item["thumb"]).is_file():
         shutil.copy2(item["thumb"], thumb)

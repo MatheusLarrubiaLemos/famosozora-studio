@@ -419,7 +419,7 @@ def retrospectiva_do_ano(dados: dict) -> dict:
 def publicar(dados: dict) -> dict:
     """Publicar sem a janela de revisao: monta o rascunho (como o botao), muda o que veio em "campos" e confirma.
     O pedido de publicacao fica num arquivo (o Studio nao abre o app do Claude nem copia nada)."""
-    from interface_web import paginas
+    from interface_web import envio, paginas
     from interface_web.acoes import Aviso
 
     p = str(dados.get("p") or "")
@@ -430,15 +430,23 @@ def publicar(dados: dict) -> dict:
     id_ = r.get("id")
     if not id_:
         raise Aviso(r.get("aviso") or "Nada para publicar nesse projeto.")
-    if dados.get("so_rascunho"):  # o Claude quer ver/mudar antes: confirma depois com "publicar_confirmar"
-        return {"revisao": r}
-    return publicar_confirmar(id_, dados.get("campos") or {})
+    falta_o_sim = envio.modo() == envio.DIRETO and dados.get("confirmado_pela_pessoa") is not True
+    if dados.get("so_rascunho") or falta_o_sim:  # confirma depois com "publicar_confirmar"
+        return {"revisao": r, **({"texto": FALTA_O_SIM} if falta_o_sim else {})}
+    return publicar_confirmar(id_, dados)
 
 
-def publicar_confirmar(id_: str, campos: dict) -> dict:
-    from interface_web import paginas
+FALTA_O_SIM = ('O envio direto está ligado: confirmar manda o vídeo para o YouTube na hora. Mostre à pessoa o título e o '
+               'horário de cada vídeo, espere o sim dela e peça "publicar_confirmar" com "confirmado_pela_pessoa": true.')  # fmt: skip
+
+
+def publicar_confirmar(id_: str, dados: dict) -> dict:
+    from interface_web import envio, paginas
     from interface_web.acoes import Aviso
 
+    campos, direto = dados.get("campos") or {}, envio.modo() == envio.DIRETO
+    if direto and dados.get("confirmado_pela_pessoa") is not True:
+        raise Aviso(FALTA_O_SIM)
     if id_ not in paginas._revisoes:
         raise Aviso('Esse rascunho não existe mais (o Studio fechou?). Peça "publicar" de novo.')
     completos = {}
@@ -451,6 +459,9 @@ def publicar_confirmar(id_: str, campos: dict) -> dict:
     r = paginas.confirmar_revisao(id_, completos, so_arquivo=True)
     if r.get("erros"):
         raise Aviso("Não deu para publicar: " + "; ".join(r["erros"]))
+    if direto:
+        return {**r, "texto": "O Studio está enviando direto para o YouTube (privado, com a hora marcada no fim). Não envie "
+                              "nada pelo navegador. Acompanhe com \"fila\"."}  # fmt: skip
     return {**r, "texto": "Foi para a fila. Quando a tarefa terminar, o campo \"aviso\" dela diz onde está o pedido "
                           "de publicação (o que fazer no YouTube Studio)."}  # fmt: skip
 
@@ -506,7 +517,7 @@ def executar(acao: str, dados: dict) -> dict:
             "melhores_momentos_serie": lambda: melhores_momentos_serie(dados),
             "retrospectiva_do_ano": lambda: retrospectiva_do_ano(dados),
             "publicar": lambda: publicar(dados),
-            "publicar_confirmar": lambda: publicar_confirmar(str(dados.get("id") or ""), dados.get("campos") or {}),
+            "publicar_confirmar": lambda: publicar_confirmar(str(dados.get("id") or ""), dados),
             "relacionado_pedir": lambda: relacionado_pedir(dados),
         }
         if acao in proprias:

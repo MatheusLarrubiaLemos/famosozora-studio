@@ -62,6 +62,7 @@ class App {
   /** O que o Studio de antes fazia sozinho ao abrir (interface_web/abertura.py). */
   async aoAbrir() {
     const r = await api("abertura", {}, { calado: true });
+    for (const a of (r && r.envio) || []) this.avisar(a.texto, a.tipo);
     if (!r) return;
     if (r.pacotes) this.tarefas.comecou(r.pacotes);
     if (r.numeros) this.tarefas.comecou(r.numeros);

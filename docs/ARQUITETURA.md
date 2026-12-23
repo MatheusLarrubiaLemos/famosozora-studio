@@ -680,6 +680,13 @@ O plano, as decisões e as medições ficam em `docs/PLANO QUALIDADE.md`. Aqui f
   - Medido com público inventado: tabelas no plano, seção 7.
 - **Contas do Studio** (`comparar.py`, quedas, `aprender.py`): só com `canal_contas: true`, a escolha do dono (os termos do YouTube
   sobre "métricas derivadas"); a tela marca como conta do Studio. `null` = a tela ainda pergunta.
+- **Envio direto** (`canal/envio.py`, `python -m canal.envio [--teste]`; telas em `interface_web/envio.py`): processo separado que lê
+  da fila os itens `enviando` com `modo: direto`, longos antes. **Nunca grava na fila**: deixa `envio.json` (o que já foi: `id`,
+  `codigo`, `tamanho`, `feito`, `marcado`, `avisos`) e `resultado.json` no pacote, e `fila.conferir` lê. Ordem por vídeo: conferir se
+  já está no canal (tamanho em bytes) → subir **privado sem data** → thumb → playlist (cria pública) → legendas → `videos.update` com
+  a data, se ainda estiver no futuro. `_comecar` recusa qualquer coisa que não seja privada. O endereço de um envio pela metade vale
+  como senha: só no cofre (`envios`). `paginas.publicar` escolhe o jeito; o que tem `codigo` nunca vai para o Claude. `envio.vigiar`
+  continua o que parou (2 vezes) e respeita o que o dono parou. Só liga com permissão e teste feito (`ajustes: publicar_envio`).
 - **Hoje** (`hoje.py`): a lista do que fazer; não precisa do canal ligado. A tela relê de 25 em 25 segundos.
 - **Testes sem internet:** `testes/google_de_mentira.py` responde como o Google e confere o que o Studio mandou.
 

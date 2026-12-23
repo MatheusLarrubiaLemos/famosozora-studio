@@ -420,6 +420,7 @@ class TelaPublicacao {
     if (!r) return;
     for (const a of r.avisos || []) this.app.avisos.mostrar(a.texto, a.tipo, [], 9);
     this.itens = r.itens;
+    this.direto = r.direto;
     this.el.querySelector("[data-modo]").textContent = `Shorts às 12:00 (Brasília), um por dia. Vai por: ${r.modo}. Clique num vídeo para ver as opções (Ctrl ou Shift: vários).`;
     const b = this.el.querySelector('[data-b="escondidos"]');
     b.textContent = `Mostrar os escondidos (${r.escondidos})`;
@@ -466,7 +467,7 @@ class TelaPublicacao {
     const corpo = this.el.querySelector("[data-corpo]");
     corpo.innerHTML = this.itens.map((i) => `<tr data-id="${i.id}" class="${this.sel.has(i.id) ? "sel" : ""} st-${i.status.replace(" ", "-")}">
       <td class="mono">${esc(i.quando)}</td><td>${esc(i.tipo)}</td><td class="titulo">${esc(i.titulo)}</td>
-      <td><span class="selo selo-${i.status.replace(" ", "-")}">${esc(i.situacao)}</span></td>
+      <td><span class="selo selo-${i.status.replace(" ", "-")}">${esc(i.situacao)}</span>${i.avisos.length ? ' <small>falta algo</small>' : ""}</td>
       <td class="link">${i.link ? `<a href="#" data-link="${esc(i.link)}">${esc(i.link.replace(/^https?:\/\//, ""))}</a>` : ""}</td></tr>`).join("");
     this.el.querySelector("[data-vazio]").classList.toggle("escondida", this.itens.length > 0);
     this.el.querySelector(".tabela").classList.toggle("escondida", !this.itens.length);
@@ -479,9 +480,12 @@ class TelaPublicacao {
     const b = (a, texto, ic, ativo = true, cls = "") => `<button class="botao ${cls}" data-a="${a}" ${ativo ? "" : "disabled"}>${icone(ic)} ${esc(texto)}</button>`;
     acoes.innerHTML = `<div class="bloco-topo"><h2>${um ? esc(um.titulo) : `${sel.length} vídeos selecionados`}</h2></div>
       ${um && um.erro ? `<div class="erro-linha">Erro: ${esc(um.erro)}</div>` : ""}
+      ${um && um.avisos.length ? `<div class="aviso-amarelo">Ficou faltando: ${um.avisos.map(esc).join("<br>")}</div>` : ""}
       <div class="acoes-grade">
-        ${um ? b("fila_abrir", um.link ? "Abrir no YouTube" : "Abrir o pacote", "link", !!(um.link || um.pacote)) + b("fila_assistir", "Assistir o vídeo", "tocar") + b("fila_copiar_pedido", "Copiar pedido para o Claude", "copiar", um.pacote) : ""}
-        ${b("fila_mandar_de_novo", podem > 1 ? `Mandar para o Claude de novo (${podem})` : "Mandar para o Claude de novo", "enviar", podem > 0)}
+        ${um ? b("fila_abrir", um.link ? "Abrir no YouTube" : "Abrir o pacote", "link", !!(um.link || um.pacote)) + b("fila_assistir", "Assistir o vídeo", "tocar") + b("fila_copiar_pedido", "Copiar pedido para o Claude", "copiar", um.pacote && !um.enviado) : ""}
+        ${um && um.enviado && um.avisos.length ? b("envio_completar", "Completar o que faltou", "de_novo") : ""}
+        ${um && (um.enviado ? um.status === "agendado" || um.status === "erro" : ["na fila", "erro"].includes(um.status)) ? b("envio_data", "Mudar a data…", "editar") : ""}
+        ${b("fila_mandar_de_novo", `${this.direto ? "Mandar de novo" : "Mandar para o Claude de novo"}${podem > 1 ? ` (${podem})` : ""}`, "enviar", podem > 0)}
         ${b("fila_mandar_todos", "Mandar de novo todos os com erro", "de_novo")}
         ${um ? b("fila_agendado", "Marcar como agendado (já fiz)", "feito", um.status !== "publicado") : ""}
         ${b("fila_publicado", sel.length > 1 ? `Marcar como publicados (${sel.length})` : "Marcar como publicado", "feito")}
@@ -530,23 +534,27 @@ class TelaPublicacao {
     const sel = this.itens.filter((i) => ids.includes(i.id));
     let dados = { ids };
     if (acao === "fila_tirar") {
-      const aviso = sel.some((i) => ["enviando", "agendado"].includes(i.status)) ? "\n\nAlgum já foi para o Claude / YouTube. Tirar da fila NÃO cancela no YouTube: se precisar, apague o agendamento no YouTube Studio." : "";
+      const aviso = sel.some((i) => ["enviando", "agendado"].includes(i.status)) ? "\n\nAlgum já foi para o YouTube. Tirar da fila NÃO cancela no YouTube: se precisar, apague o agendamento no YouTube Studio." : "";
       const nome = sel.length === 1 ? `“${sel[0].titulo}”` : `os ${sel.length} vídeos selecionados`;
       if (!(await app.dialogo.confirmar({ titulo: "Tirar da fila", texto: `Tirar ${nome} da fila?${aviso}\n\nO vídeo e o pacote continuam na pasta.`, sim: "Tirar da fila", perigo: true }))) return;
     } else if (acao === "fila_agendado") {
       const link = await app.dialogo.perguntar({ titulo: "Marcar como agendado", texto: "Link do vídeo no YouTube (pode deixar vazio):", valor: sel[0] ? sel[0].link : "", sim: "Marcar" });
       if (link === null) return;
       dados.link = link;
+    } else if (acao === "envio_data") {
+      const v = await app.dialogo.perguntar({ titulo: "Mudar a data", texto: sel[0].enviado ? "Dia e hora novos (horário de Brasília). Muda também no YouTube." : "Dia e hora novos (horário de Brasília):", valor: sel[0].caixa, sim: "Mudar" });
+      if (v === null) return;
+      dados.horario = v;
     } else if (acao === "fila_mandar_de_novo" || acao === "fila_mandar_todos") {
       const todos = acao === "fila_mandar_todos";
       if (!(await app.dialogo.confirmar({ titulo: "Mandar de novo", sim: "Mandar de novo",
-        texto: (todos ? "Mandar de novo todos os vídeos com erro ou parados “com o Claude...”?" : "Mandar de novo para o Claude?") + "\n\nAntes, confira no YouTube Studio se algum já não foi agendado, para não subir duas vezes." }))) return;
+        texto: (todos ? "Mandar de novo todos os vídeos com erro ou parados?" : "Mandar de novo?") + (this.direto ? "\n\nO Studio continua de onde parou e confere se o vídeo já não está no canal." : "\n\nAntes, confira no YouTube Studio se algum já não foi agendado, para não subir duas vezes.") }))) return;
       acao = "fila_mandar_de_novo";
       dados.todos_com_erro = todos;
     }
     const r = await api(acao, dados);
     if (r && r.texto) app.avisar(r.texto, "ok");
-    if (r && r.tarefa) app.avisar("Montando os pacotes de novo...", "info");
+    if (r && r.tarefa && !r.texto) app.avisar("Mandando de novo...", "info");
     this.carregar();
   }
 }
@@ -728,7 +736,10 @@ class TelaConfig {
       </div><div class="config-coluna">
         ${secao("Espaço em disco", "Uma live de 9 h vira uns 12 GB de projeto, além da própria live. Passou do limite (ou o disco ficou com pouco espaço livre), o Studio avisa no Início e mostra os arquivos mais antigos para mandar para a Lixeira. 0 = desligado.",
           numero("limite_espaco_gb", "Limite do Studio (GB)", c.limite_espaco_gb) + numero("espaco_livre_minimo_gb", "Avisar com menos de (GB livres no disco)", c.espaco_livre_minimo_gb) + b("espaco", "Liberar espaço…"))}
-        ${secao("Claude", "Publicar no YouTube: o Claude agenda pelo YouTube Studio no seu Chrome. Nada é publicado sem você revisar e clicar em Confirmar.",
+        ${secao("Publicar no YouTube", "Quem envia o vídeo. Nada é publicado sem você revisar e clicar em Confirmar.",
+          `<label class="opcao"><input type="radio" name="envio" value="claude" ${c.envio.modo === "claude" ? "checked" : ""}><span>O Claude, pelo seu Chrome</span></label>
+          <label class="opcao"><input type="radio" name="envio" value="direto" ${c.envio.modo === "direto" ? "checked" : ""} ${c.envio.pode && c.envio.teste ? "" : "disabled"}><span>Direto pelo Studio (sobe privado e entra no ar na hora marcada)${c.envio.pode && c.envio.teste ? "" : " · antes, dê a permissão e faça o envio de teste"}</span></label>` + b("canal", "Permissão e envio de teste…"))}
+        ${secao("Claude", "Como o Claude trabalha quando é ele que publica.",
           modos + caixa("traducao_ingles", "Pôr título e descrição em inglês como tradução no YouTube", c.ingles) + `<div class="sub config-resultado" data-resultado></div>` + b("testar", "Testar: achar o Claude neste computador") + b("abrir:publicar", "Abrir a pasta dos pacotes de postagem"))}
         ${secao("Melhores momentos de série", "Vale para todas as séries novas. O que é de uma série só (jogo, música, frases da intro) fica no perfil dela.",
           c.melhores.escolhas.map(([k, t, op, v]) => `<label class="linha-numero"><span>${esc(t)}</span><select class="campo medio" data-chave="${k}">${Object.entries(op).map(([o, n]) => `<option value="${o}" ${o === v ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>`).join("") +
@@ -752,6 +763,7 @@ class TelaConfig {
     else if (acao === "guia") api("config_guia", { qual });
     else if (acao === "classico") { const r = await api("studio_classico"); if (r) app.avisar("Abrindo o Studio de antes (esta opção ainda está só lá)."); }
     else if (acao === "espaco") app.janelas.espaco();
+    else if (acao === "canal") app.janelas.ligarCanal();
     else if (acao === "comparar") app.janelas.compararVersoes();
     else if (acao === "kit") app.janelas.kitOuro();
     else if (acao === "efeitos") app.janelas.efeitos();
@@ -778,6 +790,10 @@ class TelaConfig {
   }
 
   async _mudou(e) {
+    if (e.target.name === "envio") {
+      if (await api("envio_escolher", { modo: e.target.value })) this.app.avisar("Salvo.", "ok");
+      return this.carregar();
+    }
     const c = e.target.dataset && e.target.dataset.chave;
     if (!c) return;
     const valor = e.target.type === "checkbox" ? e.target.checked : e.target.value;

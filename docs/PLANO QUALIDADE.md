@@ -291,6 +291,7 @@ e explicam, sem prometer que o YouTube vai aprovar.
 | D43 | O Claude pode aparar a introdução do episódio, mas não tirar mais da metade. O dono tira o que quiser | regra do canal: o vídeo longo mantém a introdução. Proteger ela inteira traria de volta corte justo (espera, problema de som) |
 | D44 | A nota dos Shorts só aprende a partir de 30 Shorts com 7 dias de números, confere de 20 em 20, muda um critério por vez (no máximo 10% do peso dele) e só com chance de acaso de até 5% | medido com público inventado (seção 7): com 20 Shorts e régua mais frouxa, metade das sugestões certas viria junto com quase o mesmo tanto de erradas. É o "20 a 30 vídeos" do pedido, no lado seguro |
 | D45 | Desligar o canal apaga também as contas feitas em cima dos números (`aprendido.json`). Ficam as notas do Studio, o que o dono digitou e os pesos que ele aceitou | conta em cima de dado do YouTube segue a regra do dado. Ligando de novo, o Studio refaz |
+| D46 | Envio direto: o vídeo sobe privado e SEM data; a data é o último passo. Vem desligado e exige um envio de teste. Pela ponte, só com `confirmado_pela_pessoa` | com data já passada o YouTube publica na hora, sem dar erro. Testado só com um Google de mentira: falta o envio privado de teste no canal, com o sim do dono |
 
 ---
 

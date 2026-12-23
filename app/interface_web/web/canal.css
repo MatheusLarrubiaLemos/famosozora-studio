@@ -15,7 +15,7 @@
 .canal-cresce { flex: 1; min-width: 240px; }
 .linha > .canal-cresce { min-width: 0; }
 .canal-nota { margin: 0; font-size: 13px; }
-[data-corpo] { display: flex; flex-direction: column; gap: 20px; }
+#tela-canal [data-corpo] { display: flex; flex-direction: column; gap: 20px; }
 
 /* a lista de videos */
 #tela-canal .aba { white-space: nowrap; }

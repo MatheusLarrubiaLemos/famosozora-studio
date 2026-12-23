@@ -38,7 +38,9 @@ class GoogleDeMentira:
         self.falhas = []  # [(parte do caminho, codigo, corpo)]: a proxima resposta desse caminho sai assim, uma vez
         self.vale, self.renovacoes, self.desafio, self.escopos = 0, 0, "", ""
         self.cancelada, self.envios, self.thumbs, self.nas_playlists = False, {}, {}, []
+        self.playlists_novas, self.legendas = {}, []
         self.parar_envio_em = None  # bytes: a conexao cai quando o envio passa daqui (uma vez)
+        self.perder_a_resposta, self.sobe_como = False, ""  # a ultima resposta se perde; o YouTube deixa visivel sozinho
         meu = self
 
         class Pedido(BaseHTTPRequestHandler):
@@ -166,6 +168,10 @@ class GoogleDeMentira:
                                     "contentDetails": {"relatedPlaylists": {"uploads": "UUdono"}}}]}  # fmt: skip
 
     def _get_playlistItems(self, q, _):  # noqa: N802
+        if "videoId" in q:  # este video ja esta nesta playlist?
+            if q["playlistId"] not in self.playlists.values():
+                return 404, {}, self._erro(404, "playlistNotFound")
+            return 200, {}, {"items": [{"id": "item"}] if (q["playlistId"], q["videoId"]) in self.nas_playlists else []}
         codigos, k, n = list(self.videos), int(q.get("pageToken") or 0), int(q["maxResults"])
         r = {"items": [{"contentDetails": {"videoId": c, **({"videoPublishedAt": self.videos[c]["publicado"]} if self.videos[c]["publicado"] else {})}}
                        for c in codigos[k : k + n]]}  # fmt: skip
@@ -185,8 +191,10 @@ class GoogleDeMentira:
         return 200, {}, {"items": [{"id": v, "snippet": {"title": k}} for k, v in self.playlists.items()]}
 
     def _post_playlists(self, q, corpo):
-        titulo = json.loads(corpo)["snippet"]["title"]
+        dados = json.loads(corpo)
+        titulo = dados["snippet"]["title"]
         self.playlists[titulo] = f"PL{len(self.playlists)}"
+        self.playlists_novas[titulo] = (dados.get("status") or {}).get("privacyStatus", "private")  # o padrao do de verdade
         return 200, {}, {"id": self.playlists[titulo]}
 
     def _post_playlistItems(self, q, corpo):  # noqa: N802
@@ -198,8 +206,8 @@ class GoogleDeMentira:
         novo = json.loads(corpo)
         v = self.videos[novo["id"]]
         for parte in q["part"].split(","):  # como o de verdade: o que nao vier na parte e APAGADO
-            v[parte] = novo.get(parte, {})
-        return 200, {}, {"id": novo["id"]}
+            v[parte] = {**({"uploadStatus": v[parte].get("uploadStatus")} if parte == "status" else {}), **novo.get(parte, {})}
+        return 200, {}, {"id": novo["id"], **{p: v[p] for p in q["part"].split(",")}}
 
     def _analytics(self, q):
         dims, filtro = q.get("dimensions") or "", q.get("filters") or ""
@@ -226,6 +234,13 @@ class GoogleDeMentira:
         if recurso == "thumbnails/set":
             self.thumbs[q["videoId"]] = corpo
             return 200, {}, {}
+        if recurso == "captions":
+            divisa = cab["Content-Type"].split("boundary=")[1].encode()
+            _, dados, arquivo, fim = corpo.split(b"--" + divisa)
+            assert q == {"uploadType": "multipart", "part": "snippet"} and fim.startswith(b"--")
+            s = json.loads(dados.split(b"\r\n\r\n", 1)[1])["snippet"]
+            self.legendas.append((s["videoId"], s["language"], arquivo.split(b"\r\n\r\n", 1)[1].removesuffix(b"\r\n")))
+            return 200, {}, {"id": "legenda"}
         assert recurso == "videos" and q["uploadType"] == "resumable"
         sessao = f"s{len(self.envios)}"
         self.envios[sessao] = {
@@ -234,6 +249,7 @@ class GoogleDeMentira:
             "tamanho": int(cab["X-Upload-Content-Length"]),
             "bytes": b"",
             "q": q,
+            "nome": cab.get("Slug"),
         }
         return 200, {"Location": f"{self.raiz}/sessao/{sessao}"}, {}
 
@@ -254,6 +270,13 @@ class GoogleDeMentira:
             return 308, {"Range": f"bytes=0-{len(e['bytes']) - 1}"} if e["bytes"] else {}, b""
         codigo = f"envio{sessao:0>6}"
         d = e["dados"]
-        self.videos[codigo] = video(codigo, d["snippet"]["title"], privado=d["status"]["privacyStatus"] == "private",
-                                    sair=d["status"].get("publishAt", ""), snippet=d["snippet"])  # fmt: skip
-        return 200, {}, {"id": codigo, **d}
+        if codigo not in self.videos:
+            situacao = d.get("status", {}).get("privacyStatus", "public") if "status" in e["partes"] else "public"  # o perigo
+            novo = video(codigo, d["snippet"]["title"], privado=situacao == "private", sair=d["status"].get("publishAt", ""),
+                         snippet=d["snippet"], fileDetails={"fileSize": str(e["tamanho"]), "fileName": e["nome"]})  # fmt: skip
+            novo["status"].update(d["status"], privacyStatus=self.sobe_como or situacao, uploadStatus="uploaded")
+            self.videos = {codigo: novo, **self.videos}  # a playlist de envios vem do mais novo para o mais velho
+        if self.perder_a_resposta:  # o video subiu, mas a internet caiu antes de o Studio saber
+            self.perder_a_resposta = False
+            return None, {}, b""
+        return 200, {}, {"id": codigo, "status": self.videos[codigo]["status"]}

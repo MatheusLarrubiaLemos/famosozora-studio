@@ -366,7 +366,7 @@ Object.assign(Janelas.prototype, {
 
   // ---------------------------------------------------------------- ligar o canal
   async ligarCanal() {
-    const el = this.abrir({ titulo: "Ligar o canal", sub: "Uma vez só. O Studio lê os números; não muda nada no canal.", tamanho: "m" });
+    const el = this.abrir({ titulo: "Ligar o canal", sub: "Uma vez só. O Studio lê os números. Enviar vídeos é uma permissão à parte (passo 4).", tamanho: "m" });
     const passo = (n, feito, titulo, texto, botoes) => `<li class="${feito ? "feito" : ""}"><i>${feito ? icone("feito") : n}</i><div><strong>${titulo}</strong><p class="sub">${texto}</p><div class="linha">${botoes}</div></div></li>`;
     const desenhar = async () => {
       const r = await api("canal", {}, { calado: true });
@@ -376,6 +376,7 @@ Object.assign(Janelas.prototype, {
         ${passo(1, s.credencial, "Criar a sua chave no Google", "É de graça e só uma vez. O guia abre cada página no lugar certo. No fim, o Google baixa um arquivo .json.", `<button class="botao" data-b="guia">Abrir o guia</button><button class="botao ${s.credencial ? "" : "principal"}" data-b="credencial">${s.credencial ? "Trocar o arquivo" : "Escolher o arquivo baixado"}</button>`)}
         ${passo(2, s.ligado && !s.problema, "Entrar com a conta do canal", s.problema ? esc(s.problema) : s.ligado ? `Ligado desde ${esc(s.desde || "")}.` : "Abre a página do Google no seu navegador. A senha é digitada lá: o Studio não vê.", `<button class="botao ${s.credencial && (!s.ligado || s.problema) ? "principal" : ""}" data-b="entrar" ${s.credencial ? "" : "disabled"}>${s.ligado ? "Entrar de novo" : "Entrar no Google"}</button>`)}
         ${passo(3, r.contas != null, "Escolher como usar os números", r.contas == null ? "Só os números do YouTube, ou também as comparações do Studio." : r.contas ? "O Studio compara os vídeos e aponta as quedas." : "Só os números do YouTube, sem contas do Studio.", `<button class="botao ${s.ligado && r.contas == null ? "principal" : ""}" data-b="contas">${r.contas == null ? "Escolher" : "Mudar"}</button>`)}
+        ${passo(4, r.envio.modo === "direto", "Enviar vídeos direto pelo Studio (opcional)", this._textoDoEnvio(r.envio), this._botoesDoEnvio(s, r.envio))}
       </ol><p class="sub canal-termos">O Studio usa os Serviços de API do YouTube: valem os Termos de Serviço do YouTube (youtube.com/t/terms) e a Política de Privacidade do Google (policies.google.com/privacy). A autorização fica só neste PC, cifrada pelo Windows. Para tirar o acesso: ${s.ligado || s.problema ? "o botão abaixo ou " : ""}myaccount.google.com/permissions.</p></div>
       ${s.ligado || s.problema ? '<footer class="janela-pe"><button class="botao perigo-leve" data-b="desligar">Desligar o canal</button><span class="espaco"></span><button class="botao" data-b="fechar">Fechar</button></footer>' : ""}`;
     };
@@ -393,7 +394,25 @@ Object.assign(Janelas.prototype, {
         if (r) this.app.avisar(r.texto, "ok");
         return desenhar();
       }
-      const r = await api("canal_ligar");
+      if (qual === "envio_direto" || qual === "envio_claude") {
+        const r = await api("envio_escolher", { modo: qual.slice(6) });
+        if (r) this.app.avisar(r.modo === "direto" ? "Pronto: os próximos vídeos vão direto pelo Studio." : "Os próximos vídeos vão pelo Claude.", "ok");
+        return desenhar();
+      }
+      if (qual === "envio_testar") {
+        if (!(await this.app.dialogo.confirmar({ titulo: "Envio de teste", sim: "Enviar o teste", texto: "O Studio vai enviar um vídeo de 5 segundos para o seu canal, como privado: só você vê, e ninguém é avisado.\n\nDepois, abra o link, confira se está privado e apague no YouTube Studio.\n\nEnviar?" }))) return;
+        const t = await api("envio_testar");
+        if (!t) return;
+        this.app.tarefas.seguir(t.tarefa, (f) => {
+          if (f.situacao === "ok") this.app.avisar("O teste chegou privado no canal.", "ok");
+          if (el.isConnected) desenhar();
+          return f.situacao === "ok";
+        });
+        return desenhar();
+      }
+      if (qual === "envio_ver") { const v = await api("canal", {}, { calado: true }); if (v && v.envio.teste) window.open(v.envio.teste.link, "_blank"); return; }
+      const antes = await api("canal", {}, { calado: true });
+      const r = await api("canal_ligar", { publicar: qual === "permitir" || !!(antes && antes.situacao.pode_publicar) });
       if (!r) return;
       b.disabled = true;
       b.textContent = "Termine no navegador...";
@@ -404,6 +423,21 @@ Object.assign(Janelas.prototype, {
       });
     };
     desenhar();
+  },
+
+  _textoDoEnvio(e) {
+    if (!e.pode) return "Sem isso, os vídeos continuam indo pelo Claude no Chrome. Com a permissão, o Studio sobe o vídeo sempre privado, põe a thumb e a playlist e só então marca a hora.";
+    if (e.testando) return "Enviando o vídeo de teste. Acompanhe em Rodando agora.";
+    if (!e.teste) return "Permissão dada. Falta o envio de teste: um vídeo de 5 segundos, privado.";
+    const falta = e.teste.avisos.length ? ` ${esc(e.teste.avisos.join(" "))}` : "";
+    return `Teste enviado ${esc(e.teste.quando)}.${falta} ${e.modo === "direto" ? "Os vídeos vão direto pelo Studio." : "Confira se ele está privado e escolha."}`;
+  },
+
+  _botoesDoEnvio(s, e) {
+    const b = (qual, texto, principal = false, ativo = true) => `<button class="botao ${principal ? "principal" : ""}" data-b="${qual}" ${ativo ? "" : "disabled"}>${texto}</button>`;
+    if (!e.pode) return b("permitir", "Dar a permissão", false, s.ligado && !s.problema);
+    if (!e.teste) return b("envio_testar", "Fazer o envio de teste", true, !e.testando);
+    return b("envio_ver", "Ver o teste") + (e.modo === "direto" ? b("envio_claude", "Voltar para o Claude") : b("envio_direto", "Usar o envio direto", true)) + b("envio_testar", "Testar de novo", false, !e.testando);
   },
 
   /** A escolha do dono: so os numeros do YouTube, ou tambem as contas do Studio em cima deles. */

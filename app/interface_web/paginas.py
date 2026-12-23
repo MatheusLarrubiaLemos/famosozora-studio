@@ -21,8 +21,10 @@ STATUS_REDE = {"pendente": "—", "postando": "postando...", "postado": "postado
 
 # ====================================================================== PUBLICACAO: a fila
 def fila_da_tela() -> dict:
-    from publicacao import claude_pc, fila
-    from publicacao.horario import texto_horario
+    from interface_web import envio
+    from publicacao import fila
+    from publicacao.horario import para_caixa, texto_horario
+    from publicacao.pacote import codigo_enviado
 
     todos = fila.ordenados()
     itens = [i for i in todos if not i.get("oculto")]
@@ -30,21 +32,23 @@ def fila_da_tela() -> dict:
     no_ar = [i for i in itens if i["status"] == "publicado"][::-1]
     linhas = [{"id": i["id"], "quando": texto_horario(i["horario"]), "tipo": "Short" if i["tipo"] == "short" else "Longo",
                "titulo": fila.titulo_na_lista(i), "status": i["status"],
-               "situacao": TEXTO_STATUS.get(i["status"], i["status"]), "link": i.get("link") or "",
-               "erro": i.get("erro") or "", "pacote": bool(i.get("pacote")), "projeto": i.get("projeto", "")}
+               "situacao": "enviando..." if i["status"] == "enviando" and i.get("modo") == fila.DIRETO
+               else TEXTO_STATUS.get(i["status"], i["status"]), "link": i.get("link") or "",
+               "erro": i.get("erro") or "", "pacote": bool(i.get("pacote")), "projeto": i.get("projeto", ""),
+               "avisos": i.get("avisos") or [], "enviado": bool(codigo_enviado(i)), "caixa": para_caixa(i["horario"])}
               for i in ativos + no_ar]  # fmt: skip
-    modo = claude_pc.modo_efetivo()
-    return {"itens": linhas, "escondidos": len(todos) - len(itens),
-            "modo": "Claude Code + Claude in Chrome" if modo == "claude_code" else "Cowork / app do Claude"}
+    return {"itens": linhas, "escondidos": len(todos) - len(itens), "modo": envio.frase_do_modo(),
+            "direto": envio.modo() == envio.DIRETO}  # fmt: skip
 
 
 def conferir_fila() -> list:
-    """Ve se o Claude terminou algum (resultado.json) e devolve as frases para avisar no canto."""
+    """Ve se o Claude (ou o envio direto) terminou algum (resultado.json) e devolve as frases para avisar no canto."""
+    from interface_web import envio
     from publicacao import fila
     from publicacao.horario import texto_horario
     from publicacao.rascunhos import marcar_no_projeto
 
-    avisos = []
+    avisos, enviava = [], envio.rodando()  # antes de conferir: o envio pode terminar entre uma coisa e outra
     try:
         mudados = fila.conferir()
     except Exception:
@@ -53,16 +57,23 @@ def conferir_fila() -> list:
         if item["status"] in ("agendado", "publicado"):
             marcar_no_projeto(item)
         if item["status"] == "agendado":
-            avisos.append({"texto": f"Agendado: {item['titulo'][:50]} · {texto_horario(item['horario'])}", "tipo": "ok"})
+            falta = "; ".join(item.get("avisos") or [])
+            avisos.append({"texto": f"Agendado: {item['titulo'][:50]} · {texto_horario(item['horario'])}"
+                           + (f". Faltou: {falta[:160]}" if falta else ""), "tipo": "aviso" if falta else "ok"})  # fmt: skip
         elif item["status"] == "erro":
             avisos.append({"texto": f"Erro ao publicar: {item['titulo'][:50]} · {item['erro'][:120]}", "tipo": "erro"})
-    return avisos
+    try:
+        return avisos + envio.vigiar(enviava)
+    except Exception as e:  # noqa: BLE001 (a lista tem que abrir)
+        registrar("envio direto: não consegui conferir", e)
+        return avisos
 
 
 def acao_fila(acao: str, ids: list, dados: dict) -> dict:
     """Os botoes da tela Publicacao (o que o botao direito da tela antiga fazia)."""
+    from interface_web import envio
     from publicacao import fila
-    from publicacao.pacote import texto_pedido
+    from publicacao.pacote import codigo_enviado, texto_pedido
     from publicacao.rascunhos import marcar_no_projeto
 
     itens = [it for it in (fila.pegar(i) for i in ids) if it]
@@ -76,6 +87,7 @@ def acao_fila(acao: str, ids: list, dados: dict) -> dict:
         from nucleo.limpeza import tamanho_txt
         from publicacao import pacote
 
+        envio.barrar_enviando(fila.itens())
         tirados = fila.apagar_tudo()
         pares = [(i["id"], pasta) for i in tirados if (pasta := pacote.pasta_segura(i))]
         texto = f"Fila apagada: {len(tirados)} vídeo(s) tirados."
@@ -86,6 +98,8 @@ def acao_fila(acao: str, ids: list, dados: dict) -> dict:
     if not itens:
         raise Aviso("Escolha um vídeo da lista.")
     it = itens[0]
+    if acao in ("fila_tirar", "fila_publicado", "fila_agendado"):
+        envio.barrar_enviando(itens)
     if acao == "fila_tirar":
         for i in itens:
             fila.remover(i["id"])
@@ -99,6 +113,8 @@ def acao_fila(acao: str, ids: list, dados: dict) -> dict:
         marcar_no_projeto(fila.atualizar(it["id"], status="agendado", link=str(dados.get("link") or "").strip(), erro=""))
         return {}
     if acao == "fila_copiar_pedido":
+        if codigo_enviado(it):
+            raise Aviso("Esse vídeo já foi enviado pelo Studio: o pedido faria o Claude enviar de novo.")
         return {"copiar": texto_pedido([it]), "texto": "Pedido copiado. Cole (Ctrl+V) na conversa com o Claude."}
     if acao == "fila_abrir":
         from interface_web.acoes import abrir
@@ -117,9 +133,10 @@ def acao_fila(acao: str, ids: list, dados: dict) -> dict:
         podem = [i for i in itens if i["status"] in ("na fila", "enviando", "erro")]
         if dados.get("todos_com_erro"):
             podem = [i for i in fila.ordenados() if i["status"] in ("erro", "enviando") and not i.get("oculto")]
+        podem = envio.sem_os_que_vao(podem)
         if not podem:
             raise Aviso("Nenhum vídeo para mandar de novo.")
-        return {"tarefa": enviar_ao_claude(podem).id}
+        return {"tarefa": publicar(podem).id}
     raise Aviso("Esse botão não existe.")
 
 
@@ -188,6 +205,23 @@ def acao_relacionado(acao: str, dados: dict) -> dict:
     raise Aviso("Esse botão não existe.")
 
 
+def publicar(itens: list, so_arquivo: bool = False):
+    """Manda pelo jeito que vale agora: o proprio Studio (envio.py) ou o Claude no Chrome. O que o Studio ja enviou nunca vai
+    para o Claude: subiria duas vezes."""
+    from interface_web import envio
+    from publicacao.pacote import codigo_enviado
+
+    enviados = [i for i in itens if codigo_enviado(i)]
+    if envio.modo() == envio.DIRETO:
+        return envio.mandar(itens)
+    if enviados and not envio.tela()["pode"]:
+        raise Aviso("Tem vídeo que o Studio já enviou e não terminou. Para terminar, dê de novo a permissão de enviar "
+                    "(Canal > Conta) ou marque a data no YouTube Studio.")  # fmt: skip
+    tarefa = envio.mandar(enviados) if enviados else None
+    novos = [i for i in itens if i not in enviados]
+    return enviar_ao_claude(novos, so_arquivo) if novos else tarefa
+
+
 def enviar_ao_claude(itens: list, so_arquivo: bool = False):
     """Monta os pacotes (pode copiar o video inteiro: roda numa linha separada) e manda o pedido ao Claude.
     Vira uma tarefa ("Publicar no YouTube") que aparece no Rodando agora; o aviso final diz o que fazer.
@@ -226,7 +260,7 @@ def enviar_ao_claude(itens: list, so_arquivo: bool = False):
 _revisoes = {}  # id -> lista de rascunhos (ainda nao gravados na fila)
 
 
-def _para_tela(it: dict, todos: list, contexto) -> dict:
+def _para_tela(it: dict, todos: list, contexto, direto: bool = False) -> dict:
     from publicacao import fila, series
     from publicacao.horario import para_caixa, texto_horario
     from publicacao.pacote import LIMITE_TITULO
@@ -237,8 +271,8 @@ def _para_tela(it: dict, todos: list, contexto) -> dict:
     if it["tipo"] == "short" and tem_marca(it):
         longo = longo_junto(it, todos)
         if longo:
-            avisos.append("O link do vídeo longo entra sozinho na descrição: o Claude troca [link do vídeo longo] "
-                          "pelo link dele quando agendar.")  # fmt: skip
+            avisos.append("O link do vídeo longo entra sozinho na descrição: [link do vídeo longo] vira o link dele na "
+                          "hora de agendar.")  # fmt: skip
             if it["horario"] < longo["horario"]:
                 avisos.append("Este Short sai antes do vídeo longo: o link só abre quando o longo ficar público.")
         else:
@@ -255,22 +289,23 @@ def _para_tela(it: dict, todos: list, contexto) -> dict:
             "serie": {"nome": serie.get("nome", ""), "episodio": serie.get("episodio", "") or "",
                       "dia": series.nome_do_dia(serie.get("dia"))},
             "video": video, "tem_video": bool(video) and Path(video).exists(), "avisos": avisos,
-            "relacionado": frase_da_revisao(it, contexto) if it["tipo"] == "short" else "",
+            "relacionado": frase_da_revisao(it, contexto, direto) if it["tipo"] == "short" else "",
+            "pode_thumb": direto or it["tipo"] == "longo",
             "limite": LIMITE_TITULO}  # fmt: skip
 
 
 def _retrato_revisao(id_: str) -> dict:
-    from publicacao import claude_pc, ordem_shorts, series
+    from interface_web import envio
+    from publicacao import ordem_shorts, series
     from publicacao.relacionado import Contexto
 
     itens = _revisoes[id_]
-    modo = claude_pc.modo_efetivo()
+    direto = envio.modo() == envio.DIRETO
     contexto = Contexto(itens)  # le a fila e os projetos uma vez so, para todos os Shorts da revisao
-    return {"id": id_, "itens": [_para_tela(i, itens, contexto) for i in itens], "series": sorted(series.todas()),
+    return {"id": id_, "itens": [_para_tela(i, itens, contexto, direto) for i in itens], "series": sorted(series.todas()),
             "aviso": ordem_shorts.aviso_de_sequencia(itens),
             "dias": [series.SEM_DIA, *series.NOMES_DOS_DIAS],
-            "modo": "Claude Code + Claude in Chrome (agenda sozinho)" if modo == "claude_code"
-            else "Cowork / app do Claude (você cola o pedido)"}  # fmt: skip
+            "modo": envio.frase_do_modo(), "direto": direto}  # fmt: skip
 
 
 def abrir_revisao(itens: list) -> dict:
@@ -423,7 +458,7 @@ def _guardar(it: dict, campos: dict):
             it["serie"] = {"nome": nome, "episodio": numero, "dia": series.dia_do_nome(str(s.get("dia") or ""))}
         else:
             it.pop("serie", None)
-    if campos.get("thumb") is not None and it["tipo"] == "longo":
+    if campos.get("thumb") is not None:
         it["thumb"] = str(campos.get("thumb") or "") or it.get("thumb")
     it.update(titulo=" ".join(str(campos.get("titulo") or "").split()), horario=iso(quando),
               descricao=str(campos.get("descricao") or "").strip(), playlist=str(campos.get("playlist") or "").strip(),
@@ -488,7 +523,7 @@ def confirmar_revisao(id_: str, campos_por_item: dict, so_arquivo: bool = False)
     ligar_links_dos_shorts(itens)
     fila.adicionar(itens)
     _revisoes.pop(id_, None)
-    return {"tarefa": enviar_ao_claude(itens, so_arquivo).id}
+    return {"tarefa": publicar(itens, so_arquivo).id}
 
 
 def fechar_revisao(id_: str):
@@ -740,7 +775,7 @@ def _salvar_melhores(chave: str, valor):
 
 
 def config_da_tela() -> dict:
-    from interface_web import efeitos
+    from interface_web import efeitos, envio
     from nucleo import codificador, espaco
     from nucleo.comum import APP_INSTALADO, MODELOS_CPU, PASTA_CANAL, com_ingles
     from nucleo.whisper import nucleos_fisicos
@@ -753,6 +788,7 @@ def config_da_tela() -> dict:
             "limite_espaco_gb": cfg.get("limite_espaco_gb", espaco.LIMITE_PADRAO_GB),
             "espaco_livre_minimo_gb": cfg.get("espaco_livre_minimo_gb", espaco.LIVRE_MINIMO_PADRAO_GB),
             "modo_claude": claude_pc.modo_escolhido(), "modos": claude_pc.MODOS, "ingles": com_ingles(),
+            "envio": envio.tela(),
             "verificar_atualizacoes": bool(ler_ajustes().get("verificar_atualizacoes", True)),
             "interface_classica": bool(ler_ajustes().get("interface_classica")),
             "maximo_shorts": maximo_de_shorts(cfg) or "", "whisper_threads": cfg.get("whisper_threads", 0), "modelo_cpu": cfg.get("modelo_cpu"),

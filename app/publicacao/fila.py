@@ -3,11 +3,15 @@
 # o Studio confere os pacotes e continua de onde parou.
 # Situacoes (status) de cada item:
 #   na fila   -> confirmado por voce, ainda nao foi para o Claude
-#   enviando  -> o pedido foi para o Claude; esperando ele avisar (resultado.json no pacote)
-#   agendado  -> o Claude agendou no YouTube Studio (tem o link)
+#   enviando  -> o pedido foi para o Claude; esperando ele avisar (resultado.json no pacote). Com "modo": "direto", quem
+#                esta mandando e o proprio Studio (canal/envio.py), que deixa o mesmo resultado.json
+#   agendado  -> esta no YouTube com a data marcada (tem o link). "avisos" = o que ficou faltando (a thumb, a playlist...)
 #   publicado -> o horario passou: o video ja esta no ar
 #   erro      -> deu errado (o motivo fica em "erro"); da para mandar de novo
+import functools
 import json
+import threading
+import time
 import uuid
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -20,6 +24,19 @@ STATUS = ("na fila", "enviando", "agendado", "publicado", "erro")
 ATIVOS = ("na fila", "enviando", "agendado")  # ainda nao estao no ar
 TEXTOS = ("descricao", "descricao_en")  # onde pode estar a marca do link do video longo
 SEM_RESPOSTA_HORAS = 12  # "enviando" ha mais tempo que isso, sem resposta do Claude, vira erro
+DIRETO = "direto"  # item["modo"] de quem vai pelo envio do proprio Studio
+_vez = threading.RLock()
+
+
+def _um_por_vez(funcao):
+    """Ler, mudar e gravar a fila sem ninguem no meio: a tela confere a cada 5 s enquanto uma tarefa marca os itens."""
+
+    @functools.wraps(funcao)
+    def com_a_vez(*args, **kwargs):
+        with _vez:
+            return funcao(*args, **kwargs)
+
+    return com_a_vez
 
 
 def arquivo() -> Path:
@@ -39,9 +56,23 @@ def migrar(dados) -> tuple:
     return novo, mudou
 
 
+def _do_disco(arq: Path):
+    """O que esta gravado; None = nao existe ou esta estragado. Preso por um instante (outra parte do Studio gravando, o
+    antivirus): espera, porque tratar isso como "estragado" jogaria a fila fora."""
+    for k in range(1, 9):
+        try:
+            return json.loads(arq.read_text(encoding="utf-8"))
+        except (FileNotFoundError, ValueError):
+            return None
+        except OSError:
+            if k == 8:
+                raise
+            time.sleep(0.05 * k)
+
+
 def ler() -> dict:
     arq = arquivo()
-    dados = ler_json(arq, None)
+    dados = _do_disco(arq)
     if dados is None:
         if arq.exists():  # arquivo estragado: guarda uma copia e comeca uma fila nova
             arq.replace(arq.with_suffix(".estragado.json"))
@@ -96,6 +127,7 @@ def titulo_na_lista(item: dict) -> str:
     return f"{rotulo} · {item.get('titulo', '')}" if rotulo else str(item.get("titulo", ""))
 
 
+@_um_por_vez
 def adicionar(novos: list) -> list:
     dados = ler()
     dados["itens"].extend(novos)
@@ -103,6 +135,7 @@ def adicionar(novos: list) -> list:
     return novos
 
 
+@_um_por_vez
 def atualizar(id_: str, **campos) -> dict | None:
     dados = ler()
     for item in dados["itens"]:
@@ -114,6 +147,7 @@ def atualizar(id_: str, **campos) -> dict | None:
     return None
 
 
+@_um_por_vez
 def remover(id_: str) -> bool:
     dados = ler()
     antes = len(dados["itens"])
@@ -125,6 +159,7 @@ def remover(id_: str) -> bool:
 CONCLUIDOS = ("agendado", "publicado", "erro")  # o "Limpar a lista" esconde estes
 
 
+@_um_por_vez
 def limpar_concluidos() -> int:
     """Botao "Limpar a lista" (1.9.2): ESCONDE da lista os agendados, os no ar e os com erro (os "na fila" e
     "com o Claude..." ficam, porque ainda estao andando). Nao apaga: os dias ja ocupados continuam contando para o
@@ -141,6 +176,7 @@ def limpar_concluidos() -> int:
     return n
 
 
+@_um_por_vez
 def mostrar_escondidos() -> int:
     """Desfaz o "Limpar a lista": tudo volta a aparecer. Devolve quantos voltaram."""
     dados = ler()
@@ -150,6 +186,7 @@ def mostrar_escondidos() -> int:
     return n
 
 
+@_um_por_vez
 def apagar_tudo() -> list:
     """Botao "Apagar tudo" (1.15.0): tira DE VEZ todos os itens da fila, inclusive os escondidos, os agendados e os
     que ainda estao na fila. Nao cancela nada no YouTube. Depois disso os dias desses Shorts deixam de contar como
@@ -208,6 +245,7 @@ def ler_resultado(pacote: str):
     return dados if isinstance(dados, dict) and dados.get("status") else None
 
 
+@_um_por_vez
 def conferir(referencia: datetime | None = None) -> list:
     """Atualiza a situacao de cada item: le o resultado.json dos pacotes, marca como publicado o que ja passou
     do horario e como erro o que ficou sem resposta. Devolve [(item, situacao anterior)] do que mudou."""
@@ -222,12 +260,15 @@ def conferir(referencia: datetime | None = None) -> list:
                 item["status"] = "agendado"
                 item["link"] = str(r.get("link") or item.get("link") or "")
                 item["erro"] = ""
+                if r.get("avisos") or item.get("avisos"):
+                    item["avisos"] = [str(a) for a in r.get("avisos") or []]
                 if item["tipo"] == "short" and str(r.get("relacionado") or "").strip().lower() == "feito":
                     ligados.append(item)  # o Claude ja escolheu o "Video relacionado" (publicacao/relacionado.py)
             elif r and str(r["status"]).lower() == "erro" and item["status"] == "enviando":
                 item["status"] = "erro"
+                item["link"] = str(r.get("link") or item.get("link") or "")
                 item["erro"] = str(r.get("motivo") or r.get("erro") or "o Claude avisou que deu erro")
-            elif item["status"] == "enviando" and item.get("enviado_em"):
+            elif item["status"] == "enviando" and item.get("modo") != DIRETO and item.get("enviado_em"):
                 enviado = datetime.fromisoformat(item["enviado_em"])
                 if datetime.now() - enviado > timedelta(hours=SEM_RESPOSTA_HORAS):
                     item["status"] = "erro"

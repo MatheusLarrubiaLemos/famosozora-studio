@@ -708,6 +708,7 @@ Abra em *Configurações → Configurações avançadas (config.json)* (Bloco de
 | `mm_retro_fracao` / `mm_retro_teto_jogo` | Retrospectiva do ano: quanto do material bom entra no vídeo / no máximo esta fração do vídeo para um jogo só | `0.5` / `0.30` |
 | `mm_agradecimento_seg` | Retrospectiva do ano: segundos da frase do fim | `2.5` |
 | `canal_contas` | Usar também as contas do Studio em cima dos números do YouTube (mediana, quedas, aprendizado). Melhor mudar em **Canal > Conta**; vazio = o Studio ainda vai perguntar | vazio |
+| `publicar_limite_mbps` | Velocidade máxima do envio direto, em megabits por segundo, para não atrapalhar uma live. 0 = sem limite | `0` |
 | `canal_atualizar_sozinho` | Com o canal ligado, buscar os números ao abrir o Studio, no máximo uma vez por dia | `true` |
 | `compilacao_transicao` | Retrospectiva antiga: segundos de escurecer/clarear entre um clipe e outro (`0` = corte seco) | `0.5` |
 
@@ -907,6 +908,12 @@ Em **Configurações > Qualidade**:
 
 **Hoje** é a lista do que fazer: dia sem Short, série parada, Short sem o link do vídeo longo... A bolinha cheia é o mais urgente. O
 botão ao lado leva para o lugar de resolver. Esta parte funciona mesmo sem ligar o canal.
+
+### Enviar os vídeos direto pelo Studio
+Opcional. Em **Canal > Conta**, passo 4: **Dar a permissão** (na página do Google, marque todas), **Fazer o envio de teste**, abrir o
+link, conferir que está privado e clicar em **Usar o envio direto**. Depois disso, o Confirmar da revisão envia na hora: o vídeo sobe
+privado, recebe a thumb e a playlist e só então ganha a data. Deixe o Studio aberto até terminar (se fechar, ele continua quando
+abrir). Para voltar ao Claude, use o mesmo passo 4 ou Configurações.
 
 ### Ligar o canal
 Em **Canal > Ligar o canal > Abrir o guia**. O guia abre no navegador e mostra, com desenhos, como criar a sua chave no Google (de

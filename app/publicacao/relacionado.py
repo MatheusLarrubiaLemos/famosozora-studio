@@ -137,7 +137,7 @@ class Contexto:
             if codigo:
                 antes, ep = longos.get(codigo) or {}, i.get("episodio")
                 longos[codigo] = {"titulo": str(i.get("titulo") or ""), "horario": str(i.get("horario") or ""),
-                                  "no_ar": i.get("status") == "publicado",
+                                  "no_ar": i.get("status") == "publicado", "sem_data": i.get("status") in ("erro", "enviando"),
                                   "projeto": str(i.get("projeto") or antes.get("projeto") or ""),
                                   "id": antes.get("id") or str((ep if isinstance(ep, dict) else {}).get("id") or "")}  # fmt: skip
         return longos
@@ -170,7 +170,9 @@ class Contexto:
             return {"link": "", "titulo": "", "estado": SEM_LONGO, "espera": "não sei qual é o vídeo longo: escolha um"}
         longo = self.longos.get(codigo) or {}  # link posto a mao: o Studio nao sabe a data, entao vale como no ar
         espera = ""
-        if longo.get("horario") and not longo["no_ar"]:
+        if longo.get("sem_data"):  # enviado pelo Studio, mas ainda privado e sem data
+            espera = "o vídeo longo ainda não tem data no YouTube"
+        elif longo.get("horario") and not longo["no_ar"]:
             try:
                 if em_brasilia(longo["horario"]) > self.ref:
                     espera = f"o vídeo longo entra no ar {texto_horario(longo['horario'])}"
@@ -217,11 +219,13 @@ def pendencias(ref: datetime | None = None) -> list:
     return saida
 
 
-def frase_da_revisao(item: dict, contexto: Contexto) -> str:
-    """O que a tela de revisao diz de um Short antes do Confirmar."""
+def frase_da_revisao(item: dict, contexto: Contexto, direto: bool = False) -> str:
+    """O que a tela de revisao diz de um Short antes do Confirmar. direto: o Studio envia pela API, que nao tem esse campo."""
     alvo = contexto.alvo(do_item(item))
     if alvo["estado"] == NO_AR:
         nome = f"“{alvo['titulo']}”" if alvo["titulo"] else alvo["link"]
+        if direto:
+            return f"Vídeo relacionado: o envio direto não preenche. A tela Publicação lembra de ligar este Short a {nome}."
         return f"Vídeo relacionado: ao agendar, o Claude liga este Short a {nome}."
     if alvo["estado"] == VAI_SAIR:
         return ("Vídeo relacionado: o YouTube só aceita vídeo que já está no ar. Quando o longo sair, a tela "

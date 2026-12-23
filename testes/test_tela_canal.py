@@ -232,3 +232,14 @@ def test_abre_no_youtube_so_codigo_de_video(canal, monkeypatch):
     assert abriu == ["https://youtu.be/short000001?t=72", "https://youtu.be/short000001"]
     with pytest.raises(acoes.Aviso):
         tela.executar("canal_abrir", {"codigo": "x&calc.exe"})
+
+
+def test_estilo_solto_nao_vaza_para_as_outras_telas():
+    """[data-corpo] sozinho no canal.css entortava as tabelas de Publicacao e de Reels e TikTok."""
+    import re
+    from pathlib import Path
+
+    web = Path(tela.__file__).parent / "web"
+    for css in web.glob("*.css"):
+        soltos = re.findall(r"^\s*(\[data-[^{,]*)[{,]", css.read_text(encoding="utf-8"), re.M)
+        assert not soltos, (css.name, soltos)

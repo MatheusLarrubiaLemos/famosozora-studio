@@ -20,10 +20,11 @@ RELATORIOS = "https://youtubereporting.googleapis.com/v1/"
 TENTATIVAS = 4
 PASSAGEIROS = ("rateLimitExceeded", "userRateLimitExceeded", "backendError", "internalError", "processingFailure",
                "RESOURCE_EXHAUSTED", "UNAVAILABLE")  # fmt: skip
-COTA_DO_DIA = 10_000  # o padrao de um projeto novo; o envio de video tem uma conta propria (100 por dia)
+COTA_DO_DIA = 10_000  # o padrao de um projeto novo
+ENVIOS_POR_DIA = 100  # o envio de video tem uma conta propria (nao gasta da outra)
 # quanto cada pedido gasta (o que nao esta aqui gasta 1); as chamadas de numeros (Analytics) tem outra conta
 CUSTOS = {("POST", "thumbnails/set"): 50, ("POST", "playlistItems"): 50, ("PUT", "videos"): 50,
-          ("POST", "playlists"): 50, ("GET", "liveChat/messages"): 5}  # fmt: skip
+          ("POST", "playlists"): 50, ("POST", "captions"): 400, ("GET", "liveChat/messages"): 5}  # fmt: skip
 _dormir = time.sleep  # os testes trocam
 
 EXPLICA = {
@@ -40,6 +41,8 @@ EXPLICA = {
     "videoNotFound": "O YouTube não achou esse vídeo no canal.",
     "playlistNotFound": "O YouTube não achou essa playlist no canal.",
     "duplicate": "O YouTube diz que esse vídeo já está no canal.",
+    "invalidImage": "O YouTube não aceitou a imagem da thumb (use .jpg ou .png, de até 50 MB).",
+    "uploadTooLarge": "O arquivo é grande demais para o YouTube.",
 }  # fmt: skip
 
 
@@ -65,8 +68,10 @@ def pasta_dados():
 
 
 def cota() -> dict:
+    """{"dia", "usou" (das 10.000), "envios" (dos 100)}: o que o Studio gastou hoje."""
     c = ler_json(pasta_dados() / "cota.json", {}) or {}
-    return c if isinstance(c, dict) and c.get("dia") == _dia_da_cota() else {"dia": _dia_da_cota(), "usou": 0}
+    c = c if isinstance(c, dict) and c.get("dia") == _dia_da_cota() else {"dia": _dia_da_cota(), "usou": 0}
+    return {"envios": 0, **c}
 
 
 def _gastar(metodo: str, url: str):
@@ -74,7 +79,10 @@ def _gastar(metodo: str, url: str):
         return
     recurso = url.split("/v3/", 1)[1].split("?")[0].strip("/")
     c = cota()
-    c["usou"] += CUSTOS.get((metodo, recurso), 1)
+    if (metodo, recurso) == ("POST", "videos"):
+        c["envios"] += 1
+    else:
+        c["usou"] += CUSTOS.get((metodo, recurso), 1)
     try:
         pasta_dados().mkdir(parents=True, exist_ok=True)
         gravar_json(pasta_dados() / "cota.json", c, no_disco=False)
@@ -115,7 +123,8 @@ def _motivo(corpo: bytes) -> tuple:
     return str((detalhes or razoes or [e.get("status") or ""])[0]), frase[:200]
 
 
-def _erro(codigo: int, corpo: bytes) -> ErroCanal:
+def erro_de(codigo: int, corpo: bytes) -> ErroCanal:
+    """O erro do Google em portugues simples."""
     motivo, frase = _motivo(corpo)
     texto = EXPLICA.get(motivo) or f"O YouTube recusou o pedido (erro {codigo}{': ' + motivo if motivo else ''})." + (
         f" {frase}" if frase else ""
@@ -123,16 +132,25 @@ def _erro(codigo: int, corpo: bytes) -> ErroCanal:
     return ErroCanal(texto, codigo, motivo)
 
 
+def passageiro(erro: ErroCanal) -> bool:
+    """Vale a pena tentar de novo daqui a pouco?"""
+    return erro.codigo in (0, 429, 500, 502, 503, 504) or erro.motivo in PASSAGEIROS
+
+
 def pedir(metodo: str, url: str, params: dict | None = None, formulario: dict | None = None, corpo=None,
-          cabecalhos: dict | None = None, tentativas: int = TENTATIVAS, bruto: bool = False):  # fmt: skip
-    """Um pedido, com novas tentativas quando o problema e passageiro. Devolve o JSON da resposta (bruto=True: os bytes).
-    formulario: campos do login; corpo: um dicionario que vai como JSON."""
+          cabecalhos: dict | None = None, tentativas: int = TENTATIVAS, bruto: bool = False, quero: str = "",
+          tempo: int = 60):  # fmt: skip
+    """Um pedido, com novas tentativas quando o problema e passageiro. Devolve o JSON da resposta (bruto=True: os bytes;
+    quero="Location": so esse cabecalho). formulario: campos do login; corpo: um dicionario, que vai como JSON, ou bytes (uma
+    imagem), com o Content-Type nos cabecalhos."""
     if params:
         url += ("&" if "?" in url else "?") + urllib.parse.urlencode({k: v for k, v in params.items() if v is not None})
     cabecalhos, dados = dict(cabecalhos or {}), None
     if formulario is not None:
         dados = urllib.parse.urlencode(formulario).encode("ascii")
         cabecalhos["Content-Type"] = "application/x-www-form-urlencoded"
+    elif isinstance(corpo, bytes):
+        dados = corpo
     elif corpo is not None:
         dados = json.dumps(corpo, ensure_ascii=False).encode("utf-8")
         cabecalhos["Content-Type"] = "application/json; charset=utf-8"
@@ -140,7 +158,7 @@ def pedir(metodo: str, url: str, params: dict | None = None, formulario: dict | 
         dados = b""
     for k in range(1, tentativas + 1):
         try:
-            codigo, cab, resposta = abrir(metodo, url, dados, cabecalhos)
+            codigo, cab, resposta = abrir(metodo, url, dados, cabecalhos, tempo)
         except ErroCanal:
             if k == tentativas:
                 raise
@@ -148,14 +166,14 @@ def pedir(metodo: str, url: str, params: dict | None = None, formulario: dict | 
             continue
         if codigo < 300:
             _gastar(metodo, url)
-            if bruto:
-                return resposta
+            if bruto or quero:
+                return str(cab.get(quero) or "") if quero else resposta
             try:
                 return json.loads(resposta.decode("utf-8")) if resposta.strip() else {}
             except ValueError:
                 raise ErroCanal("O Google respondeu de um jeito que o Studio não entendeu.", codigo) from None
-        erro = _erro(codigo, resposta)
-        if not (codigo in (429, 500, 502, 503, 504) or erro.motivo in PASSAGEIROS) or k == tentativas:
+        erro = erro_de(codigo, resposta)
+        if not passageiro(erro) or k == tentativas:
             raise erro
         try:
             pausa = min(60.0, float(cab.get("Retry-After") or 0))
@@ -165,14 +183,15 @@ def pedir(metodo: str, url: str, params: dict | None = None, formulario: dict | 
     raise ErroCanal("Não consegui falar com o Google.")  # (nunca chega aqui: o laco sempre devolve ou da erro)
 
 
-def chamar(metodo: str, url: str, params: dict | None = None, corpo=None, bruto: bool = False, cabecalhos=None):
-    """Um pedido em nome do canal. Autorizacao vencida: renova e tenta mais uma vez."""
+def chamar(metodo: str, url: str, params: dict | None = None, corpo=None, bruto: bool = False, cabecalhos=None, **como):
+    """Um pedido em nome do canal (como: tentativas, quero e tempo do pedir). Autorizacao vencida: renova e tenta mais uma
+    vez."""
     from canal import login
 
     for renovar in (False, True):
         chave = login.acesso(renovar)
         try:
-            return pedir(metodo, url, params, corpo=corpo, bruto=bruto,
+            return pedir(metodo, url, params, corpo=corpo, bruto=bruto, **como,
                          cabecalhos={**(cabecalhos or {}), "Authorization": f"Bearer {chave}"})  # fmt: skip
         except ErroCanal as e:
             if e.codigo == 401 and not renovar:

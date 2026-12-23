@@ -89,7 +89,7 @@ textarea.campo { resize: vertical; line-height: 1.5; }
 .passo-rotulo.ok { color: var(--verde); }
 .proj-linhas { margin: 0; padding-left: 18px; color: var(--texto-2); display: flex; flex-direction: column; gap: 3px; }
 .proj-linhas li::marker { color: #5a5a5a; }
-.acoes-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
+.acoes-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(272px, 1fr)); gap: 8px; }
 .acoes-grade .botao span, .acoes-grade .botao { overflow: hidden; text-overflow: ellipsis; }
 .acoes-grade .botao { justify-content: flex-start; height: 42px; border-radius: 10px; }
 .vazio-passo { border-style: dashed; }
@@ -110,6 +110,7 @@ textarea.campo { resize: vertical; line-height: 1.5; }
 
 /* ------------------------------------------------ tabelas (Publicacao, Reels e TikTok) */
 .tabela-bloco { padding: 6px; overflow: hidden; }
+#tela-publicacao .tabela-bloco { flex-shrink: 0; }
 .tabela { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
 .tabela th { text-align: left; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--texto-2); padding: 10px 12px; border-bottom: 1px solid var(--borda); }
 .tabela td { padding: 10px 12px; border-bottom: 1px solid #292929; vertical-align: middle; }
