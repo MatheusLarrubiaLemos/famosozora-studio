@@ -187,6 +187,8 @@ manter a história.
   agora, nenhum.
 - **O que você tira sai inteiro, e o que você mantém fica inteiro.** Na revisão, a ponta do corte fica onde você decidiu, entre duas
   palavras. Um cartão escrito ou desligado por você continua assim mesmo se você ligar ou desligar as pausas.
+- **Flash e câmera lenta** dos melhores momentos e da retrospectiva também só entram onde o som confirma a reação, como a câmera em
+  destaque e o zoom já faziam.
 
 ## [1.22.0] - em andamento
 

@@ -256,8 +256,8 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   da geração, e um teste de ponta a ponta confere), ações `episodio_revisar/mudar/desfazer/recapitular` em `interface_web/episodio.py`
   (também na ponte), tela em `web/episodio.{js,css}`. "Manter" só muda cortes que existem e "Tirar" cria um corte em `cortes`: pôr um
   trecho do editor num projeto que não tem nenhum desligaria o corte de pausas.
-- **Dois sinais** (1.23.0, `videos_longos/dois_sinais.py`): nos melhores momentos e na retrospectiva, câmera em destaque e zoom só
-  ficam no roteiro se o detector (ou o volume que pula 3 dB) confirma a reação, ou se o momento está `marcado`. O que o dono liga na
+- **Dois sinais** (1.23.0, `videos_longos/dois_sinais.py`): nos melhores momentos e na retrospectiva, câmera em destaque, zoom, flash e
+  câmera lenta só ficam no roteiro se o detector (ou o volume que pula 3 dB) confirma a reação, ou se o momento está `marcado`. O que o dono liga na
   revisão não passa por aqui. No episódio, quem confere é `efeitos_video.aprovar`.
 - **Separador de episódios** (`videos_longos/episodios.py`, Fase 1 de 4 da próxima versão; ainda sem tela): campo
   `episodios` no `edicao.json` = `[{id, inicio, fim, titulo, descricao, tags, capitulos [{tempo, titulo}], motivo,

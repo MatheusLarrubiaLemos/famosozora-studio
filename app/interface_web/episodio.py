@@ -29,7 +29,7 @@ def _marca(arq: Path):
 def _numero(dados: dict) -> int | None:
     try:
         return int(dados.get("episodio") or 0) or None
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise Aviso("O episódio precisa ser um número (1 = o primeiro).") from None
 
 

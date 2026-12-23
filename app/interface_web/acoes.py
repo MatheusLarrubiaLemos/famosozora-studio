@@ -272,7 +272,11 @@ class Aviso(Exception):
 
 def _pasta(nome: str) -> Path:
     pasta = PASTA_SHORTS / nome
-    if not nome_de_pasta(nome) or not pasta.is_dir():
+    try:
+        existe = nome_de_pasta(nome) and pasta.is_dir()
+    except OSError:  # nome comprido demais (so pela ponte)
+        existe = False
+    if not existe:
         raise Aviso("Projeto não encontrado.")
     return pasta
 

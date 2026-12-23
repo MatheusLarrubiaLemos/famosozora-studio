@@ -630,8 +630,9 @@ class JanelaEditor(EpisodiosDoEditor):
         self.atualizar_tudo()
         if self.ao_carregar:
             self.ao_carregar()
-        self.jan.after(300, self.timeline.ajustar_tudo)
-        self.jan.after(320, self.timeline.desenhar)
+        # (fechou antes disso: a linha do tempo nao existe mais)
+        self.jan.after(300, lambda: self._viva() and self.timeline.ajustar_tudo())
+        self.jan.after(320, lambda: self._viva() and self.timeline.desenhar())
         self._tique()
         if self.tipo == "longo" and not r.get("analisado") and self.video.exists():
             self.jan.after(500, self._analise_automatica)

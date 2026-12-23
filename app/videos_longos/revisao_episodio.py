@@ -2,6 +2,7 @@
 # as que podem sair), os cartoes, a recapitulacao, os efeitos e os avisos. O plano e o mesmo da geracao (editar_episodio.py),
 # e cada decisao vai para o edicao.json, no lugar que o editor e a geracao ja leem.
 # Aqui so contas: nada de tela nem de ffmpeg (so le o tamanho do video). A tela e interface_web/episodio.py + web/episodio.js.
+import math
 from bisect import bisect_left
 from itertools import accumulate
 from pathlib import Path
@@ -383,7 +384,10 @@ def corte(dados: dict, a: float, b: float, ligado: bool):
 
 def _tempo(pedido: dict, campo: str) -> float:
     try:
-        return float(pedido[campo])
+        t = float(pedido[campo])
+        if not math.isfinite(t):
+            raise ValueError(campo)
+        return t
     except (KeyError, TypeError, ValueError):
         raise NaoDa(f"Faltou dizer o tempo ({campo}), em segundos da live.") from None
 

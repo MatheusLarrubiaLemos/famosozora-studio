@@ -1,5 +1,5 @@
-# DOIS SINAIS (1.23.0): nos melhores momentos de serie e na retrospectiva, a camera em destaque e o zoom so entram onde o
-# SOM confirma o que o Claude leu: risada, grito, susto, comemoracao ou o barulho depois do silencio (autoedit/eventos.py),
+# DOIS SINAIS (1.23.0): nos melhores momentos de serie e na retrospectiva, a camera em destaque, o zoom, o flash e a camera lenta so
+# entram onde o SOM confirma o que o Claude leu: risada, grito, susto, comemoracao ou o barulho depois do silencio (autoedit/eventos.py),
 # ou o volume que pula bem acima do normal daqueles minutos. Momento que o dono marcou na live passa direto.
 # Antes bastava o Claude achar que ali tinha uma reacao. Na duvida, nenhum efeito.
 # O que o dono liga na revisao nao passa por aqui: o roteiro gravado e o que vai para o video.
@@ -9,7 +9,7 @@ from autoedit import eventos, momentos_v2
 from autoedit.base import PASSO
 from nucleo.comum import ler_json
 
-TIPOS = ("camera", "zoom")
+TIPOS = ("camera", "zoom", "flash", "lento")  # o texto de contexto explica, nao reage: nao precisa de som
 CONFIRMAM = (*eventos.REACOES, "silencio_explosao")
 ANTES, DEPOIS = 1.5, 2.5  # o som pode vir um pouco antes ou depois do instante que o Claude deu
 EM_VOLTA = 60.0  # o "normal" e o que toca no minuto antes e no minuto depois
@@ -66,7 +66,7 @@ def _pulou(volume: list, t: float) -> bool:
 
 
 def conferir(efeitos: list, por_id: dict, sons: Sons) -> tuple:
-    """(os efeitos que ficam, quantos sairam). So a camera em destaque e o zoom precisam dos dois sinais."""
+    """(os efeitos que ficam, quantos sairam). So os TIPOS precisam dos dois sinais."""
     from videos_longos.imagem_melhores import _tempo
 
     ficam = []
@@ -82,7 +82,7 @@ def aviso(quantos: int) -> list:
     if not quantos:
         return []
     um = quantos == 1
-    return [f"{quantos} {'efeito (câmera ou zoom) ficou' if um else 'efeitos (câmera ou zoom) ficaram'} de fora: o som não "
+    return [f"{quantos} {'efeito de reação ficou' if um else 'efeitos de reação ficaram'} de fora: o som não "
             f"confirma uma reação ali. Se quiser, ligue de volta na revisão."]  # fmt: skip
 
 

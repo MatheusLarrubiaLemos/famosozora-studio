@@ -1,5 +1,5 @@
 # Testes da regra dos DOIS SINAIS nos melhores momentos e na retrospectiva (videos_longos/dois_sinais.py): a camera em
-# destaque e o zoom so entram onde o som (ou a marca do dono) confirma a reacao que o Claude leu.
+# destaque, o zoom, o flash e a camera lenta so entram onde o som (ou a marca do dono) confirma a reacao que o Claude leu.
 import json
 
 import pytest
@@ -106,8 +106,8 @@ def test_roteiro_da_serie_sai_so_com_efeito_confirmado(tmp_path, monkeypatch, qu
     cameras = [(e["id"], e["tipo"]) for e in rm.guardado(tmp_path)["efeitos"] if e["tipo"] in ("camera", "zoom")]
     assert {i for i, _ in cameras} <= {"ep01_01", "ep02_01"} and cameras
     if quem == "claude":
-        assert len(cameras) == 2 and [e["tipo"] for e in r["efeitos"]] == ["camera", "zoom", "lento"]
-        assert any("1 efeito (câmera ou zoom) ficou de fora" in a for a in r["avisos"])
+        assert len(cameras) == 2 and [e["tipo"] for e in r["efeitos"]] == ["camera", "zoom"]  # o lento sem som sai
+        assert any("2 efeitos de reação ficaram de fora" in a for a in r["avisos"])
         assert "som: risada aos 24 s" in pedidos[0] and "só no instante de uma reação" in pedidos[0]
     else:
         assert not any("ficou de fora: o som" in a for a in r["avisos"])
@@ -141,4 +141,4 @@ def test_retrospectiva_segue_a_mesma_regra(tmp_path, monkeypatch):
     (tmp_path / "ano").mkdir()
     rot = rr.montar(tmp_path / "ano", fontes, {}, PROJETO, pedir=pedir)
     assert [e["id"] for e in rot["efeitos"]] == [quem["id"]] and "som: susto aos" in pedidos[0]
-    assert any("1 efeito (câmera ou zoom) ficou de fora" in a for a in rot["avisos"])
+    assert any("1 efeito de reação ficou de fora" in a for a in rot["avisos"])
