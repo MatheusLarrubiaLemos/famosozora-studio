@@ -199,6 +199,7 @@ def edicao_do_corte(proj: dict, c: dict, m: dict, refazer_sugestao: bool) -> dic
     pasta, n, plano = proj["pasta"], m["n"], m.get("plano_base")
     sug = edicao_short.ler_sugestao(pasta, n)
     da_montagem = audio_short.sons_da_montagem(m)
+    conhecidos = {x.get("do_efeito") for x in (sug or {}).get("efeitos") or []}  # os sons de efeito que o dono ja tinha visto
     serve = (sug and edicao_short.mesmo_corte(sug, m["ini"], m["fim"]) and audio_short.mesma_linha_do_tempo(sug["corte"], m)
              and {x["do_efeito"] for x in sug["efeitos"] if x.get("do_efeito")} == {e["id"] for e, _ in da_montagem})  # fmt: skip
     if refazer_sugestao or not serve:
@@ -211,6 +212,11 @@ def edicao_do_corte(proj: dict, c: dict, m: dict, refazer_sugestao: bool) -> dic
     if not minha or not edicao_short.mesmo_corte(minha, m["ini"], m["fim"]):
         return sug
     agora = audio_short.no_tempo_de_agora(minha, m)
+    # efeito ligado depois que o dono mexeu no audio: o som dele entra (o que o dono tirou da lista continua fora)
+    tem = conhecidos | {x.get("do_efeito") for x in [*agora["efeitos"], *agora.get("fora_do_short", [])]}
+    novos = [x for x in sug["efeitos"] if x.get("do_efeito") and x["do_efeito"] not in tem]
+    if novos:
+        agora = {**agora, "efeitos": sorted([*agora["efeitos"], *novos], key=lambda x: x["tempo"])}
     if agora != minha:
         edicao_short.salvar_edicao(pasta, n, agora)
     # efeito que o dono desligou na tela da montagem: o som dele sai junto (sem mexer no arquivo)

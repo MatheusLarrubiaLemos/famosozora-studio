@@ -493,6 +493,38 @@ def test_sons_acompanham_o_que_o_editor_corta_de_dentro_do_short(pv, tmp_path, m
     assert tempos() == ([3.5, 14.0], [8.0])  # desfez: os dois de volta, cada um no seu momento
 
 
+def test_efeito_ligado_depois_de_mexer_no_audio_traz_o_som_dele(pv, tmp_path, monkeypatch):
+    """A imagem parava muda: a lista de sons do dono era de quando o efeito estava desligado."""
+    from shorts import edicao, gerar_shorts
+
+    _biblioteca(monkeypatch, tmp_path, "falha", "impacto")
+    monkeypatch.setattr(gerar_shorts.audio_short, "pico_da_fala", lambda video, a, b: -12.0)
+    corte = {**ms.CORTE, "titulo": "Um", "abertura": None, "efeitos_video": [_efeito("falha", 20.6)]}
+    pasta, cfg = _projeto(tmp_path, corte), _cfg(shorts_final="seco")
+    proj, m = {"pasta": pasta, "video": None, "plano_musicas": {}}, _medir(pv, pasta, cfg=cfg)
+    gerar_shorts.edicao_do_corte(proj, corte, m, True)
+    (pasta / "prontos" / "01 - Um.mp4").write_bytes(b"x")
+    falha = m["plano"]["efeitos"][0]["id"]
+
+    def refazer(**mudanca):
+        if mudanca:
+            pv.mudar(pasta, 1, mudanca, cfg)
+        ed = gerar_shorts.edicao_do_corte(proj, corte, _medir(pv, pasta, cfg=cfg), False)
+        return ed, [x["categoria"] for x in ed["efeitos"]]
+
+    ed, sons = refazer(efeito={"id": falha, "ligado": False})
+    assert sons == []
+    ed["musica"]["volume"] = 0.3
+    meu = {"tempo": 16.0, "categoria": "impacto", "arquivo": "impacto/a.wav", "volume": 0.5}
+    edicao.salvar_edicao(pasta, 1, {**ed, "efeitos": [meu]})
+    ed, sons = refazer(efeito={"id": falha, "ligado": True})
+    assert sons == ["falha", "impacto"] and ed["musica"]["volume"] == 0.3
+    assert refazer()[0] == ed  # refazer de novo nao poe outro
+    edicao.salvar_edicao(pasta, 1, {**ed, "efeitos": [x for x in ed["efeitos"] if x["categoria"] != "falha"]})
+    assert refazer()[1] == ["impacto"]  # o som que o dono tirou, sabendo dele, continua fora
+    assert refazer(texto_tela="corre que ele vem")[1] == ["impacto"]
+
+
 def test_sons_da_sugestao_vem_na_ordem_do_tempo(pv, tmp_path, monkeypatch):
     """Gerar e refazer devolvem a mesma edicao (o arquivo guardado e lido em ordem)."""
     from shorts import edicao, gerar_shorts
