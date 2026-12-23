@@ -639,6 +639,29 @@ O plano, as decisões e as medições ficam em `docs/PLANO QUALIDADE.md`. Aqui f
   o claro no foco, porque o filtro `vignette` escurece os cantos, que é onde fica a câmera.
 - Medir: `python testes/medir_zoom.py`. Testes: `testes/test_efeitos_video.py`.
 
+### Studio ligado ao canal (`app/canal/`, 1.24.0)
+- **Login** (`login.py`): OAuth de app instalado. O dono cria a própria chave no Google Cloud (guia `docs/LIGAR O CANAL.html`);
+  o Google responde num endereço que só existe neste PC (`127.0.0.1`, porta sorteada) e só quem pediu consegue usar (PKCE +
+  `state`). Permissões de leitura (`LER`); a de publicar (`PUBLICAR`) é pedida à parte. `situacao()` nunca leva chave.
+- **Cofre** (`cofre.py`): credencial e autorização em `DADOS_APP\canal\*.cofre`, cifradas pelo Windows (DPAPI). Não passam pelo
+  registro, pela tela nem pelo relato de bug (um teste procura as chaves em tudo o que é escrito).
+- **API** (`api.py`): um pedido com novas tentativas, `EXPLICA` (erro do Google → frase para o dono), páginas e cota do dia.
+- **Coleta** (`python -m canal.coletar`): `videos.py` (canal → playlist de envios → `videos.list` de 50 em 50; formato short, longo ou
+  live), `numeros.py` (janelas de 3, 7 e 28 dias, só depois de fechadas + 3 dias de atraso; origem; curva de 100 pontos) e
+  `alcance.py` (cliques na thumb: relatório em lote `channel_reach_basic_a1`). Grava a cada 10 vídeos e continua de onde parou.
+- **Onde fica** (`PASTA_CANAL\canal`): `videos.json`, `numeros.json`, `alcance.json` (vêm do YouTube) e `anotados.json` (digitado pelo
+  dono). **Regras da API** (`guarda.py`): título e descrição, 30 dias sem renovar; números, enquanto a autorização vale; desligou,
+  apaga tudo. As respostas da ponte com esses dados seguem o mesmo prazo.
+- **Retenção** (`retencao.py`): `acontecimentos()` compara cada ponto com o ritmo dos vizinhos e separa `queda` (não voltaram), `pulo`
+  (a curva afunda e sobe) e `pico` (sobe e volta ao normal). Só conta com 2,5% ou mais de quem assistia e gente bastante para não ser
+  acaso. Medir com público inventado: a tabela está no plano, seção 7.
+- **O que passava ali** (`partes.py`): Short = gancho/preparação/piada/final pela `NN_sugestao.json`; episódio = `mapa` do
+  `episodio.json` × `analise/fala.json`; série = momentos do `melhores.json`; sem projeto, os capítulos da descrição.
+- **Contas do Studio** (`comparar.py`, quedas, aprendizado): só com `canal_contas: true`, a escolha do dono (os termos do YouTube
+  sobre "métricas derivadas"); a tela marca como conta do Studio. `null` = a tela ainda pergunta.
+- **Hoje** (`hoje.py`): a lista do que fazer; não precisa do canal ligado. A tela relê de 25 em 25 segundos.
+- **Testes sem internet:** `testes/google_de_mentira.py` responde como o Google e confere o que o Studio mandou.
+
 ### Sinais da live: som, marcas e chat
 - **`autoedit/eventos.py`** escuta a live (modelo CED-tiny pelo `sherpa-onnx`, baixado da página oficial para
   `DADOS_APP\modelos`) e grava `analise\eventos.json`: risada, grito, susto, silêncio e silêncio que estoura.

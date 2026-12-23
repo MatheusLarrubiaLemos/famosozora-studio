@@ -52,7 +52,8 @@ PERMITIDAS = {
     "serie_aprender", "escolher_versao", "gerar_episodio", "previa_episodio", "link", "publicar", "publicar_confirmar",
     "episodio_revisar", "episodio_mudar", "episodio_desfazer", "episodio_recapitular",
     "fila", "relacionados", "relacionado_pedir", "relacionado_alvo", "relacionado_feito", "relacionado_dispensar",
-    "escolha_ver", "escolha_trocar", "escolha_sugestoes", "efeitos", "efeito_ver", "sons", "tarefa", "parar",
+    "escolha_ver", "escolha_trocar", "escolha_sugestoes", "efeitos", "efeito_ver", "sons", "estoque", "canal",
+    "canal_video", "canal_atualizar", "tarefa", "parar",
     "responder", "dispensar",
 }  # fmt: skip
 
@@ -573,6 +574,16 @@ def _limpar_respostas():
     for a in antigas:
         try:
             a.unlink()
+        except OSError:
+            pass
+
+
+def apagar_respostas(prefixo: str, dias: float = 0):
+    """Tira as respostas das acoes que comecam assim (as do canal levam dados do YouTube: ver canal/guarda.py)."""
+    for arq in RESPOSTAS.glob("*.json"):
+        try:
+            if time.time() - arq.stat().st_mtime >= 86400 * dias and str((ler_json(arq, {}) or {}).get("acao")).startswith(prefixo):
+                arq.unlink()
         except OSError:
             pass
 

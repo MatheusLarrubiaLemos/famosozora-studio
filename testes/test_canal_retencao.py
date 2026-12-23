@@ -30,14 +30,40 @@ def test_video_comum_nao_tem_queda_nenhuma():
 
 def test_acha_a_queda_e_o_pico_no_lugar_certo():
     achou = retencao.acontecimentos(_com({40: 0.15, 70: -0.25, 73: 0.18}), 1800, 5000)
-    assert [a["tipo"] for a in achou] == ["queda", "queda", "pico"]
-    q = next(a for a in achou if a["de"] == 720)
+    assert [(a["tipo"], a["de"], a["ate"]) for a in achou] == [("queda", 720, 738), ("pico", 1260, 1314)]
+    q = achou[0]
     assert (
         q["ate"] == 738 and 7 < q["pontos"] < 10 and q["pessoas"] == round(q["pontos"] * 50)
     )  # o ponto 41 vai de 40% a 41%
     assert next(a for a in achou if a["tipo"] == "pico")["de"] == 1260
-    dois = [a for a in retencao.acontecimentos(_com({40: 0.1, 41: 0.1}), 1800, 5000) if a["tipo"] == "queda"]
-    assert len(dois) == 1 and dois[0]["de"] == 720 and dois[0]["ate"] == 756  # dois pontos seguidos sao uma queda so
+    for onde in (12, 40, 80):  # dois ou tres pontos seguidos sao uma queda so, sem pico falso do lado
+        for quantos in (2, 3):
+            achou = retencao.acontecimentos(_com({onde + k: 0.1 for k in range(quantos)}), 1800, 5000)
+            assert [(a["tipo"], a["de"], a["ate"]) for a in achou] == [("queda", 18 * onde, 18 * (onde + quantos))]
+
+
+def test_quem_pulou_nao_saiu():
+    # a curva afunda em 40, fica embaixo e volta em 44: pularam aquele pedaco (nao e uma queda e depois um pico)
+    achou = retencao.acontecimentos(_com({40: 0.2, 44: -0.24}), 1800, 5000)
+    assert [(a["tipo"], a["de"], a["ate"]) for a in achou] == [("pulo", 720, 792)] and 9 < achou[0]["pontos"] < 12
+    # voltou aos poucos, em tres pontos: continua um pulo so
+    aos_poucos = retencao.acontecimentos(_com({40: 0.2, 44: -0.08, 45: -0.08, 46: -0.07}), 1800, 5000)
+    assert [(a["tipo"], a["de"], a["ate"]) for a in aos_poucos] == [("pulo", 720, 828)]
+    # quase ninguem voltou, ou voltou muito depois: sairam mesmo
+    assert [a["tipo"] for a in retencao.acontecimentos(_com({40: 0.2, 44: -0.05}), 1800, 5000)][0] == "queda"
+    assert [a["tipo"] for a in retencao.acontecimentos(_com({40: 0.2, 60: -0.24}), 1800, 5000)] == ["queda", "pico"]
+
+
+def test_depois_do_pico_so_conta_quem_saiu_a_mais():
+    # subiu 25% e desceu 40%: 20% voltam ao normal, e o resto saiu de verdade
+    achou = retencao.acontecimentos(_com({60: -0.25, 63: 0.4}), 1800, 5000)
+    assert [(a["tipo"], a["de"]) for a in achou] == [("pico", 1080), ("queda", 1134)]
+    assert achou[1]["pontos"] == pytest.approx(25 * CURVA[62][1], abs=1.5)
+    # pularam ate a parte boa e reviram: o pulo e o pico sao contados do normal, nao um do outro
+    achou = retencao.acontecimentos(_com({30: 0.2, 34: -0.625, 37: 0.231}), 1800, 5000)
+    assert [a["tipo"] for a in achou] == ["pulo", "pico"] and achou[1]["pontos"] == pytest.approx(
+        30 * CURVA[34][1], abs=2
+    )
 
 
 def test_pouca_gente_nao_prova_nada():
@@ -208,7 +234,7 @@ def test_de_que_projeto_veio_cada_video(monkeypatch, tmp_path):
     )
     _gravar(tmp_path / "Live 3" / "projeto.json", {"episodio_publicado": {"link": "https://youtu.be/longo000003"}})
     assert partes.projetos() == {
-        "short000001": {"tipo": "short", "projeto": "Live 1", "id": "", "n": 1},
+        "short000001": {"tipo": "short", "projeto": "Live 1", "id": "", "n": 1, "arquivo": "01 - a.mp4"},
         "longo000002": {"tipo": "longo", "projeto": "Live 2", "id": "e2", "n": None},
         "serie000001": {"tipo": "longo", "projeto": "Serie", "id": "completo", "n": None},
         "longo000003": {"tipo": "longo", "projeto": "Live 3", "id": "", "n": None}}  # fmt: skip

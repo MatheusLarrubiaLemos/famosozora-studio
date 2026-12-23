@@ -7,7 +7,7 @@
 
 const BOTAO_PASSO = { revisar: "Revisar", gerar: "Gerar os Shorts", cortes: "Escolher os cortes", transcrever: "Transcrever",
   publicar: "Publicar", lote: "Retomar o lote", serie_revisar: "Revisar", serie_escolher: "Assistir e escolher" };
-const TELAS = ["inicio", "shorts", "longos", "publicacao", "redes", "tarefas", "config", "editor"];
+const TELAS = ["inicio", "canal", "shorts", "longos", "publicacao", "redes", "tarefas", "config", "editor"];
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const PASSOS = [["transcrito", "Transcrito"], ["cortes", "Cortes"], ["shorts", "Shorts"], ["publicado", "Publicado"]];
 
@@ -24,6 +24,7 @@ class App {
       shorts: new TelaProjetos(this, "shorts"),
       longos: new TelaProjetos(this, "longos"),
       publicacao: new TelaPublicacao(this),
+      canal: new TelaCanal(this),
       redes: new TelaRedes(this),
       tarefas: new TelaTarefas(this),
       config: new TelaConfig(this),
@@ -63,6 +64,7 @@ class App {
     const r = await api("abertura", {}, { calado: true });
     if (!r) return;
     if (r.pacotes) this.tarefas.comecou(r.pacotes);
+    if (r.numeros) this.tarefas.comecou(r.numeros);
     if (r.atualizacao) this._mostrarAtualizacao(r.atualizacao);
     if (r.espaco) this.avisos.mostrar(`Pouco espaço: ${r.espaco}`, "aviso", [{ texto: "Liberar espaço", fazer: () => this.janelas.espaco() }], 0);
     if (r.novidades) this.dialogo.texto({ titulo: `Novidades do Studio ${this.versao || ""}`, texto: r.novidades });

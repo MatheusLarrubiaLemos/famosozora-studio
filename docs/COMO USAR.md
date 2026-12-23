@@ -30,7 +30,7 @@ Os vídeos originais **nunca são alterados**: o Studio só lê os vídeos e cri
 ## 2. A janela do Studio
 
 - Abre **sempre maximizada**, no monitor onde estava da última vez. **F11** = tela cheia sem bordas; **Esc** sai da tela cheia.
-- **Barra lateral** (à esquerda): **Início · Vídeos longos · Shorts · Publicação · Reels e TikTok · Configurações**. Atalhos: `Ctrl+1` a `Ctrl+6` (**Reels e TikTok = `Ctrl+5`**, Configurações = `Ctrl+6`; desde a 1.12.0). Sem a aba Reels e TikTok (desligada), Configurações volta a ser `Ctrl+5`.
+- **Barra lateral** (à esquerda): **Início · Canal · Shorts · Vídeos longos · Publicação · Reels e TikTok · Configurações** (a tela **Canal** é da 1.24.0: veja a seção 20). Atalhos: `Ctrl+1` a `Ctrl+6` (**Reels e TikTok = `Ctrl+5`**, Configurações = `Ctrl+6`; desde a 1.12.0). Sem a aba Reels e TikTok (desligada), Configurações volta a ser `Ctrl+5`.
 - **Início (desde a 1.13.0):** em cima, o que dá para **continuar** (versão nova do Studio, lote de Shorts parado, episódio pela metade), cada um com o seu botão; depois **Rodando agora** (o que está trabalhando, com a % e quanto falta); a faixa dos **próximos 7 dias** com a miniatura e a hora de cada Short (dia sem Short aparece vazio, com borda tracejada; clicar abre a Publicação) e, embaixo, os cartões do que está pendente (vídeos para transcrever, Shorts para fazer e revisar, vídeos longos em andamento). Clique num item para ir direto para ele.
 - **Tela da tarefa (desde a 1.13.0):** transcrever, gerar os Shorts, gerar o episódio, juntar vídeos... rodam escondidos e aparecem em **Abertas agora**. A tela mostra em letra grande o que está fazendo ("Transcrevendo — parte 2 de 3"), a %, a barra e quanto falta. O texto do programa fica recolhido em **Ver detalhes ▸** (abre sozinho quando dá erro). No fim: ✓ verde e os botões do que fazer depois (Revisar os Shorts, Assistir o episódio, Abrir a pasta...), ou ✗ vermelho com a frase do erro e **Reportar bug**. A tarefa que deu certo sai sozinha de "Abertas agora" depois de 10 minutos.
 - **🔔 Avisos (desde a 1.13.0):** embaixo de "Abertas agora", com quantos avisos novos (vermelho se algum for erro). Clique para ver os últimos 30 avisos, com a hora. A lista some quando o Studio fecha.
@@ -707,6 +707,8 @@ Abra em *Configurações → Configurações avançadas (config.json)* (Bloco de
 | `mm_retro_min` / `mm_retro_max` | Retrospectiva do ano: duração mínima e máxima em minutos (a mínima só se houver material) | `30` / `60` |
 | `mm_retro_fracao` / `mm_retro_teto_jogo` | Retrospectiva do ano: quanto do material bom entra no vídeo / no máximo esta fração do vídeo para um jogo só | `0.5` / `0.30` |
 | `mm_agradecimento_seg` | Retrospectiva do ano: segundos da frase do fim | `2.5` |
+| `canal_contas` | Usar também as contas do Studio em cima dos números do YouTube (mediana, quedas, aprendizado). Melhor mudar em **Canal > Conta**; vazio = o Studio ainda vai perguntar | vazio |
+| `canal_atualizar_sozinho` | Com o canal ligado, buscar os números ao abrir o Studio, no máximo uma vez por dia | `true` |
 | `compilacao_transicao` | Retrospectiva antiga: segundos de escurecer/clarear entre um clipe e outro (`0` = corte seco) | `0.5` |
 
 ---
@@ -900,3 +902,26 @@ Em **Configurações > Qualidade**:
 - Fechou no meio? Peça a mesma comparação de novo: ela continua de onde parou.
 - No modo desenvolvedor, o `Medir qualidade.bat` faz a mesma comparação. Com `--amostra`, usa vídeos de mentira, só para ver a
   ferramenta funcionando.
+
+## 20. A tela Canal: o que segurou o público (desde a 1.24.0)
+
+**Hoje** é a lista do que fazer: dia sem Short, série parada, Short sem o link do vídeo longo... A bolinha cheia é o mais urgente. O
+botão ao lado leva para o lugar de resolver. Esta parte funciona mesmo sem ligar o canal.
+
+### Ligar o canal
+Em **Canal > Ligar o canal > Abrir o guia**. O guia abre no navegador e mostra, com desenhos, como criar a sua chave no Google (de
+graça, uma vez só). É só leitura: nada muda no canal.
+
+### Ler um vídeo
+1. Clique num vídeo da lista. Em cima ficam os números; no meio, a curva: quanto do público ainda assistia em cada ponto.
+2. Embaixo da curva ficam os **trechos do vídeo**. Passe o mouse para ver o que passava ali.
+3. As bolinhas são os acontecimentos: **vermelha cheia** = saíram; **vermelha vazia** = pularam aquele pedaço e voltaram depois;
+   **verde** = viram de novo ou foram direto para lá.
+4. Clique na bolinha, na lista ou na curva: o vídeo toca naquele ponto. Se o arquivo não está mais no PC, abre no YouTube.
+
+- **É pista, não sentença.** A curva mostra onde o público saiu, não por quê. Assista ao trecho antes de concluir, e só mude o jeito
+  de editar quando a mesma coisa aparecer em vários vídeos.
+- **Compare com calma:** “2,3x a mediana” é a comparação com os vídeos do mesmo tipo e da mesma idade. Precisa de pelo menos 5.
+- Os números do YouTube chegam com 2 a 3 dias de atraso. Os períodos são de 3, 7 e 28 dias depois de o vídeo sair.
+- **Shorts:** copie do YouTube Studio o número “Assistiram em vez de deslizar”. Bom é 70% ou mais; abaixo de 60%, o começo não
+  prendeu. Depois de 30 Shorts anotados, a régua vira a mediana do seu canal.

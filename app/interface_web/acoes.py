@@ -29,7 +29,8 @@ NOMES = {"nucleo.transcrever": "Transcrever", "shorts.gerar_shorts": "Gerar Shor
          "videos_longos.retrospectiva": "Analisar as lives do ano",
          "nucleo.medir_transcricao": "Medir a transcrição", "qualidade.comparar": "Comparar as versões",
          "nucleo.codificador": "Medir a placa Intel", "nucleo.amostra_efeito": "Amostra do efeito",
-         "videos_longos.recapitulacao": "Montar a recapitulação"}  # fmt: skip
+         "videos_longos.recapitulacao": "Montar a recapitulação",
+         "canal.coletar": "Atualizar os números do canal"}  # fmt: skip
 GERUNDIO = {"Transcrever": "Transcrevendo", "Gerar Shorts": "Gerando os Shorts", "Gerar o episódio": "Gerando o episódio",
             "Ativar a placa de vídeo": "Ativando a placa de vídeo", "Juntar vídeos": "Juntando os vídeos",
             "Montar a retrospectiva": "Montando a retrospectiva", "Gerar a retrospectiva": "Gerando a retrospectiva",
@@ -40,7 +41,9 @@ GERUNDIO = {"Transcrever": "Transcrevendo", "Gerar Shorts": "Gerando os Shorts",
             "Analisar as lives do ano": "Analisando as lives do ano",
             "Medir a transcrição": "Medindo a velocidade da transcrição",
             "Comparar as versões": "Comparando a versão anterior com esta",
-            "Montar a recapitulação": "O Claude está escolhendo as falas do episódio anterior"}  # fmt: skip
+            "Montar a recapitulação": "O Claude está escolhendo as falas do episódio anterior",
+            "Atualizar os números do canal": "Buscando os números do canal",
+            "Ligar o canal": "Esperando você entrar no Google"}  # fmt: skip
 
 _tarefas = {}  # id -> Tarefa (as que terminaram ficam ate a tela dispensar ou o Studio fechar)
 _trava = threading.Lock()
@@ -490,7 +493,7 @@ def copiar(texto: str) -> bool:
 
 
 def escolher_arquivos(titulo: str, tipos: str = "video", varios: bool = True, pasta: str = "") -> list:
-    """A caixa do Windows "Abrir arquivo" (do pywebview). tipos: "video" ou "imagem"."""
+    """A caixa do Windows "Abrir arquivo" (do pywebview). tipos: "video", "imagem" ou "credencial" (do Google)."""
     import webview
 
     janela = JANELA["webview"]
@@ -498,8 +501,8 @@ def escolher_arquivos(titulo: str, tipos: str = "video", varios: bool = True, pa
         raise Aviso("Escolher arquivo só funciona na janela do Studio.")
     from nucleo.comum import EXTENSOES_VIDEO
 
-    filtro = (("Vídeos (" + ";".join(f"*{e}" for e in sorted(EXTENSOES_VIDEO)) + ")",) if tipos == "video"
-              else ("Imagens (*.png;*.jpg;*.jpeg)",))  # fmt: skip
+    filtro = {"video": ("Vídeos (" + ";".join(f"*{e}" for e in sorted(EXTENSOES_VIDEO)) + ")",),
+              "credencial": ("Credencial do Google (*.json)",)}.get(tipos, ("Imagens (*.png;*.jpg;*.jpeg)",))  # fmt: skip
     inicio = pasta or ultima_pasta(tipos)
     r = janela.create_file_dialog(webview.OPEN_DIALOG, directory=inicio, allow_multiple=varios,
                                   file_types=filtro + ("Todos os arquivos (*.*)",))  # fmt: skip
@@ -602,11 +605,11 @@ def transcrever_videos(videos: list, longo: bool) -> Tarefa:
 
 def executar(acao: str, dados: dict) -> dict:
     """O botao que a tela apertou. Devolve {ok, tarefa?, aviso?, texto?}; Aviso vira {aviso: "..."}."""
-    from interface_web import abertura, efeitos, episodio, escolha, extras, legendas, paginas, qualidade
+    from interface_web import abertura, canal, efeitos, episodio, escolha, extras, legendas, paginas, qualidade
 
     p = str(dados.get("p") or "")
     try:
-        telas = (paginas, legendas, extras, abertura, qualidade, efeitos, escolha, episodio)
+        telas = (paginas, legendas, extras, abertura, qualidade, efeitos, escolha, episodio, canal)
         for modulo in telas:  # as que tem arquivo proprio
             r = modulo.executar(acao, dados)
             if r is not None:

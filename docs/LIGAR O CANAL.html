@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<!-- GUIA ILUSTRADO: ligar o Studio ao canal do YouTube (criar a chave no Google Cloud e entrar). Abre no navegador pelo botao
+     "Abrir o guia" da tela Canal. Conferido em dezembro de 2026: se o Google mudar os nomes dos menus, mude aqui. -->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ligar o Studio ao canal</title>
+<style>
+  :root { --fundo: #161616; --painel: #202020; --painel-2: #2a2a2a; --borda: #3a3a3a; --texto: #ededed; --texto-2: #b4b4b4; --destaque: #ff9f1c; --escuro: #1b1205; --verde: #8cbf76; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fundo); color: var(--texto); font: 17px/1.6 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 48px 24px 96px; }
+  h1 { font-size: 38px; line-height: 1.15; margin: 0 0 12px; letter-spacing: -.02em; }
+  h2 { font-size: 25px; line-height: 1.25; margin: 0; }
+  h3 { font-size: 18px; margin: 26px 0 6px; }
+  p { margin: 10px 0; max-width: 68ch; }
+  a { color: var(--destaque); }
+  li { margin: 7px 0; max-width: 66ch; }
+  .entrada { color: var(--texto-2); font-size: 19px; }
+  .passo { border-top: 1px solid var(--borda); margin-top: 44px; padding-top: 34px; }
+  .passo > header { display: flex; align-items: center; gap: 16px; }
+  .numero { flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--destaque); color: var(--escuro); font: 700 21px/44px "Segoe UI", sans-serif; text-align: center; }
+  .botao { display: inline-block; margin: 8px 0 4px; padding: 12px 20px; border-radius: 10px; background: var(--destaque); color: var(--escuro); font-weight: 650; text-decoration: none; }
+  .botao:hover { filter: brightness(1.08); }
+  .guarde { background: var(--painel); border: 1px solid var(--borda); border-radius: 12px; padding: 14px 20px; margin: 18px 0; }
+  .guarde p { margin: 4px 0; }
+  details { background: var(--painel); border: 1px solid var(--borda); border-radius: 12px; padding: 4px 20px; margin: 16px 0; }
+  summary { cursor: pointer; padding: 10px 0; font-weight: 600; }
+  dt { font-weight: 650; margin-top: 18px; }
+  dd { margin: 4px 0 0; color: var(--texto-2); max-width: 68ch; }
+  /* os desenhos: uma janela simplificada, com o lugar do clique em laranja */
+  figure { margin: 22px 0 6px; max-width: 620px; }
+  .tela { background: var(--painel); border: 1px solid var(--borda); border-radius: 12px; padding: 18px 20px 20px; display: grid; gap: 12px; font-size: 15px; }
+  .tela b { font-size: 16px; }
+  .campo { border: 1px solid #555; border-radius: 6px; padding: 9px 12px; color: var(--texto-2); }
+  .campo span { color: var(--texto); }
+  .escolha { display: flex; gap: 10px; align-items: baseline; color: var(--texto-2); }
+  .escolha i { flex: none; width: 15px; height: 15px; border: 2px solid #777; border-radius: 50%; transform: translateY(2px); }
+  .escolha.caixa i { border-radius: 4px; }
+  .escolha.certa { color: var(--texto); font-weight: 600; }
+  .escolha.certa i { border-color: var(--destaque); background: var(--destaque); box-shadow: inset 0 0 0 2.5px var(--painel); }
+  .clique { justify-self: start; border-radius: 8px; padding: 8px 18px; background: var(--destaque); color: var(--escuro); font-weight: 650; }
+  .linha { display: flex; justify-content: space-between; align-items: center; gap: 12px; border-bottom: 1px solid var(--borda); padding-bottom: 10px; }
+  .linha:last-child { border: 0; padding: 0; }
+  figcaption { color: var(--texto-2); font-size: 14px; margin-top: 8px; }
+  @media print { body { background: #fff; color: #000; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Ligar o Studio ao seu canal</h1>
+  <p class="entrada">Com o canal ligado, o Studio mostra em cada vídeo onde o público saiu e o que estava passando naquela hora.</p>
+  <p>O Google só entrega esses números a um programa que tenha uma chave. Você cria a sua, de graça e uma vez só. Não precisa de cartão: se o Google oferecer um teste gratuito, pode ignorar.</p>
+  <p><strong>É só leitura.</strong> Nada muda no canal. A senha é digitada na página do Google, e o Studio não vê.</p>
+
+  <div class="guarde">
+    <p><strong>Antes de começar:</strong> entre no navegador com a <strong>mesma conta Google que é dona do canal</strong>. Só ela vai conseguir usar a chave.</p>
+    <p>Os nomes em inglês estão entre parênteses, caso a página abra em inglês. Os desenhos daqui são simplificados: não são fotos da tela, e o Google pode mudar um nome ou outro.</p>
+  </div>
+
+  <section class="passo">
+    <header><span class="numero">1</span><h2>Criar o projeto</h2></header>
+    <p>O projeto é a “pasta” onde a sua chave vai morar.</p>
+    <p><a class="botao" href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener">Abrir a página de criar projeto</a></p>
+    <ol>
+      <li>Na primeira vez, o Google pede para aceitar os termos. Leia, marque e continue.</li>
+      <li>Em <strong>Nome do projeto</strong> (Project name), escreva <strong>Studio do canal</strong>.</li>
+      <li>Clique em <strong>Criar</strong> (Create) e espere uns segundos.</li>
+      <li>Confira no alto da página se o projeto escolhido é o <strong>Studio do canal</strong>. Se não for, clique ali e escolha.</li>
+    </ol>
+    <figure>
+      <div class="tela" aria-hidden="true"><b>Novo projeto</b><div class="campo">Nome do projeto: <span>Studio do canal</span></div><div class="clique">Criar</div></div>
+      <figcaption>Desenho simplificado. Em laranja, onde clicar.</figcaption>
+    </figure>
+  </section>
+
+  <section class="passo">
+    <header><span class="numero">2</span><h2>Ligar as três APIs</h2></header>
+    <p>API é a porta por onde o programa pede os números. São três: a lista de vídeos, a retenção e os cliques na thumb.</p>
+    <p><a class="botao" href="https://console.cloud.google.com/flows/enableapi?apiid=youtube.googleapis.com,youtubeanalytics.googleapis.com,youtubereporting.googleapis.com" target="_blank" rel="noopener">Ligar as três de uma vez</a></p>
+    <ol>
+      <li>Confira se o projeto é o <strong>Studio do canal</strong> e clique em <strong>Próxima</strong> (Next).</li>
+      <li>Clique em <strong>Ativar</strong> (Enable).</li>
+    </ol>
+    <details>
+      <summary>O botão de cima não funcionou</summary>
+      <p>Ligue uma por uma. Em cada página, confira o projeto e clique em <strong>Ativar</strong> (Enable):</p>
+      <ul>
+        <li><a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener">YouTube Data API v3</a></li>
+        <li><a href="https://console.cloud.google.com/apis/library/youtubeanalytics.googleapis.com" target="_blank" rel="noopener">YouTube Analytics API</a></li>
+        <li><a href="https://console.cloud.google.com/apis/library/youtubereporting.googleapis.com" target="_blank" rel="noopener">YouTube Reporting API</a></li>
+      </ul>
+    </details>
+  </section>
+
+  <section class="passo">
+    <header><span class="numero">3</span><h2>Dizer que o programa é só seu</h2></header>
+    <p><a class="botao" href="https://console.cloud.google.com/auth/overview" target="_blank" rel="noopener">Abrir a Plataforma de autenticação</a></p>
+    <ol>
+      <li>Clique em <strong>Vamos começar</strong> (Get started).</li>
+      <li><strong>Nome do app</strong> (App name): <strong>Studio do canal</strong>. Não use as palavras Google nem YouTube no nome.</li>
+      <li><strong>E-mail para suporte</strong> (User support email): o seu.</li>
+      <li><strong>Público-alvo</strong> (Audience): escolha <strong>Pessoal</strong> (Personal).</li>
+      <li>Ponha o seu e-mail nos dados de contato, aceite a política e clique em <strong>Criar</strong> (Create).</li>
+    </ol>
+    <figure>
+      <div class="tela" aria-hidden="true"><b>Público-alvo</b><div class="escolha certa"><i></i>Pessoal</div><div class="escolha"><i></i>Externo</div><div class="escolha"><i></i>Interno</div><div class="clique">Próxima</div></div>
+      <figcaption>Pessoal é o modo de quem é o único usuário do próprio programa: não vence em 7 dias e não mostra tela de aviso.</figcaption>
+    </figure>
+    <details>
+      <summary>Não apareceu a opção Pessoal</summary>
+      <p>Escolha <strong>Externo</strong> (External), termine o cadastro e abra a página <a href="https://console.cloud.google.com/auth/audience" target="_blank" rel="noopener">Público-alvo</a>:</p>
+      <ol>
+        <li>Em <strong>Usuários de teste</strong> (Test users), clique em <strong>Adicionar usuários</strong> (Add users) e ponha o e-mail da conta do canal.</li>
+        <li>Clique em <strong>Publicar app</strong> (Publish app) e confirme. Isso não põe nada no ar para outras pessoas: só tira o prazo de 7 dias.</li>
+      </ol>
+      <p><strong>O botão Publicar app está apagado?</strong> Muita gente relatou isso desde outubro de 2026, sem resposta do Google. Tudo funciona mesmo assim, mas a autorização vence a cada 7 dias: o Studio avisa e você entra de novo com um clique. Outra saída é criar um projeto novo (passo 1) e ver se nele aparece <strong>Pessoal</strong>: um projeto que já é Externo não vira Pessoal.</p>
+      <p>Nesse caminho, ao entrar, o Google mostra “O Google não verificou este app”. É o seu próprio programa: clique em <strong>Avançado</strong> e em <strong>Acessar</strong>.</p>
+    </details>
+  </section>
+
+  <section class="passo">
+    <header><span class="numero">4</span><h2>Criar a chave e baixar o arquivo</h2></header>
+    <p><a class="botao" href="https://console.cloud.google.com/auth/clients/create" target="_blank" rel="noopener">Abrir a página de criar a chave</a></p>
+    <ol>
+      <li>Em <strong>Tipo de aplicativo</strong> (Application type), escolha <strong>App para computador</strong> (Desktop app). Outro tipo não serve.</li>
+      <li>O nome pode ser <strong>Studio</strong>. Clique em <strong>Criar</strong> (Create).</li>
+      <li>Na janela que abrir, clique em <strong>Baixar o JSON</strong> (Download JSON). O arquivo vai para a pasta Downloads.</li>
+    </ol>
+    <figure>
+      <div class="tela" aria-hidden="true"><b>Cliente OAuth criado</b><div class="campo">ID do cliente: <span>123456-abc.apps.googleusercontent.com</span></div><div class="clique">Baixar o JSON</div></div>
+      <figcaption>Baixe nessa hora: depois de fechar esta janela, o Google não mostra mais a chave inteira. Se fechou sem baixar, crie outra.</figcaption>
+    </figure>
+    <div class="guarde"><p><strong>Esse arquivo é como uma senha.</strong> Não mande para ninguém e não cole em conversa nenhuma. Depois que o Studio ler, pode apagar.</p></div>
+  </section>
+
+  <section class="passo">
+    <header><span class="numero">5</span><h2>Entrar pelo Studio</h2></header>
+    <ol>
+      <li>No Studio, abra <strong>Canal</strong> e clique em <strong>Ligar o canal</strong>.</li>
+      <li>Clique em <strong>Escolher o arquivo baixado</strong> e escolha o arquivo do passo 4.</li>
+      <li>Clique em <strong>Entrar no Google</strong>. O navegador abre: escolha a conta do canal.</li>
+      <li>O Google mostra o que o Studio quer ver. <strong>Marque todas as caixinhas</strong> e continue.</li>
+      <li>Quando a página disser que deu certo, volte ao Studio.</li>
+    </ol>
+    <figure>
+      <div class="tela" aria-hidden="true"><b>O que o Studio do canal pode acessar</b><div class="escolha caixa certa"><i></i>Ver sua conta do YouTube</div><div class="escolha caixa certa"><i></i>Ver relatórios do YouTube Analytics</div><div class="clique">Continuar</div></div>
+      <figcaption>Só “ver”. Se um dia você quiser que o Studio envie vídeos, ele pede essa permissão à parte.</figcaption>
+    </figure>
+    <p>Depois clique em <strong>Atualizar números</strong>. A primeira vez lê todos os vídeos do canal e pode demorar. O YouTube entrega os números com 2 a 3 dias de atraso, e os cliques na thumb começam a chegar uns 2 dias depois de ligar.</p>
+  </section>
+
+  <section class="passo">
+    <header><span class="numero">6</span><h2>Escolher como usar os números</h2></header>
+    <p>O YouTube tem <a href="https://developers.google.com/youtube/terms/derived-metrics-policy" target="_blank" rel="noopener">uma regra</a> para programas que usam os números dele: não criar números novos a partir deles sem permissão. O Studio pergunta o que você prefere:</p>
+    <ul>
+      <li><strong>Usar também as contas do Studio:</strong> ele compara cada vídeo com a mediana dos parecidos, aponta as quedas e aprende com elas. São contas desse tipo. Só você vê, no seu PC, com os números do seu canal, mas a regra existe, e quem não a segue pode perder o acesso pela API (o canal não é afetado por isso).</li>
+      <li><strong>Só os números do YouTube:</strong> o gráfico aparece em cima dos cortes, sem conclusões. Você olha e decide.</li>
+    </ul>
+    <p>Dá para pedir a permissão ao YouTube pelo <a href="https://support.google.com/youtube/contact/yt_api_form" target="_blank" rel="noopener">formulário de auditoria e cota da API</a>. A escolha pode ser mudada quando quiser, em <strong>Canal &gt; Conta</strong>.</p>
+  </section>
+
+  <section class="passo">
+    <h2>O que fica guardado e como desligar</h2>
+    <ul>
+      <li>A chave e a autorização ficam só neste PC, cifradas pelo Windows. Não vão para o relato de bug nem para o registro do Studio.</li>
+      <li>Títulos e descrições que vieram do YouTube são renovados a cada atualização e apagados depois de 30 dias sem atualizar.</li>
+      <li>Para desligar: <strong>Canal &gt; Conta &gt; Desligar o canal</strong>. Os números saem do PC na hora. Também dá para tirar o acesso em <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">myaccount.google.com/permissions</a>.</li>
+    </ul>
+    <p>O Studio usa os Serviços de API do YouTube. Valem os <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">Termos de Serviço do YouTube</a> e a <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Política de Privacidade do Google</a>.</p>
+  </section>
+
+  <section class="passo">
+    <h2>Se der erro</h2>
+    <dl>
+      <dt>“Acesso bloqueado” ou “erro 403: access_denied”</dt>
+      <dd>Você entrou com uma conta diferente da que criou a chave. No modo Externo, falta pôr o e-mail em Usuários de teste (passo 3).</dd>
+      <dt>“Falta ligar esta API no seu projeto”</dt>
+      <dd>Volte ao passo 2. Depois de ativar, espere uns 5 minutos e tente de novo.</dd>
+      <dt>“Essa credencial é do tipo Aplicativo da Web”</dt>
+      <dd>No passo 4, o tipo tem que ser App para computador. Crie outra chave.</dd>
+      <dt>O Studio pede para entrar de novo toda semana</dt>
+      <dd>O projeto está no modo de teste. Veja “Não apareceu a opção Pessoal”, no passo 3.</dd>
+      <dt>O canal é de uma Conta de marca e o Google não deixa entrar</dt>
+      <dd>No modo Pessoal só entra a conta que criou a chave. Crie um projeto novo, escolha Externo no passo 3 e siga as instruções de lá.</dd>
+      <dt>Entrou, mas a lista está vazia</dt>
+      <dd>Na hora de entrar, o Google pergunta qual canal usar. Entre de novo e escolha o canal certo.</dd>
+    </dl>
+  </section>
+</main>
+</body>
+</html>

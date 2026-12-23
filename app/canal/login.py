@@ -177,7 +177,7 @@ def acesso(renovar: bool = False) -> str:
                 cofre.guardar(ACESSO, {**a, "acesso": "", "vence": 0})
                 raise PrecisaEntrar(
                     "O Google pediu para entrar de novo. Se isso acontece toda semana, o app está em modo de teste: "
-                    "veja “Publicar o app” no guia LIGAR O CANAL."
+                    "o passo 3 do guia LIGAR O CANAL mostra como acabar com isso."
                 ) from None
             raise
         a.update(acesso=novo["access_token"], vence=time.time() + float(novo.get("expires_in") or 0))

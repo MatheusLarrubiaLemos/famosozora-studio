@@ -195,6 +195,14 @@ Para descobrir qual modelo e quantas threads transcrevem mais rápido aqui, sem 
 3. `relacionado_pedir` com `"chaves"` (só as confirmadas): o Studio grava o pedido em `publicar/pacotes/`. Leia e faça. Ele
    muda apenas esse campo e diz onde anotar o resultado.
 
+### Olhar o canal (o que publicar hoje, o que segurou o público)
+1. `canal`: `hoje` é a lista do que fazer, do mais urgente para o menos (`nivel`: `agora`, `logo` ou `bom`). Ela funciona mesmo
+   sem o canal ligado. Com o canal ligado, `videos` traz todos, do mais novo para o mais velho.
+2. `canal_video` com o `codigo`: os números, as `partes` (o que passava em cada trecho) e os `achados`: `queda` (saíram), `pulo`
+   (pularam o pedaço e voltaram) e `pico` (viram de novo). `null` em `contas` = a pessoa ainda não escolheu se quer essas contas.
+3. **É pista, não prova.** Um vídeo que explodiu não muda a regra: não mude o jeito de editar por causa de um vídeo só.
+4. Estes números são do canal da pessoa: não mande para outro serviço nem publique.
+
 ## Todas as ações
 
 `"p"` = o nome do projeto, igual ao `nome` do `estado.json`. Caminhos de vídeo: a partir da pasta de trabalho.
@@ -237,13 +245,17 @@ Para descobrir qual modelo e quantas threads transcrevem mais rápido aqui, sem 
 | `relacionado_feito` / `relacionado_dispensar` | `chaves` | já estão ligados / não precisam (saem da lista) |
 | `efeitos` / `efeito_ver` | — / `tipo` | os efeitos de vídeo e o que cada um faz / monta uma amostra com um vídeo da pessoa |
 | `sons` | — | os sons criados pelo Studio e os da pasta, com a origem (aprovar e recusar, só a pessoa, na tela) |
+| `estoque` | — | quantos Shorts estão prontos, até que dia dão e os dias sem Short |
+| `canal` / `canal_video` | — / `codigo` | o que fazer hoje e os vídeos do canal / a retenção de um vídeo em cima dos cortes dele |
+| `canal_atualizar` | — | busca os números do YouTube (só lê; precisa do canal ligado) |
 | `tarefa` | `id` | a tarefa com as últimas linhas que ela escreveu (para entender um erro) |
 | `parar` / `responder` / `dispensar` | `id` (+ `texto` no responder) | para a tarefa / responde a pergunta dela / tira da lista |
 
 **Só a pessoa faz, na tela.** O que não está na tabela acima a ponte recusa, porque abre janela do Windows, apaga coisas, muda
 configuração ou posta nas redes: `adicionar_live`, `escolher_videos`, `escolher_pasta`, `retro_pasta`, `escolher_imagem`,
 `excluir`, `fila_apagar_tudo`, `espaco_mandar`, `parar_todas`, `atualizar`, `studio_classico`, `assistir`, `pasta`, `copiar`,
-`revisao_confirmar` (use `publicar_confirmar`), as de configuração (`config_...`) e as do robô do Reels e do TikTok
+`revisao_confirmar` (use `publicar_confirmar`), as de ligar o canal (`canal_ligar`, `canal_desligar`, `canal_credencial`,
+`canal_contas`, `canal_anotar`, `canal_abrir`), as de configuração (`config_...`) e as do robô do Reels e do TikTok
 (`redes_postar`, `redes_conectar`, `redes_apagar_login`, `redes_ajustes`...). Vídeo que já foi para a rede não volta: quem aperta o
 botão de postar é a pessoa.
 

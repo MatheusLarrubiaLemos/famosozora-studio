@@ -762,7 +762,7 @@ def config_da_tela() -> dict:
 
 # os guias que os botoes abrem (docs\ no codigo; no app instalado, o montar_app.ps1 copia para a pasta do app)
 GUIAS = {"como_usar": "COMO USAR.md", "publicar": "PUBLICAR.md", "diretrizes": "DIRETRIZES DO CANAL.md",
-         "redes": "REDES SOCIAIS.md", "obs": "GRAVAR NO OBS.md"}  # fmt: skip
+         "redes": "REDES SOCIAIS.md", "obs": "GRAVAR NO OBS.md", "canal": "LIGAR O CANAL.html"}  # fmt: skip
 
 
 def acao_config(acao: str, dados: dict) -> dict:

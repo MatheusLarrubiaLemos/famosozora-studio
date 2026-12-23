@@ -44,6 +44,7 @@ São cinco produtos, todos feitos das lives do canal: **a live** (só a embalage
 | 2 | Pode enviar pela API oficial do YouTube? | fazer, testar com **um** vídeo privado (com o sim dele) e manter o jeito atual como reserva | — |
 | 3 | Quanto dura o vídeo de melhores momentos de uma série? | gerar a mesma série em duas durações (2 e 6 min por hora jogada) e ele escolhe assistindo | — |
 | 4 | Retrospectiva 2026: qual período e quando sai? | o ano inteiro, entre 27/12 e a primeira semana de janeiro | — |
+| 5 | Com o canal ligado, o Studio pode fazer contas em cima dos números do YouTube (mediana, quedas, aprendizado)? O YouTube tem uma regra contra "números novos" sem permissão (decisão D41) | a tela pergunta; sem resposta, só aparecem os números do YouTube | — |
 
 Também precisa dele: dizer se há outra sessão do Claude Code aberta neste repositório; 2 lives já transcritas (uma solo e
 uma com amigos) e uma série, no PC dele, para o "antes e depois"; marcar uns 20 Shorts bons e 20 ruins (o **kit ouro**).
@@ -212,10 +213,17 @@ abrir "Revisar o episódio" numa live com amigos e ver se a lista de conversas f
 - **Pronta quando:** quem não viu a live entende o episódio, o dono aprova o antes e depois de 10 min e nenhuma conversa
   boa some sem aviso.
 
-### Fase 5 · Studio ligado ao canal (1.24.0) ⬜
-Ler os números (login do Google no PC do dono, só leitura), curva de retenção em cima dos cortes, tela **Canal**,
-aprendizado lento e com desfazer, envio pela API sempre como privado e agendado, títulos, thumbs, descrição revisada e o
-pacote da live.
+### Fase 5 · Studio ligado ao canal (1.24.0) 🟨
+1. 🟦 Login do Google no PC do dono, só leitura, com a chave dele (`app/canal/login.py`, `cofre.py`; guia `docs/LIGAR O CANAL.html`).
+2. 🟦 Coleta: vídeos, números de 3, 7 e 28 dias, curva de retenção, origem do público e cliques na thumb (`python -m canal.coletar`).
+3. 🟦 Retenção em cima dos cortes: onde saíram, o que pularam e o que mais viram, e o que passava ali (`retencao.py`, `partes.py`).
+4. 🟦 Tela **Canal**: o que fazer hoje, os vídeos comparados com a mediana dos parecidos e a janela de cada vídeo.
+5. ⬜ Aprendizado lento com desfazer (Shorts, série e episódio), no lugar do pedido manual de retenção da série.
+6. ⬜ Envio pela API, sempre privado e com horário, thumb e playlist junto; o jeito de hoje (Claude no navegador) continua.
+7. ⬜ Títulos, revisor de descrição, thumbs para episódio e live, pacote da live, correção em lote com a aprovação do dono.
+8. ⬜ Coleta do chat da live.
+
+**Falta o dono:** criar a chave no Google pelo guia e ligar o canal; responder à pergunta 5; aprovar **um** envio privado de teste.
 - **Pronta quando:** a retenção de um vídeo real aparece em cima dos cortes, um envio privado de teste deu certo e a tela
   Canal diz o próximo passo.
 
@@ -273,6 +281,8 @@ e explicam, sem prometer que o YouTube vai aprovar.
 | D38 | Recapitulação só depois da introdução; episódio sem introdução fica sem ela, a não ser que o dono peça | na abertura ela viraria um trailer, e vídeo longo do canal não tem gancho |
 | D39 | O fade do som encolhe até caber no silêncio que existe na emenda | perder a passagem suave é melhor que perder o fim de uma palavra |
 | D40 | Na série, efeito precisa do som (ou da marca do dono); sem análise do som, nenhum efeito | "na dúvida, nenhum": o Claude só lê a transcrição e não sabe se a reação foi grande |
+| D41 | Os números do YouTube são guardados como ele dá. Comparar com a mediana, apontar quedas e aprender com elas é "conta do Studio": aparece com esse nome e só depois de o dono escolher (`canal_contas`) | a política da API proíbe criar "métricas derivadas" sem permissão do YouTube ([regra](https://developers.google.com/youtube/terms/derived-metrics-policy)); o dono vê os números do próprio canal no próprio PC, mas quem decide se aceita o risco é ele. Dá para pedir a permissão pelo formulário de auditoria da API |
+| D42 | O guia do Google Cloud manda escolher o público **Pessoal**, e deixa o Externo como reserva | o Pessoal não vence em 7 dias nem mostra a tela de "app não verificado"; no Externo, desde outubro de 2026 há relatos do botão "Publicar app" apagado. O passo a passo não foi aberto daqui (o site do Google não abre neste ambiente): os nomes vieram da ajuda do Google e de relatos |
 
 ---
 
@@ -316,6 +326,9 @@ e explicam, sem prometer que o YouTube vai aprovar.
 | Recapitulação, na mesma live inventada | falhou nas 2 tentativas: exigia clipe de 4 s ou mais, e 80 das 141 falas não cabiam (44 s gastos) | 1 pedido, 10 s: 4 falas em 15 s (o objetivo, a revelação, o desfecho e o gancho para hoje); as 141 falas cabem | o Claude de verdade | 1 live só; ninguém assistiu |
 | Duração prevista do episódio (live com cortes do Claude e do editor) | 31:44 | 21:08; o vídeo sai com 21:22 por causa dos cartões e da recapitulação | live inventada | — |
 | Tela "Revisar o episódio" numa live de 9 h | (não existia) | abre em uns 0,2 s e cada mudança leva 0,1 s | live inventada, só as contas | o PC do canal |
+| Retenção: acha a queda? (público inventado, de 60 a 150 vídeos por número; queda de 5%, 10% e 20% de quem assistia) | (não existia: o dono copiava a curva olhando) | 2.500 views: 100%, 100% e 100%; 1.000: 100%, 100% e 100%; 300: 53%, 91% e 100%; 120: 22%, 56% e 97% | curva sorteada pessoa por pessoa, com queda, trecho pulado e pico escondidos | **curva de verdade**: a do YouTube vem arredondada e com efeitos que eu não simulei |
+| Retenção: alarme falso | — | de 0,17 a 0,67 por vídeo, conforme o número de views | o mesmo sorteio | o mesmo. Por isso a tela diz "pista", e nada muda sozinho por causa de um vídeo |
+| Pedidos que o Studio faz ao YouTube | — | 171 pedidos conferidos contra os documentos oficiais da API, nenhum fora do contrato | Google de mentira + documentos de descoberta de 21/12/2026 | uma conta de verdade |
 | Rosto cortado no zoom do jogo | cortado ao meio na beirada | inteiro e parado | folha de quadros dos 12 efeitos, que eu olhei (imagem desenhada, câmera colada e com margem) | câmera recortada, sem fundo: pode aparecer o retângulo em volta |
 
 ---
@@ -333,7 +346,10 @@ e explicam, sem prometer que o YouTube vai aprovar.
   ou só depois de salvar, e se o canal tem os "recursos avançados" que ele exige. Se não der, o Claude anota "falta" e o Short
   continua na lista.
 - **Dados do canal:** a política do YouTube manda renovar ou apagar em 30 dias o que não é estatística e conferir a cada 30
-  dias se a autorização continua. Entra no desenho da Fase 5.
+  dias se a autorização continua. O Studio faz isso sozinho (`app/canal/guarda.py`). As contas em cima dos números dependem da
+  escolha do dono (D41).
+- **Login do Google:** nunca foi feito com uma conta de verdade. Os endereços e nomes do guia podem ter mudado: se algum passo não
+  bater, o dono manda uma foto da tela (sem a chave) e o guia é corrigido.
 - **Menores de idade nos vídeos:** se aparecer criança ou adolescente, parar e pedir para o dono conferir a regra atual no
   Brasil.
 
@@ -362,7 +378,9 @@ Depois: bateria lenta inteira, revisão feita para quebrar e o "sim" do dono par
 
 **Para a 1.23.0** (Fase 4, episódio com cara de programa de TV): o código está pronto e já está nesta branch. Falta a revisão feita para
 quebrar, o "sim" do dono para a frase da conversa nas diretrizes (seção 2) e o antes e depois de 10 minutos com uma live de verdade.
-**Depois:** Fases 5 a 7.
+
+**Em andamento, para a 1.24.0** (Fase 5): a parte de ler os números está pronta (itens 1 a 4). Seguem o aprendizado, o envio pela API, os
+títulos, a descrição, as thumbs, o pacote da live e o chat. **Depois:** Fases 6 e 7.
 
 **Ideias guardadas:** separar os melhores pedaços de cada live antes de apagar o vídeo original, para a retrospectiva do ano seguinte
 não depender de guardar tudo.

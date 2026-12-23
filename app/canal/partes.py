@@ -20,7 +20,7 @@ _LINHA_CAPITULO = re.compile(r"^\W{0,3}((?:\d{1,2}:)?\d{1,2}:\d{2})\W{1,5}(\S.*)
 
 
 def projetos(ctx=None) -> dict:
-    """{codigo no YouTube: {"tipo": "short"|"longo", "projeto", "id", "n"}} do que saiu do Studio."""
+    """{codigo no YouTube: {"tipo": "short"|"longo", "projeto", "id", "n", "arquivo" (do Short)}} do que saiu do Studio."""
     from publicacao.relacionado import Contexto, codigo_do_video
 
     ctx = ctx or Contexto()
@@ -30,7 +30,7 @@ def projetos(ctx=None) -> dict:
     }
     for s in ctx.shorts_no_youtube():
         if codigo := codigo_do_video(s["link"]):
-            out[codigo] = {"tipo": "short", "projeto": s["projeto"], "id": "", "n": s["n"]}
+            out[codigo] = {"tipo": "short", "projeto": s["projeto"], "id": "", "n": s["n"], "arquivo": s["arquivo"]}
     return out
 
 
@@ -113,7 +113,7 @@ def do_episodio(pasta: Path, ident: str, duracao: float) -> list:
     raiz = Path(pasta) / "episodio"
     for arq in [raiz / "episodio.json", *sorted(raiz.glob("ep*/episodio.json"))]:
         info = ler_json(arq, None)
-        if not isinstance(info, dict) or abs(float(info.get("duracao") or 0) - duracao) > DIFERENCA:
+        if not isinstance(info, dict) or not _duracao_bate(info, duracao):
             continue
         if ident and info.get("id") not in (None, ident):
             continue
@@ -133,7 +133,7 @@ def da_serie(pasta: Path, ident: str, duracao: float) -> list:
     dados = ler_json(Path(pasta) / "melhores.json", {}) or {}
     antigos = {m.get("id"): m for m in (ler_json(Path(pasta) / "roteiro.json", {}) or {}).get("candidatos") or []}
     for v in dados.get("videos") or []:
-        if ident and v.get("id") != ident or abs(float(v.get("duracao") or 0) - duracao) > DIFERENCA:
+        if ident and v.get("id") != ident or not _duracao_bate(v, duracao):
             continue
         out = []
         for m in v.get("momentos") or []:
@@ -143,6 +143,30 @@ def da_serie(pasta: Path, ident: str, duracao: float) -> list:
                         "trecho": m.get("trecho") or [sabe.get("inicio"), sabe.get("fim")]})  # fmt: skip
         return out
     return []
+
+
+def _duracao_bate(info: dict, duracao: float) -> bool:
+    return abs(float(info.get("duracao") or 0) - duracao) <= DIFERENCA
+
+
+def no_pc(video: dict, onde: dict | None) -> str:
+    """O arquivo deste video publicado, se ainda esta no PC (para assistir ao trecho da queda), ou ""."""
+    from nucleo.comum import PASTA_SHORTS
+
+    if not onde or not onde.get("projeto"):
+        return ""
+    pasta, duracao, achados = PASTA_SHORTS / onde["projeto"], float(video.get("duracao") or 0), []
+    if onde["tipo"] == "short":
+        achados = [pasta / "prontos" / onde["arquivo"]] if onde.get("arquivo") else []
+    else:
+        for arq in [pasta / "episodio" / "episodio.json", *sorted((pasta / "episodio").glob("ep*/episodio.json"))]:
+            info = ler_json(arq, None)
+            if isinstance(info, dict) and info.get("arquivo") and _duracao_bate(info, duracao):
+                achados.append(arq.parent / str(info["arquivo"]))
+        for v in (ler_json(pasta / "melhores.json", {}) or {}).get("videos") or []:
+            if isinstance(v, dict) and v.get("arquivo") and _duracao_bate(v, duracao):
+                achados.append(Path(str(v["arquivo"])))
+    return next((str(a) for a in achados if a.is_file()), "")
 
 
 def do_video(video: dict, onde: dict | None) -> list:

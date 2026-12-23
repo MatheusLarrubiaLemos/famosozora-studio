@@ -8,6 +8,32 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
+## [1.24.0] - em andamento
+
+**O Studio ligado ao canal.** Quarta parte do plano que está em `docs/PLANO QUALIDADE.md`: ver o que segurou o público e o que o
+mandou embora, em cima dos cortes de cada vídeo.
+
+### Tela Canal
+- **Hoje:** o que fazer agora, do mais urgente para o menos: dia sem Short e quantos estão prontos, série sem episódio, Short sem o
+  link para o vídeo longo, vídeo pronto parado, lives com o título igual. Funciona mesmo sem ligar o canal.
+- **Os vídeos do canal**, com as views em 3, 7 e 28 dias e quanto foi assistido em média. Cada um é comparado com a **mediana dos
+  vídeos do mesmo formato e da mesma idade**, com filtro para os bem acima e os bem abaixo.
+- **Retenção em cima dos cortes:** clique num vídeo e veja a curva do YouTube com os trechos embaixo. O Studio mostra **onde
+  saíram** (“aqui caiu, era a conversa sobre a conta de luz”), **o que pularam** e **o que mais viram**. Clique na queda e o vídeo
+  toca naquele ponto, do lado.
+- Views, tempo médio, quem ainda assistia aos 30 segundos (3 no Short), inscritos, cliques na thumb e de onde o público veio.
+- **Assistiram em vez de deslizar:** o YouTube não entrega esse número a programas. Tem um campo para você copiar do YouTube Studio.
+  A régua começa em 70% e, depois de 30 Shorts, vira a mediana do seu canal.
+- Com pouca gente assistindo, o Studio mostra a curva e não tira conclusão: com 60 views, 3 pessoas saindo juntas podem ser acaso.
+
+### Ligar o canal
+- **Guia ilustrado** que abre cada página do Google no lugar certo: `LIGAR O CANAL.html` (Canal > Ligar o canal > Abrir o guia).
+- **Só leitura.** A senha é digitada na página do Google. A autorização fica só no seu PC, cifrada pelo Windows, e não aparece na
+  tela, no registro nem no relato de bug.
+- Os números se atualizam ao abrir o Studio, no máximo uma vez por dia. **Desligar o canal** apaga do PC tudo o que veio do YouTube.
+- **A escolha é sua:** usar também as contas do Studio (mediana, quedas, aprendizado) ou só os números do YouTube. O YouTube tem uma
+  regra sobre isso, e o guia explica.
+
 ## [1.23.0] - em andamento
 
 **Episódio com cara de programa de TV.** Terceira parte do plano que está em `docs/PLANO QUALIDADE.md`: tirar o tempo morto e

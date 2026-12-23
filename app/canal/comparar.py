@@ -1,7 +1,7 @@
 # COMPARAR UM VIDEO COM OS PARECIDOS: a mediana do MESMO formato (Short, longo ou live) na MESMA idade (3, 7 ou 28 dias).
 # Mediana, e nao media: um video que explodiu nao muda a regra. So compara com 5 parecidos ou mais.
 # Isto e CONTA DO STUDIO em cima dos numeros do YouTube, nao numero do YouTube: a tela diz isso, e o dono escolhe se quer
-# (config "canal_contas"; docs/LIGAR O CANAL.md explica os termos da API).
+# (config "canal_contas"; docs/LIGAR O CANAL.html explica os termos da API).
 from statistics import median
 
 from canal.numeros import JANELAS

@@ -95,6 +95,10 @@ Use o comando **`/lancar-versao`** (`.claude/skills/lancar-versao/SKILL.md`): el
   data e jogo, triagem, blocos por jogo/tema, selo "Jogo · mês" (as antigas, `compilacao`, só abrem).
 - **Banco de momentos e triagem do ano (1.21.0)**: `momentos.db` (tudo o que já foi escolhido de cada live e onde foi usado; se
   refaz dos JSON) e a escuta barata que decide quais pedaços transcrever.
+- **Episódio com cara de programa de TV (1.23.0)**: papel de cada trecho, dois sinais de acordo, costura (cartões, som na emenda),
+  recapitulação e a tela "Revisar o episódio" (seção "Vídeo longo"); escolhas do dono em `edicao.json["costura"]`.
+- **Studio ligado ao canal (1.24.0)**: `app/canal/` (login no PC do dono, números, retenção em cima dos cortes, lista de hoje) e a
+  tela Canal. Chave e autorização só no cofre (`canal/cofre.py`); as regras da API do YouTube que o código segue estão lá.
 - **Qualidade de vídeo (1.21.0)**: catálogo de efeitos, comparar antes e depois, kit ouro; plano em `docs/PLANO QUALIDADE.md`.
 - **Melhores momentos de série (1.20.0)**: projeto `melhores_serie` (um episódio = uma fonte), perfil por série,
   divisas do Juntar, outro e alucinação, roteiro, render, kit, revisão e aprendizado; nunca "Juntar + versão Melhores" para playlist de episódios publicados.

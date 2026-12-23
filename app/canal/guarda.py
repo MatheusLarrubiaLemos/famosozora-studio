@@ -1,0 +1,48 @@
+# O QUE FICA GUARDADO DO CANAL e por quanto tempo, pelas regras do YouTube: titulo e descricao que vieram da API, 30 dias
+# sem renovar; numeros, enquanto a autorizacao vale (o Studio confirma pelo menos a cada 30 dias). Desligou o canal, tudo o
+# que veio do YouTube sai daqui. O que o dono digitou (anotados.json) e o que o Studio aprendeu ficam.
+from datetime import UTC, datetime
+
+from canal import alcance, api, numeros, videos
+from nucleo.comum import gravar_json, ler_json
+
+ANOTADOS = "anotados.json"
+DO_YOUTUBE = (videos.ARQUIVO, numeros.ARQUIVO, alcance.ARQUIVO)
+
+
+def apagar_tudo() -> int:
+    """Apaga o que veio do YouTube (nao e midia: sao tres arquivos .json). Devolve quantos apagou."""
+    quantos = 0
+    for nome in DO_YOUTUBE:
+        arq = api.pasta_dados() / nome
+        if arq.exists():
+            arq.unlink()
+            quantos += 1
+    return quantos
+
+
+def limpar_vencidos(agora: datetime | None = None) -> bool:
+    """Chamado ao abrir o Studio. True = apagou alguma coisa."""
+    if numeros.vencidos(agora):  # faz mais de 30 dias que o YouTube confirmou a autorizacao
+        return bool(apagar_tudo())
+    return videos.limpar_vencidos(agora)
+
+
+# ------------------------------------------------------------------ o que so o dono ve no YouTube Studio
+def anotados() -> dict:
+    """{codigo: {"assistiu": 72.0, "em": quando}}: "assistiu em vez de deslizar", que o YouTube nao entrega a programas."""
+    d = ler_json(api.pasta_dados() / ANOTADOS, None)
+    return {str(k): v for k, v in d.items() if isinstance(v, dict)} if isinstance(d, dict) else {}
+
+
+def anotar(codigo: str, assistiu: float | None):
+    """assistiu em % (None = apaga a anotacao). Da ValueError fora de 0 a 100."""
+    if assistiu is not None and not 0 <= assistiu <= 100:
+        raise ValueError("Escreva um número de 0 a 100.")
+    dados = anotados()
+    if assistiu is None:
+        dados.pop(codigo, None)
+    else:
+        dados[codigo] = {"assistiu": round(float(assistiu), 1), "em": datetime.now(UTC).isoformat(timespec="seconds")}
+    api.pasta_dados().mkdir(parents=True, exist_ok=True)
+    gravar_json(api.pasta_dados() / ANOTADOS, dados)

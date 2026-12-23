@@ -1,7 +1,7 @@
 # O que o Studio faz AO ABRIR na interface nova (1.19.0), o mesmo que a janela de antes fazia sozinha:
 # procurar versao nova (app instalado: GitHub Releases; modo desenvolvedor: codigo novo no GitHub), mostrar as
 # novidades depois de atualizar, mandar para a Lixeira os pacotes de publicacao de video no ar ha 7 dias e avisar
-# se o espaco passou do limite. A tela chama "abertura" uma vez ao abrir e "procurar_atualizacao" de hora em hora.
+# se o espaco passou do limite. Com o canal ligado, busca os numeros do YouTube uma vez por dia. A tela chama "abertura" uma vez ao abrir e "procurar_atualizacao" de hora em hora.
 from nucleo.registro import registrar
 
 
@@ -107,11 +107,12 @@ def _aviso_de_espaco() -> str:
 
 def abertura() -> dict:
     """Tudo de uma vez (a tela pede logo depois de abrir, sem travar nada: roda na linha do pedido)."""
+    from interface_web import canal
     from nucleo.comum import ler_ajustes
 
     _limpar_pedacos()
     return {"novidades": _novidades(), "atualizacao": procurar_atualizacao(), "espaco": _aviso_de_espaco(),
-            "pacotes": _limpar_pacotes(), "sem_pasta": not ler_ajustes().get("pasta_trabalho")}  # fmt: skip
+            "pacotes": _limpar_pacotes(), "numeros": canal.ao_abrir(), "sem_pasta": not ler_ajustes().get("pasta_trabalho")}  # fmt: skip
 
 
 def executar(acao: str, dados: dict):

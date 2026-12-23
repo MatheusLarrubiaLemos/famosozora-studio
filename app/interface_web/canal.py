@@ -1,0 +1,296 @@
+# A TELA CANAL (1.24.0): o que fazer hoje, os videos do canal comparados com os parecidos e a retencao de cada um em cima
+# dos cortes. As contas ficam em app/canal/; a tela, em web/canal.js. A pasta canal\ so e importada quando um botao daqui e
+# apertado: este arquivo e consultado em TODO botao do Studio.
+import time
+from datetime import datetime
+from pathlib import Path
+
+from interface_web import acoes
+from interface_web.acoes import Aviso, rodar_funcao, rodar_script, tarefas
+
+MODULO, LIGAR = "canal.coletar", "Ligar o canal"
+HOJE_VALE_S = 25  # a tela e relida a cada 5 s; a lista de hoje le todos os projetos, entao vale um pouco mais
+GUARDAR_DIAS = 30  # respostas da ponte com dados do YouTube (o prazo e das regras da API)
+SOZINHO_HORAS = 20  # com o canal ligado, os numeros se atualizam ao abrir o Studio, no maximo uma vez por dia
+META_ASSISTIU, ALERTA_ASSISTIU, SHORTS_PARA_REGUA = 70, 60, 30
+_hoje = {"em": 0.0, "lista": []}
+# de onde vieram as visualizacoes (nomes do YouTube Analytics)
+ORIGENS = {"SHORTS": "Feed dos Shorts", "SHORTS_CONTENT_LINKS": "Link em um Short", "YT_SEARCH": "Busca do YouTube",
+           "RELATED_VIDEO": "Vídeos sugeridos", "SUBSCRIBER": "Página inicial e inscrições", "YT_CHANNEL": "Página do canal",
+           "PLAYLIST": "Playlists", "NOTIFICATION": "Notificações", "EXT_URL": "Outros sites e apps", "END_SCREEN": "Tela final",
+           "NO_LINK_OTHER": "Direto ou desconhecido", "NO_LINK_EMBEDDED": "Player em outro site", "YT_OTHER_PAGE": "Outras "
+           "páginas do YouTube", "HASHTAGS": "Hashtags", "SOUND_PAGE": "Página do som", "LIVE_REDIRECT": "Vindo de uma live",
+           "ADVERTISING": "Anúncios", "PROMOTED": "Promoções", "VIDEO_REMIXES": "Remixes", "CAMPAIGN_CARD": "Cards"}  # fmt: skip
+
+
+def _config() -> dict:
+    from nucleo.comum import carregar_config
+
+    return carregar_config()
+
+
+def _rodando(nome: str = "", modulo: str = "") -> bool:
+    return any(
+        t["situacao"] == "rodando" and (t["nome"] == nome or modulo and t["modulo"] == modulo) for t in tarefas()
+    )
+
+
+def _hoje_e_agora(situacao: dict) -> list:
+    from canal import hoje
+
+    if time.monotonic() - _hoje["em"] > HOJE_VALE_S:
+        _hoje.update(lista=hoje.lista(situacao), em=time.monotonic())
+    return _hoje["lista"]
+
+
+def _ha_quanto(no_ar: str) -> tuple:
+    """("há 5 dias", "qua 23/12/2026") de um horario do YouTube."""
+    from publicacao.horario import DIAS_DA_SEMANA, agora, em_brasilia
+
+    try:
+        q = em_brasilia(no_ar.replace("Z", "+00:00"))
+    except ValueError:
+        return "", ""
+    dias = (agora().date() - q.date()).days
+    ha = "hoje" if dias == 0 else "ontem" if dias == 1 else f"há {dias} dias" if 0 < dias < 60 else (
+        f"há {dias // 30} meses" if dias < 730 else f"há {dias // 365} anos") if dias > 0 else "vai sair"  # fmt: skip
+    return ha, f"{DIAS_DA_SEMANA[q.weekday()]} {q:%d/%m/%Y}"
+
+
+def regua_do_assistiu(anotados: dict) -> dict:
+    """Ate 30 Shorts anotados valem as metas de partida (70 e 60); depois, a mediana do proprio canal."""
+    from statistics import median
+
+    valores = [x["assistiu"] for x in anotados.values() if isinstance(x.get("assistiu"), (int, float))]
+    if len(valores) < SHORTS_PARA_REGUA:
+        return {"boa": META_ASSISTIU, "alerta": ALERTA_ASSISTIU, "do_canal": False, "quantos": len(valores)}
+    meio = median(valores)
+    return {"boa": round(meio, 1), "alerta": round(meio * 0.85, 1), "do_canal": True, "quantos": len(valores)}
+
+
+# ------------------------------------------------------------------ a tela
+def tela() -> dict:
+    from canal import comparar, guarda, login, numeros, partes, videos
+    from publicacao.horario import texto_horario
+
+    situacao, dados = login.situacao(), videos.guardados()
+    if isinstance(situacao["desde"], (int, float)):
+        situacao["desde"] = f"{datetime.fromtimestamp(situacao['desde']):%d/%m/%Y}"
+    contas = _config().get("canal_contas")
+    guardados, anotados = numeros.ler()["videos"], guarda.anotados()
+    comparados = comparar.tudo(dados["videos"], guardados)
+    try:
+        onde = partes.projetos() if dados["videos"] else {}
+    except Exception:  # noqa: BLE001 (um projeto estragado nao pode esconder a tela inteira)
+        onde = {}
+    linhas = []
+    for v in dados["videos"]:
+        ha, data = _ha_quanto(v["no_ar"] or v["vai_ao_ar"])
+        c, registro = comparados.get(v["codigo"]) or {}, guardados.get(v["codigo"]) or {}
+        linha = {"codigo": v["codigo"], "titulo": v["titulo"], "formato": v["formato"], "ha": ha, "data": data,
+                 "capa": v["capa"], "views": v["views"], "duracao": v["duracao"], "privado": v["situacao"] == "private",
+                 "janela": c.get("janela"), "views_janela": c.get("views"), "media_pct": c.get("media_pct"),
+                 "projeto": (onde.get(v["codigo"]) or {}).get("projeto") or "", "curva": bool((registro.get("curva") or {}).get("pontos")),
+                 "assistiu": (anotados.get(v["codigo"]) or {}).get("assistiu")}  # fmt: skip
+        if contas:
+            linha.update(lado=c.get("lado") or "", vezes=c.get("vezes"), mediana=c.get("mediana"), de=c.get("de"))
+        linhas.append(linha)
+    q = videos.quando(dados["atualizado_em"])
+    return {"situacao": situacao, "contas": contas, "canal": {k: dados["canal"].get(k) for k in ("nome", "inscritos")},
+            "atualizado": texto_horario(q) if q else "", "hoje": _hoje_e_agora(situacao), "videos": linhas,
+            "regua": regua_do_assistiu(anotados), "rodando": _rodando(modulo=MODULO)}  # fmt: skip
+
+
+def _achar(codigo: str) -> dict:
+    from canal import videos
+
+    v = next((v for v in videos.guardados()["videos"] if v["codigo"] == codigo), None)
+    if not v:
+        raise Aviso("Esse vídeo não está na lista do canal. Clique em Atualizar números.")
+    return v
+
+
+def video(codigo: str) -> dict:
+    """Tudo o que a janela de um video mostra."""
+    from canal import alcance, comparar, guarda, numeros, partes, retencao
+
+    v = _achar(codigo)
+    contas = _config().get("canal_contas")
+    todos, dados = numeros.ler()["videos"], alcance.ler()
+    registro = todos.get(codigo) or {}
+    try:
+        onde = partes.projetos().get(codigo)
+    except Exception:  # noqa: BLE001 (sem o projeto, valem os capitulos da descricao)
+        onde = None
+    pedacos, curva, dura = partes.do_video(v, onde), registro.get("curva") or {}, float(v["duracao"])
+    pontos, na_curva = curva.get("pontos") or [], (registro.get("janelas") or {}).get(str(curva.get("dias"))) or {}
+    ha, data = _ha_quanto(v["no_ar"] or v["vai_ao_ar"])
+    saida = {"codigo": codigo, "titulo": v["titulo"], "formato": v["formato"], "ha": ha, "data": data, "duracao": dura,
+             "views": v["views"], "projeto": (onde or {}).get("projeto") or "", "arquivo": partes.no_pc(v, onde),
+             "partes": pedacos, "nomes": partes.PAPEIS, "pontos": pontos, "dias_da_curva": curva.get("dias"),
+             "aos": {"segundos": 3 if v["formato"] == "short" else 30}, "janelas": [], "origem": [], "achados": [],
+             "contas": contas, "assistiu": (guarda.anotados().get(codigo) or {}).get("assistiu"),
+             "regua": regua_do_assistiu(guarda.anotados())}  # fmt: skip
+    saida["aos"]["valor"] = retencao.aos(pontos, dura, saida["aos"]["segundos"])
+    dia = datetime.fromisoformat(registro["no_ar"]).date() if registro.get("no_ar") else None
+    for n in numeros.JANELAS:
+        if j := (registro.get("janelas") or {}).get(str(n)):
+            cliques = alcance.do_video(dados, codigo, dia, n) if dia else None
+            saida["janelas"].append({"dias": n, **j, **({"cliques": cliques} if cliques else {})})
+    fontes = (registro.get("origem") or {}).get("fontes") or {}
+    total = sum(fontes.values())
+    saida["origem"] = [{"nome": ORIGENS.get(k, k.replace("_", " ").capitalize()), "views": n, "pct": round(100 * n / total, 1)}
+                       for k, n in sorted(fontes.items(), key=lambda x: -x[1]) if total]  # fmt: skip
+    if contas:
+        comeco = min(retencao.COMECO_S, dura / 10)
+        achados = retencao.acontecimentos(pontos, dura, int(na_curva.get("views") or 0), comeco)
+        saida["achados"] = partes.ligar(achados, pedacos)
+        saida["poucas"] = bool(pontos) and int(na_curva.get("views") or 0) < retencao.POUCAS_VIEWS
+        iguais = [{"codigo": c, "formato": f} for c, f in _formatos().items()]
+        saida["comparado"] = comparar.tudo(iguais, todos).get(codigo) or {}
+    return saida
+
+
+def _formatos() -> dict:
+    from canal import videos
+
+    return {v["codigo"]: v["formato"] for v in videos.guardados()["videos"]}
+
+
+# ------------------------------------------------------------------ os botoes
+def escolher_credencial() -> dict:
+    from canal import login
+
+    baixados = Path.home() / "Downloads"
+    escolhidos = acoes.escolher_arquivos("Escolha o arquivo que o Google Cloud baixou", "credencial", False,
+                                         str(baixados) if baixados.is_dir() else "")  # fmt: skip
+    if not escolhidos:
+        return {}
+    try:
+        login.guardar_credencial(escolhidos[0])
+    except ValueError as e:
+        raise Aviso(str(e)) from None
+    return {"texto": "Credencial guardada, cifrada pelo Windows. O arquivo baixado já pode ser apagado."}
+
+
+def ligar(publicar: bool) -> dict:
+    """Abre a pagina do Google no navegador do dono e espera a resposta (numa linha separada)."""
+    from canal import login
+
+    if _rodando(LIGAR):
+        raise Aviso(
+            "Já estou esperando você terminar no navegador. Se fechou a página, espere um pouco ou pare a tarefa."
+        )
+    if not login.situacao()["credencial"]:
+        raise Aviso("Falta o arquivo do Google Cloud (passo 1).")
+
+    def trabalho(t):
+        t.andamento.etapa = "Termine no navegador que abriu: entre com a conta do canal"
+        login.entrar(publicar=publicar, cancelar=t.cancelar.is_set)
+        _hoje["em"] = 0.0
+
+    return {"tarefa": rodar_funcao(LIGAR, trabalho).id}
+
+
+def desligar() -> dict:
+    from canal import guarda, login
+    from interface_web import automacao
+
+    avisou = login.sair()
+    guarda.apagar_tudo()
+    automacao.apagar_respostas("canal")
+    _hoje["em"] = 0.0
+    return {"texto": "Canal desligado, e os números que vieram do YouTube saíram deste PC." if avisou else
+            "Desligado aqui, mas não consegui avisar o Google (sem internet?). Para garantir, tire o acesso em "
+            "myaccount.google.com/permissions."}  # fmt: skip
+
+
+def atualizar() -> dict:
+    from canal import login
+
+    if _rodando(modulo=MODULO):
+        raise Aviso("Já estou buscando os números (veja em Rodando agora).")
+    s = login.situacao()
+    if s["problema"] or not s["ligado"]:
+        raise Aviso(s["problema"] or "Primeiro ligue o canal.")
+    _hoje["em"] = 0.0
+    return {"tarefa": rodar_script(MODULO).id}
+
+
+def ao_abrir() -> str | None:
+    """Chamado quando o Studio abre: apaga o que venceu e, uma vez por dia, busca os numeros. Nunca da erro."""
+    from nucleo.registro import registrar
+
+    try:
+        from datetime import UTC, timedelta
+
+        from canal import api, guarda, login, videos
+        from interface_web import automacao
+
+        if not api.pasta_dados().is_dir() and not login.situacao()["ligado"]:
+            return None
+        guarda.limpar_vencidos()
+        automacao.apagar_respostas("canal", dias=GUARDAR_DIAS)
+        s = login.situacao()
+        if (
+            not s["ligado"]
+            or s["problema"]
+            or not _config().get("canal_atualizar_sozinho", True)
+            or _rodando(modulo=MODULO)
+        ):
+            return None
+        lido = videos.quando(videos.guardados()["atualizado_em"])
+        if lido and datetime.now(UTC) - lido < timedelta(hours=SOZINHO_HORAS):
+            return None
+        return rodar_script(MODULO).id
+    except Exception as e:  # noqa: BLE001 (os numeros esperam; o Studio tem que abrir)
+        registrar("canal: não consegui atualizar ao abrir", e)
+        return None
+
+
+def escolher_contas(sim: bool) -> dict:
+    from nucleo.comum import salvar_config
+
+    salvar_config({"canal_contas": bool(sim)})
+    return {}
+
+
+def anotar(codigo: str, valor) -> dict:
+    from canal import guarda
+
+    _achar(codigo)
+    texto = str(valor if valor is not None else "").replace("%", "").replace(",", ".").strip()
+    try:
+        guarda.anotar(codigo, float(texto) if texto else None)
+    except ValueError:
+        raise Aviso("Escreva só o número, de 0 a 100 (como 72).") from None
+    return {"regua": regua_do_assistiu(guarda.anotados())}
+
+
+def abrir_no_youtube(codigo: str, segundos) -> dict:
+    import re
+    import webbrowser
+
+    if not re.fullmatch(r"[\w-]{11}", codigo):
+        raise Aviso("Não achei esse vídeo.")
+    webbrowser.open(f"https://youtu.be/{codigo}" + (f"?t={int(segundos)}" if segundos else ""))
+    return {}
+
+
+def executar(acao: str, dados: dict) -> dict | None:
+    """As acoes desta tela (chamado pelo acoes.executar). None = nao e daqui."""
+    if not acao.startswith("canal"):
+        return None
+    codigo = str(dados.get("codigo") or "")
+    botoes = {
+        "canal": tela,
+        "canal_video": lambda: video(codigo),
+        "canal_credencial": escolher_credencial,
+        "canal_ligar": lambda: ligar(bool(dados.get("publicar"))),
+        "canal_desligar": desligar,
+        "canal_atualizar": atualizar,
+        "canal_contas": lambda: escolher_contas(bool(dados.get("sim"))),
+        "canal_anotar": lambda: anotar(codigo, dados.get("assistiu")),
+        "canal_abrir": lambda: abrir_no_youtube(codigo, dados.get("t")),
+    }
+    return botoes[acao]() if acao in botoes else None
