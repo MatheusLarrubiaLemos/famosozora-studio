@@ -2,16 +2,13 @@
 # conhecidos, menu, mapa, texto miudo e tela preta. Diz a que distancia do alvo o Claude apontou e se acertou o tipo de tela
 # e o celular. NAO e uma live: serve para comparar jeitos de perguntar, nao para prometer acerto.
 #   python testes/medir_olhar_tela.py PASTA            so faz o video e as imagens, e mede o tempo (nao chama o Claude)
-#   python testes/medir_olhar_tela.py PASTA grade 0 6 77  pergunta ao Claude do momento 0 ao 5, apontando pela grade
-#   python testes/medir_olhar_tela.py PASTA porcento 0 6 77   os mesmos, sem grade, pedindo a posicao de 0 a 100
-# Cada chamada com "grade" ou "porcento" gasta UM pedido da assinatura.
-# O lugar dos alvos e SORTEADO (numero no fim da linha de comando; o video e feito de novo para cada um) e o Claude roda numa
-# pasta vazia: na primeira medida as posicoes estavam escritas aqui, ao alcance dele, e o resultado saiu perfeito demais
-# para valer.
+#   python testes/medir_olhar_tela.py PASTA 0 12 77    pergunta ao Claude os momentos 0 a 11 (GASTA 2 pedidos da assinatura)
+# O lugar dos alvos e SORTEADO (o ultimo numero; o video e feito de novo para cada um) e o Claude roda numa pasta vazia: na
+# primeira medida as posicoes estavam escritas aqui, ao alcance dele, e o resultado saiu perfeito demais para valer.
+# Medido em 12/2026, os mesmos 7 momentos: grade 0,086 de erro medio (maior 0,108); porcentagem 0,004 (maior 0,005).
 import json
 import os
 import random
-import re
 import statistics
 import subprocess
 import sys
@@ -24,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "app"))
 
 from autoedit import olhar_tela as ot  # noqa: E402
 from nucleo import claude_local  # noqa: E402
-from nucleo.comum import carregar_config, gravar_json  # noqa: E402
+from nucleo.comum import carregar_config  # noqa: E402
 
 DURA, L, A = 4, 1920, 1080
 # (titulo, tipo, (x, y) do alvo de 0 a 1, tamanho do alvo em pontos, tela certa, celular certo ou None se discutivel)
@@ -113,83 +110,49 @@ def momentos() -> list:
             for k, c in enumerate(CENAS)]  # fmt: skip
 
 
-def sem_grade():
-    """O jeito alternativo: a mesma imagem sem a grade e a posicao de 0 a 100."""
-    com, pedir = ot.filtro_auge, ot.pedido
-
-    def filtro(*args, **kw):
-        limpo = re.sub(r",drawtext=[^\[]*?boxborderw=4", "", com(*args, **kw))
-        return re.sub(r"drawbox=[^,\[]*,?", "", limpo).replace(",[a1]", "[a1]")
-
-    def pedido(itens, jogo=""):
-        t = pedir(itens, jogo)
-        t = re.sub(r"grande, com uma grade.*?canto de cima dela\.", "grande.", t, flags=re.S)
-        t = re.sub(r"A grade, os números.*?do jogo\.\n", "", t)
-        t = re.sub(r'- "foco":.*?;\n', '- "foco": onde está a AÇÃO DO JOGO no auge, [x, y] de 0 a 100 na imagem grande '
-                   '(sem contar a do celular ao lado): [0, 0] é o canto de cima à esquerda. Nada para apontar: null;\n',
-                   t, flags=re.S)  # fmt: skip
-        t = re.sub(r'- "area":.*?;\n', '- "area": null;\n', t, flags=re.S)
-        return t.replace('"foco": "C2"', '"foco": [41, 37]')
-
-    ot.filtro_auge, ot.pedido = filtro, pedido
-
-
-def perguntar(pasta: Path, jeito: str, de: int, ate: int):
-    if jeito == "porcento":
-        sem_grade()
-    video, cru = fazer_video(pasta), {}
+def perguntar(pasta: Path, de: int, ate: int, teto: int = 2):
+    """O caminho inteiro (imagens, pedido, conferencia), menos as tentativas: cada pedido vale um, e no maximo `teto`."""
+    video, projeto, tempos = fazer_video(pasta), pasta / f"projeto_{de}_{ate}", []
+    os.chdir(tempfile.mkdtemp(prefix="vazia_"))  # o Claude so alcanca a pasta em que esta e a das imagens
 
     def pedir(texto, validar):
-        t = time.monotonic()
+        if len(tempos) >= teto:
+            raise RuntimeError("acabaram os pedidos desta medida")
+        tempos.append(0)
+        k, t = len(tempos) - 1, time.monotonic()
         resposta = claude_local.rodar_claude(texto, threading.Event(), tempo_maximo=300,
                                              ler_pasta=projeto / "analise" / "mosaicos" / "olhar")  # fmt: skip
-        cru["segundos"] = round(time.monotonic() - t, 1)
-        dados = claude_local.extrair_json(resposta)
-        cru["resposta"] = dados
-        if jeito == "porcento":
-            cru["focos"] = [x.get("foco") for x in dados["olhares"]]
-            dados = {"olhares": [{**x, "foco": None, "area": None} for x in dados["olhares"]]}
-        return dados
+        tempos[k] = round(time.monotonic() - t, 1)
+        return claude_local.extrair_json(resposta)
 
-    projeto = pasta / f"projeto_{jeito}_{de}"
-    os.chdir(tempfile.mkdtemp(prefix="vazia_"))  # o Claude so alcanca a pasta em que esta e a das imagens
     quais = momentos()[de:ate]
-    r = ot.olhar(video, quais, projeto, cfg={**carregar_config(), "olhar_por_pedido": 12}, pedir=pedir)
+    r = ot.olhar(video, quais, projeto, cfg=carregar_config(), pedir=pedir)
     longe, certas, celular = [], [], []
-    for j, m in enumerate(quais):
-        titulo, tipo, onde, tam, tela, cel = CENAS[de + j]
+    for m, (_, tipo, onde, _tam, tela, cel) in zip(quais, CENAS[de:ate]):
         o = r["olhares"].get(m["id"]) or {}
-        foco = o.get("foco")
-        if jeito == "porcento" and j < len(cru.get("focos", [])):
-            f = cru["focos"][j]
-            foco = [f[0] / 100, f[1] / 100] if f else None
-        d = (
-            ((foco[0] - onde[0]) ** 2 + (foco[1] - onde[1]) ** 2) ** 0.5
-            if foco and onde and tipo in ("alvo", "mapa")
-            else None
-        )
-        if d is not None:
+        foco, d = o.get("foco"), None
+        if foco and onde and tipo in ("alvo", "mapa"):
+            d = ((foco[0] - onde[0]) ** 2 + (foco[1] - onde[1]) ** 2) ** 0.5
             longe.append(d)
         certas.append(o.get("tela") == tela)
         if cel:
             celular.append(o.get("celular") == cel)
-        print(f"{m['id']:4s} {tipo:6s} certo {onde} {tela}/{cel} | {foco} {'' if d is None else f'longe {d:.3f}'} "
-              + json.dumps({k: v for k, v in o.items() if k != "foco"}, ensure_ascii=False))  # fmt: skip
-    print(f"{jeito}: {cru.get('segundos')} s | distancia media {statistics.mean(longe) if longe else 0:.3f} em {len(longe)} "
-          f"alvos (maior {max(longe, default=0):.3f}) | tela {sum(certas)}/{len(certas)} | celular {sum(celular)}/{len(celular)}"
-          f" | {r['aviso']}")  # fmt: skip
-    gravar_json(pasta / f"resposta_{jeito}_{de}_{ate}.json", cru)
+        print(f"{m['id']:4s} {tipo:6s} certo {onde} {tela}/{cel} | {'' if d is None else f'longe {d:.3f}'} "
+              + json.dumps(o, ensure_ascii=False))  # fmt: skip
+    print(f"pedidos de {tempos} s | distancia media {statistics.mean(longe) if longe else 0:.3f} em {len(longe)} alvos (maior "
+          f"{max(longe, default=0):.3f}) | tela {sum(certas)}/{len(certas)} | celular {sum(celular)}/{len(celular)} | "
+          + r["aviso"])  # fmt: skip
 
 
 def main():
-    semente = int(sys.argv[5]) if len(sys.argv) > 5 else random.randrange(10**6)
+    semente = int(sys.argv[4]) if len(sys.argv) > 4 else random.randrange(10**6)
     sortear(semente)
     pasta = Path(sys.argv[1]).resolve() / str(semente)
     if len(sys.argv) > 2:
-        return perguntar(pasta, sys.argv[2], int(sys.argv[3]), int(sys.argv[4]))
+        return perguntar(pasta, int(sys.argv[2]), int(sys.argv[3]))
     video, t = fazer_video(pasta), time.monotonic()
     for m in momentos():
-        print(ot.gerar_imagens(video, video, m, pasta, carregar_config(), DURA * len(CENAS), (L, A)))
+        print(ot.gerar_imagens(video, video, m, pasta, carregar_config(), DURA * len(CENAS), (L, A))["auge"].name)
     print(f"imagens: {(time.monotonic() - t) / len(CENAS):.2f} s por momento")
 
 
