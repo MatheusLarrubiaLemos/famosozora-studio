@@ -507,6 +507,44 @@ def test_sons_da_sugestao_vem_na_ordem_do_tempo(pv, tmp_path, monkeypatch):
     assert [x["categoria"] for x in ed["efeitos"]] == ["impacto", "falha"] and ed == edicao.ler_sugestao(pasta, 1)
 
 
+def test_short_sai_mesmo_com_o_windows_segurando_o_arquivo(pv, tmp_path, monkeypatch):
+    """O antivirus abre o video que o ffmpeg acabou de gravar: a troca falhava na hora e parava a geracao inteira."""
+    import os
+    from types import SimpleNamespace
+
+    from shorts import edicao, gerar_shorts
+
+    corte = {**ms.CORTE, "titulo": "Um"}
+    pasta = _projeto(tmp_path, corte)
+    (pasta / "prontos").mkdir(exist_ok=True)
+    m = _medir(pv, pasta)
+    destino, trocar, presas = pasta / "prontos" / m["nome"], os.replace, {}
+
+    def segurando(de, para):  # cada video novo fica preso nas duas primeiras tentativas
+        presas[str(de)] = presas.get(str(de), 0) + 1
+        if str(de).endswith(".mp4") and presas[str(de)] <= 2:
+            raise PermissionError(13, "o arquivo está sendo usado por outro processo")
+        return trocar(de, para)
+
+    def ffmpeg(cmd, **_):
+        (destino.parent / "_gerando_01.mp4").write_bytes(b"so a imagem")
+        return SimpleNamespace(returncode=0)
+
+    def juntar(ffmpeg, imagem, som, saida):
+        saida.write_bytes(b"imagem e som")
+        return {"i": -14.0, "tp": -2.0, "ok": True}
+
+    monkeypatch.setattr(os, "replace", segurando)
+    monkeypatch.setattr(gerar_shorts, "subprocess", SimpleNamespace(run=ffmpeg))
+    monkeypatch.setattr(gerar_shorts, "juntar_som", juntar)
+    monkeypatch.setattr(gerar_shorts, "quadros_do_comeco", lambda *a: [])
+    ferr = {"ffmpeg": "ffmpeg", "src_w": 1280, "src_h": 720, "cod": "x264", "fps": 30}
+    blocos = [(0.0, [{"i": 0.1, "f": 0.5, "p": "oi"}], 1.0)]
+    assert gerar_shorts.renderizar_corte({"pasta": pasta, "video": "live.mp4"}, ferr, corte, m, blocos, None, destino)
+    assert destino.read_bytes() == b"imagem e som" and not list(destino.parent.glob("_gerando*"))
+    assert edicao.ler_conferencia(pasta, 1)["lufs"] == -14.0
+
+
 def test_tempo_do_video_vira_tempo_do_short_e_volta():
     from shorts import audio_short
 

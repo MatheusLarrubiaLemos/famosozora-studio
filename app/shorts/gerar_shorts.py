@@ -21,6 +21,7 @@ from nucleo.comum import (
     pausar_e_sair,
     rodar,
     tempo_txt,
+    trocar_arquivo,
 )
 from nucleo.video import achar_programa, dimensoes_video, duracao_video, fps_video
 from shorts import audio_short, biblioteca, plano_visual
@@ -319,7 +320,7 @@ def renderizar_corte(proj: dict, ferr: dict, c: dict, m: dict, blocos, t_final, 
             medida = juntar_som(ferr["ffmpeg"], temp_saida, som, junto)
             deu_certo = medida is not None and junto.exists()
             if deu_certo:
-                junto.replace(temp_saida)
+                trocar_arquivo(junto, temp_saida)  # (o antivirus pode estar olhando o video que acabou de ser gravado)
                 avisos += [x for x in [aviso_do_volume(medida) if medida else ""] if x]
     finally:
         arq_ass.unlink(missing_ok=True)
@@ -329,7 +330,7 @@ def renderizar_corte(proj: dict, ferr: dict, c: dict, m: dict, blocos, t_final, 
         avisos = julgar_comeco(quadros_do_comeco(ferr["ffmpeg"], temp_saida)) + avisos
         for aviso in avisos:
             print(f"   [AVISO] {aviso}")
-        temp_saida.replace(destino)
+        trocar_arquivo(temp_saida, destino)
         volume = {"lufs": medida["i"], "pico": medida["tp"]} if medida and medida.get("i") is not None else {}
         final = "inscreva" if m["final"] > 0 else "seco"  # o que este arquivo tem de verdade, para comparar os numeros depois
         edicao_short.anotar_conferencia(pasta, m["n"], {"avisos": avisos, "final": final, **volume})
