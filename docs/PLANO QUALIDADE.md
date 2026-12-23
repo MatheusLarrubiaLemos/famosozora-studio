@@ -178,12 +178,12 @@ O que a fase pede e como está:
 - **Pronta quando:** `eventos.json` sai para uma live de 3 h em poucos minutos, com o acerto medido no kit ouro, e série,
   Shorts e episódio leem dele.
 
-### Fase 3 · Shorts engraçados de verdade (1.22.0) 🟨
+### Fase 3 · Shorts engraçados de verdade (1.22.0) 🟦
 🟦 **Prontos no código:** a **escolha** com nota de 0 a 100, a prova, os vetos e o juiz (`shorts/escolha.py` conduz os passos), a
 janela "Ver os trechos e as notas" com "trocar por outro trecho" (`interface_web/escolha.py`), a ordem de publicação (no máximo 2
 seguidos do mesmo jogo, dias vazios, estoque), o painel dos efeitos e os sons do Studio para o dono aprovar.
 🟦 Também prontos: a **montagem** (texto na área que o celular mostra, abertura, enquadramento por corte, final) e olhar a tela.
-🟨 **Em andamento:** a revisão feita para quebrar.
+🟦 Revisada por quem não escreveu: 17 defeitos, todos consertados (`testes/test_shorts_revisao.py`).
 **Falta o dono:** marcar o kit ouro e rodar `python -m shorts.calibrar`, que diz se a nota nova separa bom de ruim melhor que a
 antiga e onde a linha de 65 deve ficar.
 Candidatos de várias fontes, nota de 0 a 100 com a frase da piada como prova, vetos, juiz separado que compara de dois em
@@ -234,9 +234,12 @@ abrir "Revisar o episódio" numa live com amigos e ver se a lista de conversas f
 - **Pronta quando:** a retenção de um vídeo real aparece em cima dos cortes, um envio privado de teste deu certo e a tela
   Canal diz o próximo passo.
 
-### Fase 6 · Escolher jogo e tema com dados (1.25.0) ⬜
-Nota de 0 a 100 por jogo com pesos que dá para mudar, previsão guardada e comparada em 28 dias, entrada manual. É a
-primeira a cair se o prazo apertar.
+### Fase 6 · Escolher jogo e tema com dados (1.25.0) 🟦
+Pronta no código (`canal/jogos.py`, janela "Que jogo gravar" na tela Canal): nota de 0 a 100 com pesos que dá para mudar,
+entrada manual, previsão guardada e comparada em 28 dias. **Falta o dono:** usar com os próximos jogos; a nota só mostra se acerta
+com 6 resultados.
+APIs conferidas em 23/12/2026: `search.list` do YouTube tem 100 pedidos por dia, mas os termos proíbem métrica derivada (D41); a
+Twitch pede cadastro de app e chave do dono; a Steam aceita 100 mil pedidos por dia com chave. Por isso, D56.
 
 ### Fase 7 · "Pronto para publicar?" (1.25.0) 🟦
 Pronta no código (`publicacao/conferencia.py`, quadro em Revisar antes de publicar; a live tem a lista dela em Preparar a live).
@@ -306,6 +309,8 @@ e explicam, sem prometer que o YouTube vai aprovar.
 | D52 | Do chat ficam só a hora, um código sorteado por live e se a mensagem era risada. Faz parte das contas do Studio e vem desligado | a conta dos picos não precisa de nome nem texto, e são dados de outras pessoas |
 
 | D53 | O limite de "já publicado" (50%) vale só entre vídeos do mesmo formato | todo Short sai de uma live que também vira episódio: contar isso pediria motivo sempre |
+| D55 | As versões 1.22.0 a 1.25.0 ficaram misturadas nos commits desta branch e saem juntas, como 1.25.0, depois da 1.21.0. Muda a D35 | os consertos de uma mexem em arquivos da outra; separar agora traria mais risco que ganho |
+| D56 | A nota do jogo usa só respostas de gente, com botões que abrem os lugares de pesquisa. Nenhuma API entra na conta | os termos do YouTube (D41), e chave a mais para o dono cuidar, na fase menos urgente |
 | D54 | "Pronto para publicar?" nunca trava de vez: o que está errado pede "Publicar assim mesmo" | a medida pode errar (menu parado, tiro que parece clarão), e quem decide é o dono |
 
 ---
@@ -402,14 +407,10 @@ seção 7 e no `CHANGELOG.md`). Ela termina no commit **`b09306b`**: os commits 
 1. gerar uma série de verdade nas duas durações e escolher assistindo;
 2. criar a retrospectiva de 2026, conferir data e jogo das lives, revisar, assistir e aprovar.
 
-**Em andamento, para a 1.22.0:** só a revisão feita para quebrar. A montagem, olhar a tela, vozes juntas, a escolha com nota, a janela dos trechos, a ordem de publicação, o painel dos efeitos e os sons do Studio já estão aqui.
-Depois: bateria lenta inteira e o "sim" do dono para os textos das diretrizes (seção 2).
-
-**Para a 1.23.0** (Fase 4, episódio com cara de programa de TV): o código está pronto, revisado e nesta branch. Faltam o "sim" do dono para a
-frase da conversa nas diretrizes (seção 2) e o antes e depois de 10 minutos com uma live de verdade.
-
-**Em andamento, para a 1.24.0** (Fase 5): a parte de ler os números e o aprendizado estão prontos (itens 1 a 7). O chat (item 8) também.
-Falta a revisão feita para quebrar. **Depois:** Fases 6 e 7.
+**Para as versões 1.22.0 a 1.25.0** (saem juntas, D55): todas as fases estão prontas no código e nesta branch, e foram revisadas por
+quem não escreveu. Faltam só coisas do dono: o "sim" para os textos das diretrizes (seção 2), o antes e depois de 10 minutos de um
+episódio, o teste cego dos Shorts, o kit ouro, ligar o canal com um envio privado de teste e usar "Pronto para publicar?" e "Que jogo
+gravar" de verdade.
 
 **Ideias guardadas:** separar os melhores pedaços de cada live antes de apagar o vídeo original, para a retrospectiva do ano seguinte
 não depender de guardar tudo.

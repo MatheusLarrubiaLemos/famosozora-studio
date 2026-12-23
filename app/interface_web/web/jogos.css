@@ -1,0 +1,27 @@
+/* QUE JOGO GRAVAR: as ideias com nota, as perguntas e as previsoes (web/jogos.js). */
+.janela-corpo > .jogo-corpo { flex: 1; min-height: 0; overflow-y: auto; padding: 20px 24px 28px; display: flex; flex-direction: column; gap: 16px; }
+.jogo-corpo > * { flex: none; }
+.jogo-corpo p { margin: 0; max-width: 75ch; }
+.jogo-corpo h3 { font-size: 15px; margin-bottom: 4px; }
+.jogo-item { display: flex; align-items: center; gap: 12px; padding: 12px 2px; border-top: 1px solid var(--borda); }
+.jogo-nota { flex: none; width: 56px; font: 600 28px var(--fonte-titulo); text-align: center; color: var(--texto-2); font-variant-numeric: tabular-nums; }
+.jogo-nota.boa { color: var(--verde); }
+.jogo-nome { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.jogo-nome small { color: var(--texto-2); font-size: 12.5px; }
+.jogo-nome .cobrar { color: var(--destaque); }
+.jogo-form { background: var(--painel-2); border: 1px solid var(--borda); border-radius: var(--raio); padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.jogo-item + .jogo-form { margin-bottom: 14px; }
+.jogo-parte { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.jogo-parte legend { font-weight: 600; padding: 0 0 8px; }
+.jogo-parte legend small { color: var(--texto-2); font-weight: 400; }
+.jogo-pergunta { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: center; }
+.jogo-pergunta > div:first-child { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.jogo-pergunta em { color: var(--destaque); font-style: normal; }
+.jogo-pergunta .botao { padding: 3px 6px; margin-left: -6px; font-size: 12.5px; color: var(--texto-2); }
+.jogo-pergunta .botao svg { width: 14px; height: 14px; }
+.jogo-form .aba { padding: 7px 8px; }
+.jogo-data { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.jogo-form .jogo-views { width: 170px; flex: none; }
+.jogo-pesos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.jogo-pesos label { display: flex; flex-direction: column; justify-content: space-between; gap: 6px; font-size: 13px; }
+.jogo-corpo .sub + .jogo-item { margin-top: 10px; }

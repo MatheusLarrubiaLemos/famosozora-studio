@@ -212,6 +212,13 @@ Para descobrir qual modelo e quantas threads transcrevem mais rápido aqui, sem 
    Só leia e conte para a pessoa: aceitar, recusar e desfazer é ela quem faz, na tela Canal.
 5. Estes números são do canal da pessoa: não mande para outro serviço nem publique.
 
+### Ajudar a escolher o próximo jogo
+1. `jogos`: as `perguntas` (com as respostas possíveis), os pesos, as ideias já guardadas com a nota e as previsões.
+2. Pesquise de verdade, no navegador da pessoa ou perguntando a ela, e só responda o que você viu. O que não achou fica vazio: a
+   nota mostra a faixa possível. As de `encaixe` são da pessoa: pergunte.
+3. `jogos_guardar` com `"jogo"`, `"ideia"` e `"respostas"` (`{"pequenos": "um", "amigos": "juntos"}`). Com `"id"`, muda a que existe.
+4. Conte a nota **e o porquê**. Ela compara ideias, não promete views. Decidir gravar é a pessoa quem faz, na tela Canal.
+
 ## Todas as ações
 
 `"p"` = o nome do projeto, igual ao `nome` do `estado.json`. Caminhos de vídeo: a partir da pasta de trabalho.
@@ -233,6 +240,7 @@ Para descobrir qual modelo e quantas threads transcrevem mais rápido aqui, sem 
 | `escolha_sugestoes` | `p` | dá a nota nos Shorts sugeridos pelos melhores momentos da série |
 | `gerar` | `p`, `refazer` (opcional) | gera os Shorts |
 | `renderizar` | `p`, `n` | gera de novo só o Short `n` |
+| `renderizar_do_zero` | `p`, `n` | o mesmo, decidindo a montagem de novo (Short feito antes da 1.22.0) |
 | `montagem_abrir` | `p`, `n` | como o Short `n` está montado: texto do começo, gancho, o que aparece na tela, efeitos e final |
 | `montagem_mudar` | `p`, `n`, `mudancas` | muda a montagem (um ou mais de: `{"texto_tela": "3 a 7 palavras"}`, `{"enquadramento": "reacao" \| "jogo" \| ""}`, `{"abertura": false}`, `{"efeito": {"id", "ligado"}}`, `{"final": "inscreva" \| "seco" \| "alternar"}`). Depois, `renderizar` |
 | `pedido_edicao` / `salvar_edicao` | `p` / `p`, `edicao` | o pedido de edição do longo para você / grava a sua edição |
@@ -264,6 +272,8 @@ Para descobrir qual modelo e quantas threads transcrevem mais rápido aqui, sem 
 | `embalagem_usar` | `id`, `item`, `qual` (`titulo`, `thumb` ou `resumo`), `n` (a partir de 0) | põe a sugestão **que a pessoa escolheu** no rascunho |
 | `conferir_medir` / `conferir_ver` | `id` (da revisão), `de_novo` (opcional) / `id`, `item` | mede a imagem e o som dos vídeos da revisão e o Claude olha o começo e a thumb / mostra o quadro "Pronto para publicar?" de um vídeo |
 | `live_pedir` / `live_ver` | `jogo`, `desafio`, `com` (opcional) / — | títulos, descrição e thumbs para uma live que ainda vai acontecer / mostra o que saiu |
+| `jogos` | — | as ideias de jogo com nota, as perguntas e as previsões |
+| `jogos_guardar` | `jogo`, `ideia`, `respostas`, `id` | cria ou muda uma ideia |
 | `canal_correcoes` | — | as descrições de vídeos antigos com erro ou sem o link do próximo episódio (só leitura: quem muda é a pessoa, na tela) |
 | `acabamento` | — | os vídeos no ar sem a tela final ou sem o teste de thumbs (só leitura) |
 | `tarefa` | `id` | a tarefa com as últimas linhas que ela escreveu (para entender um erro) |
@@ -273,7 +283,8 @@ Para descobrir qual modelo e quantas threads transcrevem mais rápido aqui, sem 
 configuração ou posta nas redes: `adicionar_live`, `escolher_videos`, `escolher_pasta`, `retro_pasta`, `escolher_imagem`,
 `excluir`, `fila_apagar_tudo`, `espaco_mandar`, `parar_todas`, `atualizar`, `studio_classico`, `assistir`, `pasta`, `copiar`,
 `revisao_confirmar` (use `publicar_confirmar`), as de ligar o canal (`canal_ligar`, `canal_desligar`, `canal_credencial`,
-`canal_contas`, `canal_anotar`, `canal_abrir`, `canal_peso`, `canal_final`, `canal_chat`), as que mudam vídeo do canal (`canal_corrigir`,
+`canal_contas`, `canal_anotar`, `canal_abrir`, `canal_peso`, `canal_final`, `canal_chat`), decidir em “Que jogo gravar”
+(`jogos_prever`, `jogos_anotar`, `jogos_pesos`, `jogos_conferi`, `jogos_tirar`, `jogos_pesquisar`), as que mudam vídeo do canal (`canal_corrigir`,
 `acabamento_fazer`), as de configuração (`config_...`) e as do robô do Reels e do TikTok
 (`redes_postar`, `redes_conectar`, `redes_apagar_login`, `redes_ajustes`...). Vídeo que já foi para a rede não volta: quem aperta o
 botão de postar é a pessoa.

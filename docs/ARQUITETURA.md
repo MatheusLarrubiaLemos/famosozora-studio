@@ -146,6 +146,10 @@ Atualize este arquivo quando mudar algo importante na estrutura.
 - **Janela da escolha**: `interface_web/escolha.py` (ações `escolha_ver`, `escolha_trocar`, `escolha_sugestoes`) +
   `web/escolha.{js,css}` (entra na classe `Janelas`). `cortes_com_claude.conferir_troca` recusa na hora; `trocar` põe o trecho
   no FIM da lista (n = 0: ninguém sai) e depois roda `gerar_shorts --so`. Na lista, `sem_corte` = o Claude leu e nada passou.
+- **Não repetir trecho**: `escolha.ja_usado` compara o trecho e a virada, nos dois sentidos, com `trechos_usados` (publicado vale mesmo
+  excluído do PC). A fila tem uma cópia (`fila_publicacao.copia.json`), usada quando ela estraga. **Cortes e geração não rodam juntos**:
+  `acoes.MEXEM_NOS_CORTES` e `_cortes_parados`; por garantia, `gerar_shorts.mudou_no_meio` relê cada corte antes de renderizar.
+- **Refazer do zero**: `gerar_shorts --so N --do-zero` (ação `renderizar_do_zero`) decide a montagem de novo (Short de antes da 1.22.0).
 - **Conferir a nota com o kit ouro**: `shorts/calibrar.py`. **Medir o pedido**: `testes/medir_escolha.py`, com as lives
   inventadas de `testes/amostras_escolha/`.
 - **Lote** (`shorts/lote.py`, telas `janela_preparar_lote.py` e `janela_lote.py`): vários vídeos; duas linhas ao
@@ -740,6 +744,9 @@ O plano, as decisões e as medições ficam em `docs/PLANO QUALIDADE.md`. Aqui f
   (30 dias) **antes** de mandar e devolve o `snippet` inteiro, porque o `videos.update` apaga o que não vier.
 - **Pacote da live** (`publicacao/pacote_live.py`, em `configuracoes\pacote_live\`) e **acabamento** (`publicacao/acabamento.py`: tela
   final e Testar e Comparar, que a API não tem).
+- **Que jogo gravar (1.25.0)**: `canal/jogos.py` (perguntas, pesos, `nota` com a faixa do que falta, `prever`, `anotar`, `acertos`) e
+  `interface_web/jogos.py` + `web/jogos.{js,css}`. Fica em `canal\jogos.json`, é do dono e desligar o canal não apaga. Nenhum dado de
+  API entra na nota (D56); `do_canal` só mostra como o vídeo foi, com as contas aceitas, e não grava.
 - **Chat da live** (`canal/chat.py`, processo separado que `interface_web/canal.vigiar_chat` começa quando há live no ar): lê a cada
   30 s ou mais, deixa 3.000 da cota do dia de reserva e grava em `canal\chats\<live>.jsonl` só hora, autor sorteado e se riu.
   `chat_da_live.ler_chat` usa isso quando o projeto não tem `chat.jsonl`, casando pela hora no nome do vídeo do OBS. Só com `canal_chat` e

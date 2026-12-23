@@ -12,6 +12,17 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
 
 **Conferir antes de publicar.** Quinta parte do plano que está em `docs/PLANO QUALIDADE.md`.
 
+### Que jogo gravar
+Na tela Canal, uma janela nova ajuda a comparar ideias antes de gastar uma tarde gravando.
+- **Nota de 0 a 100 por jogo ou tema**, somada das suas respostas a 9 perguntas curtas: espaço para canal pequeno (peso 30),
+  encaixe com o canal e com os amigos (30), procura (20) e momento (20). Os pesos mudam. Cada pergunta de pesquisa tem o botão que
+  já abre o lugar certo (busca do YouTube, Steam, Google Trends).
+- **O que falta responder aparece**: em vez de inventar, o Studio mostra entre que notas o jogo pode ficar.
+- **A previsão fica guardada.** Clicou em "Vou gravar", a nota não muda mais. 28 dias depois do vídeo, você diz como foi (ou, com o
+  canal ligado e as contas aceitas, o Studio vê pelos números). Com 6 resultados, ele começa a dizer se a nota acerta.
+- Procura e momento mudam rápido: resposta com mais de duas semanas pede para olhar de novo.
+- A pesquisa é sua: as regras da API do YouTube não deixam usar os dados dela para criar uma nota.
+
 ### Pronto para publicar?
 - Quadro novo em **Revisar antes de publicar**. Assim que a janela abre, o Studio mede o vídeo pronto e mostra o que está errado, o que
   só você pode conferir e o que está certo. Vale para Short, episódio, melhores momentos, Top 10 e retrospectiva.
@@ -245,6 +256,23 @@ manter a história.
 - O som e a imagem do Short acabam exatamente juntos.
 - Depois de cortar um pedaço de dentro do Short, os efeitos sonoros dali em diante saíam atrasados. Consertado.
 - Se o antivírus segura o vídeo por um instante, o Short não falha mais no fim da geração.
+
+### Consertos depois da revisão desta parte
+Outro revisor tentou quebrar a escolha e a geração dos Shorts. O que ele achou foi consertado, e cada caso virou teste:
+- **Trecho já publicado não volta como Short novo.** Voltava em quatro situações: pela troca, depois de excluir o Short do PC;
+  com a mesma piada e pontas diferentes; e quando a fila ou a lista de cortes estragava. A fila agora tem uma cópia.
+- **Não dá mais para trocar ou escolher cortes enquanto os Shorts são gerados** (nem gerar enquanto a escolha roda). Antes o
+  vídeo podia sair com um trecho e o número de outro.
+- **Todo veto do Claude vale**, mesmo escrito de outro jeito ("Crueldade", "25 segundos"). Na dúvida, o trecho não passa.
+- **O gancho nunca mostra a frase da piada**, nem quando ela é dita um pouco antes do ponto marcado.
+- **Legenda corrigida que veio pela metade** não apaga mais o resto da fala.
+- **A prova precisa provar:** uma palavra solta, um silêncio ou a sua marca não bastam para dizer que alguém reagiu.
+- **Cena de violência gráfica** não recebe efeito em nenhum ponto do corte.
+- **O som do efeito não cai em cima da fala:** o Studio mede quanto ele dura.
+- **Short antigo ganhou o botão "Refazer com a montagem nova"** (Revisar os Shorts > Montagem). Excluir e gerar de novo, como a
+  tela mandava, tirava o corte da lista.
+- Projeto da 1.20.0 não fica mais com dois vídeos de mesmo número; nenhum Short passa de 60 s nem por centésimos; as tags não
+  viram letras soltas; gerar de novo não esquece o agendamento; vídeo sem som diz o motivo em vez de só falhar.
 
 ### Shorts de jogos diferentes, um dia após o outro
 - **Publicar todos os Shorts prontos** agora intercala os jogos: no máximo **2 seguidos do mesmo jogo**, contando os que já

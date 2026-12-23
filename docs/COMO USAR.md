@@ -524,7 +524,7 @@ A tela **Liberar espaço** (também em Configurações → Espaço em disco e no
 
 **Câmera:** pra marcar onde ela fica, use *Configurações → Marcar câmera e gameplay*. Se mudar a câmera de lugar no OBS, é só marcar de novo. Sem ela marcada, os Shorts saem só com o jogo.
 
-**Short que já estava pronto antes da 1.22.0** continua como era. Se você refizer só ele, mudam a altura da legenda e o volume. Para ter a montagem nova, refaça todos, ou exclua o Short e gere de novo.
+**Short que já estava pronto antes da 1.22.0** continua como era. Se você refizer só ele, mudam a altura da legenda e o volume. Para ter a montagem nova, refaça todos, ou abra *Revisar os Shorts → Montagem* e clique em **Refazer com a montagem nova**.
 
 **Para mudar a montagem de um Short:** *Revisar os Shorts → Montagem*. Ali estão o texto do começo, o gancho, o que aparece na tela, cada efeito (com o motivo) e o final. Depois, *Renderizar de novo só este*.
 
@@ -534,7 +534,7 @@ A tela **Liberar espaço** (também em Configurações → Espaço em disco e no
 
 Quatro coisas trabalham juntas:
 
-1. **Vocabulário** (*Configurações → Vocabulário*): nomes e termos do canal (Matheus, João, Pedro, Bully, FamosoZora...), um por linha. O Whisper passa a escrever esses nomes certo, e o corretor deixa de marcá-los como erro. **Adicione nomes novos sempre que aparecerem**: jogos, amigos, apelidos.
+1. **Vocabulário** (*Configurações → Vocabulário*): nomes e termos do canal (o seu, os dos amigos, os jogos, FamosoZora...), um por linha. O Whisper passa a escrever esses nomes certo, e o corretor deixa de marcá-los como erro. **Adicione nomes novos sempre que aparecerem**: jogos, amigos, apelidos.
 2. **Retranscrição dos cortes:** com placa de vídeo, cada corte é transcrito de novo com o modelo mais preciso (`large-v3`) antes de gerar. Na primeira vez ele baixa o modelo, uns 3 GB.
 3. **Legenda corrigida pelo Claude:** o Claude escreve o texto certo de cada corte, e o gerador encaixa esse texto no tempo de cada palavra. Partes entre `[[ ]]` são as que o Claude não teve certeza: nelas vale o que o áudio diz, e no editor elas aparecem em amarelo.
 4. **A sua revisão** no passo 4 dos Shorts.
@@ -943,6 +943,11 @@ abrir). Para voltar ao Claude, use o mesmo passo 4 ou Configurações.
 ### Pronto para publicar?
 Em **Revisar antes de publicar**, o quadro mostra o que está errado, o que só você pode conferir e o que está certo. O vídeo é medido assim que
 a janela abre: num episódio longo, leva alguns minutos. Item vermelho pede um “Publicar assim mesmo”.
+
+### Que jogo gravar
+**Canal > Que jogo gravar.** Crie uma ideia, escreva o jogo e responda as perguntas (as de pesquisa têm um botão que abre o lugar
+certo). A nota vai de 0 a 100 e serve para comparar ideias. Decidiu? Clique em **Vou gravar**: a nota fica guardada. Quando o vídeo
+sair, ponha o link e a data; 28 dias depois, diga como ele foi. Com 6 resultados, o Studio mostra se a nota está acertando.
 
 ### Preparar a live
 **Canal > Preparar a live.** Escreva o jogo e o que vai acontecer ("zerar sem usar poção"). Vêm 5 títulos, a descrição e até 3 thumbs com

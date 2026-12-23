@@ -16,10 +16,11 @@ class TelaCanal {
     this.filtro = { formato: "", lado: "" };
     this.mostrar = 40;
     this.el.innerHTML = `${topoDaTela("Canal", " ", `
-      <button class="botao" data-b="live">${icone("ideia")} <span>Preparar a live</span></button>
       <button class="botao escondida" data-b="conta">${icone("pessoa")} <span>Conta</span></button>
       <button class="botao principal escondida" data-b="atualizar">${icone("de_novo")} <span>Atualizar números</span></button>`)}
-      <section class="bloco"><div class="bloco-topo"><h2>Hoje</h2></div><div data-hoje></div></section>
+      <section class="bloco"><div class="bloco-topo"><h2>Hoje</h2>
+      <button class="botao" data-b="jogos">${icone("comparar")} <span>Que jogo gravar</span></button>
+      <button class="botao" data-b="live">${icone("ideia")} <span>Preparar a live</span></button></div><div data-hoje></div></section>
       <div data-corpo></div>`;
     this.el.onclick = (e) => this._clicou(e);
     this.el.onkeydown = (e) => { if (e.key === "Enter" && e.target.matches("[data-video]")) this.app.janelas.videoDoCanal(e.target.dataset.video); };
@@ -98,7 +99,7 @@ class TelaCanal {
     const b = e.target.closest("[data-b]");
     if (b) {
       if (b.dataset.b === "mais") { this.mostrar += 80; return this.desenhar(); }
-      return this._fazer({ atualizar: "canal_atualizar", ligar: "canal_ligar", conta: "canal_ligar", live: "live", guia: "guia", contas: "contas", aprendido: "aprendido" }[b.dataset.b]);
+      return this._fazer({ atualizar: "canal_atualizar", ligar: "canal_ligar", conta: "canal_ligar", live: "live", jogos: "jogos", guia: "guia", contas: "contas", aprendido: "aprendido" }[b.dataset.b]);
     }
     const v = e.target.closest("[data-video]");
     if (v) app.janelas.videoDoCanal(v.dataset.video);
@@ -109,6 +110,7 @@ class TelaCanal {
     if (acao === "publicar_todos") return janelas.publicarDe(api("publicar_todos"));
     if (acao === "relacionados") return janelas.relacionados(this.app.telas.publicacao);
     if (acao === "canal_ligar") return janelas.ligarCanal();
+    if (acao === "jogos") return janelas.queJogoGravar();
     if (acao === "live") return janelas.pacoteDaLive();
     if (acao === "acabamento") return janelas.acabamentos(() => this.carregar());
     if (acao === "correcoes") return janelas.correcoesDoCanal(() => this.carregar());

@@ -149,12 +149,25 @@ def lista(situacao: dict | None = None) -> list:
     juntar("depois da live", lambda: _depois_da_live(agora))
     juntar("acabamento", _acabamento)
     juntar("títulos", lambda: titulos_iguais(canal))
+    juntar("previsões", lambda: _previsoes(agora))
     if situacao:
         juntar("números", lambda: _numeros(situacao, agora))
         juntar("nota dos Shorts", _aprendizado)
         juntar("descrições", _descricoes)
     ordem = {"agora": 0, "logo": 1, "bom": 2}
     return sorted(out, key=lambda i: ordem[i["nivel"]])
+
+
+def _previsoes(agora) -> list:
+    """Os videos previstos na janela "Que jogo gravar" que ja tem 28 dias e ninguem disse como foram."""
+    from canal import jogos
+
+    todas = jogos.ler()["previsoes"]
+    prontas = jogos.esperando(todas, jogos.do_canal(todas), agora.date())
+    if not prontas:
+        return []
+    return [_item("previsao", "bom", f"Como foi o vídeo de {prontas[0]['jogo']}?", "Já passaram 28 dias. Sua resposta mostra se a "
+                  "nota do jogo acerta.", "Responder", acao="jogos")]  # fmt: skip
 
 
 def _aprendizado() -> list:

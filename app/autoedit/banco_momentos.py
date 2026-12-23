@@ -761,6 +761,24 @@ def publicados(projetos: list) -> dict:
     return _tentar("ver o que já foi publicado", achar, {})
 
 
+def por_jogo() -> dict:
+    """{chave do jogo: {"jogo", "lives", "horas", "videos"}}: o que o canal ja fez de cada um (tela "Que jogo gravar")."""
+
+    def contar():
+        with _aberto() as con:
+            saidos = dict(con.execute("SELECT live, COUNT(DISTINCT tipo || '|' || video) FROM usos GROUP BY live"))
+            linhas = con.execute("SELECT id, jogo, duracao FROM lives WHERE jogo IS NOT NULL AND jogo != ''").fetchall()
+        out = {}
+        for live, jogo, duracao in linhas:
+            x = out.setdefault(chave_do_nome(jogo), {"jogo": jogo, "lives": 0, "horas": 0.0, "videos": 0})
+            x["lives"] += 1
+            x["horas"] += (duracao or 0) / 3600
+            x["videos"] += saidos.get(live, 0)
+        return {k: {**x, "horas": round(x["horas"], 1)} for k, x in out.items()}
+
+    return _tentar("contar por jogo", contar, {})
+
+
 def _vazio(aviso: str = "") -> dict:
     return {"lives": 0, "horas": 0.0, "momentos": 0, "sem_momentos": 0, "sem_data": 0, "sem_video": 0,
             "por_jogo": [], "por_mes": [], "aviso": aviso}  # fmt: skip
