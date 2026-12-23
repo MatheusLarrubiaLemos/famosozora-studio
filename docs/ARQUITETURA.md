@@ -512,7 +512,8 @@ Plano completo nas fases da 1.20.0 (CHANGELOG). O diagnóstico do jeito antigo e
   **Regras das emendas (1.21.0):** o respiro depois do momento e o som que passa por cima do próximo param antes da próxima
   palavra, zona, outro ou começo do momento seguinte (`_livre`; sem espaço = corte seco); a transição para o outro só começa
   depois da última palavra (`_peca_final`; se falta imagem, o último quadro fica parado); cada peça acaba num quadro inteiro e a
-  seguinte começa exatamente ali (`_em_quadros`), senão a emenda estala. Quem mudar isso: rodar `test_palavras_no_video.py`.
+  seguinte começa exatamente ali (`_em_quadros`), senão a emenda estala. Quadro parado é guardado em `.pgmyuv` (`QUADRO`): num `.png`
+  a cor de gravação real (bt709) muda. Quem mudar isso: rodar `test_palavras_no_video.py`.
 - `videos_longos/mixagem_longo.py` (Fase 7): `mapa` / `no_video` / `palavras_no_video` levam os tempos do episódio para
   o vídeo final; `janelas_pontuais` / `janelas_da_cama` decidem onde a música toca; `escolher_faixas` qual faixa;
   `gravar_trilha` escreve a trilha inteira num `.raw` temporário; `finalizar` mede, dá um ganho só, limita e confere.

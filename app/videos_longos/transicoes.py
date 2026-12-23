@@ -143,10 +143,13 @@ def ass_selos(trechos: list, largura: int, altura: int, ident: dict) -> str:
 def filtro_cartela(largura: int, altura: int, quadros: int, fps, ident: dict, legenda: str) -> str:
     """O quadro parado (entrada [0:v]) desfocado a 1/4 do tamanho, um pouco escuro, com zoom leve e a legenda."""
     c = ident["cartela"]
-    zoom = float(c["zoom"])
+    zoom, raio = float(c["zoom"]), int(c["desfoque"])
+    # a cor tem a metade do tamanho da imagem: metade do raio, e nunca mais do que cabe (video pequeno dava erro)
+    desfoque = (f"boxblur=luma_radius='min({raio},min(w,h)/2)':luma_power=2:"
+                f"chroma_radius='min({raio / 2:g},min(cw,ch)/2)':chroma_power=2")  # fmt: skip
     # o desfoque e ampliado para o DOBRO da tela antes do zoompan: ele anda de pixel em pixel, e no dobro do tamanho a
     # aproximacao lenta nao treme (medido em testes/medir_zoom.py)
-    return (f"[0:v]scale={max(2, largura // 4)}:{max(2, altura // 4)},boxblur={int(c['desfoque'])}:2,"
+    return (f"[0:v]scale={max(2, largura // 4)}:{max(2, altura // 4)},{desfoque},"
             f"scale={largura * 2}:{altura * 2}:flags=bicubic,eq=brightness={float(c['escurecer']):.3f},"
             f"zoompan=z='1+{zoom:.4f}*on/{max(1, quadros)}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:"
             f"s={largura}x{altura}:fps={fps},subtitles={legenda},format=yuv420p[v]")  # fmt: skip
