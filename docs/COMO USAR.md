@@ -276,7 +276,7 @@ Trocar de versão é na hora (os cortes que você marcou à mão ficam; **Ctrl+Z
 
 > O que muda sozinho nos episódios: conversa boa fica mesmo com o jogo parado; desfecho só entra com a explicação dele; o som atravessa a emenda quando não tem fala no caminho; tentativas repetidas viram uma montagem com contador. Para voltar ao jeito antigo de ligar os trechos: `episodio_costura` = `false` no `config.json` (seção 11).
 
-**Gerar direto do editor.** **Gerar o episódio** (botão claro, no topo do editor): gera a partir do vídeo **original**, com os cortes, o fade de áudio em cada emenda e o **outro** no final. Se o app fechar no meio, na próxima vez ele **continua de onde parou**.
+**Gerar direto do editor (no Studio de antes).** **Gerar o episódio** (botão claro, no topo do editor): gera a partir do vídeo **original**, com os cortes, o fade de áudio em cada emenda e o **outro** no final. Se o app fechar no meio, na próxima vez ele **continua de onde parou**.
 
 > Tudo é salvo sozinho (no máximo 1 s depois de cada mudança). A primeira versão do `edicao.json` de cada vez que você abre o editor fica guardada em `edicao.anterior.json`.
 

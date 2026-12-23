@@ -548,6 +548,8 @@ def test_quem_gera_sem_a_tela_tambem_ve_as_conversas(live, capsys, monkeypatch):
     assert texto.index("o moleque comeu o pão") < texto.index("conta de luz")  # a maior primeiro
     ee.conversas_que_saem({**geracao, "plano": {**ctx["plano"], "trechos_base": [(0, DUR * 30)]}})
     assert "Nenhuma conversa sai" in capsys.readouterr().out
+    ee.conversas_que_saem({**geracao, "dados": {**ctx["dados"], "versao_edicao": "melhores"}})
+    assert capsys.readouterr().out == ""  # nos melhores momentos quase tudo sai de proposito: dizer "nenhuma" seria mentira
     monkeypatch.setattr(rev, "conversas_na_geracao", lambda *a: 1 / 0)
     ee.conversas_que_saem(geracao)  # nunca impede o episodio de sair
     assert "Não consegui listar" in capsys.readouterr().out

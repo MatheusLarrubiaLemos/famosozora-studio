@@ -229,12 +229,13 @@ def mostrar(ctx: dict) -> dict:
     }  # fmt: skip
 
 
-def conversas_na_geracao(pasta: Path, dados: dict, plano: dict, intervalo: tuple) -> list:
-    """O mesmo resumo com o que a geracao ja tem na mao (editar_episodio.py): plano costurado e [inicio, fim] do episodio."""
+def conversas_na_geracao(pasta: Path, dados: dict, plano: dict, intervalo: tuple) -> list | None:
+    """O mesmo resumo com o que a geracao ja tem na mao (editar_episodio.py): plano costurado e [inicio, fim] do episodio.
+    None = nao ha o que dizer: nas versoes "Melhores momentos" e "Resumao" quase tudo sai de proposito."""
     from videos_longos.imagem_melhores import palavras_com_texto
 
-    if dados.get("versao_edicao") in tr.VERSOES_SEM_PROTEGIDOS:  # melhores momentos: quase tudo sai de proposito
-        return []
+    if dados.get("versao_edicao") in tr.VERSOES_SEM_PROTEGIDOS:
+        return None
     return resumo_das_conversas({"plano": plano, "inicio": intervalo[0], "fim": intervalo[1], "live": dados,
                                  "palavras": palavras_com_texto(pasta), "leitura": papeis.ler(pasta)})  # fmt: skip
 

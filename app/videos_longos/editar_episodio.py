@@ -1018,7 +1018,8 @@ def conversas_que_saem(ctx: dict):
     except Exception as e:  # noqa: BLE001 - e so um aviso: nunca pode impedir o episodio de sair
         print(f"[AVISO] Não consegui listar as conversas que saem ({type(e).__name__}: {e}).")
         return
-    print("\n" + "\n".join(frases) if frases else "\nNenhuma conversa sai deste episódio.")
+    if frases is not None:
+        print("\n" + "\n".join(frases) if frases else "\nNenhuma conversa sai deste episódio.")
 
 
 def modo_episodio(ctx: dict):
