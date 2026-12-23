@@ -365,6 +365,15 @@ def carregar_config() -> dict:
         "episodio_pedaco_max_s": 300,  # trecho longo vira pedacos de ate 5 min (continua de onde parou); 0 = desliga
         # separador de episodios: episodio mais curto que isso (min, depois dos cortes) ganha um aviso (nao e regra)
         "episodios_duracao_min_min": 10,
+        # os "olhos" (autoedit/olhar_tela.py): o Claude olha a tela dos momentos escolhidos
+        "olhar_tela": True,  # False = ninguem olha a tela (nem para os Shorts)
+        "olhar_por_pedido": 6,  # quantos momentos vao em cada pedido (2 imagens por momento)
+        "olhar_modelo": "",  # modelo do Claude para olhar ("" = o de sempre do Claude Code)
+        # quem fala junto (autoedit/vozes.py): so escuta as janelas pedidas
+        "vozes_contar": True,  # False = nao procura gente falando ao mesmo tempo
+        "vozes_limiar_junto": 0.3,  # certeza minima (0 a 1) para contar duas vozes juntas (menor = acha e erra mais)
+        "vozes_juntas_cheia": 0.25,  # parte da janela com gente falando por cima que ja vale forca 1
+        "vozes_sem_reacao": 0.5,  # peso quando nao ha riso nem grito perto (pode ser conversa de personagem do jogo)
         # Claude (pedidos sem janela)
         "claude_pedidos_simultaneos": 2,  # partes de uma live longa pedidas ao mesmo tempo (1 = uma de cada vez)
         # publicacao (YouTube, pelo Claude no seu computador)
