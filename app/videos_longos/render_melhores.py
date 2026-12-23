@@ -30,7 +30,7 @@ from pathlib import Path
 
 from autoedit.base import assinatura
 from nucleo.comum import carregar_config, gravar_json, ler_json, mover_para_antigos, nome_seguro, rodar, tempo_txt
-from nucleo.video import som_no_tempo
+from nucleo.video import misturar, som_no_tempo
 from videos_longos import imagem_melhores, transicoes
 from videos_longos.roteiro_melhores import ABERTURA, bloco_da_peca, bloco_de, rotulo_de
 
@@ -362,7 +362,7 @@ def comando(peca: dict, ffmpeg: str, base: Path, ctx: dict) -> list:
             atraso = max(0, int((j + meio - float(ctx["ident"]["som_antes_do_corte"])) * 1000))
             entradas += ["-i", str(som[0])]
             filtros += (f";[2:a]aresample={TAXA},volume={som[1]:.2f}dB,adelay={atraso}:all=1[fx];"
-                        "[aj][fx]amix=inputs=2:duration=first:normalize=0[am]")
+                        f"{misturar(['[aj]', '[fx]'], amostras)}[am]")
             fim_audio = "[am]"
         else:
             fim_audio = "[aj]"
@@ -382,7 +382,7 @@ def comando(peca: dict, ffmpeg: str, base: Path, ctx: dict) -> list:
                    f"[0:a]{NO_TEMPO},atrim=duration={livre:.4f},{_ganho(peca.get('ganho_a'))}"
                    f"aformat=channel_layouts=stereo,afade=t=out:st=0:d={livre:.3f}[aa];"
                    f"{som_b}atrim=duration={float(dur):.4f},afade=t=in:st=0:d={j:.3f}[ab];"
-                   f"[ab][aa]amix=inputs=2:duration=first:normalize=0,{_audio_final(amostras, False, True)}[a]")  # fmt: skip
+                   f"{misturar(['[ab]', '[aa]'], amostras)},{_audio_final(amostras, False, True)}[a]")  # fmt: skip
         return topo + ["-ss", f"{peca['a']:.6f}", "-t", f"{j + 1:.3f}", "-i", peca["video_a"], "-i", peca["outro"],
                        "-filter_complex", filtros, "-map", "[v]", *_saida_video(ctx["cod_args"], fps, n, mp4),
                        "-map", "[a]", "-vn", "-c:a", "pcm_f32le", str(wav)]  # fmt: skip
@@ -397,8 +397,7 @@ def comando(peca: dict, ffmpeg: str, base: Path, ctx: dict) -> list:
     som = ctx.get("som")
     if som:
         entradas += ["-i", str(som[0])]
-        filtros += (f";[2:a]aresample={TAXA},volume={som[1]:.2f}dB[fx];"
-                    "[1:a][fx]amix=inputs=2:duration=first:normalize=0[am]")
+        filtros += f";[2:a]aresample={TAXA},volume={som[1]:.2f}dB[fx];{misturar(['[1:a]', '[fx]'], amostras)}[am]"
         fim_audio = "[am]"
     else:
         fim_audio = "[1:a]"
@@ -436,7 +435,7 @@ def _comando_do_fim(peca: dict, base: Path, ctx: dict, n: int, amostras: int) ->
         if peca["tem_audio"]:
             filtros += (f";[2:a]{NO_TEMPO},{_ganho(peca.get('ganho_b'))}aformat=channel_layouts=stereo,"
                         f"afade=t=in:st=0:d={j:.3f},adelay={int(round(cartao * 1000))}:all=1,apad[so];"
-                        f"[sa][so]amix=inputs=2:duration=first:normalize=0,{_audio_final(amostras, False, True)}[a]")
+                        f"{misturar(['[sa]', '[so]'], amostras)},{_audio_final(amostras, False, True)}[a]")
         else:
             filtros += f";[sa]{_audio_final(amostras, False, True)}[a]"
     return entradas + ["-filter_complex", filtros, "-map", "[v]",

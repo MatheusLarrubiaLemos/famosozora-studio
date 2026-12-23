@@ -10,6 +10,7 @@ import json
 import re
 
 from nucleo.comum import PASTA_PADRAO, carregar_config
+from nucleo.video import misturar
 
 ARQUIVO = "identidade_melhores.json"
 TIPOS = ("seco", "lcut", "cartela", "whip", "flash")
@@ -168,6 +169,7 @@ def filtro_cartela(largura: int, altura: int, quadros: int, fps, ident: dict, le
 def filtro_juncao(tipo: str, j_a: float, ident: dict, meio: float | None = None, lcut: float | None = None) -> tuple:
     """(filtro de video, filtro de audio) da emenda entre os pedacos [a] (fim do momento A) e [b] (comeco do B).
     As entradas ja chegam do mesmo tamanho: [va][aa] e [vb][ab]. A duracao total fica a mesma do corte seco.
+    No lcut o som [a] nao acaba sozinho: quem chama corta no tamanho da emenda (render_melhores._audio_final).
     meio / lcut = metade da transicao e quanto o som de A passa por cima, quando esta emenda tem menos espaco que o da
     identidade (a proxima palavra ja vem: render_melhores.planejar)."""
     if tipo in ("whip", "flash"):
@@ -183,7 +185,7 @@ def filtro_juncao(tipo: str, j_a: float, ident: dict, meio: float | None = None,
         # o som de A continua L segundos por cima do comeco de B (e some); o de B entra logo depois
         audio = (f"[aa]afade=t=out:st={j_a:.3f}:d={L:.3f}[aa2];"
                  f"[ab]afade=t=in:st=0:d={min(0.12, L):.3f},adelay={round(j_a * 48000)}S:all=1[ab2];"
-                 f"[aa2][ab2]amix=inputs=2:duration=longest:normalize=0[a]")  # fmt: skip
+                 f"{misturar(['[aa2]', '[ab2]'])}[a]")  # fmt: skip
         return video, audio
     # corte seco: 15 ms de cada lado, para nao dar estalo
     return video, (f"[aa]afade=t=out:st={max(0.0, j_a - 0.015):.3f}:d=0.015[aa2];[ab]afade=t=in:st=0:d=0.015[ab2];"

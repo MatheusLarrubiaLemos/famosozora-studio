@@ -15,7 +15,7 @@ import copy
 from bisect import bisect_right
 from pathlib import Path
 
-from nucleo.video import som_no_tempo
+from nucleo.video import misturar, som_no_tempo
 from videos_longos import costura, imagem_melhores, transicoes
 
 VERSAO = 1  # mudou o jeito de montar um pedaco com "extra": os prontos com extra sao refeitos
@@ -334,9 +334,9 @@ def comando(ffmpeg, video, parte: tuple, fps, base: Path, args_video: list, cena
         entradas += ["-i", str(arq)]
         sons.append(f"[{i}:a:0]aresample={TAXA},{formato},volume={db:.2f}dB,adelay={int(round(t * TAXA))}S:all=1"
                     f"[s{len(sons)}]")  # fmt: skip
-    juntar = f"amix=inputs={len(sons)}:duration=first:normalize=0," if len(sons) > 1 else ""
-    filtro_a = ";".join(sons) + ";" + "".join(f"[s{k}]" for k in range(len(sons))) + (
-        f"{juntar}aformat=sample_fmts=s16:channel_layouts=stereo[a]")  # fmt: skip
+    nomes = [f"[s{k}]" for k in range(len(sons))]
+    juntar = misturar(nomes, amostras) + "," if len(sons) > 1 else nomes[0]
+    filtro_a = ";".join(sons) + f";{juntar}aformat=sample_fmts=s16:channel_layouts=stereo[a]"
     escala = fps.numerator * (1000 if fps.denominator == 1 else 1)
     return [str(ffmpeg), "-hide_banner", "-nostdin", "-loglevel", "error", "-y", *entradas,
             "-filter_complex", f"{filtro_v};{filtro_a}" if filtro_v else filtro_a,

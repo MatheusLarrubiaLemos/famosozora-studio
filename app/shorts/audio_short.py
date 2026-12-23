@@ -1,7 +1,7 @@
 # Audio de cada Short: monta a sugestao (musica do clima e os efeitos e trocas de musica do Claude) e transforma
 # a edicao que vale (a sua ou a sugestao) na lista de arquivos e tempos que a mixagem do ffmpeg usa.
 from nucleo.comum import config_compartilhada
-from nucleo.video import duracao_video
+from nucleo.video import duracao_video, misturar
 from shorts import biblioteca
 from shorts.cortes import clima_do, sons_do
 from shorts.edicao import vazia
@@ -120,7 +120,7 @@ def comando_previa(ffmpeg, video, ed: dict, t: float, efeito=None, antes=2.0, de
         atraso = int(round((t - t0) * 1000))
         f.append(f"[{k}:a]{fmt},volume={float(efeito['volume']):.3f},adelay={atraso}|{atraso}[ef]")
         mix.append("[ef]")
-    f.append(f"{''.join(mix)}amix=inputs={len(mix)}:duration=first:normalize=0,alimiter=limit=0.97[a]")
+    f.append(f"{misturar(mix, round(dur * 48000))},alimiter=limit=0.97[a]")
     return cmd + ["-filter_complex", ";".join(f), "-map", "[a]", "-c:a", "aac", "-b:a", "160k", str(saida)]
 
 

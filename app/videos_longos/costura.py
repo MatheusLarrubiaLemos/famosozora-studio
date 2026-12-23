@@ -378,7 +378,7 @@ def contadores(plano: dict, leitura: dict) -> list:
             k += 1
         return [(x, y) for x, y in partes if y - x >= 0.4]
 
-    for t in leitura.get("tentativas") or []:
+    for grupo, t in enumerate(leitura.get("tentativas") or []):
         vezes = t["vezes"]
         curtas = sum(1 for a, b in vezes[1:-1] if sum(y - x for x, y in ficou(a, b)) < 0.5 * (b - a))
         if len(vezes) < TENTATIVAS_MIN or curtas < 2:
@@ -388,7 +388,7 @@ def contadores(plano: dict, leitura: dict) -> list:
             if partes:
                 x, y = partes[0]
                 out.append({"a": round(x, 3), "b": round(min(y, x + CONTADOR_SEG), 3), "texto": f"tentativa nº {k}",
-                            "grupo": id(t)})  # fmt: skip
+                            "grupo": grupo})  # fmt: skip
     return out
 
 
