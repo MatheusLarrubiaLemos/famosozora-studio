@@ -786,8 +786,9 @@ def test_caiu_a_internet_e_a_proxima_vez_continua(tmp_path, monkeypatch, onde):
 
     p, quais = _live_com_lances(tmp_path / "live", _lances(20, 60, 100)), _lances(20, 60, 100)
     caiu = ClaudeFalso(quais, quebrar=lambda passo, vez: passo == onde)
-    with pytest.raises(ErroClaude, match="internet"):
+    with pytest.raises(ErroClaude, match="internet") as erro:
         _escolher(p, caiu, monkeypatch)
+    assert ("continua de onde parou" in str(erro.value)) == (onde != "leitura")  # o dono sabe que nao perdeu nada
     voltou = ClaudeFalso(quais)
     dados = _escolher(p, voltou, monkeypatch)
     assert len(dados["cortes"]) == 3

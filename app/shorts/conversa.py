@@ -11,6 +11,7 @@ from nucleo import claude_local
 from nucleo.comum import gravar_json, ler_json
 
 VERSAO = 1  # mudou a conta dos passos (nao o texto dos pedidos): refaz tudo
+GUARDADO = "O que o Claude já respondeu ficou guardado: ao pedir de novo, ele continua de onde parou."
 
 
 class Conversa:
@@ -68,6 +69,8 @@ class Conversa:
                     ao_terminar(feitas, len(pares))
         if self.cancelar.is_set():
             raise claude_local.Cancelado()
+        if isinstance(erro, claude_local.ErroClaude) and self.arq and self.respostas:
+            raise claude_local.ErroClaude(f"{erro}\n\n{GUARDADO}") from erro
         if erro is not None:
             raise erro
         return respostas
