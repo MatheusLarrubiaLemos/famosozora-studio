@@ -691,6 +691,12 @@ O plano, as decisões e as medições ficam em `docs/PLANO QUALIDADE.md`. Aqui f
   outro: Short tirado de um episódio é normal, Short tirado de Short não.
 - Tela: `interface_web/conferencia.py` e `web/conferencia.js`, dentro de Revisar antes de publicar. `paginas.confirmar_revisao` chama
   `conferencia.que_param`; a ponte mede antes de confirmar. Desligar: `conferir_antes: false`.
+- **O que vale**: a medida só é gravada se o vídeo for o mesmo do começo ao fim; o que o Claude viu só vale para a thumb que ele viu
+  (`medir_video.olhar_de`); sem o Claude, `tentou` segura novas tentativas por 12 h. O `NN_conferido.json` guarda de que trecho da live
+  o Short foi feito (`edicao.trecho_usado`): diferente do `cortes.json` de agora = "gere de novo".
+- **Preto e congelado** só param perto de uma emenda ou quando são compridos (`DO_JOGO`): curtos e longe devem ser do jogo.
+- **"Assim mesmo"** só cobre as frases já mostradas naquela revisão (`paginas._perguntados`), na tela e na ponte.
+- O Studio de antes (`interface/janela_publicar.py`) não passa por esta conferência.
 
 ### Studio ligado ao canal (`app/canal/`, 1.24.0)
 - **Login** (`login.py`): OAuth de app instalado. O dono cria a própria chave no Google Cloud (guia `docs/LIGAR O CANAL.html`);

@@ -23,6 +23,7 @@ COMECO_S = 7.0  # a regra do YouTube fala dos 7 primeiros segundos
 QUADROS = (0.2, 2.2, 4.4, 6.6)
 POR_PEDIDO = 6  # videos em cada pedido ao Claude (ate 2 imagens por video)
 GUARDAR_DIAS = 60
+TENTAR_DE_NOVO_H = 12  # o Claude nao olhou (sem internet, sem uso): so pede de novo depois disto, ou em "Conferir de novo"
 RESPOSTAS = ("sim", "nao", "talvez")
 PERGUNTAS = ("sangue", "crianca", "carregando")
 
@@ -44,12 +45,17 @@ def guardado(video) -> dict:
     return dados if vale else {}
 
 
-def _guardar(video, **novo):
+def _guardar(video, era: dict | None = None, **novo) -> bool:
+    """era = a assinatura do video ANTES de medir: se ele foi gerado de novo no meio, o resultado e do velho e nao vale."""
+    if era is not None and era != assinatura(Path(video)):
+        print("[AVISO] O vídeo mudou enquanto era conferido: ele vai ser conferido de novo.")
+        return False
     antes = guardado(video)
     pasta().mkdir(parents=True, exist_ok=True)
     base = {"medida": None, "erro": "", "olhar": None, "thumb": None, **antes}
     gravar_json(_arquivo(video), {**base, **novo, "versao": VERSAO, "assinatura": assinatura(Path(video)),
                                   "video": Path(video).name})  # fmt: skip
+    return True
 
 
 def esquecer(itens: list):
@@ -62,13 +68,23 @@ def _marca_da_thumb(item: dict):
     return assinatura(Path(item["thumb"])) if item.get("thumb") else None
 
 
+def olhar_de(item: dict) -> dict | None:
+    """O que o Claude viu no comeco e NESTA thumb (None = ninguem olhou, ou a thumb foi trocada depois)."""
+    g = guardado(item["video"])
+    return g.get("olhar") if g.get("olhar") and g.get("thumb") == _marca_da_thumb(item) else None
+
+
+def falta_olhar(item: dict, cfg: dict | None = None) -> bool:
+    if not (cfg if cfg is not None else carregar_config()).get("conferir_olhar", True) or olhar_de(item):
+        return False
+    tentou = guardado(item["video"]).get("tentou") or {}
+    return tentou.get("thumb") != _marca_da_thumb(item) or time.time() - tentou.get("em", 0) > TENTAR_DE_NOVO_H * 3600
+
+
 def falta(item: dict, cfg: dict | None = None) -> bool:
     """Este video ainda precisa ser medido ou olhado?"""
     g = guardado(item["video"])
-    if not (g.get("medida") or g.get("erro")):
-        return True
-    olhar = (cfg if cfg is not None else carregar_config()).get("conferir_olhar", True)
-    return bool(olhar) and g.get("olhar") is None or bool(olhar) and g.get("thumb") != _marca_da_thumb(item)
+    return not (g.get("medida") or g.get("erro")) or falta_olhar(item, cfg)
 
 
 # ------------------------------------------------------------------ 1) medir
@@ -77,13 +93,14 @@ def medir(item: dict, avancar=None):
     from qualidade import medidas
 
     video = Path(item["video"])
+    era = assinatura(video)
     try:
         feito = conferencia.como_foi_feito(item)
         m = medidas.medir(video, avancar, emendas=[*feito["cortes"], *feito["efeitos"]])
-        _guardar(video, medida=m, erro="")
+        _guardar(video, era, medida=m, erro="")
     except (OSError, RuntimeError, ValueError, SystemExit) as e:  # SystemExit: sem o ffmpeg
         registrar("pronto para publicar: não consegui medir um vídeo", e)
-        _guardar(video, medida=None, erro=str(e)[:200] or "não consegui ler o vídeo")
+        _guardar(video, era, medida=None, erro=str(e)[:200] or "não consegui ler o vídeo")
 
 
 # ------------------------------------------------------------------ 2) olhar
@@ -126,14 +143,19 @@ def olhar(itens: list, cfg: dict, pedir=None, avisar=print, andou=None):
     from nucleo import claude_local
     from qualidade.medidas import folha_de_quadros
 
+    def desistir(estes):
+        for it in estes:
+            _guardar(it["video"], tentou={"em": time.time(), "thumb": _marca_da_thumb(it)})
+
     lotes = [itens[k : k + POR_PEDIDO] for k in range(0, len(itens), POR_PEDIDO)]
     for n, lote in enumerate(lotes, 1):
         if andou:
             andou(n, len(lotes))
         with tempfile.TemporaryDirectory(prefix="studio_conferir_") as temp:
-            nomes, por_id = [], {}
+            nomes, por_id, eram = [], {}, {}
             for k, it in enumerate(lote, 1):
                 arqs, ident = [], f"V{k}"
+                eram[ident] = (assinatura(Path(it["video"])), _marca_da_thumb(it))
                 try:
                     arqs.append(
                         folha_de_quadros(Path(it["video"]), QUADROS, Path(temp) / f"{ident}_inicio.png", 4).name
@@ -144,6 +166,7 @@ def olhar(itens: list, cfg: dict, pedir=None, avisar=print, andou=None):
                         arqs.append(copia.name)
                 except (OSError, RuntimeError, ValueError, SystemExit) as e:
                     registrar("pronto para publicar: não consegui tirar os quadros", e)
+                    desistir([it])
                     continue
                 nomes.append((ident, arqs))
                 por_id[ident] = it
@@ -157,12 +180,13 @@ def olhar(itens: list, cfg: dict, pedir=None, avisar=print, andou=None):
                     r = claude_local.pedir_json(texto, validar, threading.Event(), avisar, ler_pasta=Path(temp))
             except (claude_local.ErroClaude, OSError) as e:
                 avisar(f"[AVISO] O Claude não olhou as imagens ({str(e)[:160]}). Olhe você o começo e a thumb.")
+                desistir([x for resto in lotes[n - 1 :] for x in resto])
                 return
             for x in r["videos"]:
                 it = por_id.get(str(x.get("id")))
-                if it:
+                if it and eram[str(x["id"])][1] == _marca_da_thumb(it):
                     visto = {**{p: x[p] for p in PERGUNTAS}, "por_que": str(x.get("por_que") or "")[:160]}
-                    _guardar(it["video"], olhar=visto, thumb=_marca_da_thumb(it))
+                    _guardar(it["video"], eram[str(x["id"])][0], olhar=visto, thumb=_marca_da_thumb(it))
 
 
 # ------------------------------------------------------------------ tudo

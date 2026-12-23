@@ -1,9 +1,10 @@
 # QUE JOGO GRAVAR (canal/jogos.py e a janela da tela Canal): a nota, o que falta responder, os pesos, a previsao que nao muda e
 # a comparacao depois de 28 dias.
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 import pytest
 
+from autoedit import banco_momentos
 from canal import api, guarda, jogos
 from interface_web import acoes, automacao
 from nucleo.comum import gravar_json, ler_json
@@ -182,6 +183,7 @@ def test_o_que_o_canal_ja_fez(tmp_path, monkeypatch):
     from nucleo import comum
 
     monkeypatch.setattr(comum, "PASTA_CANAL", tmp_path)
+    monkeypatch.setattr(banco_momentos, "_completar", lambda: None)  # so as lives daqui
     with banco_momentos._aberto(gravar=True) as con:
         for n, jogo in enumerate(("Hytale", "HYTALE!", "Bully", "")):
             con.execute(
@@ -196,3 +198,121 @@ def test_pesos_estranhos_no_arquivo_voltam_aos_de_fabrica(pasta):
     gravar_json(pasta / "jogos.json", {"pesos": {"espaco": "muito", "outro": 3}, "ideias": [None, {"sem": "id"}]})
     d = jogos.ler()
     assert d["pesos"] == jogos.PESOS and d["ideias"] == [] and ler_json(pasta / "jogos.json", None)
+
+
+# ================================================================== provas de quem tentou quebrar (cada uma ja foi um defeito)
+@pytest.fixture
+def isolado(tmp_path, monkeypatch):
+    from canal import api
+    from nucleo import comum
+
+    monkeypatch.setattr(api, "pasta_dados", lambda: tmp_path / "canal")
+    monkeypatch.setattr(comum, "PASTA_CANAL", tmp_path)
+    monkeypatch.setattr("canal.comparar.ligadas", lambda cfg=None: False)
+    (tmp_path / "canal").mkdir(exist_ok=True)
+    return tmp_path / "canal"
+
+
+def _ja_prevista(jogo="Bully", respostas=MELHORES, hoje=HOJE):
+    return jogos.prever(jogos.guardar("", jogo, "", respostas, hoje), hoje)
+
+
+def test_previsao_depois_do_fato_nao_conta(isolado):
+    """Video que saiu 60 dias ANTES da "previsao", com o resultado ja conhecido."""
+    i = _ja_prevista()
+    with pytest.raises(ValueError):
+        jogos.anotar(i, "", (HOJE - timedelta(days=60)).isoformat(), "acima", "", HOJE)
+
+
+def test_dois_jogos_no_mesmo_video(isolado, monkeypatch):
+    from canal import comparar, numeros, videos
+
+    a, b = _ja_prevista("Bully"), _ja_prevista("Hytale")
+    for i in (a, b):
+        jogos.anotar(i, "abcdefghijk", HOJE.isoformat(), "", "", HOJE)
+    monkeypatch.setattr(comparar, "ligadas", lambda cfg=None: True)
+    monkeypatch.setattr(videos, "guardados", lambda: {"videos": []})
+    monkeypatch.setattr(numeros, "ler", lambda: {"videos": {}})
+    monkeypatch.setattr(comparar, "tudo", lambda *a: {"abcdefghijk": {"lado": "acima", "views": 9, "janela": 28}})
+    assert set(jogos.do_canal(jogos.ler()["previsoes"])) == {a, b}
+
+
+@pytest.mark.parametrize("campo,valor", [("ideias", {"id": "a"}), ("ideias", {"id": "a", "jogo": "X", "respostas": ["x"]}),
+                                         ("previsoes", {"id": "a", "jogo": "X", "resultado": {"lado": "acima"}, "em": "2026-01-01"}),
+                                         ("ideias", {"id": "a", "jogo": None})])  # fmt: skip
+def test_item_incompleto_nao_derruba_a_janela(isolado, campo, valor):
+    gravar_json(isolado / "jogos.json", {"versao": 1, campo: [valor]})
+    r = acoes.executar("jogos", {})
+    assert r["ok"]
+
+
+@pytest.mark.parametrize("acao,dados", [("jogos_guardar", {"jogo": "X", "respostas": {"amigos": ["juntos"]}}),
+                                        ("jogos_pesos", {"pesos": dict.fromkeys(jogos.PARTES, float("inf"))})])
+def test_dado_torto_vira_aviso(isolado, acao, dados):
+    r = acoes.executar(acao, dados)
+    assert not r["ok"] and r.get("aviso"), r
+
+
+def test_nada_se_perde_quando_so_se_tira_a_ideia(isolado):
+    """Duas previsoes; tirar uma nao mexe na outra."""
+    a, b = _ja_prevista("A"), _ja_prevista("B")
+    jogos.tirar(a)
+    assert [p["id"] for p in jogos.ler()["previsoes"]] == [b]
+
+
+def test_normal_nao_e_acerto_de_nota_alta(isolado):
+    """"Todo video fica no normal": a nota nao previu nada, mas a frase diz que as altas "foram bem"."""
+    p = [{"id": str(n), "nota": 90 if n < 4 else 20, "resultado": {"lado": "normal"}} for n in range(8)]
+    t = jogos.acertos(p, {})["texto"]
+    assert "não está separando" in t
+
+
+def _live(con, projeto, jogo):
+    con.execute("INSERT INTO lives (projeto, pasta, jogo, duracao) VALUES (?, ?, ?, 3600)", (projeto, projeto, jogo))
+    return con.execute("SELECT id FROM lives WHERE projeto = ?", (projeto,)).fetchone()[0]
+
+
+def test_uma_retrospectiva_de_3_lives_e_um_video(isolado, monkeypatch):
+    with banco_momentos._aberto(gravar=True) as con:
+        colunas = [c[1] for c in con.execute("PRAGMA table_info(usos)")]
+        for n in range(3):
+            live = _live(con, f"l{n}", "Bully")
+            dados = {"live": live, "inicio": 0, "fim": 9, "tipo": "retrospectiva", "video": "Retro/m1", "titulo": "", "quando": "", "link": "x"}
+            dados = {k: v for k, v in dados.items() if k in colunas}
+            extra = {c: "Retro" for c in colunas if c not in dados and c not in ("id", "live")}
+            dados.update(extra)
+            con.execute(f"INSERT INTO usos ({','.join(dados)}) VALUES ({','.join('?' * len(dados))})", tuple(dados.values()))
+    assert banco_momentos.por_jogo()["bully"]["videos"] == 1
+
+
+def test_primeira_vez_com_o_banco_vazio(isolado, monkeypatch):
+    """Banco apagado ou novo: a janela diz "Jogo novo no canal" sem ter olhado os projetos."""
+    chamou = []
+    monkeypatch.setattr(banco_momentos, "_completar", lambda: chamou.append(1))
+    banco_momentos.por_jogo()
+    assert chamou
+
+
+def test_resposta_do_dono_sobre_do_canal(isolado):
+    i = _ja_prevista()
+    jogos.anotar(i, "", HOJE.isoformat(), "abaixo", "", HOJE + timedelta(days=28))
+    assert jogos.acertos(jogos.ler()["previsoes"], {i: {"lado": "acima"}})["altas"] == [0, 1]
+
+
+def test_previsao_sem_data_do_video_e_cobrada_um_dia(isolado):
+    """Disse "vou gravar" ha 6 meses e nunca pos o video: o Studio lembra?"""
+    from canal import hoje
+
+    _ja_prevista()
+    assert hoje._previsoes(datetime.combine(HOJE + timedelta(days=180), datetime.min.time()))
+
+
+def test_arquivo_estragado_nao_derruba_a_lista_de_hoje(isolado):
+    from canal import hoje
+
+    (isolado / "jogos.json").write_text("{quebrado", encoding="utf-8")
+    fonte = open(hoje.__file__, encoding="utf-8").read()
+    assert 'juntar("previsões", lambda: _previsoes(agora))' in fonte  # protegido por juntar (try)
+    with pytest.raises(ValueError):
+        hoje._previsoes(datetime(2026, 12, 23))
+    assert ler_json(isolado / "jogos.json", None) is None

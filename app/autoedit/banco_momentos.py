@@ -765,16 +765,19 @@ def por_jogo() -> dict:
     """{chave do jogo: {"jogo", "lives", "horas", "videos"}}: o que o canal ja fez de cada um (tela "Que jogo gravar")."""
 
     def contar():
+        _completar()
+        saidos = {}
         with _aberto() as con:
-            saidos = dict(con.execute("SELECT live, COUNT(DISTINCT tipo || '|' || video) FROM usos GROUP BY live"))
+            for live, video in con.execute("SELECT DISTINCT live, tipo || '|' || video FROM usos"):
+                saidos.setdefault(live, set()).add(video)
             linhas = con.execute("SELECT id, jogo, duracao FROM lives WHERE jogo IS NOT NULL AND jogo != ''").fetchall()
         out = {}
         for live, jogo, duracao in linhas:
-            x = out.setdefault(chave_do_nome(jogo), {"jogo": jogo, "lives": 0, "horas": 0.0, "videos": 0})
+            x = out.setdefault(chave_do_nome(jogo), {"jogo": jogo, "lives": 0, "horas": 0.0, "videos": set()})
             x["lives"] += 1
             x["horas"] += (duracao or 0) / 3600
-            x["videos"] += saidos.get(live, 0)
-        return {k: {**x, "horas": round(x["horas"], 1)} for k, x in out.items()}
+            x["videos"] |= saidos.get(live, set())  # um video feito de 3 lives conta uma vez
+        return {k: {**x, "horas": round(x["horas"], 1), "videos": len(x["videos"])} for k, x in out.items()}
 
     return _tentar("contar por jogo", contar, {})
 

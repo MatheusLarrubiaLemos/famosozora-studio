@@ -142,11 +142,11 @@ class Janelas {
       if (e.target.closest("[data-serie]")) { if (await mandar({ aplicar_serie: estado.rev.itens[estado.atual].id })) desenhar(); return; }
       if (e.target.closest("[data-thumb]")) {
         const r = await api("escolher_imagem");
-        if (r && r.arquivos && r.arquivos[0]) { guardar(); estado.rev.itens[estado.atual].thumb = r.arquivos[0]; await mandar(); form(); }
+        if (r && r.arquivos && r.arquivos[0]) { guardar(); estado.rev.itens[estado.atual].thumb = r.arquivos[0]; await mandar(); form(); conferir(); }
         return;
       }
       if (e.target.closest("[data-sugestoes]")) {
-        if (await mandar()) this.sugestoesDaRevisao(estado.rev.id, estado.rev.itens[estado.atual].id, (rev2) => { guardar(); estado.rev = rev2; estado.campos = {}; desenhar(); });
+        if (await mandar()) this.sugestoesDaRevisao(estado.rev.id, estado.rev.itens[estado.atual].id, (rev2) => { guardar(); estado.rev = rev2; estado.campos = {}; desenhar(); conferir(); });
         return;
       }
       if (e.target.closest("[data-corrigir]")) {
@@ -190,7 +190,8 @@ class Janelas {
       app.mostrarTela("publicacao");
       app.avisar(rev.direto ? "Enviando para o YouTube... Deixe o Studio aberto e acompanhe em Rodando agora." : "Montando os pacotes de publicação... (acompanhe em Rodando agora)", "info");
     };
-    api("conferir_medir", { id: rev.id }, { calado: true }).then(() => { if (estado.painel) estado.painel.carregar(); });
+    const conferir = () => api("conferir_medir", { id: rev.id }, { calado: true }).then(() => { if (estado.painel) estado.painel.carregar(); });
+    conferir();
     desenhar();
   }
 

@@ -38,6 +38,7 @@ PERGUNTAS = (
 )  # fmt: skip
 MOMENTO_VALE = 14  # dias: "momento" e "procura" mudam rapido; depois disso, vale olhar de novo
 ESPERA = 28  # dias depois do video para dizer como foi
+COBRAR_VIDEO = 45  # dias depois de "Vou gravar" sem dizer qual video saiu: a lista de hoje lembra
 BOA = 60  # nota a partir da qual a previsao e "vai bem"
 MINIMO = 6  # resultados ate o Studio dizer alguma coisa sobre a nota
 RESULTADOS = {
@@ -60,11 +61,27 @@ def ler() -> dict:
     if d is None and _arquivo().exists():
         raise ValueError(f"O arquivo {_arquivo()} está estragado. Conserte ou tire ele da pasta para continuar.")
     d = d if isinstance(d, dict) else {}
-    return {"versao": 1, "pesos": _pesos(d.get("pesos")),
-            **{k: [x for x in d.get(k) or [] if isinstance(x, dict) and x.get("id")] for k in ("ideias", "previsoes")}}  # fmt: skip
+    out = {"versao": 1, "pesos": _pesos(d.get("pesos")), "incompletos": {}}
+    for k in ("ideias", "previsoes"):
+        lista = d.get(k) if isinstance(d.get(k), list) else []
+        out[k] = [x for x in lista if _inteiro(x, k)]
+        out["incompletos"][k] = [x for x in lista if not _inteiro(x, k)]  # nao aparecem, mas continuam no arquivo
+    return out
+
+
+def _inteiro(x, lista: str) -> bool:
+    """Da para mostrar este item? (o arquivo pode ter sido mexido a mao)"""
+    if not isinstance(x, dict) or not all(x.get(c) and isinstance(x[c], str) for c in ("id", "jogo")):
+        return False
+    respostas = x.get("respostas") or {}
+    if not isinstance(respostas, dict) or not all(isinstance(v, str) for v in respostas.values()):
+        return False
+    return lista == "ideias" or isinstance(x.get("nota"), int | float) and isinstance(x.get("resultado") or {}, dict)
 
 
 def _gravar(dados: dict):
+    soltos = dados.get("incompletos") or {}
+    dados = {k: v + soltos.get(k, []) if k in ("ideias", "previsoes") else v for k, v in dados.items() if k != "incompletos"}
     api.pasta_dados().mkdir(parents=True, exist_ok=True)
     gravar_json(_arquivo(), dados)
 
@@ -109,7 +126,7 @@ def guardar(id_: str, jogo, ideia, respostas, hoje: date) -> str:
         raise ValueError("Escreva o nome do jogo ou do tema.")
     opcoes = {c: o for c, _p, _t, _onde, o in PERGUNTAS}
     respostas = respostas if isinstance(respostas, dict) else {}
-    erradas = [k for k, v in respostas.items() if v and (k not in opcoes or v not in opcoes[k])]
+    erradas = [k for k, v in respostas.items() if v and (k not in opcoes or not isinstance(v, str) or v not in opcoes[k])]
     if erradas:
         raise ValueError(f"Não entendi a resposta de “{erradas[0]}”.")
     d = ler()
@@ -148,7 +165,7 @@ def mudar_pesos(pesos) -> dict:
     if pesos is not None:
         try:
             pesos = {k: int(pesos[k]) for k in PARTES}
-        except (KeyError, TypeError, ValueError):
+        except (KeyError, OverflowError, TypeError, ValueError):
             raise ValueError("Cada peso precisa ser um número de 0 a 100.") from None
         if not all(0 <= v <= 100 for v in pesos.values()) or not sum(pesos.values()):
             raise ValueError("Cada peso precisa ser um número de 0 a 100, e pelo menos um maior que zero.")
@@ -199,6 +216,8 @@ def anotar(id_: str, link, saiu_em, resultado, views, hoje: date):
         raise ValueError("Escreva a data em que o vídeo saiu.") from None
     if dia and dia > hoje:
         raise ValueError("Essa data ainda não chegou.")
+    if dia and dia.isoformat() < str(p.get("em") or ""):
+        raise ValueError("Esse vídeo saiu antes de você fazer a previsão, então ele não serve para conferir a nota.")
     if resultado and resultado not in RESULTADOS:
         raise ValueError("Escolha se o vídeo foi melhor, igual ou pior que o normal do canal.")
     if resultado and not dia:
@@ -221,11 +240,14 @@ def do_canal(previsoes: list) -> dict:
     e nunca gravado: numero do YouTube fica so no lugar dele."""
     from canal import comparar, numeros, videos
 
-    com_video = {p["video"]: p["id"] for p in previsoes if p.get("video") and not p.get("resultado")}
+    com_video = {}
+    for p in previsoes:
+        if p.get("video") and not p.get("resultado"):
+            com_video.setdefault(p["video"], []).append(p["id"])
     if not com_video or not comparar.ligadas():
         return {}
     comparados = comparar.tudo(videos.guardados()["videos"], numeros.ler()["videos"])
-    return {i: {"lado": c["lado"], "views": c["views"]} for v, i in com_video.items()
+    return {i: {"lado": c["lado"], "views": c["views"]} for v, ids in com_video.items() for i in ids
             if (c := comparados.get(v)) and c["janela"] == ESPERA and c["lado"]}  # fmt: skip
 
 
@@ -240,6 +262,12 @@ def esperando(previsoes: list, pelos_numeros: dict, hoje: date) -> list:
         if passou and not p.get("resultado") and p["id"] not in pelos_numeros:
             out.append(p)
     return out
+
+
+def sem_video(previsoes: list, hoje: date) -> list:
+    """As previsoes de um tempo atras em que o dono ainda nao disse qual video saiu."""
+    limite = (hoje - timedelta(days=COBRAR_VIDEO)).isoformat()
+    return [p for p in previsoes if not p.get("saiu_em") and not p.get("resultado") and str(p.get("em") or limite) <= limite]
 
 
 def acertos(previsoes: list, pelos_numeros: dict) -> dict:

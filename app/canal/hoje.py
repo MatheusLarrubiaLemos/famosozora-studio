@@ -165,7 +165,11 @@ def _previsoes(agora) -> list:
     todas = jogos.ler()["previsoes"]
     prontas = jogos.esperando(todas, jogos.do_canal(todas), agora.date())
     if not prontas:
-        return []
+        sem = jogos.sem_video(todas, agora.date())
+        if not sem:
+            return []
+        return [_item("previsao", "bom", f"O vídeo de {sem[0]['jogo']} já saiu?", "Você disse que ia gravar. Ponha o link e a data para a "
+                      "nota ser conferida, ou tire da lista.", "Abrir", acao="jogos")]  # fmt: skip
     return [_item("previsao", "bom", f"Como foi o vídeo de {prontas[0]['jogo']}?", "Já passaram 28 dias. Sua resposta mostra se a "
                   "nota do jogo acerta.", "Responder", acao="jogos")]  # fmt: skip
 

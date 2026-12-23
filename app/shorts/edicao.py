@@ -155,11 +155,17 @@ def salvar_meu_plano(pasta: Path, n: int, ini: float, fim: float, meu: dict):
 
 
 def anotar_conferencia(pasta: Path, n: int, conferido: dict):
-    """O que o Studio viu no video pronto, para a tela mostrar: {"avisos": [frases], "final": "inscreva" ou "seco", "lufs",
-    "pico"}. Num arquivo so disso: refazer o Short nao mexe na sugestao."""
+    """O que o Studio viu no video pronto, para a tela mostrar: {"avisos": [frases], "final": "inscreva" ou "seco", "corte":
+    trecho_usado(), "lufs", "pico"}. Num arquivo so disso: refazer o Short nao mexe na sugestao."""
     arq = pasta / PASTA / f"{n:02d}_conferido.json"
     arq.parent.mkdir(exist_ok=True)
     gravar_json(arq, {"versao": 1, **conferido})
+
+
+def trecho_usado(m: dict) -> dict:
+    """De que pedacos da live o Short foi feito: fica no NN_conferido.json, para saber se o corte mudou depois."""
+    return {"inicio": round(m["ini"], 2), "fim": round(m["fim"], 2),
+            "tirados": [[round(a, 2), round(b, 2)] for a, b in m["internos"]]}  # fmt: skip
 
 
 def ler_conferencia(pasta: Path, n: int) -> dict:

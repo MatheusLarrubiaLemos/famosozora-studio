@@ -38,6 +38,22 @@ Na tela Canal, uma janela nova ajuda a comparar ideias antes de gastar uma tarde
 - **Preparar a live** ganhou a lista do que conferir antes de abrir a live.
 - Pelo Claude (automação), publicar também passa por essa conferência: ações `conferir_medir` e `conferir_ver`.
 
+### Consertos depois da revisão desta parte
+Outro revisor tentou quebrar as duas janelas novas. Os 31 defeitos que ele achou foram consertados, e quase todos viraram teste:
+- **Vídeo estragado não sai mais calado.** Se o arquivo não abre, ou se a lista de cortes ou o roteiro estragou, o Studio para e avisa.
+- **Trocar a thumb confere a thumb nova.** Antes valia o que o Claude viu na antiga. E, se o vídeo for gerado de novo no meio da
+  conferência, o resultado do velho é jogado fora.
+- **Mudou o corte e não gerou o Short de novo? O Studio avisa.** Também confere a palavra cortada dentro do Short, na abertura e no
+  começo e no fim do episódio.
+- **O que não deu para medir aparece como “só você pode conferir”**, não mais como certo: sem transcrição, vídeo longo, projeto antigo.
+- **“Publicar assim mesmo” só vale para o que você leu.** Defeito novo pergunta de novo, e com mais de 12 a lista diz quantos faltam.
+- **O motivo de repetir não se preenche mais sozinho.** A frase da outra vez vira um botão.
+- **Menos alarme à toa:** tela preta curta ou menu parado longe de um corte só avisa (pode ser do jogo), e “10 anos de canal” não é
+  mais idade de criança. Já “ele tem doze anos” agora é.
+- **Sem o Claude**, o Studio não fica tentando olhar as imagens a cada vez: diz para você olhar e tenta de novo depois de 12 horas.
+- **Que jogo gravar:** vídeo que saiu antes da previsão não conta como acerto; 45 dias depois de “Vou gravar”, a lista de hoje
+  pergunta se já saiu; e uma linha estragada no arquivo não derruba mais a janela.
+
 ## [1.24.0] - em andamento
 
 **O Studio ligado ao canal.** Quarta parte do plano que está em `docs/PLANO QUALIDADE.md`: ver o que segurou o público e o que o

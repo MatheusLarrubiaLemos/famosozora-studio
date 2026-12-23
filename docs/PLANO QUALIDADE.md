@@ -311,6 +311,7 @@ e explicam, sem prometer que o YouTube vai aprovar.
 | D53 | O limite de "já publicado" (50%) vale só entre vídeos do mesmo formato | todo Short sai de uma live que também vira episódio: contar isso pediria motivo sempre |
 | D55 | As versões 1.22.0 a 1.25.0 ficaram misturadas nos commits desta branch e saem juntas, como 1.25.0, depois da 1.21.0. Muda a D35 | os consertos de uma mexem em arquivos da outra; separar agora traria mais risco que ganho |
 | D56 | A nota do jogo usa só respostas de gente, com botões que abrem os lugares de pesquisa. Nenhuma API entra na conta | os termos do YouTube (D41), e chave a mais para o dono cuidar, na fase menos urgente |
+| D57 | Tela preta de até 3 s e imagem parada de até 10 s, longe das emendas, só avisam | o próprio jogo faz isso (carregar, morrer, menu); sem vídeo real não dá para medir com que frequência |
 | D54 | "Pronto para publicar?" nunca trava de vez: o que está errado pede "Publicar assim mesmo" | a medida pode errar (menu parado, tiro que parece clarão), e quem decide é o dono |
 
 ---

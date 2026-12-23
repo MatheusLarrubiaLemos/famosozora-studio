@@ -185,7 +185,8 @@ Para descobrir qual modelo e quantas threads transcrevem mais rápido aqui, sem 
   item tem `id`, `titulo`, `horario` como `DD/MM/AAAA HH:MM`, `descricao`, `tags`, `playlist`) e confirme com
   `publicar_confirmar`: `{"id": "<id da revisão>", "campos": {"<id do item>": {"titulo": "..."}}}` (só o que mudar).
 - **O Studio confere a imagem e o som antes.** Se faltar conferir, `publicar` devolve o rascunho e a `tarefa`: espere ela acabar, veja
-  `conferir_ver` e peça `publicar_confirmar`. O que está errado volta como aviso; só mande `"assim_mesmo": true` se a pessoa disser.
+  `conferir_ver` e peça `publicar_confirmar`. O que está errado volta como aviso; mostre à pessoa e só mande
+  `"assim_mesmo": true` se ela disser. Ele só vale para os avisos que já voltaram: defeito novo volta como aviso outra vez.
 - Confirmado, vira a tarefa "Publicar no YouTube". Quando ela terminar, o `"aviso"` dela diz onde está o **pedido de
   publicação** (em `publicar/pacotes/`): leia e faça o que ele pede no YouTube Studio pelo Chrome. O Studio **não**
   abre o app do Claude nem copia nada quando o pedido vem por aqui.

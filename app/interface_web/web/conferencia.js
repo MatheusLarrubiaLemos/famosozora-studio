@@ -16,6 +16,7 @@ class ProntoParaPublicar {
     const d = await api("conferir_ver", this.quem, { calado: true });
     if (!this.el.isConnected) return;
     if (!d || d.ok === false) { this.el.innerHTML = ""; return; }
+    if (this.d && this.d.motivo && !d.motivo) d.motivo = this.d.motivo;  // o que o dono escreveu enquanto conferia
     this.d = d;
     this.desenhar();
     if (d.conferindo) this.app.tarefas.seguir(d.conferindo, () => { if (this.el.isConnected) this.carregar(); });
@@ -35,15 +36,17 @@ class ProntoParaPublicar {
         ${d.conferindo ? "" : `<button class="botao" data-conf="medir">${d.medido ? "Conferir de novo" : "Conferir agora"}</button>`}</div>
       ${bloco("Arrume ou confirme", ruins)}
       ${d.pede_motivo ? `<label class="rotulo-campo" for="conf-motivo">Por que este vídeo é diferente do que já saiu?</label>
-        <input class="campo" id="conf-motivo" data-motivo maxlength="200" value="${esc(d.motivo || "")}" placeholder="Ex.: conta a história da série inteira, com cartelas e contexto">` : ""}
+        <input class="campo" id="conf-motivo" data-motivo maxlength="200" value="${esc(d.motivo || "")}" placeholder="Ex.: conta a história da série inteira, com cartelas e contexto">
+        ${d.motivo_de_antes && !d.motivo ? `<div class="linha" data-de-antes><span class="sub">Da outra vez você escreveu: “${esc(d.motivo_de_antes)}”</span><button class="botao" data-conf="motivo">Usar o mesmo</button></div>` : ""}` : ""}
       ${bloco("Só você pode conferir", olhar)}
       ${certos.length ? `<button class="botao conf-certos" data-conf="certos" aria-expanded="${this.aberto}">${this.aberto ? "Esconder" : "Ver"} ${certos.length === 1 ? "o que está certo" : `os ${certos.length} que estão certos`}</button>${this.aberto ? `<ul>${certos.map(linha).join("")}</ul>` : ""}` : ""}
       <p class="sub">O Studio confere o que dá para medir. Quem aprova ou monetiza é o YouTube.</p>`;
     const motivo = this.el.querySelector("[data-motivo]");
-    if (motivo) { this.mudouMotivo(motivo.value); motivo.oninput = () => { d.motivo = motivo.value; this.mudouMotivo(motivo.value); }; }
+    if (motivo) { motivo.oninput = () => { d.motivo = motivo.value; this.mudouMotivo(motivo.value); }; }
     this.el.onclick = async (e) => {
       const b = e.target.closest("[data-conf]");
       if (!b) return;
+      if (b.dataset.conf === "motivo") { d.motivo = d.motivo_de_antes; this.mudouMotivo(d.motivo); return this.desenhar(); }
       if (b.dataset.conf === "certos") { this.aberto = !this.aberto; return this.desenhar(); }
       const r = await api("conferir_medir", { id: this.quem.id, de_novo: d.medido });
       if (r) this.carregar();

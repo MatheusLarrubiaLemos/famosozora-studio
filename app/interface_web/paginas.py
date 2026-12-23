@@ -258,6 +258,7 @@ def enviar_ao_claude(itens: list, so_arquivo: bool = False):
 
 # ====================================================================== PUBLICAR: a revisao antes de publicar
 _revisoes = {}  # id -> lista de rascunhos (ainda nao gravados na fila)
+_perguntados = {}  # id -> as frases que ja foram mostradas em "Publicar assim mesmo?"
 
 
 def _para_tela(it: dict, todos: list, contexto, direto: bool = False, titulos=()) -> dict:
@@ -522,10 +523,15 @@ def confirmar_revisao(id_: str, campos_por_item: dict, so_arquivo: bool = False,
                 erros.append(f"{nome}: dois Shorts no mesmo dia ({dia[8:10]}/{dia[5:7]}). Um por dia.")
             dias.add(dia)
     if erros:
-        return {"erros": erros[:12]}
-    param = [] if assim_mesmo else embalagem.que_param(itens) + conferencia.que_param(itens)
-    if param:
-        return {"perguntar": param[:12]}
+        return {"erros": _ate_12(erros)}
+    # o "assim mesmo" so vale para o que ja foi mostrado: defeito novo (ou nunca dito a ninguem) pergunta
+    param = embalagem.que_param(itens) + conferencia.que_param(itens)
+    vistos = _perguntados.get(id_, set()) if assim_mesmo else set()
+    novos = [p for p in param if p not in vistos]
+    if novos:
+        _perguntados[id_] = vistos | set(novos)
+        return {"perguntar": _ate_12(novos)}
+    _perguntados.pop(id_, None)
     if _revisoes.pop(id_, None) is None:  # dois cliques ao mesmo tempo: so o primeiro vale
         raise Aviso("Essa revisão já foi confirmada.")
     from canal import partes
@@ -540,10 +546,20 @@ def confirmar_revisao(id_: str, campos_por_item: dict, so_arquivo: bool = False,
     fila.adicionar(itens)
     embalagem.lembrar_thumbs(itens)
     conferencia.lembrar_motivos(itens)
-    return {"tarefa": publicar(itens, so_arquivo).id}
+    return {"tarefa": publicar(itens, so_arquivo).id, **({"assim_mesmo": param} if param else {})}
+
+
+def _ate_12(frases: list) -> list:
+    """Cabe na tela, mas diz quantas ficaram de fora e de quais videos."""
+    resto = frases[12:]
+    if not resto:
+        return frases
+    nomes = list(dict.fromkeys(f.split(": ", 1)[0] for f in resto))
+    return [*frases[:12], f"E mais {len(resto)}, em: {', '.join(f'“{n}”' for n in nomes)}."]
 
 
 def fechar_revisao(id_: str):
+    _perguntados.pop(id_, None)
     _revisoes.pop(id_, None)
 
 

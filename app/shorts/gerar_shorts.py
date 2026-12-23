@@ -342,7 +342,7 @@ def renderizar_corte(proj: dict, ferr: dict, c: dict, m: dict, blocos, t_final, 
         trocar_arquivo(temp_saida, destino)
         volume = {"lufs": medida["i"], "pico": medida["tp"]} if medida and medida.get("i") is not None else {}
         final = "inscreva" if m["final"] > 0 else "seco"  # o que este arquivo tem de verdade, para comparar os numeros depois
-        edicao_short.anotar_conferencia(pasta, m["n"], {"avisos": avisos, "final": final, **volume})
+        edicao_short.anotar_conferencia(pasta, m["n"], {"avisos": avisos, "final": final, "corte": edicao_short.trecho_usado(m), **volume})
         return True
     temp_saida.unlink(missing_ok=True)
     junto.unlink(missing_ok=True)

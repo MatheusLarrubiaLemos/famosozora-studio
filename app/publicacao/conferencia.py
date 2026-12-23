@@ -16,7 +16,17 @@ PARADO_S = 30.0  # imagem parada e ninguem falando por mais que isto: avisa
 DENTRO_DA_PALAVRA = 0.08  # segundos: a transcricao erra um pouco a ponta da palavra
 AJUSTE_MOTIVO = "motivos_de_repetir"  # {tipo: a ultima resposta do dono}
 MOTIVO_MINIMO = 10  # letras
-_IDADE = re.compile(r"\b(?:tenho|completei|vou fazer)\s+(?:s[oó]\s+)?(\d{1,2})\s+an(?:os|inhos)\b", re.I)
+PERTO_DA_EMENDA = 1.0  # segundos (mais que os 0,6 perdoados em cada ponta): tela preta ou imagem parada aqui foi a edicao que pos
+DO_JOGO = {"preto": 3.0, "congelado": 10.0}  # longe das emendas, ate isto pode ser do jogo (carregando, morte, menu): so avisa
+NUMEROS = {n: k for k, n in enumerate("tres quatro cinco seis sete oito nove dez onze doze treze quatorze quinze dezesseis "
+                                      "dezessete".split(), 3)} | {"catorze": 14}  # fmt: skip
+_IDADE = re.compile(  # no texto sem acento
+    r"((?:\b\w+ ){0,4})\b(tenho|completei|fiz|vou fazer|estou com|to com|tem|completou|fez|vai fazer|esta com|ta com) (?:so )?"
+    r"(\d{1,2}|" + "|".join(NUMEROS) + r") an(?:os|inhos)\b ?(\w*) ?(\w*)")  # fmt: skip
+_EU = ("tenho", "completei", "fiz", "vou fazer", "estou com", "to com")
+_GENTE = set("ele ela tu voce vc filho filha menino menina moleque irmao irma primo prima sobrinho sobrinha garoto garota crianca "
+             "amigo amiga adolescente".split())  # fmt: skip
+_NAO_E_IDADE = set("de que atras isso nisso no na nos nas nesse nessa neste nesta naquele naquela casado casada juntos".split())
 
 
 # ------------------------------------------------------------------ de que material o video foi feito
@@ -75,12 +85,17 @@ def como_foi_feito(item: dict) -> dict:
 
 
 def _do_episodio(item: dict) -> dict:
-    """O que fica entre os trechos da live (cartao, imagem que para, lembranca, outro) foi posto de proposito."""
+    """O que fica entre os trechos da live (cartao, imagem que para, lembranca, outro) foi posto de proposito: ali a imagem para e
+    o som some. Tela preta, so no escurecer de cada ponta: um cartao inteiro preto e defeito."""
     cortes, esperados, fim = [], [], 0.0
     for t, dura, *_ in _mapa(item):
         if t > 0.05:
             cortes.append(t)
-            esperados.append({"inicio": max(0.0, fim - 0.6), "fim": t + 0.6, "motivo": "emenda ou cartão"})
+            lado = {"inicio": max(0.0, fim - 0.6), "fim": t + 0.6, "motivo": "emenda ou cartão"}
+            esperados += [{**lado, "tipo": "congelado"}, {**lado, "tipo": "silencio"}]
+            esperados += [{"inicio": max(0.0, x - 0.6), "fim": x + 0.6, "tipo": "preto", "motivo": "emenda"} for x in {fim, t}]
+            if t - fim > 0.1:
+                cortes.append(fim)
         fim = t + dura
     total = float(_episodio_json(item).get("duracao") or 0)
     if fim and total > fim:
@@ -102,6 +117,12 @@ def trechos(item: dict) -> dict:
     if tipo == "episodio":
         return {pasta.name: [(m[2], m[2] + m[1] * m[3]) for m in _mapa(item)]}
     projeto = ler_json(pasta / "projeto.json", {}) or {}
+    if projeto.get("tipo") == "compilacao":  # retrospectiva do jeito antigo
+        out = {}
+        for c in (ler_json(pasta / "compilacao.json", {}) or {}).get("clipes") or []:
+            if c.get("projeto") and isinstance(c.get("inicio"), (int, float)) and isinstance(c.get("fim"), (int, float)):
+                out.setdefault(_nome_da_live(c["projeto"]), []).append((float(c["inicio"]), float(c["fim"])))
+        return out
     donos = {str(f.get("ep")): _nome_da_live(f["projeto"]) for f in projeto.get("fontes") or [] if f.get("projeto")}
     out = {}
     for m in _video_da_serie(item).get("momentos") or []:
@@ -126,18 +147,21 @@ def _tempos(corte: dict) -> tuple:
 
 
 # ------------------------------------------------------------------ quanto ja foi publicado
-def ja_publicado(item: dict) -> dict:
+def ja_publicado(item: dict) -> dict | None:
     """{"mesmo": % do video que ja saiu num video do mesmo formato (Short com Short, longo com longo), "outro": % que ja saiu no
-    outro formato, "onde": [titulos]}. So conta o que tem link (agendado ou no ar)."""
+    outro formato, "onde": [titulos]}. So conta o que tem link (agendado ou no ar). None = nao da para saber (projeto antigo, ou o
+    banco de momentos nao respondeu)."""
     from autoedit import banco_momentos
     from autoedit.papeis import Tirados
 
     pedacos = trechos(item)
     total = sum(b - a for lista in pedacos.values() for a, b in lista)
     if total <= 0:
-        return {"mesmo": 0, "outro": 0, "onde": []}
+        return None
     codigo_proprio, soma, onde = _nome_no_banco(item), {"mesmo": 0.0, "outro": 0.0}, {}
     usos = banco_momentos.publicados(list(pedacos))
+    if not usos:  # com o banco bom, toda live perguntada volta na resposta
+        return None
     for live, lista in pedacos.items():
         grupos = {"mesmo": [], "outro": []}
         meus = Tirados(lista)
@@ -196,7 +220,7 @@ class _Lista:
 
 def conferir(item: dict, cfg: dict | None = None) -> dict:
     """{"itens": [...], "medido": bool, "repetido": {...} | None, "pede_motivo": bool}. Uma parte que der erro vira aviso no log e
-    fica como "nao consegui conferir": a revisao tem que abrir."""
+    fica como "nao consegui conferir" (a revisao tem que abrir); se ela tem algo que para, tambem pede o "assim mesmo"."""
     cfg, lista = cfg if cfg is not None else carregar_config(), _Lista()
     fora = {"repetido": None, "pede_motivo": False}
     tipo = tipo_de(item)
@@ -206,7 +230,9 @@ def conferir(item: dict, cfg: dict | None = None) -> dict:
             parte(item, tipo, cfg, lista.por, fora)
         except Exception as e:  # noqa: BLE001
             registrar(f"pronto para publicar: não consegui conferir {nome}", e)
-            lista.por(EDICAO, None, f"Não consegui conferir {nome}", "Assista antes de publicar.")
+            grave = parte in (_tecnica, _montagem, _politica)
+            lista.por(EDICAO, False if grave else None, f"Conferir {nome}", f"Não consegui conferir {nome}: um arquivo do projeto pode "
+                      "estar estragado. Assista antes de publicar.", grave)  # fmt: skip
     from publicacao import medir_video
 
     g = medir_video.guardado(item["video"])
@@ -218,23 +244,45 @@ def _tecnica(item, tipo, cfg, por, fora):
     from qualidade import medidas
 
     g = medir_video.guardado(item["video"])
+    if g.get("erro"):
+        return por(TECNICA, False, "O vídeo abre e dá para medir", f"Não consegui abrir este vídeo: ele pode estar estragado. Gere de "
+                   f"novo ou assista antes. ({g['erro'][:120]})", True)  # fmt: skip
     if not g.get("medida"):
-        return por(TECNICA, None, "Imagem e som do arquivo", "Não consegui medir: " + g["erro"] if g.get("erro")
-                   else "Ainda não foi conferido.", espera=not g.get("erro"))  # fmt: skip
+        return por(TECNICA, None, "Imagem e som do arquivo", "Ainda não foi conferido.", espera=True)
     nome = {"short": "short", "episodio": "episodio"}.get(tipo, "serie")
-    achados = medidas.julgar(g["medida"], nome, como_foi_feito(item)["esperados"], medidas.limites_de(nome, cfg))
-    por_id = {a["id"]: a for a in achados}
+    m, feito = g["medida"], como_foi_feito(item)
+    achados = medidas.julgar(m, nome, feito["esperados"], medidas.limites_de(nome, cfg))
+    por_id = {a["id"]: _do_jogo(a, m, feito) for a in achados}
+    sem_medida = {"sincronia": "Não deu para medir o começo do som." if m.get("comeco_som_ms") is None else "",
+                  "clarao": "Vídeo longo: os clarões não foram contados." if m.get("claroes") is None else "",
+                  "sem_imagem": "Vídeo longo: conferi em volta das emendas e uma amostra do resto. Uma tela preta curta longe delas "
+                                "pode ter escapado." if m.get("rapido") else ""}  # fmt: skip
     for ids, certo in ((("sem_som", "volume", "pico"), "Volume no padrão do YouTube"),
-                       (("sincronia", "fim_som"), "Som e imagem juntos"),
+                       (("sincronia", "fim_som"), "Som e imagem começam juntos"),
                        (("sem_imagem", "preto", "congelado"), "Sem tela preta nem imagem congelada"),
                        (("clarao",), "Sem clarões demais"), (("silencio",), "Sem silêncio total"),
                        (("fps", "duracao"), "Tamanho e ritmo dos quadros")):  # fmt: skip
         ruins = [por_id[i] for i in ids if i in por_id]
-        so_perto = g["medida"].get("rapido") and ids[0] in ("sem_imagem", "clarao")
+        falta = sem_medida.get(ids[0], "")
         if not ruins:
-            por(TECNICA, True, certo + (" (nas emendas e onde pareceu estranho)" if so_perto else ""))
+            por(TECNICA, None if falta else True, certo + (" nas emendas" if ids[0] == "clarao" and m.get("rapido") and not falta
+                else ""), falta)  # fmt: skip
         for a in ruins:
             por(TECNICA, False, certo, a["texto"], a["gravidade"] == "bloqueia")
+
+
+def _do_jogo(achado: dict, medida: dict, feito: dict) -> dict:
+    """Tela preta curta ou menu parado longe de qualquer emenda deve ser do proprio jogo: avisa, mas nao para."""
+    limite = DO_JOGO.get(achado["id"])
+    if not limite or achado["gravidade"] != "bloqueia" or len(achado["trechos"]) >= 20:  # (o julgar guarda ate 20)
+        return achado
+    pontos = [0.0, float(medida.get("duracao") or 0), *feito["cortes"], *feito["efeitos"]]
+    for t in achado["trechos"]:
+        if t["fim"] - t["inicio"] >= limite:
+            return achado
+        if any(t["inicio"] - PERTO_DA_EMENDA <= p <= t["fim"] + PERTO_DA_EMENDA for p in pontos):
+            return achado
+    return {**achado, "gravidade": "avisa", "texto": achado["texto"] + " Fica longe das emendas: pode ser do próprio jogo."}
 
 
 def _montagem(item, tipo, cfg, por, fora):
@@ -244,10 +292,15 @@ def _montagem(item, tipo, cfg, por, fora):
     from qualidade.medidas import relogio
     from videos_longos.pedido_edicao import carregar_palavras
 
-    palavras = carregar_palavras(_pasta(item))
+    palavras, visto = carregar_palavras(_pasta(item)), {}
     if tipo == "short":
-        a, b = _tempos(_corte(item))
-        pontos = [(a, "no começo"), (b, "no fim")]
+        from shorts import edicao
+
+        visto = edicao.ler_conferencia(_pasta(item), int(item["n"]))
+        m = _medidas_do_short(item)
+        if visto.get("corte") and visto["corte"] != edicao.trecho_usado(m):
+            por(TECNICA, False, "O Short é o do corte de agora", "O corte mudou depois que este Short foi gerado: gere de novo.", True)
+        pontos = _pontos_do_short(m)
     else:
         mapa = _mapa(item)
         pontos = pontos_cortados(mapa)
@@ -256,26 +309,53 @@ def _montagem(item, tipo, cfg, por, fora):
                        "conferir as emendas.")  # fmt: skip
     ruins = [p if isinstance(p, str) else relogio(p) for t, p in pontos if corta(palavras, t)]
     onde = ", ".join(ruins[:5]) + (f" e mais {len(ruins) - 5}" if len(ruins) > 5 else "")
-    por(TECNICA, not ruins, "Nenhuma palavra cortada nas emendas", f"Confira: {onde}.", True)
+    if not palavras:
+        por(TECNICA, None, "Nenhuma palavra cortada nas emendas", "Sem a transcrição da live não dá para saber: ouça as emendas.")
+    elif tipo == "short" and not ruins and not visto.get("corte"):
+        por(TECNICA, None, "Nenhuma palavra cortada nas emendas", "Este Short foi feito numa versão anterior: não sei se o corte mudou "
+            "depois. Ouça o começo e o fim.")  # fmt: skip
+    else:
+        # a abertura e um relance do melhor momento: palavra partida ali so avisa
+        por(TECNICA, not ruins, "Nenhuma palavra cortada nas emendas", f"Confira: {onde}.", any(r != NA_ABERTURA for r in ruins))
     if tipo == "short":
-        from shorts import edicao
-
-        visto = edicao.ler_conferencia(_pasta(item), int(item["n"]))
-        por(TECNICA, bool(visto), "Legenda e texto dentro do que o celular mostra",
+        por(TECNICA, bool(visto), "Feito com a montagem nova, que põe a legenda longe dos botões do celular",
             "Este Short é de antes da montagem nova: a legenda pode ficar embaixo dos botões. Renderize de novo.")  # fmt: skip
         for a in [a for a in visto.get("avisos") or [] if "LUFS" not in str(a)]:
             por(TECNICA, False, "Começo do Short", str(a))
 
 
+NA_ABERTURA = "na abertura"
+
+
+def _medidas_do_short(item: dict) -> dict:
+    """Os tempos deste Short pelo cortes.json de agora (shorts/gerar_shorts.medir_corte)."""
+    from shorts.gerar_shorts import medir_corte
+
+    dur = float((ler_json(_pasta(item) / "projeto.json", {}) or {}).get("duracao") or 0)
+    return medir_corte(_corte(item), int(item["n"]), dur, _pasta(item))
+
+
+def _pontos_do_short(m: dict) -> list:
+    """[(segundo na live, onde e)]: o comeco, o fim, cada pedaco tirado de dentro e as pontas da abertura."""
+    out = [(m["ini"], "no começo"), (m["fim"], "no fim")]
+    for a, b in m["internos"]:
+        out += [(m["ini"] + a, "num pedaço tirado do meio"), (m["ini"] + b, "num pedaço tirado do meio")]
+    if m.get("abertura"):
+        out += [(m["abertura"][0], NA_ABERTURA), (sum(m["abertura"]), NA_ABERTURA)]
+    return out
+
+
 def pontos_cortados(mapa: list) -> list:
-    """[(segundo na live, segundo no video)] de cada ponta que ficou numa emenda de verdade (dois pedacos seguidos da live, so
-    com a velocidade trocada, nao cortam nada)."""
-    out = []
+    """[(segundo na live, segundo no video)] do comeco, do fim e de cada ponta que ficou numa emenda de verdade (dois pedacos
+    seguidos da live, so com a velocidade trocada, nao cortam nada)."""
+    if not mapa:
+        return []
+    out, ultimo = [(mapa[0][2], mapa[0][0])], mapa[-1]
     for x, y in zip(mapa, mapa[1:]):
         fim = x[2] + x[1] * x[3]
         if abs(y[2] - fim) > 0.1:
             out += [(fim, x[0] + x[1]), (y[2], y[0])]
-    return out
+    return [*out, (ultimo[2] + ultimo[1] * ultimo[3], ultimo[0] + ultimo[1])]
 
 
 def corta(palavras: list, t: float) -> bool:
@@ -291,7 +371,10 @@ def _checklist(item, por):
     pasta = _pasta(item)
     feito, rot = ler_json(pasta / "melhores.json", {}) or {}, ler_json(pasta / "roteiro.json", {}) or {}
     if not rot.get("ordem"):
-        return por(EDICAO, None, "O roteiro da série", "Projeto do jeito antigo: não dá para conferir o roteiro.")
+        if (ler_json(pasta / "projeto.json", {}) or {}).get("tipo") == "compilacao":
+            return por(EDICAO, None, "O roteiro do vídeo", "Projeto do jeito antigo: não dá para conferir o roteiro nem as emendas.")
+        return por(EDICAO, False, "O roteiro do vídeo", "Não achei o roteiro deste vídeo (sumiu ou está estragado): não dá para "
+                   "conferir as emendas. Assista antes de publicar.", True)  # fmt: skip
     if feito.get("assinatura") and feito["assinatura"] != render_melhores.assinatura_do_roteiro(rot):
         por(EDICAO, False, "O vídeo é o da última revisão", "Você mudou o roteiro depois de gerar: gere de novo.", True)
     for x in revisao_serie.checklist(rot, revisao_serie.contexto(pasta)):
@@ -351,7 +434,7 @@ def _edicao(item, tipo, cfg, por, fora):
                                            (item.get("serie") or {}).get("nome")))  # fmt: skip
     cumpre = promessa(item.get("titulo") or "", " ".join([str(w[2]) for w in ditas] + nomes), fixo)
     if ditas and cumpre is not None:
-        por(EDICAO, cumpre, "O que o título promete está no vídeo", "Não ouvi no vídeo nenhuma palavra importante do título. Se "
+        por(EDICAO, cumpre, "O vídeo fala do assunto do título", "Não ouvi no vídeo nenhuma palavra importante do título. Se "
             "é algo que só aparece na imagem, tudo bem.")  # fmt: skip
     if tipo == "short":
         _do_short(item, corte, cfg, ditas, por)
@@ -362,7 +445,6 @@ def _edicao(item, tipo, cfg, por, fora):
 def _do_short(item, corte, cfg, ditas, por):
     from nucleo.comum import ler_tempo
     from shorts import audio_short, avaliar, edicao
-    from shorts.gerar_shorts import medir_corte
 
     a, b = _tempos(corte)
     virada = corte.get("virada")
@@ -376,8 +458,7 @@ def _do_short(item, corte, cfg, ditas, por):
             if float(corte["nota100"]) < linha else "Não achei a virada dentro do corte.")  # fmt: skip
     ed = edicao.valendo(_pasta(item), int(item["n"]), a, b) or {}
     if ed.get("efeitos_ligados", True) and ed.get("efeitos"):
-        dur = float((ler_json(_pasta(item) / "projeto.json", {}) or {}).get("duracao") or 0)
-        m = medir_corte(corte, int(item["n"]), dur, _pasta(item))
+        m = _medidas_do_short(item)
         falas = [(audio_short.tempo_no_short(w[0], m), audio_short.tempo_no_short(w[1] - 0.02, m)) for w in ditas]
         falas = sorted((x, y) for x, y in falas if x is not None and y is not None and y > x)
         em_cima = [e for e in ed["efeitos"] if corta(falas, float(e["tempo"]) + 0.1)]
@@ -425,6 +506,9 @@ def _no_video(mapa: list, t: float) -> float:
 # ------------------------------------------------------------------ ja publicado
 def _repetido(item, tipo, cfg, por, fora):
     r = ja_publicado(item)
+    if r is None:
+        return por(EDICAO, None, "Quanto deste vídeo já saiu em outro", "O Studio não tem como saber neste projeto. Você lembra se já "
+                   "usou estes momentos?")  # fmt: skip
     fora["repetido"], limite = r, limite_repetido(cfg)
     fora["pede_motivo"] = r["mesmo"] > limite
     igual = "outro Short" if item["tipo"] == "short" else "outro vídeo longo"
@@ -443,13 +527,13 @@ def _politica(item, tipo, cfg, por, fora):
         POLITICA,
         not fortes,
         "Título sem palavrão forte",
-        "Palavrão forte no título ou na thumb tira os anúncios.",
+        "Palavrão forte no título tira os anúncios (na thumb também: olhe você).",
         True,
     )
-    visto = medir_video.guardado(item["video"]).get("olhar")
+    visto = medir_video.olhar_de(item)
     if visto is None:
         por(POLITICA, None, "Sem sangue na thumb e nos 7 primeiros segundos", "Olhe você: ninguém conferiu as imagens.",
-            espera=True)  # fmt: skip
+            espera=medir_video.falta_olhar(item, cfg))  # fmt: skip
     else:
         motivo = f" {visto['por_que']}." if visto.get("por_que") else ""
         por(POLITICA, {"nao": True, "sim": False}.get(visto["sangue"]), "Sem sangue na thumb e nos 7 primeiros segundos",
@@ -466,14 +550,15 @@ def _politica(item, tipo, cfg, por, fora):
                 "no mundo todo.")  # fmt: skip
         return
     if tipo == "episodio":
-        ep = _episodio_json(item)
-        tirou = (
-            1 - sum(m[1] for m in _mapa(item)) / float(ep.get("duracao_original") or 0)
-            if ep.get("duracao_original")
-            else 0
-        )
-        por(POLITICA, tirou >= 0.05, "Tem edição própria (não é a live de novo)",
-            "Quase nada saiu da live: o YouTube pode ver como o mesmo vídeo repetido.")  # fmt: skip
+        ep, mapa = _episodio_json(item), _mapa(item)
+        de, ate = ep.get("inicio"), ep.get("fim")  # live dividida em episodios: compara com a parte deste
+        if all(isinstance(x, (int, float)) for x in (de, ate)) and ate > de:
+            inteiro = float(ate - de)
+        else:
+            inteiro = float(ep.get("duracao_original") or 0)
+        ok = 1 - sum(m[1] for m in mapa) / inteiro >= 0.05 if inteiro and mapa else None
+        por(POLITICA, ok, "Tem edição própria (não é a live de novo)", "Episódio feito numa versão anterior: não sei quanto da live saiu."
+            if ok is None else "Quase nada saiu da live: o YouTube pode ver como o mesmo vídeo repetido.")  # fmt: skip
         return
     v = _video_da_serie(item)
     if v:
@@ -485,10 +570,26 @@ def _politica(item, tipo, cfg, por, fora):
             + "Vídeos com cara de molde podem perder a monetização.")  # fmt: skip
 
 
+def idades_ditas(falas: str) -> list:
+    """As idades de 3 a 17 anos ditas na conversa ("tenho 12 anos", "ele tem quinze anos"). Nao conta tempo de outra coisa ("10 anos
+    de canal", "esse jogo tem 15 anos")."""
+    from autoedit.alucinacao import simples
+
+    out = []
+    for antes, verbo, numero, depois, segunda in _IDADE.findall(simples(falas)):
+        anos = NUMEROS.get(numero) or int(numero)
+        if not 3 <= anos <= 17 or verbo not in _EU and not _GENTE & set(antes.split()):
+            continue
+        outra_coisa = depois in _NAO_E_IDADE or re.search(r"(?:[aei]ndo|[ai]dos)$", depois)
+        if not outra_coisa or (depois, segunda) == ("de", "idade"):
+            out.append(anos)
+    return out
+
+
 def _criancas(item, visto, por):
     """Crianca ou adolescente: o Studio para e pede para o dono conferir a regra de hoje. Nunca decide sozinho."""
     ditas = " ".join(str(w[2]) for w in _palavras_ditas(item))
-    idades = [int(m.group(1)) for m in _IDADE.finditer(ditas) if 3 <= int(m.group(1)) < 18]
+    idades = idades_ditas(ditas)
     na_imagem = (visto or {}).get("crianca") in ("sim", "talvez")
     if idades or na_imagem:
         por(POLITICA, False, "Sem criança ou adolescente", "Pode ter um menor de idade no vídeo"
@@ -526,6 +627,8 @@ def _musica(item, tipo, por):
 # ------------------------------------------------------------------ na hora de confirmar
 def que_param(itens: list, cfg: dict | None = None) -> list:
     """As frases do que so passa com o dono dizendo "publicar assim mesmo"."""
+    from publicacao import medir_video
+
     cfg, out = cfg if cfg is not None else carregar_config(), []
     if not cfg.get("conferir_antes", True):
         return out
@@ -535,6 +638,8 @@ def que_param(itens: list, cfg: dict | None = None) -> list:
         r, nome = conferir(it, cfg), str(it.get("titulo") or "")[:50]
         if not r["medido"]:
             out.append(f"{nome}: ainda não conferi a imagem e o som.")
+        elif medir_video.falta_olhar(it, cfg):
+            out.append(f"{nome}: ainda não conferi o começo do vídeo e a thumb.")
         out += [
             f"{nome}: {x['detalhe'] or x['texto']}" for x in r["itens"] if x["para"] and "palavrão" not in x["texto"]
         ]

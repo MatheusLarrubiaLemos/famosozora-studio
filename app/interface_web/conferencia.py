@@ -8,6 +8,7 @@ from interface_web.acoes import Aviso, rodar_script, tarefas
 from nucleo.comum import carregar_config, gravar_json
 
 MODULO = "publicacao.medir_video"
+_pedidos = {}  # id da tarefa -> os videos que ela esta conferindo
 
 
 def _itens(dados: dict) -> list:
@@ -21,9 +22,9 @@ def _itens(dados: dict) -> list:
 
 def _rodando(itens: list) -> str:
     """A tarefa que ja esta conferindo estes videos ("" = nenhuma)."""
-    projetos = {i.get("projeto") for i in itens}
+    videos = {str(i["video"]) for i in itens}
     return next((t["id"] for t in tarefas() if t["situacao"] == "rodando" and t["modulo"] == MODULO
-                 and t["projeto"] in projetos), "")  # fmt: skip
+                 and videos & _pedidos.get(t["id"], set())), "")  # fmt: skip
 
 
 def medir(itens: list, de_novo: bool = False) -> str:
@@ -33,18 +34,20 @@ def medir(itens: list, de_novo: bool = False) -> str:
     cfg = carregar_config()
     if not cfg.get("conferir_antes", True):
         return ""
-    if rodando := _rodando(itens):
-        return rodando
-    itens = [i for i in itens if Path(i["video"]).is_file()]
+    rodando = _rodando(itens)
+    ja = set().union(*(_pedidos.get(t["id"], set()) for t in tarefas() if t["situacao"] == "rodando"))
+    itens = [i for i in itens if str(i["video"]) not in ja and Path(i["video"]).is_file()]
     if de_novo:
         medir_video.esquecer(itens)
     faltam = [i for i in itens if medir_video.falta(i, cfg)]
     if not faltam:
-        return ""
+        return rodando
     medir_video.pasta().mkdir(parents=True, exist_ok=True)
     pedido = medir_video.pasta() / f"pedido {uuid.uuid4().hex[:8]}.json"
     gravar_json(pedido, {"itens": faltam})
-    return rodar_script(MODULO, str(pedido), projeto=str(faltam[0].get("projeto") or "")).id
+    id_ = rodar_script(MODULO, str(pedido), projeto=str(faltam[0].get("projeto") or "")).id
+    _pedidos[id_] = {str(i["video"]) for i in faltam}
+    return id_
 
 
 def ver(dados: dict) -> dict:
@@ -55,7 +58,8 @@ def ver(dados: dict) -> dict:
     if it is None:
         raise Aviso("Não achei esse vídeo na revisão.")
     r = conferencia.conferir(it)
-    return {**r, "conferindo": _rodando(itens), "motivo": it.get("motivo_repetido") or conferencia.motivo_de_antes(it)}
+    return {**r, "conferindo": _rodando([it]), "motivo": it.get("motivo_repetido") or "",
+            "motivo_de_antes": conferencia.motivo_de_antes(it)}  # fmt: skip
 
 
 def executar(acao: str, dados: dict):
