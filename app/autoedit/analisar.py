@@ -17,6 +17,7 @@ import time
 from pathlib import Path
 
 from autoedit import (
+    banco_momentos,
     classificar_cenas,
     classificar_fala,
     decidir_cortes,
@@ -252,6 +253,7 @@ def _etapas_longo(pasta, video, dur, pa, cfg, camera, jogo, evento, parar, aviso
     gravar_no_edicao(pasta, sugestoes, regras, intro, video, dur, versao)
     gravar_json(pa / "analise.json", {"tempos": tempos, "avisos": avisos, "duracao": dur,
                                       "predefinicao": {"nome": regras["nome"], "versao": regras["versao"]}})  # fmt: skip
+    banco_momentos.guardar_projeto(pasta)  # o banco de momentos do ano (nunca da erro)
     print(f"[{n}/{n}] Decidindo os cortes  100.0%", flush=True)
     return {"sugestoes": sugestoes, "introducao": fala.get("introducao"), "avisos": avisos, "tempos": tempos}
 
