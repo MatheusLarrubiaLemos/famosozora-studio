@@ -721,6 +721,10 @@ O plano, as decisões e as medições ficam em `docs/PLANO QUALIDADE.md`. Aqui f
   (30 dias) **antes** de mandar e devolve o `snippet` inteiro, porque o `videos.update` apaga o que não vier.
 - **Pacote da live** (`publicacao/pacote_live.py`, em `configuracoes\pacote_live\`) e **acabamento** (`publicacao/acabamento.py`: tela
   final e Testar e Comparar, que a API não tem).
+- **Chat da live** (`canal/chat.py`, processo separado que `interface_web/canal.vigiar_chat` começa quando há live no ar): lê a cada
+  30 s ou mais, deixa 3.000 da cota do dia de reserva e grava em `canal\chats\<live>.jsonl` só hora, autor sorteado e se riu.
+  `chat_da_live.ler_chat` usa isso quando o projeto não tem `chat.jsonl`, casando pela hora no nome do vídeo do OBS. Só com `canal_chat` e
+  `canal_contas`.
 - **Hoje** (`hoje.py`): a lista do que fazer; não precisa do canal ligado. A tela relê de 25 em 25 segundos.
 - **Testes sem internet:** `testes/google_de_mentira.py` responde como o Google e confere o que o Studio mandou.
 

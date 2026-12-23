@@ -401,6 +401,7 @@ Object.assign(Janelas.prototype, {
         ${passo(2, s.ligado && !s.problema, "Entrar com a conta do canal", s.problema ? esc(s.problema) : s.ligado ? `Ligado desde ${esc(s.desde || "")}.` : "Abre a página do Google no seu navegador. A senha é digitada lá: o Studio não vê.", `<button class="botao ${s.credencial && (!s.ligado || s.problema) ? "principal" : ""}" data-b="entrar" ${s.credencial ? "" : "disabled"}>${s.ligado ? "Entrar de novo" : "Entrar no Google"}</button>`)}
         ${passo(3, r.contas != null, "Escolher como usar os números", r.contas == null ? "Só os números do YouTube, ou também as comparações do Studio." : r.contas ? "O Studio compara os vídeos e aponta as quedas." : "Só os números do YouTube, sem contas do Studio.", `<button class="botao ${s.ligado && r.contas == null ? "principal" : ""}" data-b="contas">${r.contas == null ? "Escolher" : "Mudar"}</button>`)}
         ${passo(4, r.envio.modo === "direto", "Enviar vídeos direto pelo Studio (opcional)", this._textoDoEnvio(r.envio), this._botoesDoEnvio(s, r.envio))}
+        ${passo(5, r.chat, "Acompanhar o chat das lives (opcional)", "Com o Studio aberto durante a live, ele anota a hora das mensagens e das risadas. Ajuda a achar os melhores momentos. Nome e texto não são guardados.", `<button class="botao" data-b="chat" data-sim="${r.chat ? "" : "1"}" ${s.ligado && r.contas ? "" : "disabled"}>${r.chat ? "Desligar" : "Ligar"}</button>`)}
       </ol><p class="sub canal-termos">O Studio usa os Serviços de API do YouTube: valem os Termos de Serviço do YouTube (youtube.com/t/terms) e a Política de Privacidade do Google (policies.google.com/privacy). A autorização fica só neste PC, cifrada pelo Windows. Para tirar o acesso: ${s.ligado || s.problema ? "o botão abaixo ou " : ""}myaccount.google.com/permissions.</p></div>
       ${s.ligado || s.problema ? '<footer class="janela-pe"><button class="botao perigo-leve" data-b="desligar">Desligar o canal</button><span class="espaco"></span><button class="botao" data-b="fechar">Fechar</button></footer>' : ""}`;
     };
@@ -411,6 +412,7 @@ Object.assign(Janelas.prototype, {
       if (qual === "guia") return api("config_guia", { qual: "canal" });
       if (qual === "fechar") return this.fechar();
       if (qual === "contas") return this.contasDoCanal(null, true);
+      if (qual === "chat") { if (await api("canal_chat", { sim: !!b.dataset.sim })) desenhar(); return; }
       if (qual === "credencial") { const r = await api("canal_credencial"); if (r && r.texto) this.app.avisar(r.texto, "ok"); return desenhar(); }
       if (qual === "desligar") {
         if (!(await this.app.dialogo.confirmar({ titulo: "Desligar o canal", sim: "Desligar", perigo: true, texto: "O Studio perde o acesso, e os números que vieram do YouTube saem deste PC. Os vídeos e projetos não mudam.\n\nDesligar?" }))) return;

@@ -1,6 +1,7 @@
 # A TELA CANAL (1.24.0): o que fazer hoje, os videos do canal comparados com os parecidos e a retencao de cada um em cima
 # dos cortes. As contas ficam em app/canal/; a tela, em web/canal.js. A pasta canal\ so e importada quando um botao daqui e
 # apertado: este arquivo e consultado em TODO botao do Studio.
+import threading
 import time
 from datetime import datetime
 from pathlib import Path
@@ -9,7 +10,9 @@ from interface_web import acoes
 from interface_web.acoes import Aviso, rodar_funcao, rodar_script, tarefas
 from nucleo.comum import gravar_json
 
-CORRIGIR = "canal.corrigir"
+CORRIGIR, CHAT = "canal.corrigir", "canal.chat"
+OLHAR_LIVE_S = 300
+_vigia_chat = {"linha": None}
 MODULO, LIGAR, APRENDER = "canal.coletar", "Ligar o canal", "Aprender com os números"
 HOJE_VALE_S = 25  # a tela e relida a cada 5 s; a lista de hoje le todos os projetos, entao vale um pouco mais
 GUARDAR_DIAS = 30  # respostas da ponte com dados do YouTube (o prazo e das regras da API)
@@ -100,7 +103,7 @@ def tela() -> dict:
     q = videos.quando(dados["atualizado_em"])
     from interface_web import envio
 
-    return {"situacao": situacao, "contas": contas, "envio": envio.tela(), "canal": {k: dados["canal"].get(k) for k in ("nome", "inscritos")},
+    return {"situacao": situacao, "contas": contas, "chat": bool(_config().get("canal_chat")), "envio": envio.tela(), "canal": {k: dados["canal"].get(k) for k in ("nome", "inscritos")},
             "atualizado": texto_horario(q) if q else "", "hoje": _hoje_e_agora(situacao), "videos": linhas,
             "regua": regua_do_assistiu(anotados), "rodando": _rodando(modulo=MODULO)}  # fmt: skip
 
@@ -233,6 +236,7 @@ def ao_abrir() -> str | None:
         if not api.pasta_dados().is_dir() and not login.situacao()["ligado"]:
             return None
         guarda.limpar_vencidos()
+        vigiar_chat()
         automacao.apagar_respostas("canal", dias=GUARDAR_DIAS)
         s = login.situacao()
         if (
@@ -249,6 +253,49 @@ def ao_abrir() -> str | None:
     except Exception as e:  # noqa: BLE001 (os numeros esperam; o Studio tem que abrir)
         registrar("canal: não consegui atualizar ao abrir", e)
         return None
+
+
+# ------------------------------------------------------------------ o chat da live
+def ligar_chat(sim: bool) -> dict:
+    from canal import comparar
+    from nucleo.comum import salvar_config
+
+    if sim and not comparar.ligadas():
+        raise Aviso("O chat faz parte das contas do Studio. Ligue elas primeiro, no passo 3.")
+    salvar_config({"canal_chat": bool(sim)})
+    vigiar_chat()
+    return {}
+
+
+def olhar_live() -> str | None:
+    """Tem live no ar e ninguem acompanhando o chat? Comeca. Nunca da erro."""
+    from nucleo.registro import registrar
+
+    try:
+        from canal import chat, login
+
+        s = login.situacao()
+        if not chat.ligado(_config()) or not s["ligado"] or s["problema"] or _rodando(modulo=CHAT) or not chat.live_agora():
+            return None
+        return rodar_script(CHAT).id
+    except Exception as e:  # noqa: BLE001 (sem internet agora: tenta de novo daqui a pouco)
+        registrar("canal: não consegui ver se há live no ar", e)
+        return None
+
+
+def vigiar_chat():
+    """Uma linha separada que olha de 5 em 5 minutos se comecou uma live. Desligado: nao faz pedido nenhum."""
+    if _vigia_chat["linha"] is not None and _vigia_chat["linha"].is_alive():
+        return
+
+    def andar():
+        while _config().get("canal_chat"):
+            olhar_live()
+            time.sleep(OLHAR_LIVE_S)
+
+    if _config().get("canal_chat"):
+        _vigia_chat["linha"] = threading.Thread(target=andar, daemon=True, name="chat da live")
+        _vigia_chat["linha"].start()
 
 
 def escolher_contas(sim: bool) -> dict:
@@ -394,6 +441,7 @@ def executar(acao: str, dados: dict) -> dict | None:
         "canal_desligar": desligar,
         "canal_atualizar": atualizar,
         "canal_contas": lambda: escolher_contas(bool(dados.get("sim"))),
+        "canal_chat": lambda: ligar_chat(bool(dados.get("sim"))),
         "canal_anotar": lambda: anotar(codigo, dados.get("assistiu")),
         "canal_abrir": lambda: abrir_no_youtube(codigo, dados.get("t")),
         "canal_aprendido": aprendido,

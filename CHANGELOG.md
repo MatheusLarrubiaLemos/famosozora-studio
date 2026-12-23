@@ -72,6 +72,11 @@ mandou embora, em cima dos cortes de cada vídeo.
   no Chrome, só nos que você marcar.
 - **Consertos na revisão:** a caixa da descrição ficava espremida e os campos da série, empilhados.
 
+### Chat da live (opcional)
+- Com o Studio aberto durante a live, ele anota a hora das mensagens e das risadas do chat. Os minutos em que o chat disparou ajudam a
+  achar os melhores momentos. **Nome e texto de quem escreveu não são guardados**, e tudo some em 30 dias. Vem desligado: Canal > Conta,
+  passo 5. O vídeo precisa ter o nome que o OBS dá (com a data e a hora).
+
 ### Ligar o canal
 - **Guia ilustrado** que abre cada página do Google no lugar certo: `LIGAR O CANAL.html` (Canal > Ligar o canal > Abrir o guia).
 - **Só leitura**, a não ser que você dê a permissão de enviar vídeos. A senha é digitada na página do Google. A autorização fica só no seu PC, cifrada pelo Windows, e não aparece na

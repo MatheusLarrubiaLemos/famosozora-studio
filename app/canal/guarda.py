@@ -4,7 +4,7 @@
 # do dono ou do Studio: o que ele digitou (anotados.json), as notas dos Shorts e os pesos que ele aceitou (pesos_aceitos.json).
 from datetime import UTC, datetime
 
-from canal import alcance, api, aprender, corrigir, numeros, videos
+from canal import alcance, api, aprender, chat, corrigir, numeros, videos
 from nucleo.comum import gravar_json, ler_json
 
 ANOTADOS = "anotados.json"
@@ -13,7 +13,7 @@ DO_YOUTUBE = (videos.ARQUIVO, numeros.ARQUIVO, alcance.ARQUIVO, aprender.APRENDI
 
 def apagar_tudo() -> int:
     """Apaga o que veio do YouTube (nao e midia: sao arquivos .json pequenos). Devolve quantos apagou."""
-    quantos = 0
+    quantos = chat.limpar_vencidos(tudo=True)
     for nome in DO_YOUTUBE:
         arq = api.pasta_dados() / nome
         if arq.exists():
@@ -27,6 +27,7 @@ def limpar_vencidos(agora: datetime | None = None) -> bool:
     if numeros.vencidos(agora):  # faz mais de 30 dias que o YouTube confirmou a autorizacao
         return bool(apagar_tudo())
     corrigir.limpar_vencidos(agora)
+    chat.limpar_vencidos(agora)
     return videos.limpar_vencidos(agora)
 
 

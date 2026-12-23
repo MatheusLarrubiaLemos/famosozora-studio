@@ -227,7 +227,7 @@ abrir "Revisar o episódio" numa live com amigos e ver se a lista de conversas f
 6. 🟦 Envio pela API, sempre privado e com horário, thumb e playlist junto; o jeito de hoje (Claude no navegador) continua. O que a API
    não faz (tela final, Testar e Comparar) virou lista com pedido ao Claude (`publicacao/acabamento.py`).
 7. 🟦 Títulos, revisor de descrição, thumbs para episódio e live, pacote da live, correção em lote com a aprovação do dono.
-8. ⬜ Coleta do chat da live.
+8. 🟦 Coleta do chat da live (`canal/chat.py`), desligada até o dono ligar. Nunca vista numa live de verdade.
 
 **Falta o dono:** criar a chave no Google pelo guia e ligar o canal; responder à pergunta 5; aprovar **um** envio privado de teste.
 - **Pronta quando:** a retenção de um vídeo real aparece em cima dos cortes, um envio privado de teste deu certo e a tela
@@ -299,6 +299,8 @@ e explicam, sem prometer que o YouTube vai aprovar.
 | D49 | O título sugerido precisa de uma prova: de 4 a 15 palavras ditas no vídeo. O da live, que ainda não aconteceu, só pode usar o que o dono escreveu | título honesto é regra do canal; assim o código confere, sem depender da opinião do Claude |
 | D50 | Palavrão no título e título repetido pedem um "publicar assim mesmo"; os outros avisos do revisor só aparecem | esses dois custam anúncio e clique. Quem decide continua sendo o dono |
 | D51 | A correção das descrições antigas troca só erros de uma lista fixa e põe o link do próximo episódio. Reescrever fica com o dono | mexe em vídeo que já está no ar: só entra o que dá para mostrar inteiro na tela antes do sim |
+
+| D52 | Do chat ficam só a hora, um código sorteado por live e se a mensagem era risada. Faz parte das contas do Studio e vem desligado | a conta dos picos não precisa de nome nem texto, e são dados de outras pessoas |
 
 ---
 
@@ -399,8 +401,8 @@ Depois: bateria lenta inteira, revisão feita para quebrar e o "sim" do dono par
 **Para a 1.23.0** (Fase 4, episódio com cara de programa de TV): o código está pronto, revisado e nesta branch. Faltam o "sim" do dono para a
 frase da conversa nas diretrizes (seção 2) e o antes e depois de 10 minutos com uma live de verdade.
 
-**Em andamento, para a 1.24.0** (Fase 5): a parte de ler os números e o aprendizado estão prontos (itens 1 a 7). Segue o
-chat e a revisão feita para quebrar. **Depois:** Fases 6 e 7.
+**Em andamento, para a 1.24.0** (Fase 5): a parte de ler os números e o aprendizado estão prontos (itens 1 a 7). O chat (item 8) também.
+Falta a revisão feita para quebrar. **Depois:** Fases 6 e 7.
 
 **Ideias guardadas:** separar os melhores pedaços de cada live antes de apagar o vídeo original, para a retrospectiva do ano seguinte
 não depender de guardar tudo.

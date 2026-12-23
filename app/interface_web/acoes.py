@@ -33,7 +33,8 @@ NOMES = {"nucleo.transcrever": "Transcrever", "shorts.gerar_shorts": "Gerar Shor
          "videos_longos.recapitulacao": "Montar a recapitulação",
          "canal.coletar": "Atualizar os números do canal", "canal.envio": "Enviar para o YouTube",
          "publicacao.embalagem": "Sugerir título e thumb",
-         "canal.corrigir": "Arrumar as descrições", "publicacao.pacote_live": "Preparar a live"}  # fmt: skip
+         "canal.corrigir": "Arrumar as descrições", "publicacao.pacote_live": "Preparar a live",
+         "canal.chat": "Acompanhar o chat"}  # fmt: skip
 GERUNDIO = {"Transcrever": "Transcrevendo", "Gerar Shorts": "Gerando os Shorts", "Gerar o episódio": "Gerando o episódio",
             "Ativar a placa de vídeo": "Ativando a placa de vídeo", "Juntar vídeos": "Juntando os vídeos",
             "Montar a retrospectiva": "Montando a retrospectiva", "Gerar a retrospectiva": "Gerando a retrospectiva",
@@ -47,6 +48,7 @@ GERUNDIO = {"Transcrever": "Transcrevendo", "Gerar Shorts": "Gerando os Shorts",
             "Montar a recapitulação": "O Claude está escolhendo as falas do episódio anterior",
             "Atualizar os números do canal": "Buscando os números do canal",
             "Enviar para o YouTube": "Enviando para o YouTube", TESTE_DO_ENVIO: "Enviando o vídeo de teste (privado)",
+            "Acompanhar o chat": "Acompanhando o chat da live",
             "Preparar a live": "Preparando a live",
             "Arrumar as descrições": "Arrumando as descrições no canal",
             "Sugerir título e thumb": "Fazendo as sugestões de título e thumb",

@@ -1,6 +1,7 @@
 # Analise do chat da live: os momentos em que chegaram muito mais mensagens (ou muito mais risada) do que o normal
 # DAQUELA live. Le <projeto>\chat.jsonl, uma linha por mensagem: {"t": segundos da live, "autor": codigo que nao
-# identifica ninguem, "texto"}. Quem coleta o chat e outra parte do Studio; aqui e so a conta, e o sinal vale pouco.
+# identifica ninguem, "texto"}. Sem esse arquivo, usa o chat que o Studio acompanhou (canal/chat.py). Aqui e so a conta, e o
+# sinal vale pouco.
 # O resultado nao guarda nome, codigo nem texto de ninguem: picos(pasta) -> [{"t", "forca", "mensagens", "risos"}].
 import json
 import math
@@ -30,11 +31,18 @@ def eh_riso(texto: str) -> bool:
     return bool(_RISO.search(str(texto).lower()))
 
 
+def _do_canal(pasta: Path, atraso: float) -> list:
+    """O chat que o Studio acompanhou nesta live (canal/chat.py), se houver."""
+    from canal import chat
+
+    return [(max(0.0, t - atraso), autor, riu) for t, autor, riu in chat.do_projeto(pasta)]
+
+
 def ler_chat(pasta: Path, atraso: float) -> list:
     """[(tempo do acontecimento, autor, e riso)] em ordem. Linha estragada e ignorada."""
     arq = Path(pasta) / ARQ_CHAT
     if not arq.is_file():
-        return []
+        return _do_canal(pasta, atraso)
     out = []
     with open(arq, encoding="utf-8-sig", errors="replace") as f:
         for linha in f:

@@ -39,6 +39,7 @@ class GoogleDeMentira:
         self.vale, self.renovacoes, self.desafio, self.escopos = 0, 0, "", ""
         self.cancelada, self.envios, self.thumbs, self.nas_playlists = False, {}, {}, []
         self.playlists_novas, self.legendas = {}, []
+        self.live, self.chat = None, []  # chat: uma lista de mensagens por leitura; depois da ultima, a live acabou
         self.parar_envio_em = None  # bytes: a conexao cai quando o envio passa daqui (uma vez)
         self.perder_a_resposta, self.sobe_como = False, ""  # a ultima resposta se perde; o YouTube deixa visivel sozinho
         meu = self
@@ -176,6 +177,17 @@ class GoogleDeMentira:
         r = {"items": [{"contentDetails": {"videoId": c, **({"videoPublishedAt": self.videos[c]["publicado"]} if self.videos[c]["publicado"] else {})}}
                        for c in codigos[k : k + n]]}  # fmt: skip
         return 200, {}, {**r, **({"nextPageToken": str(k + n)} if k + n < len(codigos) else {})}
+
+    def _get_liveBroadcasts(self, q, _):  # noqa: N802
+        assert q["broadcastStatus"] == "active" and "mine" not in q  # o de verdade so aceita um dos dois
+        return 200, {}, {"items": [self.live] if self.live else []}
+
+    def _get_liveChat_messages(self, q, _):  # noqa: N802
+        assert 200 <= int(q["maxResults"]) <= 2000 and q["liveChatId"] == self.live["snippet"]["liveChatId"]
+        k = int(q.get("pageToken") or 0)
+        if k >= len(self.chat):
+            return 403, {}, self._erro(403, "liveChatEnded")
+        return 200, {}, {"items": self.chat[k], "nextPageToken": str(k + 1), "pollingIntervalMillis": 4000}
 
     def _get_videos(self, q, _):
         partes = {"id", *q["part"].split(",")}

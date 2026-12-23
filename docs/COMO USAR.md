@@ -939,6 +939,10 @@ abrir). Para voltar ao Claude, use o mesmo passo 4 ou Configurações.
 **Canal > Preparar a live.** Escreva o jogo e o que vai acontecer ("zerar sem usar poção"). Vêm 5 títulos, a descrição e até 3 thumbs com
 cenas antigas do mesmo jogo. Copie para o YouTube na hora de criar a live. O título só fala do que você escreveu.
 
+### Acompanhar o chat das lives
+Opcional: **Canal > Conta**, passo 5. Deixe o Studio aberto durante a live. Ele anota só a hora das mensagens e das risadas, sem nome nem
+texto. Use o nome que o OBS dá ao vídeo ("2026-12-22 20-00-03"), porque é pela hora que o Studio junta o chat com a gravação.
+
 ### Arrumar as descrições dos vídeos antigos
 Com o canal ligado, a lista de hoje avisa quando há descrição com erro ("Increvam-se"), sem o link do próximo episódio ou que fala mal do
 próprio vídeo. Em **Ver a lista** aparece o que muda em cada uma. Marque as que quiser e clique em **Arrumar** (com a permissão do envio

@@ -270,7 +270,7 @@ Para descobrir qual modelo e quantas threads transcrevem mais rápido aqui, sem 
 configuração ou posta nas redes: `adicionar_live`, `escolher_videos`, `escolher_pasta`, `retro_pasta`, `escolher_imagem`,
 `excluir`, `fila_apagar_tudo`, `espaco_mandar`, `parar_todas`, `atualizar`, `studio_classico`, `assistir`, `pasta`, `copiar`,
 `revisao_confirmar` (use `publicar_confirmar`), as de ligar o canal (`canal_ligar`, `canal_desligar`, `canal_credencial`,
-`canal_contas`, `canal_anotar`, `canal_abrir`, `canal_peso`, `canal_final`), as que mudam vídeo do canal (`canal_corrigir`,
+`canal_contas`, `canal_anotar`, `canal_abrir`, `canal_peso`, `canal_final`, `canal_chat`), as que mudam vídeo do canal (`canal_corrigir`,
 `acabamento_fazer`), as de configuração (`config_...`) e as do robô do Reels e do TikTok
 (`redes_postar`, `redes_conectar`, `redes_apagar_login`, `redes_ajustes`...). Vídeo que já foi para a rede não volta: quem aperta o
 botão de postar é a pessoa.
