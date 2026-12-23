@@ -6,6 +6,7 @@
 #   acontece), "texto_tela", "enquadramento", "foco", "area", "efeitos_video", "fontes" (quem apontou o trecho)
 #   "situacao": "avaliar" = sugestao que ainda nao passou pela nota: NAO vira Short ate ser avaliada
 #   "descartado": true (nao vira Short) + "descartado_motivo", quando quem tirou foi a nota
+#   "do_dono": true = candidato que o dono mandou fazer (na tela da escolha), mesmo sem passar na nota
 import re
 import shutil
 from pathlib import Path
@@ -280,14 +281,19 @@ def descartar_corte(pasta: Path, n: int, descartar: bool = True) -> bool:
     return True
 
 
+def do_dono(corte) -> bool:
+    """Corte que o dono escolheu com a mao dele: criado no editor, ou um candidato que ele mandou fazer."""
+    return isinstance(corte, dict) and (corte.get("origem") == "editor" or bool(corte.get("do_dono")))
+
+
 def escolhidos(cortes: list, maximo) -> set:
-    """Numeros (1, 2, 3...) dos cortes que viram Short: todos, ou os de nota mais alta ate o teto. Descartado e sugestao
-    que ainda espera a nota ficam de fora.
+    """Numeros (1, 2, 3...) dos cortes que viram Short: todos, ou os de nota mais alta ate o teto (os que o dono escolheu
+    com a mao dele entram primeiro). Descartado e sugestao que ainda espera a nota ficam de fora.
     O numero do arquivo continua sendo a posicao no cortes.json (para nao baguncar o que ja foi revisado)."""
     numeros = [n for n, c in enumerate(cortes, 1) if not descartado(c) and not esperando(c)]
     if maximo is None or len(numeros) <= maximo:
         return set(numeros)
-    ordem = sorted(numeros, key=lambda n: (-nota100_do(cortes[n - 1]), n))
+    ordem = sorted(numeros, key=lambda n: (not do_dono(cortes[n - 1]), -nota100_do(cortes[n - 1]), n))
     return set(ordem[:maximo])
 
 

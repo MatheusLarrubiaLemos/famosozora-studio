@@ -125,8 +125,12 @@ no `aprendizado_melhores.json` (vai nos pedidos das próximas séries).
 2. `pedido_cortes` com `"p"`: o Studio grava em `automacao/para_o_claude/<nome> - cortes.txt` as regras, as diretrizes
    do canal e o formato. Leia esse arquivo **e** a transcrição (o caminho vem na resposta, em `"transcricao"`).
 3. Escolha os cortes e entregue com `salvar_cortes`: `{"p": "...", "cortes": {"cortes": [...]}}` (o JSON no formato
-   do pedido). Se vier `"ok": false`, o aviso lista os problemas: conserte e mande de novo.
-   (Se o PC tiver o Claude Code, a ação `cortes` faz o Studio pedir sozinho, sem você.)
+   do pedido, versão 4). Mande os `pontos` de cada critério: quem soma a nota é o Studio. Ele recusa gancho que passa da
+   `virada`, `texto_tela` fora de 3 a 7 palavras e Short grande demais. Ele **não** tira nota baixa nem confere a `prova`:
+   isso é com você. Se vier `"ok": false`, o aviso lista os problemas: conserte e mande de novo. Shorts já gerados, editados,
+   agendados ou publicados ficam no número deles.
+   (Se o PC tiver o Claude Code, prefira a ação `cortes`: o Studio escolhe sozinho, com nota, prova conferida e juiz
+   separado. `escolha_ver` mostra todos os trechos avaliados. Pode vir zero: **não insista para preencher o dia**.)
 4. `gerar` e espere. Um Short só de novo: `renderizar` com `"n"`.
 5. Publicar: `publicar` (veja abaixo).
 
@@ -188,6 +192,9 @@ Para descobrir qual modelo e quantas threads transcrevem mais rápido aqui, sem 
 | `analisar` | `p` | análise do Auto-Edit (precisa para as versões e os melhores momentos) |
 | `pedido_cortes` / `salvar_cortes` | `p` / `p`, `cortes` | o pedido de cortes para você / grava os seus cortes |
 | `cortes` | `p` | o Studio pede os cortes ao Claude Code do PC (se tiver) |
+| `escolha_ver` | `p` | os trechos avaliados pela ação `cortes`: nota de 0 a 100, pontos, prova, motivo e o Short de cada um |
+| `escolha_trocar` | `p`, `n`, `id` | troca o Short `n` pelo trecho `id` (`n` = 0: só faz mais um) e já gera o vídeo. Só se a pessoa pediu |
+| `escolha_sugestoes` | `p` | dá a nota nos Shorts sugeridos pelos melhores momentos da série |
 | `gerar` | `p`, `refazer` (opcional) | gera os Shorts |
 | `renderizar` | `p`, `n` | gera de novo só o Short `n` |
 | `pedido_edicao` / `salvar_edicao` | `p` / `p`, `edicao` | o pedido de edição do longo para você / grava a sua edição |

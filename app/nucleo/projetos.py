@@ -35,7 +35,8 @@ def _passo_shorts(info: dict, cortes_com_erro: bool) -> str:
     if not info["tem_cortes"]:
         return "Pedir os cortes ao Claude."
     if info["n_cortes"] == 0:
-        return "Nenhum trecho forte o bastante nesse vídeo (o Claude não achou corte bom). Pode pedir de novo."
+        return ("Nenhum trecho forte o bastante nesse vídeo (o Claude não achou corte bom). A régua não baixa para "
+                "preencher o dia. Se discordar, peça de novo.")  # fmt: skip
     if info["limpo"] and info["n_shorts"] == 0:
         return "Projeto limpo: a mídia foi para a Lixeira e o resumo ficou guardado."
     if info["n_shorts"] < info["n_cortes"]:

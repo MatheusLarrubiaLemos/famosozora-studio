@@ -46,6 +46,8 @@ def _passo(info: dict, tipo: str, codigo: str) -> dict | None:
             n = info["n_cortes"]
             titulo = _plural(n, f"Gerar o Short de “{nome}”", f"Gerar os {{n}} Shorts de “{nome}”").format(n=n)
             detalhe = "Os cortes já foram escolhidos"
+        elif codigo == "cortes" and info.get("tem_cortes") and not info.get("n_cortes"):
+            return None  # o Claude ja leu a live e nada passou: nao falta fazer nada
         elif codigo == "cortes":
             titulo, detalhe = f"Escolher os cortes de “{nome}”", "Peça ao Claude os melhores momentos da live"
         else:

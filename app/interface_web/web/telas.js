@@ -77,7 +77,7 @@ class TelaProjetos {
     const sub = this.el.querySelector("[data-sub]") || Object.assign(document.createElement("div"), { className: "sub" });
     sub.dataset.sub = "";
     if (!sub.parentElement) this.el.querySelector(".tela-topo div").appendChild(sub);
-    const faltam = this.itens.filter((i) => i.codigo !== "pronto").length;
+    const faltam = this.itens.filter((i) => i.codigo !== "pronto" && i.codigo !== "sem_corte").length;
     sub.textContent = `${this.itens.length} projeto${this.itens.length === 1 ? "" : "s"}` + (faltam ? ` · ${faltam} esperando você` : "");
     if (!this.escolhido || !this.itens.find((i) => i.nome === this.escolhido)) this.escolhido = this.itens.length ? this.itens[0].nome : null;
     this.desenharLista();
@@ -119,8 +119,10 @@ class TelaProjetos {
     const b = (acao, texto, ic, ativo = true) => `<button class="botao" data-acao="${acao}" ${ativo ? "" : "disabled"}>${icone(ic)} ${esc(texto)}</button>`;
     return [
       b("cortes", i.codigo === "cortes" ? "Escolher os cortes" : "Pedir cortes de novo", "cortes", i.transcrito),
+      i.tem_escolha ? b("escolha", "Ver os trechos e as notas", "olho") : "",
+      i.sugestoes ? b("sugestoes", `Dar nota às sugestões da série (${i.sugestoes})`, "feito", i.transcrito) : "",
       b("pedido_cortes", "Copiar o pedido para o Claude", "copiar", i.transcrito),
-      b("gerar", i.tem_shorts ? "Gerar de novo" : "Gerar os Shorts", "de_novo", i.codigo !== "transcrever" && i.codigo !== "cortes"),
+      b("gerar", i.tem_shorts ? "Gerar de novo" : "Gerar os Shorts", "de_novo", !["transcrever", "cortes", "sem_corte"].includes(i.codigo)),
       b("revisar", "Revisar os Shorts", "legenda", i.tem_shorts),
       b("publicar", "Publicar os Shorts", "enviar", i.tem_shorts),
       b("link", i.link ? "Mudar o link do vídeo completo" : "Link do vídeo completo", "link"),
@@ -195,7 +197,8 @@ class TelaProjetos {
       if (await api(acao, { p })) app.avisar(`Transcrevendo “${p}”. Acompanhe em Rodando agora.`);
     } else if (acao === "cortes") {
       if (i.codigo !== "cortes" && i.codigo !== "transcrever" && !(await app.dialogo.confirmar({ titulo: "Pedir cortes de novo?",
-        texto: "Este vídeo já tem cortes. O Claude escolhe de novo e os cortes de agora são trocados (os Shorts já gerados continuam na pasta).",
+        texto: i.codigo === "sem_corte" ? "O Claude já leu esta live e nenhum trecho passou na nota. Pedir de novo gasta o limite do Claude outra vez e costuma dar no mesmo: veja antes “Ver os trechos e as notas”."
+          : "Os Shorts que você já gerou, editou ou agendou ficam no número deles. Os outros cortes dão lugar aos novos (a lista de agora vai para cortes_anterior.json).",
         sim: "Pedir de novo" }))) return;
       const r = await api("cortes", { p }, { comAviso: true, calado: true });
       if (r && r.aviso) {
@@ -215,6 +218,10 @@ class TelaProjetos {
         refazer = r === "todos";
       }
       if (await api("gerar", { p, refazer })) app.avisar("Gerando os Shorts. Acompanhe em Rodando agora.");
+    } else if (acao === "escolha") {
+      app.janelas.escolhaDosShorts(p);
+    } else if (acao === "sugestoes") {
+      if (await api("escolha_sugestoes", { p })) app.avisar("O Claude está dando a nota das sugestões da série. Acompanhe em Rodando agora.");
     } else if (acao === "revisar") {
       app.janelas.revisarShorts(p);
     } else if (acao === "publicar") {

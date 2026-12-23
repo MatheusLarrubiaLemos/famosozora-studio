@@ -302,8 +302,13 @@ def pedir_cortes(nome: str) -> Tarefa:
         def progresso(parte, total, texto=""):
             t.escrever(f"[{parte}/{total}] {texto}\n")
 
-        return gerar_cortes(pasta, nome, cfg, categorias, diretrizes(), t.cancelar, progresso,
-                            lambda texto, *a: t.escrever(str(texto) + "\n"))  # fmt: skip
+        dados = gerar_cortes(pasta, nome, cfg, categorias, diretrizes(), t.cancelar, progresso,
+                             lambda texto, *a: t.escrever(str(texto) + "\n"))  # fmt: skip
+        if not dados["cortes"]:
+            t.aviso_final = ("Nenhum trecho passou na nota. A régua não baixa para preencher o dia: é melhor usar um Short "
+                             "que já está pronto. Em “Ver os trechos e as notas” você vê o motivo de cada um e pode fazer "
+                             "um Short com o que quiser.")  # fmt: skip
+        return dados
 
     return rodar_funcao("Escolher os cortes", trabalho, nome, lambda dados: salvar_cortes(pasta, dados))
 
@@ -595,11 +600,11 @@ def transcrever_videos(videos: list, longo: bool) -> Tarefa:
 
 def executar(acao: str, dados: dict) -> dict:
     """O botao que a tela apertou. Devolve {ok, tarefa?, aviso?, texto?}; Aviso vira {aviso: "..."}."""
-    from interface_web import abertura, efeitos, extras, legendas, paginas, qualidade
+    from interface_web import abertura, efeitos, escolha, extras, legendas, paginas, qualidade
 
     p = str(dados.get("p") or "")
     try:
-        for modulo in (paginas, legendas, extras, abertura, qualidade, efeitos):  # as telas com arquivo proprio
+        for modulo in (paginas, legendas, extras, abertura, qualidade, efeitos, escolha):  # as telas com arquivo proprio
             r = modulo.executar(acao, dados)
             if r is not None:
                 return {"ok": True, **r}

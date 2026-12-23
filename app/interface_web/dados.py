@@ -10,7 +10,7 @@ from nucleo.comum import ler_json, tempo_txt
 
 STATUS_SHORTS = {"transcrever": "Falta transcrever", "cortes": "Falta escolher os cortes",
                  "gerar": "Falta gerar os Shorts", "revisar": "Revisar os Shorts", "agendar": "Publicar os Shorts",
-                 "pronto": "Tudo publicado"}  # fmt: skip
+                 "sem_corte": "Nenhum trecho passou na nota", "pronto": "Tudo publicado"}  # fmt: skip
 STATUS_LONGO = {"transcrever": "Falta transcrever", "editar": "Falta editar", "revisar": "Revisar e gerar",
                 "publicar": "Episódio pronto: publicar", "pronto": "Publicado",
                 "retro_montar": "Retrospectiva: montando", "retro_revisar": "Retrospectiva: revisar e gerar",
@@ -19,6 +19,7 @@ STATUS_LONGO = {"transcrever": "Falta transcrever", "editar": "Falta editar", "r
                 "fonte": "Fonte de retrospectiva"}  # fmt: skip
 # o botao laranja de cada passo: (texto, acao). A acao e o nome que a tela manda para o motor (/api/acao).
 BOTAO_SHORTS = {"transcrever": ("Transcrever", "transcrever"), "cortes": ("Escolher os cortes", "cortes"),
+                "sem_corte": ("Ver os trechos e as notas", "escolha"),
                 "gerar": ("Gerar os Shorts", "gerar"), "revisar": ("Revisar os Shorts", "revisar"),
                 "agendar": ("Publicar os Shorts", "publicar"), "pronto": ("Publicar os Shorts", "publicar")}  # fmt: skip
 BOTAO_LONGO = {"transcrever": ("Transcrever", "transcrever_longo"), "editar": ("Editar (vídeo e cortes)", "editor"),
@@ -54,8 +55,11 @@ def _linhas_shorts(i: dict) -> list:
     from publicacao.horario import texto_horario
 
     num, n = i.get("numeros") or {}, i.get("n_shorts", 0)
+    s = i.get("n_sugestoes", 0)
+    da_serie = [f"{s} Short{'s' if s != 1 else ''} sugerido{'s' if s != 1 else ''} pelos melhores momentos da série "
+                f"espera{'m' if s != 1 else ''} a nota"] if s else []  # fmt: skip
     if not n:
-        return [i["passo"]]
+        return [i["passo"], *da_serie]
     rev, ag = num.get("revisados", 0), num.get("agendados", 0)
     linhas = [f"{n} gerado{'s' if n != 1 else ''} · {rev} revisado{'s' if rev != 1 else ''} · "
               f"{ag} agendado{'s' if ag != 1 else ''}"]  # fmt: skip
@@ -63,7 +67,7 @@ def _linhas_shorts(i: dict) -> list:
     linhas.append(f"Próximo no ar: {texto_horario(dia)}" if dia else "Nenhum Short agendado para os próximos dias")
     if i.get("proximo") == "pronto":
         linhas.append(i["passo"])
-    return linhas
+    return [*linhas, *da_serie]
 
 
 def _linhas_longo(i: dict) -> list:
@@ -140,9 +144,14 @@ def _analisando(pasta) -> str:
 
 
 def item_shorts(i: dict) -> dict:
-    codigo = i.get("proximo", "")
+    from interface_web.escolha import tem_escolha
+
+    codigo, com_nota = i.get("proximo", ""), tem_escolha(i["pasta"])
+    if codigo == "cortes" and com_nota and i["tem_cortes"] and not i["n_cortes"]:
+        codigo = "sem_corte"  # o Claude ja leu e nada passou na nota: nao falta fazer nada
     texto, acao = BOTAO_SHORTS.get(codigo, ("Abrir", "pasta"))
     return {"nome": i["nome"], "situacao": STATUS_SHORTS.get(codigo, ""), "codigo": codigo,
+            "tem_escolha": com_nota, "sugestoes": i.get("n_sugestoes", 0),
             "shorts": f"{i['n_shorts']}/{i['n_cortes']}" if i["tem_cortes"] else "—",
             "publicados": f"{i['postados']}/{i['n_pub']}" if i["n_pub"] else "—",
             "etapas": _trilha(i.get("etapas"), {**(i.get("numeros") or {}), "n_shorts": i.get("n_shorts")}),

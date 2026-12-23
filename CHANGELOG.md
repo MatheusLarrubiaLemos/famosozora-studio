@@ -12,6 +12,34 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
 
 **Shorts melhores de assistir.** Segunda parte do plano que está em `docs/PLANO QUALIDADE.md`.
 
+### Shorts escolhidos com nota que dá para conferir
+- Antes, o Claude lia só a transcrição, escolhia os cortes e dava nota para si mesmo, tudo de uma vez. Agora são passos
+  separados: o Studio **ouve** a live (risadas, gritos, silêncios), o Claude **lê** a conversa com essas marcas e com as que
+  você fez durante a live, dá a **nota** de cada trecho, um **juiz** compara os finalistas e só os aprovados ganham título e
+  legenda.
+- A **nota vai de 0 a 100**: virada ou piada (25), quem nunca viu o canal entende (20), prende nos 2 primeiros segundos (20),
+  reação de verdade (20) e dá para ver no celular (15). O Claude copia a frase que prova a graça, e o Studio confere se ela
+  existe naquele trecho.
+- O **juiz** é outra conversa, que não sabe das notas. Ele compara os trechos de dois em dois, duas vezes, em ordens
+  diferentes, e responde “eu mandaria isso para um amigo?”.
+- **A régua nunca baixa.** Menos de 65 não vira Short, mesmo que não sobre nenhum. Também fica de fora: piada interna, mais de
+  15 segundos de explicação, lance sem desfecho, menu que não dá para ler, zoação cruel com pessoa real e trecho que já virou
+  Short. Quando nada passa, a lista mostra **Nenhum trecho passou na nota** e o Início para de cobrar.
+- Janela nova: **Shorts > Ver os trechos e as notas**. Ela mostra todos os trechos avaliados, os que passaram e os que ficaram
+  de fora, com o vídeo já no ponto certo, a nota aberta nos cinco critérios, a frase que prova, o motivo e a opinião do juiz.
+- Dessa janela você **troca um Short por outro trecho** ou **faz um Short com um que ficou de fora**: a escolha final é sua. Se
+  faltar título e legenda, o Claude escreve na hora, e o vídeo já é gerado. Em **Revisar os Shorts** o mesmo botão se chama
+  **Trocar por outro trecho**. Short na fila ou publicado não sai.
+- O **gancho não entrega mais o final**, e o corte não cai no meio de uma palavra nem corta a risada.
+- **Escolher de novo não muda o número** dos Shorts que você já gerou, editou, agendou, publicou ou escolheu na janela.
+- **Parou no meio** (internet, limite do Claude)? Ao pedir de novo, ele continua de onde parou.
+- Os Shorts sugeridos pelos **melhores momentos de série** passam pela mesma nota: botão **Dar nota às sugestões da série**. Os
+  que já existiam ficam esperando por ela, menos os que você editou, agendou ou publicou.
+- Isso custa mais: numa live inventada de 29 minutos, a escolha passou de 43 segundos para pouco mais de 1 minuto e gastou cerca
+  do dobro do limite do Claude.
+- `python -m shorts.calibrar` compara a nota nova com a antiga nos Shorts que você marcou como bons e ruins.
+- O `cortes.json` passou para a versão 4. Projetos antigos são convertidos sozinhos, com cópia.
+
 ### Shorts de jogos diferentes, um dia após o outro
 - **Publicar todos os Shorts prontos** agora intercala os jogos: no máximo **2 seguidos do mesmo jogo**, contando os que já
   estão agendados, sempre que houver Short pronto de outro jogo. O que já está na fila não muda de dia.

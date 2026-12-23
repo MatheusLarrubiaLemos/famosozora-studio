@@ -53,9 +53,10 @@ def _mudou_depois_de_gerar(pasta: Path, s: dict) -> bool:
 
 def lista_de_shorts(nome: str) -> dict:
     """Os Shorts do projeto, os mais fortes (nota do Claude) primeiro."""
+    from interface_web.escolha import tem_escolha
     from shorts import edicao as edicao_short
     from shorts import revisao
-    from shorts.cortes import clima_do, ler_cortes, nota_do
+    from shorts.cortes import clima_do, ler_cortes, nota100_do, nota_do
 
     pasta = _pasta(nome)
     shorts = (ler_json(pasta / "prontos" / "publicacao.json", {}) or {}).get("shorts", [])
@@ -65,7 +66,13 @@ def lista_de_shorts(nome: str) -> dict:
     def corte(n):
         return cortes[n - 1] if 0 < n <= len(cortes) and isinstance(cortes[n - 1], dict) else {}
 
-    shorts.sort(key=lambda s: (-nota_do(corte(s["n"])), s["n"]))
+    def nota(c) -> tuple:
+        """(a nota que a tela mostra, de quanto): os cortes de antes so tem a de 1 a 10."""
+        if "nota100" in c:
+            return round(nota100_do(c)), 100
+        return (round(nota_do(c)), 10) if "nota" in c else (None, 10)
+
+    shorts.sort(key=lambda s: (-nota100_do(corte(s["n"])), s["n"]))
     agenda = _agenda(pasta, shorts)
     saida = []
     for s in shorts:
@@ -73,11 +80,11 @@ def lista_de_shorts(nome: str) -> dict:
         editado = bool(revisao.ler_editada(pasta, s["n"]) or edicao_short.ler_edicao(pasta, s["n"]))
         arq = pasta / "prontos" / s.get("arquivo", "")
         saida.append({"n": s["n"], "arquivo": s.get("arquivo", ""), "duracao": s.get("duracao"),
-                      "nota": round(nota_do(c)) if "nota" in c else None, "clima": clima_do(c) or "",
+                      "nota": nota(c)[0], "nota_de": nota(c)[1], "prova": c.get("prova") or "", "clima": clima_do(c) or "",
                       "motivo": c.get("motivo") or "", "editado": editado,
                       "mudou": editado and _mudou_depois_de_gerar(pasta, s), "agendado": agenda.get(s.get("arquivo", "")),
                       "existe": arq.exists(), "video": str(arq) if arq.exists() else ""})  # fmt: skip
-    return {"nome": nome, "shorts": saida}
+    return {"nome": nome, "shorts": saida, "tem_escolha": tem_escolha(pasta)}
 
 
 def _corretor():
