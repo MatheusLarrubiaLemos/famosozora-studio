@@ -49,13 +49,15 @@ Também precisa dele: dizer se há outra sessão do Claude Code aberta neste rep
 uma com amigos) e uma série, no PC dele, para o "antes e depois"; marcar uns 20 Shorts bons e 20 ruins (o **kit ouro**).
 
 ### Textos novos para `docs/DIRETRIZES DO CANAL.md` (esperando o "sim" do dono)
-A 1.22.0 muda duas regras dos Shorts que estão escritas nas diretrizes. Código e diretriz não podem se contradizer: os textos
-abaixo só entram com o "sim" dele, e a 1.22.0 não é lançada antes disso.
+A 1.22.0 muda três regras dos Shorts que estão escritas nas diretrizes, e a 1.23.0 completa uma dos vídeos longos. Código e
+diretriz não podem se contradizer: os textos abaixo só entram com o "sim" dele, e cada versão só é lançada depois disso.
 
 | Regra | Hoje | Proposta |
 |---|---|---|
 | Shorts, 3 (gancho) | "a abertura (cold open) é o melhor momento do corte. Depois vem o corte inteiro, com uma transição suave entre os dois." | "**Abertura:** o primeiro quadro já mostra ação ou um rosto reagindo. Se o corte demora para esquentar, entra um gancho de 1 a 2,5 segundos que mostra a tensão e **não entrega a piada**; se não demora, o Short abre direto na ação." |
 | Shorts, 4 (final) | "banner de inscrição + chamada pro vídeo completo (o Studio coloca sozinho)." | "**Final:** o Studio alterna entre dois jeitos, para os números do canal dizerem qual é melhor: 3,5 segundos com INSCREVA-SE, ou o corte seco logo depois da reação." |
+| Shorts, 8 (nota) | "`nota` (1 a 10)" | "`nota` de 0 a 100, somando cinco pontos: tem virada (25), dá para entender sozinho (20), prende nos 2 primeiros segundos (20), reação (20) e funciona no celular (15). Quem não passa da linha (hoje 65) não vira Short, e a linha **não baixa para preencher o dia**: dia sem Short bom usa o estoque." |
+| Vídeos longos, última (1.23.0) | "Só sai o que realmente não tem nada acontecendo (espera, menu, tela parada, papo sem nada), sem picotar." | a mesma frase, mais: "**Conversa boa (fofoca, história, piada com amigos) fica, mesmo com o jogo parado.** Papo sem interesse vira sugestão: só sai se você aceitar." |
 
 O resto das diretrizes continua igual.
 
@@ -176,8 +178,12 @@ O que a fase pede e como está:
   Shorts e episódio leem dele.
 
 ### Fase 3 · Shorts engraçados de verdade (1.22.0) 🟨
-🟦 **Prontos no código:** a ordem de publicação (no máximo 2 seguidos do mesmo jogo, dias vazios, estoque), o painel dos efeitos e
-os sons do Studio para o dono aprovar. Em andamento: escolha e montagem.
+🟦 **Prontos no código:** a **escolha** com nota de 0 a 100, a prova, os vetos e o juiz (`shorts/escolha.py` conduz os passos), a
+janela "Ver os trechos e as notas" com "trocar por outro trecho" (`interface_web/escolha.py`), a ordem de publicação (no máximo 2
+seguidos do mesmo jogo, dias vazios, estoque), o painel dos efeitos e os sons do Studio para o dono aprovar.
+🟨 **Em andamento:** a **montagem** (texto na área que o celular mostra, abertura, enquadramento por corte, final) e olhar a tela.
+**Falta o dono:** marcar o kit ouro e rodar `python -m shorts.calibrar`, que diz se a nota nova separa bom de ruim melhor que a
+antiga e onde a linha de 65 deve ficar.
 Candidatos de várias fontes, nota de 0 a 100 com a frase da piada como prova, vetos, juiz separado que compara de dois em
 dois nas duas ordens, no máximo 2 Shorts seguidos do mesmo jogo. Montagem: quadro 0 com ação, abrir direto ou com gancho
 curto que não entrega a piada, texto de 3 a 7 palavras no começo, enquadramento por corte, 1 ou 2 efeitos, −14 LUFS.
@@ -246,6 +252,10 @@ e explicam, sem prometer que o YouTube vai aprovar.
 | D28 | O motor das telas confere de onde o pedido veio, sem senha | uma senha no endereço mexeria em como a janela abre, e isso não dá para testar sem Windows aqui |
 | D29 | Zoom forte acaba em corte seco; só o leve volta macio | no forte, a saída seca dá o impacto; no leve, parecia erro |
 | D30 | Dois vídeos com o mesmo número: parar e pedir para renomear | adivinhar a ordem poderia juntar a cena de um com o som do outro |
+| D31 | O juiz dos Shorts responde "sim", "talvez" ou "não", e só o "não" nas duas ordens tira o trecho | só com sim ou não ele jogava fora metade dos bons (3 de 6 na live de teste) |
+| D32 | Trecho reprovado não some: fica na janela, com o motivo, e o dono pode usar assim mesmo | a nota é uma opinião; quem manda é o dono |
+| D33 | Trocar um Short acrescenta o trecho novo no fim da lista, e o antigo sai da fila de geração | o número do Short é a posição no `cortes.json` (ver D20) |
+| D34 | A 1.21.0 fecha no commit `b09306b`: é dele que ela sai quando o dono escrever "pode lançar" | a branch segue recebendo a 1.22.0; assim o lançamento não precisa esperar por ela |
 
 ---
 
@@ -278,6 +288,10 @@ e explicam, sem prometer que o YouTube vai aprovar.
 | Música "o tempo todo": memória para fazer a trilha | 134 MB por minuto de vídeo (uns 5 GB em 40 min) | 0,28 GB em 10 min e 0,61 GB em 40 min | prova do revisor, rodada antes e depois | o PC do canal |
 | Parte estragada por queda de energia (vazia, zerada ou pela metade) | o vídeo saía com a imagem parada no fim | só a parte estragada é refeita, e o vídeo sai igual | `test_palavras_no_video.py`, 5 jeitos de estragar | uma queda de energia de verdade no Windows |
 | Fim da fala num Short de final seco com música, efeito sonoro ou bip | a voz parava 0,13 s antes da imagem | vai até o último quadro | um tom contínuo no lugar da voz, medido no `.mp4` pronto (`test_palavras_no_video.py`), 5 combinações | voz de verdade |
+| Escolha dos Shorts, em 2 lives inventadas (29 e 26 min) com 6 momentos bons e 6 armadilhas cada | bons 6 de 6 e 6 de 6; armadilhas 0; o gancho mostrava o final em 4 de 6; o corte caía no meio de palavra em 4 de 6 e 2 de 6 | bons 6 de 6 e **5 de 6**; armadilhas 0; gancho com o final 0; corte no meio de palavra 0 | `testes/medir_escolha.py --sim`, com o Claude de verdade | **não prova que escolhe momentos melhores**: as lives são fáceis e inventadas. Falta o kit ouro e o teste cego |
+| Nota do Short: separa bom de ruim? | de 8 a 10 para tudo | bons de 74 a 96, armadilhas de 24 a 68 (a de 68 caiu pelo veto); a mesma nota varia até 5 pontos entre rodadas | os mesmos 24 momentos plantados | Shorts de verdade (`python -m shorts.calibrar`) |
+| Juiz dos Shorts | (não existia) | em 37 pares, discordou de si mesmo em 4 (11%); escolheu o primeiro da dupla em metade das vezes, então a ordem não pesa | as duas ordens de cada par, 4 rodadas | — |
+| Preço da escolha nova (live de 29 min) | 1 pedido, 43 s | 5 pedidos, 69 s: de 1,6 a 2,5 vezes o custo | o mesmo | **ficou mais cara e mais lenta**; o passo de olhar a tela ainda não rodou |
 | Rosto cortado no zoom do jogo | cortado ao meio na beirada | inteiro e parado | folha de quadros dos 12 efeitos, que eu olhei (imagem desenhada, câmera colada e com margem) | câmera recortada, sem fundo: pode aparecer o retângulo em volta |
 
 ---
@@ -313,16 +327,18 @@ e explicam, sem prometer que o YouTube vai aprovar.
 
 **Para lançar a 1.21.0** (Fase 0, detector, zoom, vídeo relacionado, série na duração certa, retrospectiva, banco e triagem,
 marcador, OBS e Intel): o código está pronto e passou pela revisão feita para quebrar (os defeitos e as medidas estão na tabela da
-seção 7 e no `CHANGELOG.md`). Falta o **"pode lançar" do dono**, e isto só ele consegue, no PC do canal:
+seção 7 e no `CHANGELOG.md`). Ela termina no commit **`b09306b`**: os commits seguintes desta branch já são da 1.22.0. Falta o
+**"pode lançar" do dono**, e isto só ele consegue, no PC do canal:
 1. gerar uma série de verdade nas duas durações e escolher assistindo;
 2. criar a retrospectiva de 2026, conferir data e jogo das lives, revisar, assistir e aprovar.
 
-**Em andamento, para a 1.22.0:** olhar a tela e vozes juntas (resto da Fase 2); escolha e montagem dos Shorts (Fase 3), as telas e a
-ponte. A ordem de publicação dos Shorts, o painel dos efeitos e os sons criados pelo Studio já estão prontos, à parte.
+**Em andamento, para a 1.22.0:** a montagem nova dos Shorts e os controles dela na revisão (Fase 3); olhar a tela e vozes juntas (resto
+da Fase 2). A escolha com nota, a janela dos trechos, a ordem de publicação, o painel dos efeitos e os sons do Studio já estão aqui.
+Depois: bateria lenta inteira, revisão feita para quebrar e o "sim" do dono para os textos das diretrizes (seção 2).
 
 **Em andamento, para a 1.23.0:** o episódio com cara de programa de TV (Fase 4). A leitura dos papéis (preparação, desfecho, conversa,
-tempo morto), as regras e as contas da costura (cartões, J-cut e L-cut, montagem de tentativas) já existem, à parte; faltam o
-render, a recapitulação e a tela "Revisar o episódio". **Depois:** Fases 5 a 7.
+tempo morto), a costura (cartões, som que atravessa a emenda, montagem de tentativas, efeitos), o render que refaz só o que mudou e
+a recapitulação do episódio anterior já existem, à parte; falta a tela "Revisar o episódio". **Depois:** Fases 5 a 7.
 
 **Ideias guardadas:** separar os melhores pedaços de cada live antes de apagar o vídeo original, para a retrospectiva do ano seguinte
 não depender de guardar tudo.
