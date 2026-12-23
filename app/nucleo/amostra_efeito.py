@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 from nucleo import comum, efeitos_video
-from nucleo.video import SEM_JANELA, achar_programa, dimensoes_video, duracao_video
+from nucleo.video import SEM_JANELA, achar_programa, dimensoes_video, duracao_video, misturar
 
 L, A, FPS = 1280, 720, 30
 ANTES, DEPOIS = 2.0, 3.0  # segundos em volta do efeito
@@ -103,7 +103,7 @@ def montar(tipo: str, avisar=print) -> dict:
         entradas += ["-i", str(som)]
         k = entradas.count("-i") - 1
         grafo += (f";[{k}:a]{formato},volume={float(e.get('som_db', -10)):.1f}dB,adelay={round(quando * 1000)}:all=1[s];"
-                  "[a5][s]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.89:level=0[a]")  # fmt: skip
+                  f"{misturar(['[a5]', '[s]'], round((dura + para) * 48000))},alimiter=limit=0.89:level=0[a]")  # fmt: skip
     else:
         grafo += ";[a5]anull[a]"
     destino = pasta_das_amostras() / f"{tipo}.mp4"
