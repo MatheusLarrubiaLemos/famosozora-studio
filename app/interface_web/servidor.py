@@ -15,7 +15,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from autoedit import trechos as tr
-from nucleo.comum import PASTA_SHORTS, ler_json, ler_tempo
+from nucleo.comum import PASTA_SHORTS, ler_json, ler_tempo, nome_de_pasta
 from nucleo.registro import registrar
 from versao import VERSAO
 
@@ -29,7 +29,7 @@ _estado = {"ultimo_pedido": None}
 # ------------------------------------------------------------------ projetos
 def pasta_de(nome: str) -> Path | None:
     """A pasta do projeto, conferindo que o nome nao sai da pasta de trabalho (nada de "..")."""
-    if not nome or "/" in nome or "\\" in nome or nome.startswith("."):
+    if not nome_de_pasta(nome):
         return None
     pasta = PASTA_SHORTS / nome
     return pasta if (pasta / "projeto.json").exists() else None
@@ -254,10 +254,31 @@ class Pedido(BaseHTTPRequestHandler):
             except (ConnectionResetError, BrokenPipeError, ConnectionAbortedError):
                 pass  # o player pulou para outro ponto e largou este pedaco: normal
 
+    def _de_fora(self) -> bool:
+        """Este pedido veio de um site aberto no navegador, e nao das telas do Studio? O motor so escuta este PC, mas
+        qualquer pagina aberta no navegador tambem "esta" neste PC, e podia apertar os botoes do Studio (gerar, publicar,
+        apagar) sem ninguem ver. O navegador sempre diz de onde o pedido vem; as telas e os outros programas do Studio
+        passam. Vale tambem para o site que usa um endereco proprio apontando para ca (por isso confere o Host)."""
+        porta = self.server.server_address[1]
+        casa = {f"127.0.0.1:{porta}", f"localhost:{porta}"}
+        if (self.headers.get("Host") or "") not in casa:
+            return True
+        if not self.path.startswith(("/api/", "/midia/")):
+            return False  # so as telas (HTML, CSS, JS): nao mostram nem mudam nada sozinhas
+        origem, de_onde = self.headers.get("Origin"), self.headers.get("Sec-Fetch-Site")
+        return (origem is not None and origem not in {f"http://{c}" for c in casa}) or (
+            de_onde is not None and de_onde not in ("same-origin", "none"))  # fmt: skip
+
+    def _recusar(self):
+        self.close_connection = True  # o corpo do pedido nao foi lido: a conversa acaba aqui
+        return self._json({"erro": "pedido de fora do Studio"}, 403)
+
     def do_HEAD(self):
         self.do_GET()
 
     def do_GET(self):
+        if self._de_fora():
+            return self._recusar()
         _estado["ultimo_pedido"] = time.monotonic()
         url = urlparse(self.path)
         q = {k: v[0] for k, v in parse_qs(url.query).items()}
@@ -342,6 +363,8 @@ class Pedido(BaseHTTPRequestHandler):
             return self._json({"erro": str(e)}, 500)
 
     def do_POST(self):
+        if self._de_fora():
+            return self._recusar()
         _estado["ultimo_pedido"] = time.monotonic()
         url = urlparse(self.path)
         tamanho = int(self.headers.get("Content-Length") or 0)

@@ -31,7 +31,7 @@ from pathlib import Path
 from autoedit.base import assinatura
 from nucleo.comum import carregar_config, gravar_json, ler_json, mover_para_antigos, nome_seguro, rodar, tempo_txt
 from nucleo.video import som_no_tempo
-from videos_longos import imagem_melhores
+from videos_longos import imagem_melhores, transicoes
 from videos_longos.roteiro_melhores import ABERTURA, bloco_da_peca, bloco_de, rotulo_de
 
 VERSAO = 5  # muda quando o jeito de montar uma peca mudar (refaz todas)
@@ -136,7 +136,7 @@ def planejar(roteiro: dict, fontes: dict, ident: dict, cfg: dict, sinais: dict |
         texto = _texto_da_cartela(por_id[m["id"]], blocos, cartelas) if novo_bloco else ""
         if texto:
             pecas.append({"tipo": "cartela", "ep": m["ep"], "_bloco": m["_bloco"], "video": m["video"], "t": m["a"],
-                          "texto": texto, "id": m["id"], "dur": cartela})  # fmt: skip
+                          "texto": texto, "id": m["id"], "dur": transicoes.segundos_da_cartela(texto, cartela)})  # fmt: skip
         cabeca = m.get("_cabeca", 0.0)
         cauda, emenda = 0.0, None
         if depois is None and roteiro.get("agradecimento"):
@@ -343,8 +343,6 @@ def comando(peca: dict, ffmpeg: str, base: Path, ctx: dict) -> list:
                        "-map", "0:a:0", "-vn", "-af", ("volume=0," if vel != 1 else _ganho(peca.get("ganho"))) + _audio_final(amostras, peca["fade_in"], peca["fade_out"]),
                        "-c:a", "pcm_f32le", str(wav)]  # fmt: skip
     if peca["tipo"] == "emenda":
-        from videos_longos import transicoes
-
         j, meio, lcut = peca["j"], peca["meio"], peca["lcut"]
         dur_a_v, dur_a_s = j + meio, j + meio + lcut
         dur_b = j + meio
@@ -391,8 +389,6 @@ def comando(peca: dict, ffmpeg: str, base: Path, ctx: dict) -> list:
     if peca["tipo"] == "fim":
         return topo + _comando_do_fim(peca, base, ctx, n, amostras)
     # cartela: o 1o quadro do bloco (extraido antes em <base>.pgmyuv) parado, desfocado, com o texto
-    from videos_longos import transicoes
-
     legenda = base.with_suffix(".ass").name
     filtros = transicoes.filtro_cartela(L, A, n, fps, ctx["ident"], legenda)
     entradas = ["-loop", "1", "-framerate", str(fps), "-t", f"{peca['dur'] + 0.5:.3f}", "-i",
@@ -414,8 +410,6 @@ def comando(peca: dict, ffmpeg: str, base: Path, ctx: dict) -> list:
 def _comando_do_fim(peca: dict, base: Path, ctx: dict, n: int, amostras: int) -> list:
     """Entradas e filtros da peca "fim": o ultimo quadro para, desfoca em 0,4 s com o agradecimento por cima e o outro
     aparece por cima dele (sem outro: escurece). O som do momento some por baixo; a musica quem poe e a mixagem."""
-    from videos_longos import transicoes
-
     L, A, fps, cartao, j = ctx["largura"], ctx["altura"], ctx["fps"], peca["cartao"], peca["j"]
     parado = cartao + j + 0.2  # o quadro parado dura ate o outro cobrir tudo
     m = quadros(parado, fps)
@@ -596,7 +590,7 @@ def _contexto(pasta: Path, cod: str | None) -> dict:
     from nucleo.video import achar_programa
     from videos_longos import editar_episodio as ee
     from videos_longos import outro as outro_mod
-    from videos_longos import perfil_serie, roteiro_melhores, transicoes
+    from videos_longos import perfil_serie, roteiro_melhores
     from videos_longos.serie_melhores import fontes as fontes_da_serie
 
     cfg = carregar_config()
@@ -649,15 +643,14 @@ def _contexto(pasta: Path, cod: str | None) -> dict:
 def _renderizar(pecas: list, bases: list, c: dict, nome: str):
     """Renderiza as pecas que faltam (as prontas ficam de uma vez para a outra)."""
     from videos_longos import editar_episodio as ee
-    from videos_longos import transicoes
-
     ffmpeg, temp, L, A = c["ffmpeg"], c["temp"], c["largura"], c["altura"]
     total, feitas, trava = len(pecas), [0], threading.Lock()
 
     def uma(k: int) -> int:
         p, base, r = pecas[k], bases[k], 0
         ok = base.with_suffix(".ok")
-        if not (ok.exists() and base.with_suffix(".mp4").exists() and base.with_suffix(".wav").exists()):
+        if not (ok.exists() and ee.pedaco_inteiro(base, float(quadros(p["dur"], c["fps"]) / c["fps"]))):
+            ok.unlink(missing_ok=True)
             if p["tipo"] in ("cartela", "fim"):
                 base.with_suffix(".ass").write_text(
                     transicoes.ass_cartela(p["texto"], p.get("cartao", p["dur"]), L, A, c["ident"]), encoding="utf-8")
@@ -676,6 +669,7 @@ def _renderizar(pecas: list, bases: list, c: dict, nome: str):
                 print(f"\n   [AVISO] a placa de vídeo falhou na peça {k + 1}; tentando no processador...", flush=True)
                 r = _rodar(comando(p, ffmpeg, base, {**c, "cod_args": ee.args_video("x264")}), temp)
             if r == 0:
+                ee.esperar_o_disco(base)
                 ok.write_text("ok", encoding="utf-8")
         with trava:
             feitas[0] += 1
@@ -734,6 +728,10 @@ def _um_video(v: dict, c: dict) -> tuple:
     temp_saida = saida.with_name("_gerando_episodio.mp4")
     if ee.juntar(c["ffmpeg"], bases, c["temp"], temp_saida, meta, som=som) != 0 or not temp_saida.exists():
         raise RuntimeError("Não consegui juntar as peças do vídeo.")
+    if errado := ee.duracao_errada(temp_saida, duracao):
+        for base in bases:  # nao da para confiar em nenhuma: a proxima vez confere todas de novo
+            base.with_suffix(".ok").unlink(missing_ok=True)
+        raise RuntimeError(f"O vídeo saiu com o tamanho errado ({errado}). Clique em gerar de novo.")
     temp_saida.replace(saida)
     linhas = mixagem_longo.mapa(pecas, inicios)
     legendas, mais = imagem_melhores.gravar_legendas(saida, mixagem_longo.palavras_no_video(linhas, c["textos"]),

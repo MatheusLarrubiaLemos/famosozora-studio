@@ -44,10 +44,16 @@ _SEGREDOS = [
     re.compile(r"\b(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{16,}|AIza[0-9A-Za-z_-]{30,}"
                r"|ya29\.[0-9A-Za-z_.-]{20,}|xox[abpr]-[0-9A-Za-z-]{10,})"),  # fmt: skip
     re.compile(r"(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{12,}"),
-    re.compile(r"(?i)\b(senha|password|passwd|pwd|token|api[_-]?key|secret|chave|access_token|refresh_token|cookie)"
-               r"(\s*[=:]\s*)[\"']?[^\s\"'&,;]+"),  # fmt: skip
+    re.compile(r"(?i)\b([\w-]*(?:senha|password|passwd|pwd|token|api[_-]?key|secret|chave|cookie|session_?id))"
+               r"([\"']?\s*[=:]\s*)[\"']?[^\s\"'&,;]+"),  # fmt: skip
+    re.compile(r"(?i)\brtmps?://\S+|\b[a-z0-9]{4}(?:-[a-z0-9]{4}){3,4}\b"),  # endereco e chave de transmissao da live
 ]
 _EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+# a pasta do usuario de qualquer jeito que ela apareca (com espaco, barra dobrada, "D:/Users/nome", o nome curto do Windows
+# "FULANO~1") e a do OneDrive da empresa ("OneDrive - Nome")
+_PASTA_USUARIO = re.compile(r"(?i)([\\/]+(?:users|usu[aá]rios)[\\/]+)(?!public\b)[^\\/\r\n\"'<>|:*?]+")
+_ONEDRIVE = re.compile(r"(?i)(onedrive - )[^\\/\r\n\"'<>|:*?]+")
+_CANAL = re.compile(r"\bUC[0-9A-Za-z_-]{22}\b")  # o id do canal no YouTube
 
 
 def sem_dados_pessoais(texto: str) -> str:
@@ -64,10 +70,14 @@ def sem_dados_pessoais(texto: str) -> str:
     nome = os.environ.get("USERNAME") or os.environ.get("USER") or ""
     if len(nome) >= 3:
         texto = re.sub(rf"(?i)(?<![A-Za-z0-9]){re.escape(nome)}(?![A-Za-z0-9])", "%USERNAME%", texto)
+    texto = _PASTA_USUARIO.sub(lambda m: f"{m.group(1)}[usuário]", texto)
+    texto = _ONEDRIVE.sub(lambda m: f"{m.group(1)}[nome]", texto)
+    texto = _CANAL.sub("[canal]", texto)
     texto = _EMAIL.sub("[e-mail escondido]", texto)
     texto = _SEGREDOS[2].sub(lambda m: f"{m.group(1)}{m.group(2)}[escondido]", texto)
     texto = _SEGREDOS[1].sub(lambda m: f"{m.group(1)} [chave escondida]", texto)
     texto = _SEGREDOS[0].sub("[chave escondida]", texto)
+    texto = _SEGREDOS[3].sub("[chave escondida]", texto)
     return texto
 
 

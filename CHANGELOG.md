@@ -14,7 +14,9 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
 
 ### Zoom que não treme e mira no lugar certo
 - O zoom dos melhores momentos tremia: um ponto parado da imagem chegava a dar solavancos de 3 pixels e a **voltar** 1,3
-  pixel. Agora o maior solavanco é de 0,09 pixel, e ele nunca volta (medido com `testes/medir_zoom.py`).
+  pixel. Agora, enquanto ele aproxima, o maior solavanco é de 0,09 pixel, e ele nunca volta (medido com `testes/medir_zoom.py`).
+- O zoom leve **volta macio** ao tamanho normal, em um quarto de segundo. Só os zooms fortes acabam de uma vez, porque ali o
+  corte seco faz parte do efeito. O tempo da volta é o campo `saida` do catálogo.
 - O zoom **mira o rosto** quando a reação é grande, em vez do meio da tela, e mira a ação quando o Studio sabe onde ela está.
 - Quando o zoom é no jogo, **a sua câmera fica parada** no lugar dela. Antes ela era ampliada junto e o rosto podia sair
   cortado na beirada da tela.
@@ -136,6 +138,17 @@ consertados (os primeiros já existiam na 1.20.0):
 - A cor da imagem dava um pulo quando ela parava, no fim da retrospectiva e nas cartelas.
 - Na retrospectiva, dois jogos com o mesmo começo de nome ("The Legend of Zelda: ...") apareciam com o mesmo nome na tela, e
   jogos com o nome só em japonês viravam um só.
+- **Dois vídeos com o mesmo número** na pasta ("02 - a.mp4" e "02 - parte 2.mp4") eram tratados como um só, e metade dos
+  momentos sumia. Agora o Studio para e diz quais renomear. Vídeo sem número ganha um que ninguém usa.
+- **Episódio ou live que ficou de fora da análise** (vídeo apagado, HD externo desligado, Claude parado) agora aparece no alto
+  da revisão e no checklist. Antes o vídeo saía sem ele, e isso só estava escrito no registro da tarefa.
+- **Queda de energia no meio da geração:** uma parte marcada como pronta podia voltar vazia, e o vídeo saía com a imagem parada
+  no fim, dizendo que deu certo. Agora cada parte guardada é conferida antes de ser usada, e o vídeo pronto também (série,
+  retrospectiva e episódio).
+- **Música o tempo todo:** a trilha usava 134 MB de memória por minuto de vídeo e podia travar o PC num vídeo de uma hora. Agora
+  ela é feita um minuto de cada vez.
+- A cartela do **Top 10** com título comprido fica mais tempo na tela (até 3 segundos): em 1,2 segundo ninguém lia.
+- Um número errado no arquivo dos efeitos (`efeitos_video.json`) não para mais a geração: vale o que vem com o Studio.
 
 ### Som no tempo certo quando a gravação falha
 - Live que perdeu um pedaço do som (ou em que o som começa um pouco depois da imagem) ficava com a **transcrição adiantada
@@ -152,7 +165,19 @@ consertados (os primeiros já existiam na 1.20.0):
   e a próxima análise continua dali. Série já analisada não é pedida de novo ao Claude só por causa do detector de sons.
 - Vídeo sem nenhum som agora fica pronto, com um aviso. Antes o Studio trabalhava até o fim e parava com erro.
 
+### Quem pode mandar no Studio
+- **A ponte do Claude só faz o que está no manual.** Antes ela aceitava qualquer botão que não estivesse na lista de proibidos, e
+  dava para postar no Reels e no TikTok ou apagar o login do robô sem ninguém confirmar. Agora isso é só na tela, com você.
+- **Um site aberto no navegador não consegue mais apertar os botões do Studio.** O motor das telas roda só neste PC, mas uma página
+  mal-intencionada podia mandar pedidos para ele. Agora ele confere de onde o pedido veio.
+- **Reportar bug** esconde melhor o que é pessoal: o nome da pasta do usuário de qualquer jeito que ele apareça, a pasta do
+  OneDrive, o endereço do canal e a chave de transmissão da live.
+- Nome de projeto nunca aponta para outra pasta do PC. Jogo que começa com ponto (".hack") agora abre no editor.
+
 ### Consertado
+- Ao gravar uma edição, se o antivírus ou a nuvem estiver lendo o arquivo na hora, o Studio tenta de novo por uns 2 segundos em
+  vez de dar erro. E ele espera o disco confirmar, para a edição não sumir numa queda de energia.
+- Live com um nome que o Windows guarda para ele ("CON", "AUX") dava erro ao criar o projeto.
 - Ao gerar os melhores momentos, o Studio não achava o volume que a análise já tinha medido: as esperas dentro de um momento
   eram cortadas sem olhar o som do jogo, e o som das transições saía num volume padrão.
 - O botão **Guia: PUBLICAR no YouTube** (Configurações) não abria nada: procurava um arquivo com o nome errado.

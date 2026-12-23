@@ -133,9 +133,14 @@ As versões são pequenas para dar para lançar aos poucos. Cada uma tem a sua s
 5. 🟦 Estrutura: abre num dos melhores momentos; blocos por jogo em ordem do ano; até 2 blocos temáticos fora da ordem;
    termina no auge, com agradecimento curto e o outro. De 30 a 60 min para começar. Número na tela só se for real.
 6. 🟦 Uma live nunca entra duas vezes com trecho sobreposto.
-7. 🟦 Revisão feita para quebrar, por quem não escreveu o código: 15 defeitos achados e consertados (emendas que cortavam
-   palavra, som de zona proibida, cena repetida, som fora do tempo quando a gravação falha, vídeo trocado com o mesmo nome...).
-   Medidas na seção 7; testes em `test_palavras_no_video.py` e `test_azares.py`.
+7. 🟦 Revisão feita para quebrar, por quem não escreveu o código: 24 defeitos achados e consertados, cada um com o seu teste
+   (`test_palavras_no_video.py`, `test_azares.py`, `test_portas.py`, `test_efeitos_video.py`). Primeira leva: emendas que cortavam
+   palavra, som de zona proibida, cena repetida, som fora do tempo quando a gravação falha, vídeo trocado com o mesmo nome.
+   Segunda: dois episódios com o mesmo número, episódio que ficou de fora em silêncio, parte estragada por queda de energia, zoom
+   leve que acabava num tranco, memória da música, ponte e motor local abertos demais, nome da pessoa no relato de bug.
+   O revisor também tentou e **não** quebrou: volume sempre em −14,0 LUFS (pico de −11,3 a −6,5 dBTP); textos dentro da tela em
+   640x360, 640x480, 720p e 1080p; 275 anos inventados com capítulos válidos; 60 lives geradas de verdade (25 min 35 s, som e
+   imagem de −6 a 0 ms); desligar no meio, JSON e banco estragados e disco cheio.
 - **Pronta quando:** a série e a retrospectiva saem de ponta a ponta sem intro, despedida ou outro no meio, sem palavra
   cortada, em −14 LUFS e com capítulos válidos; o dono escolheu a duração, assistiu e aprovou.
 
@@ -220,6 +225,10 @@ e explicam, sem prometer que o YouTube vai aprovar.
 | D21 | Emenda sem espaço antes da próxima fala, de uma zona ou do momento seguinte vira corte seco | cortar uma palavra é pior que perder a passagem suave |
 | D22 | Som que falta na gravação vira silêncio, em vez de ser emendado | emendar adianta tudo dali em diante: corte, legenda e som |
 | D23 | Vídeo trocado por outro com o mesmo nome é transcrito de novo (compara o tamanho do arquivo) | custa alguns minutos e evita vídeo com fala e legenda de outro |
+| D27 | A ponte só faz o que está na tabela do manual (lista do que pode, e não do que é proibido) | botão novo na tela entrava sozinho na ponte, e ela podia postar nas redes sem ninguém confirmar |
+| D28 | O motor das telas confere de onde o pedido veio, sem senha | uma senha no endereço mexeria em como a janela abre, e isso não dá para testar sem Windows aqui |
+| D29 | Zoom forte acaba em corte seco; só o leve volta macio | no forte, a saída seca dá o impacto; no leve, parecia erro |
+| D30 | Dois vídeos com o mesmo número: parar e pedir para renomear | adivinhar a ordem poderia juntar a cena de um com o som do outro |
 
 ---
 
@@ -246,6 +255,9 @@ e explicam, sem prometer que o YouTube vai aprovar.
 | Som e imagem na série com fontes misturadas (25 a 60 FPS, 16:9 com 4:3, 48 com 44,1 kHz) | de −38 a +7 ms | de −17 a +2 ms | 64 pares de bip com clarão | — |
 | Triagem do ano: tempo de escuta | (não existia: seria transcrever tudo) | 31 s por hora de live | 30 min de som com ruído, 4 núcleos | o PC do canal; o tempo do Whisper e do Claude ainda é estimativa |
 | Triagem do ano: o que ela acha transcrevendo pouco (5 lives de 1 h, 30 acontecimentos, 10 deles grandes) | só pelo volume, transcrevendo 10%: 17% de todos e 30% dos grandes | transcrevendo 3%: 7% e 20%; 10%: 30% e 80%; 15%: 37% e 100% | risadas de verdade em cima de som de jogo | live real. **Momento bom sem risada, grito, marca sua, corte antigo ou chat não é visto** |
+| Zoom leve: maior pulo de um quadro para o outro quando ele acaba, em 1080p | 48 px (tudo num quadro só) | 9 px por quadro, em 0,27 s | `testes/medir_zoom.py` (tem teste automático) | ver num vídeo de jogo de verdade |
+| Música "o tempo todo": memória para fazer a trilha | 134 MB por minuto de vídeo (uns 5 GB em 40 min) | 0,28 GB em 10 min e 0,61 GB em 40 min | prova do revisor, rodada antes e depois | o PC do canal |
+| Parte estragada por queda de energia (vazia, zerada ou pela metade) | o vídeo saía com a imagem parada no fim | só a parte estragada é refeita, e o vídeo sai igual | `test_palavras_no_video.py`, 5 jeitos de estragar | uma queda de energia de verdade no Windows |
 | Rosto cortado no zoom do jogo | cortado ao meio na beirada | inteiro e parado | folha de quadros dos 12 efeitos, que eu olhei (imagem desenhada, câmera colada e com margem) | câmera recortada, sem fundo: pode aparecer o retângulo em volta |
 
 ---

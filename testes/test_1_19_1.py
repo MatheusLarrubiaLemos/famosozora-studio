@@ -3,6 +3,7 @@
 # nome do video juntado pelo trecho comum das partes, o "juntar e transcrever" que encadeia a transcricao e a ultima
 # pasta lembrada na escolha de arquivos.
 import json
+import re
 import time
 from pathlib import Path
 
@@ -176,8 +177,13 @@ def test_manual_e_html():
 
     for acao in ("juntar", "salvar_cortes", "escolher_versao", "publicar_confirmar", "transcrever_videos"):
         assert f"`{acao}`" in manual
-    for bloqueada in automacao.BLOQUEADAS:
-        assert f"`{bloqueada}`" in manual
+    # a tabela do manual e a lista do codigo dizem a mesma coisa: botao novo na tela nao passa pela ponte sem querer
+    tabela = manual.split("## Todas as ações")[1].split("**Só a pessoa faz")[0]
+    linhas = [linha.split("|")[1] for linha in tabela.splitlines() if linha.startswith("| `")]
+    assert {a for linha in linhas for a in re.findall(r"`([a-z_]+)`", linha)} == automacao.PERMITIDAS
+    so_na_tela = manual.split("**Só a pessoa faz")[1]
+    for acao in ("excluir", "fila_apagar_tudo", "revisao_confirmar", "redes_postar", "redes_apagar_login", "retro_pasta"):
+        assert f"`{acao}`" in so_na_tela and "não funciona pela automação" in automacao.executar(acao, {})["aviso"]
     web = raiz / "app" / "interface_web" / "web"
     assert 'data-b="pasta"' in (web / "janelas.js").read_text(encoding="utf-8")
     assert "max-height" in (web / "telas.css").read_text(encoding="utf-8").split(".juntar-lista")[1].split("}")[0]

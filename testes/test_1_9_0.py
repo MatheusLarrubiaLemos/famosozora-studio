@@ -374,11 +374,12 @@ def test_episodio_continua_de_onde_parou(tmp_path, monkeypatch):
         if base.name == f"parte_{falhar['no']:04d}":
             return 1  # "o app fechou" no trecho 3
         base.with_suffix(".mp4").write_bytes(b"v")
-        base.with_suffix(".wav").write_bytes(b"a")
+        base.with_suffix(".wav").write_bytes(b"RIFF" + (2000).to_bytes(4, "little") + bytes(2000))
         feitos.append(base.name)
         return 0
 
     monkeypatch.setattr(ep, "render_parte", falso)
+    monkeypatch.setattr(ep, "_duracoes", lambda arq: {"video": 2.0, "audio": 2.0} if arq.stat().st_size else {})
     monkeypatch.setitem(ep.CFG, "episodio_partes_simultaneas", 1)
     partes = [(k * 100, 50, 0.0, 0.0, 1.0) for k in range(5)]
     assert ep.render_lista("ffmpeg", tmp_path / "v.mp4", partes, Fraction(25), tmp_path, "x264", ep.Progresso(10, ""),
@@ -391,6 +392,13 @@ def test_episodio_continua_de_onde_parou(tmp_path, monkeypatch):
     bases = ep.render_lista("ffmpeg", tmp_path / "v.mp4", partes, Fraction(25), tmp_path, "x264", prog, retomar=True)
     assert len(bases) == 5 and "parte_0003" in feitos and not prontos & set(feitos)  # os prontos nao refaz
     assert abs(prog.feito - 10.0) < 1e-6
+    # a energia caiu: um "pronto" ficou vazio e outro pela metade. So esses dois sao refeitos
+    (tmp_path / "parte_0002.mp4").write_bytes(b"")
+    wav = tmp_path / "parte_0004.wav"
+    wav.write_bytes(wav.read_bytes()[:1000])
+    feitos.clear()
+    ep.render_lista("ffmpeg", tmp_path / "v.mp4", partes, Fraction(25), tmp_path, "x264", ep.Progresso(10, ""), retomar=True)
+    assert feitos == ["parte_0002", "parte_0004"]
 
 
 def test_descricao_padrao_do_canal_vai_no_fim_do_video_longo(tmp_path, monkeypatch):

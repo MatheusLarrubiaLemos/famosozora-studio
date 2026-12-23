@@ -356,6 +356,39 @@ def test_no_video_pronto_toda_palavra_toca_inteira_e_uma_vez_so(oficina):
 
 
 @pytest.mark.lento
+def test_peca_estragada_pela_queda_de_energia_e_refeita(oficina, monkeypatch):
+    """A luz acaba com a peca ja marcada como pronta, mas o arquivo ainda nao tinha ido para o disco: ele volta vazio, zerado ou
+    pela metade. Antes o video saia com a imagem parada no fim e um "deu certo"."""
+    from videos_longos import editar_episodio as ee
+    from videos_longos import render_melhores as r
+    from videos_longos import serie_melhores as sm
+
+    palavras = fala(2, 38, 1.0, 0.3)
+    video = _video(oficina / "Serie L" / "01 - um.mp4", 40, palavras)
+    pasta = sm.criar(video.parent, "Serie L", top10=False)
+    _transcrever(sm.fontes(pasta)[0], palavras, 40)
+    sm.analisar(pasta, pedir=_claude({1: [(4.6, 17.6, 9), (20.6, 35.6, 8)]}, {}))
+    feito = r.gerar(pasta, cod="x264")["videos"][0]
+    certo = ee._duracoes(feito["arquivo"])
+    prontas = sorted((pasta / "_temp" / "pecas").glob("*.ok"), key=lambda p: -p.with_suffix(".mp4").stat().st_size)
+    alvo = prontas[0]
+    bons = {e: alvo.with_suffix(e).read_bytes() for e in (".mp4", ".wav")}
+    for ext, muda in ((".mp4", lambda b: b""), (".mp4", lambda b: bytes(len(b))), (".mp4", lambda b: b[: len(b) // 2]),
+                      (".wav", lambda b: b""), (".wav", lambda b: b[: len(b) // 2])):  # fmt: skip
+        alvo.with_suffix(ext).write_bytes(muda(bons[ext]))
+        outra = prontas[1].with_suffix(".mp4").stat().st_mtime_ns
+        novo = r.gerar(pasta, cod="x264")["videos"][0]
+        assert ee._duracoes(novo["arquivo"]) == certo, (ext, novo["arquivo"])
+        assert alvo.with_suffix(ext).stat().st_size > len(bons[ext]) * 0.9  # so a estragada foi refeita
+        assert prontas[1].with_suffix(".mp4").stat().st_mtime_ns == outra
+    # e se mesmo assim o video sair com o tamanho errado, ele avisa e nao conta com nenhuma das pecas guardadas
+    monkeypatch.setattr(ee, "duracao_errada", lambda *a: "a imagem tem 00:00:10 e era para ter 00:00:30")
+    with pytest.raises(RuntimeError, match="tamanho errado"):
+        r.gerar(pasta, cod="x264")
+    assert not list((pasta / "_temp" / "pecas").glob("*.ok"))
+
+
+@pytest.mark.lento
 def test_som_com_buraco_ou_atrasado_fica_no_tempo_do_video(tmp_path):
     """Live que perdeu 1 s de som no meio, ou em que o som comeca depois da imagem: a transcricao (e tudo o que vem dela)
     ficava adiantada dali em diante."""

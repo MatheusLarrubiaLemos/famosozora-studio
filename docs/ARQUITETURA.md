@@ -31,7 +31,8 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   por Short, com o trecho), `retranscricao_cache.json`, `falantes_cache.json`, `edicao.json` (vídeo longo,
   versão 3), `episodio\` (episódio, `episodio.json`, `textos_episodio.txt`, `_temp\`; live separada em episódios:
   `episodio\epK\` com os mesmos arquivos e `_temp\epK\`), `miniatura.png`.
-- Todo JSON é gravado com `gravar_json` (arquivo `.gravando` + troca: nunca fica pela metade). Nada de mídia é
+- Todo JSON é gravado com `gravar_json` (arquivo `.<processo>.gravando`, espera o disco e troca: nunca fica pela metade, e
+  tenta de novo por ~2 s se o Windows estiver segurando o arquivo; `trocar_arquivo` serve para outros arquivos). Nada de mídia é
   apagado de vez: vai para a Lixeira (`nucleo/limpeza.py`, que tenta de novo se o Windows estiver segurando o arquivo).
 
 ## Como as partes conversam
@@ -316,7 +317,8 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   revisado vence a sugestão; introdução e `manter` do Claude protegidos (só corte manual com `forcar`). Com
   `trechos` (só a `predefinicao` não basta, desde a 1.10.0), `montar_plano` usa os trechos e DESLIGA o corte de pausas da 1.8.0 (`pausas.py`).
   `plano["velocidades"]` = trechos acelerados (setpts + atempo em `render_parte`). O episódio continua de onde parou
-  (`_temp\episodio\plano.json` + `feitas.json`). Desde a 1.10.0, `partes_do_plano` divide trechos
+  (`_temp\episodio\plano.json` + `feitas.json`); o pedaço guardado só vale se `pedaco_inteiro` (abre, tem a duração certa e o
+  `.wav` tem os bytes que o começo dele diz), e o vídeo pronto passa por `duracao_errada`. Desde a 1.10.0, `partes_do_plano` divide trechos
   longos em pedaços (`dividir_em_pedacos`, `episodio_pedaco_max_s` = 300 s) que emendam sem fade (`continua_ini` /
   `continua_fim`; partes = tuplas de 7 campos, `_parte()` completa as antigas). Ao abrir, o Studio pergunta se quer
   continuar um episódio pela metade (`videos_longos/retomar.py`); ao fechar com tarefa rodando, pergunta e para tudo
@@ -398,6 +400,9 @@ Atualize este arquivo quando mudar algo importante na estrutura.
 
 ### Histórico (1.17.0 e 1.18.0)
 - Plano e etapas: `docs/INTERFACE_NOVA.md` (Tkinter -> telas em HTML no pywebview, uma parte por versão).
+- **Quem o motor atende (1.21.0):** `Pedido._de_fora` recusa (403) endereço (`Host`) que não seja o do próprio motor e, em `/api/`
+  e `/midia/`, pedido que o navegador diz vir de outro site (`Origin`, `Sec-Fetch-Site`). Nome de projeto passa sempre por
+  `comum.nome_de_pasta`. Testes: `testes/test_portas.py`.
 - `app/interface_web/`: `janela.py` (processo separado, `rodar_script("interface_web.janela", nome, console=False)`
   pelo `aba_videos_longos.editor_novo`; pywebview + Edge WebView2; ao fechar com mudança pergunta via
   `window.temMudancas()`), `servidor.py` (motor em `127.0.0.1`, porta livre; só projetos de `PASTA_SHORTS`:
@@ -425,8 +430,9 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   `LEIA-ME PARA O CLAUDE.md` (cópia de `docs/AUTOMACAO.md`, ou do `AUTOMACAO.md` na raiz do app instalado).
 - `automacao.executar`: ações próprias (`juntar` por pasta, `pedido_cortes`/`salvar_cortes` e
   `pedido_edicao`/`salvar_edicao` com o mesmo validador do `claude -p`, `escolher_versao` = trocar a versão no editor e
-  salvar (`servidor.salvar`), `publicar`/`publicar_confirmar` com `so_arquivo`); o resto vai para `acoes.executar`,
-  menos as `BLOQUEADAS` (janela do Windows, apagar, configuração). Caminhos aceitos e devolvidos a partir da pasta de
+  salvar (`servidor.salvar`), `publicar`/`publicar_confirmar` com `so_arquivo`); as outras vão para `acoes.executar`.
+  Só passa o que está em `PERMITIDAS`, que é a tabela "Todas as ações" do `docs/AUTOMACAO.md` (um teste confere que as duas
+  dizem o mesmo): botão novo na tela **não** entra na ponte sozinho. Caminhos aceitos e devolvidos a partir da pasta de
   trabalho (`caminho_do_claude` / `relativo`): o Cowork vê a pasta com outro endereço.
 - Tarefa encadeada: `acoes.rodar_script(..., depois=f)`; quando termina bem, `f()` começa a próxima e `Tarefa.seguinte`
   guarda o id (o "juntar e transcrever" usa isso).
@@ -486,6 +492,9 @@ Plano completo nas fases da 1.20.0 (CHANGELOG). O diagnóstico do jeito antigo e
   Com `completo` e `curta` no `melhores.json`, o passo do projeto é `serie_escolher` e nada é publicado; `escolher()` deixa
   só a escolhida (com o id `completo`), leva a outra para `episodio\antigos` e acerta o `roteiro.json` (dá para desfazer).
   "Usar nas próximas" grava `mm_comparar_duracao: false` e, se for a curta, `mm_min_por_hora` e `mm_piso_min`.
+- **O que ficou de fora** (1.21.0): `roteiro_melhores.anotar_analise` guarda em `roteiro.json["analise"]` os avisos da análise e os
+  episódios ou lives que não entraram; a tela (`serie._avisos`) e o `checklist` mostram. `serie_melhores.numeros_repetidos`
+  barra dois vídeos com o mesmo número (`criar`, tela e ponte).
 - `autoedit/bordas.py` (Fase 5): borda de momento na fronteira de palavra ou silêncio (`Pausas` + busca binária).
   Já numa pausa: fica (setup/reação sem fala é jogo), a 0,05 s da palavra; no meio da fala: a pausa a até 1 s; sem
   pausa: estende até 8 s; mais que isso, só até a ponta da palavra. Usado no `momentos_v2`, nas versões Melhores e
@@ -499,7 +508,8 @@ Plano completo nas fases da 1.20.0 (CHANGELOG). O diagnóstico do jeito antigo e
 - `videos_longos/render_melhores.py` (Fase 6): `planejar` transforma o `roteiro.json` em peças (`cartela`, `trecho`,
   `emenda` = fim de A + começo de B com sobreposição; `final` = fim do último momento + o outro), cada uma em
   `_temp\pecas\<chave>.mp4/.wav` (cache pela chave;
-  `.ok` = pronta, por isso continua de onde parou), e junta com `editar_episodio.juntar`. O ffmpeg roda DENTRO da
+  `.ok` = pronta, por isso continua de onde parou; antes de usar, `editar_episodio.pedaco_inteiro` confere se ela está mesmo
+  inteira no disco), e junta com `editar_episodio.juntar`. O ffmpeg roda DENTRO da
   pasta das peças (o `.ass` vai só pelo nome: o `:` do disco quebra o filtro no Windows). Saída
   `video\<título>.mp4` + `melhores.json` (capítulos com os tempos finais). Selo no canto longe da câmera do episódio.
   **Regras das emendas (1.21.0):** o respiro depois do momento e o som que passa por cima do próximo param antes da próxima
@@ -509,7 +519,7 @@ Plano completo nas fases da 1.20.0 (CHANGELOG). O diagnóstico do jeito antigo e
   a cor de gravação real (bt709) muda. Quem mudar isso: rodar `test_palavras_no_video.py`.
 - `videos_longos/mixagem_longo.py` (Fase 7): `mapa` / `no_video` / `palavras_no_video` levam os tempos do episódio para
   o vídeo final; `janelas_pontuais` / `janelas_da_cama` decidem onde a música toca; `escolher_faixas` qual faixa;
-  `gravar_trilha` escreve a trilha inteira num `.raw` temporário; `finalizar` mede, dá um ganho só, limita e confere.
+  `gravar_trilha` escreve a trilha num `.raw` temporário, um minuto de cada vez (`MUSICA_BLOCO`); `finalizar` mede, dá um ganho só, limita e confere.
   O nivelamento por momento é em `render_melhores.nivelar` (medidas em `_temp\pecas\volumes.json`). O episódio normal
   usa `finalizar` por `editar_episodio.som_no_volume_final`.
 - `videos_longos/imagem_melhores.py` (Fase 8): `tentativas` e `janela_lenta` mudam a duração, então entram no
@@ -573,6 +583,8 @@ O plano, as decisões e as medições ficam em `docs/PLANO QUALIDADE.md`. Aqui f
   `grafo(entrada, saída, lista, L, A, fps)` escreve o pedaço do `-filter_complex`.
 - **Por que `perspective` e não `zoompan`:** o `zoompan` anda de pixel em pixel e treme; o `perspective` trabalha com fração de
   pixel e só gasta processador na janela do efeito. O `zoompan` ficou só na cartela, com a imagem no dobro do tamanho.
+- **Como o zoom acaba:** `saida` (segundos) volta macio; sem ela, corte seco, que é o certo nos zooms fortes. Se o efeito acaba junto
+  com a peça, não há volta. Número fora da faixa ou texto no arquivo do dono volta ao valor de fábrica (`_na_faixa`).
 - **Câmera parada** (`fixa`): quando o foco não é o rosto, a cópia que cresce tem a câmera apagada (`delogo`) e a câmera
   original entra por cima. Desliga com `geral.camera_fixa`.
 - **Cor só com filtro YUV** (`eq`, `hue`, `chromashift`): os de RGB convertem a peça inteira. A vinheta é uma máscara pequena com
