@@ -47,7 +47,7 @@ class Conversa:
     def pedir_varios(self, passo: str, pares: list, ao_terminar=None) -> list:
         """As respostas de varios pedidos [(pedido, validar)], na ordem, alguns ao mesmo tempo ("claude_pedidos_
         simultaneos"). Um deu erro: os outros param, o que ja chegou fica guardado e o erro sobe."""
-        parar, respostas, erro, feitas = claude_local._Parar(self.cancelar), [None] * len(pares), None, 0
+        parar, respostas, erro, feitas = claude_local.Parar(self.cancelar), [None] * len(pares), None, 0
 
         def um(k):
             if parar.is_set():

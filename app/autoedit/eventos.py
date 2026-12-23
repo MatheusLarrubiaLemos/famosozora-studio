@@ -687,7 +687,7 @@ MARCAS = {"risada": "[RISADA {}s]", "grito": "[GRITO]", "susto": "[SUSTO]", "sil
 _FALA = re.compile(r"\[(\d+):(\d\d):(\d\d)-(\d+):(\d\d):(\d\d)\] ?")
 
 
-def _marcas(dados: dict) -> list:
+def marcas_dos_sons(dados: dict) -> list:
     """[(inicio, fim, "[RISADA 3s]")] em ordem. O grito que faz parte de um susto nao repete."""
     eventos = dados.get("eventos") or []
     sustos = [e for e in eventos if e["tipo"] == "susto"]
@@ -728,7 +728,7 @@ def transcricao_com_marcas(pasta: Path, inicio: float | None = None, fim: float 
     arq = pasta / "transcricao_para_claude.txt"
     if not arq.exists():
         return ""
-    texto, marcas = arq.read_text(encoding="utf-8"), _marcas(guardados(pasta) or {})
+    texto, marcas = arq.read_text(encoding="utf-8"), marcas_dos_sons(guardados(pasta) or {})
     tudo = inicio is None and fim is None
     if tudo and not marcas:
         return texto

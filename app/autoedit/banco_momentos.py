@@ -217,6 +217,15 @@ def _trecho(a, b) -> tuple | None:
     return (round(a, 3), round(b, 3)) if b > a >= 0 else None
 
 
+def _pico(virada, trecho: tuple) -> float | None:
+    """O segundo em que a graca acontece ("virada" do corte), se ele cai dentro do trecho."""
+    try:
+        t = ler_tempo(virada)
+    except (TypeError, ValueError):
+        return None
+    return round(t, 3) if trecho[0] <= t <= trecho[1] else None
+
+
 def _numero(valor, padrao=None):
     try:
         return float(valor)
@@ -277,20 +286,22 @@ def _da_analise(pasta: Path) -> list:
 
 
 def _dos_cortes(pasta: Path) -> list:
-    """Os cortes dos Shorts (menos os que voce excluiu). Criado por voce no editor = manual."""
-    from shorts.cortes import clima_do, descartado, ler_cortes, nota_do
+    """Os cortes dos Shorts (menos os que voce excluiu, os que a nota reprovou e as sugestoes da serie que ainda esperam
+    por ela). Criado por voce no editor = manual."""
+    from shorts.cortes import clima_do, descartado, esperando, ler_cortes, nota_do
     from shorts.pessoas import ler_ligacoes
 
     out = []
     dados = ler_cortes(pasta, gravar_migracao=False) or {}
     for n, c in enumerate(dados.get("cortes") if isinstance(dados.get("cortes"), list) else [], 1):
-        trecho = _trecho(c.get("inicio"), c.get("fim")) if isinstance(c, dict) and not descartado(c) else None
+        vale = isinstance(c, dict) and not descartado(c) and not esperando(c)
+        trecho = _trecho(c.get("inicio"), c.get("fim")) if vale else None
         if trecho is None:
             continue
         manual = c.get("origem") == "editor"
         nota = NOTA_DO_DONO if manual and c.get("nota") is None else nota_do(c)
         out.append({"lista": "cortes", "id_no_projeto": f"corte_{n:02d}", "fonte": "manual" if manual else "short",
-                    "inicio": trecho[0], "pico": None, "fim": trecho[1], "nota": nota, "tipo": "",
+                    "inicio": trecho[0], "pico": _pico(c.get("virada"), trecho), "fim": trecho[1], "nota": nota, "tipo": "",
                     "clima": clima_do(c), "titulo": str(c.get("titulo") or "").strip(),
                     "por_que": str(c.get("motivo") or "").strip(),
                     "pessoas": sorted(set(ler_ligacoes(pasta, n, *trecho).values()))})  # fmt: skip

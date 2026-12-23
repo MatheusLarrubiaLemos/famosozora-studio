@@ -188,7 +188,7 @@ def _eventos(mat: Material, cancelar, avisar, progresso) -> dict | None:
 def _marcas_do_som(dados: dict | None, avisar) -> list:
     from autoedit import eventos
 
-    return _tentar("as marcas de risada e grito", lambda: eventos._marcas(dados or {}), avisar)
+    return _tentar("as marcas de risada e grito", lambda: eventos.marcas_dos_sons(dados or {}), avisar)
 
 
 def _vozes(mat: Material) -> list:

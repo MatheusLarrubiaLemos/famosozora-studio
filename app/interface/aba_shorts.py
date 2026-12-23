@@ -149,8 +149,9 @@ class AbaShorts(AbaProjetos):
             return
         if i["tem_cortes"] and not messagebox.askyesno(
             "Gerar cortes com o Claude",
-            "Esse vídeo já tem cortes escolhidos.\n\nPedir de novo ao Claude? Os cortes atuais vão para "
-            "cortes_anterior.json (os Shorts já gerados continuam na pasta).",
+            "Esse vídeo já tem cortes escolhidos.\n\nPedir de novo ao Claude? Os Shorts que você já gerou, editou ou "
+            "agendou ficam no número deles; os outros cortes dão lugar aos novos (a lista de agora vai para "
+            "cortes_anterior.json).",
         ):
             return
         from interface.janela_claude import JanelaClaude

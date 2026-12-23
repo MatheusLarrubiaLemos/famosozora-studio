@@ -1157,3 +1157,48 @@ def test_calibrar_com_o_kit_ouro(tmp_path, monkeypatch):
     # mudou a regua: as notas de antes nao valem mais
     monkeypatch.setattr(avaliar, "REGUA", avaliar.REGUA + "\nregra nova")
     assert calibrar.nota_nova(corte, CFG) is None and calibrar.avaliar_o_kit(CFG) == 4 and len(falso.pedidos) == 4
+
+
+# ------------------------------------------------------------------ quem mais le o cortes.json
+def _so_um_vale(p):
+    """Um corte que vale, uma sugestao que espera a nota, um reprovado e um que o dono fez no editor."""
+    _gravar(p / "projeto.json", {"video": "x.mp4", "duracao": 600})
+    _gravar(p / "cortes.json", {"versao": 4, "correcoes": {}, "escolhido": True, "cortes": [
+        {"inicio": 10, "fim": 40, "titulo": "vale", "nota": 8, "nota100": 81, "virada": "00:00:25.0"},
+        _da_serie(1, situacao="avaliar"),
+        {"inicio": 200, "fim": 230, "titulo": "nao", "nota": 6, "descartado": True, "descartado_motivo": "nota 58"},
+        {"inicio": 300, "fim": 330, "titulo": "dono", "origem": "editor", "virada": "00:09:00"},
+    ]})  # fmt: skip
+
+
+def test_quem_fica_de_fora_diz_o_motivo_certo():
+    from shorts.gerar_shorts import por_que_fica_fora
+
+    assert por_que_fica_fora({"descartado": True}) == "fora: voce excluiu"
+    assert por_que_fica_fora({"descartado": True, "descartado_motivo": "nota 58"}) == "fora: nota 58"
+    assert "esperando a nota" in por_que_fica_fora(_da_serie(1, situacao="avaliar"))
+    assert por_que_fica_fora({"nota100": 71}) == "fora do maximo de Shorts (nota 7.1)"
+
+
+def test_banco_e_comparacao_so_contam_o_corte_que_vale(tmp_path):
+    from autoedit import banco_momentos
+    from qualidade import comparar
+
+    p = tmp_path / "ep"
+    _so_um_vale(p)
+    achados = banco_momentos._dos_cortes(p)
+    assert [(m["id_no_projeto"], m["fonte"], m["pico"]) for m in achados] == [
+        ("corte_01", "short", 25.0), ("corte_04", "manual", None)]  # fmt: skip
+    comparar.limitar_cortes(p, 1)
+    depois = _ler(p / "cortes.json")["cortes"]
+    assert ct.escolhidos(depois, None) == {1} and ct.esperando(depois[1])
+
+
+def test_cartao_do_projeto_so_com_sugestao_nao_diz_que_ja_escolheu(tmp_path):
+    from interface_web import servidor
+
+    p = tmp_path / "ep"
+    _so_um_vale(p)
+    assert servidor._resumo(p)["etapas"]["cortes"] is True
+    _gravar(p / "cortes.json", {"versao": 4, "correcoes": {}, "cortes": [_da_serie(1, situacao="avaliar")]})
+    assert servidor._resumo(p)["etapas"]["cortes"] is False

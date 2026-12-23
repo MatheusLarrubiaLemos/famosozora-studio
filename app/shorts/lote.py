@@ -371,7 +371,7 @@ class Etapas:
         pasta = Path(v["pasta"])
 
         def prog(parte, total, texto):
-            progresso(parte / max(1, total), texto.rstrip(".") + " (costuma levar de 1 a 5 min por parte)")
+            progresso(parte / max(1, total), texto)
 
         try:
             dados = gerar_cortes(pasta, v["nome"], carregar_config(), categorias_com_arquivos("efeito"),

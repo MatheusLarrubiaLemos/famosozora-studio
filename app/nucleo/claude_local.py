@@ -156,7 +156,7 @@ def simultaneos(cfg: dict | None) -> int:
         return SIMULTANEOS
 
 
-class _Parar:
+class Parar:
     """Junta o Cancelar da tela com o "uma parte deu erro": qualquer um dos dois faz as outras partes pararem."""
 
     def __init__(self, cancelar: threading.Event):
@@ -179,7 +179,7 @@ def pedir_partes(pedidos: list, validar, cancelar: threading.Event, avisar=None,
             if ao_terminar_parte:
                 ao_terminar_parte(k)
         return respostas
-    parar = _Parar(cancelar)
+    parar = Parar(cancelar)
     respostas = [None] * len(pedidos)
     primeiro_erro, feitas = None, 0
 
