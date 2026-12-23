@@ -314,6 +314,13 @@ def carregar_config() -> dict:
         "sons_silencio_s": 2.0,  # silencio = pelo menos isso sem fala e com som baixo
         "sons_silencio_db": 15.0,  # som baixo = isso abaixo do volume normal daqueles minutos
         "sons_explosao_db": 6.0,  # silencio que estoura: o salto passa isso do normal, e 3 dB da fala mais forte dele
+        # triagem do ano (videos_longos/triagem.py): a retrospectiva escuta todas as lives e so transcreve o que promete
+        "triagem_teto_horas": 6,  # no maximo tantas horas de live nova transcritas (mais = acha mais e demora mais)
+        "triagem_ler_horas": 12,  # no maximo tantas horas o Claude le, contando as lives que ja tinham transcricao
+        "triagem_folga_antes_s": 90,  # cada trecho comeca isto antes da reacao (e o que da a graca a ela)...
+        "triagem_folga_depois_s": 60,  # ... e vai ate isto depois
+        "triagem_pular_min": 5,  # comeco e fim da live (espera, intro, despedida): so entra com sinal forte
+        "triagem_cota_jogo": 0.35,  # um jogo fica com no maximo esta parte das horas (com 3 jogos ou mais)
         "autoedit_versao_padrao": "padrao",  # versao que o editor abre depois da analise (padrao, enxuto, melhores...)
         # versao leve do editor junto com a transcricao ("Transcrever + analisar"): auto = so com placa NVIDIA
         "autoedit_versao_leve_junto": "auto",  # auto, sempre ou nunca

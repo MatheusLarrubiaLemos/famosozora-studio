@@ -3,6 +3,8 @@
 # CONTEXTO (o comeco da situacao e o desfecho) e uma nota de 1 a 10. Guarda TODOS em analise\melhores.json; quantos
 # entram no video e decidido depois, na hora de montar a versao (escolher()), pelo tempo que voce quer
 # (instantaneo: da para trocar entre "~40 min" e "~15 min" sem perguntar de novo ao Claude).
+# A transcricao do pedido leva as marcas do detector de sons ([RISADA 3s], [GRITO]...), se ele ja escutou a live, e todo
+# ponto que o dono marcou durante a live vira momento (pistas.py).
 # Sem o Claude Code no PC: escolhe pelos sinais (onde mais se fala e o som e mais alto), bem mais simples.
 import threading
 from bisect import bisect_right
@@ -23,7 +25,9 @@ FORMATO = """{
 }"""
 
 
-def pedido(transcricao: str, parte: int = 1, total: int = 1) -> str:
+def pedido(transcricao: str, parte: int = 1, total: int = 1, pistas: str = "") -> str:
+    from autoedit.momentos_v2 import sobre_as_marcas
+
     sobre = (f"ATENÇÃO: a live veio dividida; esta é a PARTE {parte} de {total}. Marque só o que está nesta parte "
              "(tempos do vídeo inteiro).\n\n") if total > 1 else ""  # fmt: skip
     return (
@@ -37,7 +41,8 @@ def pedido(transcricao: str, parte: int = 1, total: int = 1) -> str:
         "- Dê uma nota de 1 a 10 (10 = imperdível). Seja exigente: momento morno é nota baixa.\n"
         "- Pode marcar bastante coisa: o Studio escolhe pelas notas quantos entram no vídeo.\n"
         "- Não marque: esperar carregar, menu, silêncio, problema técnico, papo sem graça.\n\n"
-        + sobre + "Responda SÓ com um JSON válido neste formato (HH:MM:SS):\n" + FORMATO
+        + pistas + sobre_as_marcas(transcricao) + sobre
+        + "Responda SÓ com um JSON válido neste formato (HH:MM:SS):\n" + FORMATO
         + "\n\n=== TRANSCRIÇÃO ===\n" + transcricao
     )  # fmt: skip
 
@@ -85,26 +90,40 @@ def classificar(video: Path, pasta_projeto: Path, pasta_analise: Path, cancelar_
                 etapa=(1, 1), pedir=None) -> dict:  # fmt: skip
     """Pede ao Claude (ou le do cache). pedir = funcao de teste no lugar do Claude. Devolve {"momentos", "aviso",
     "fonte": "claude" | "sinais"}."""
+    from autoedit import pistas
+    from autoedit.analisar import info_projeto
+    from autoedit.momentos_v2 import com_marcas
     from nucleo import claude_local
 
     arq = Path(pasta_analise) / ARQUIVO
     arq_txt = Path(pasta_projeto) / "transcricao_para_claude.txt"
+    transcricao, marcas = com_marcas(pasta_projeto)
     ajustes = {"transcricao": int(arq_txt.stat().st_mtime) if arq_txt.exists() else 0}
+    if marcas:  # so entra quando existe: o que foi guardado sem o detector nao e pedido de novo por nada
+        ajustes["marcas"] = marcas
+    _, dur = info_projeto(pasta_projeto)
+    da_live = pistas.ler(pasta_projeto, video, dur)  # o que o dono marcou durante a live e os picos do chat
+    if sinal := pistas.assinatura(da_live):
+        ajustes["pistas"] = sinal
     pronto = cache_valido(arq, video, VERSAO, ajustes)
     if pronto:
         return pronto
     if not arq_txt.exists():
         return {"momentos": [], "fonte": "", "aviso": "Sem transcrição: os melhores momentos não foram escolhidos."}
-    if pedir is None and not claude_local.disponivel():
-        from autoedit.analisar import info_projeto, palavras_do_projeto
 
-        _, dur = info_projeto(pasta_projeto)
-        dados = {"momentos": pelos_sinais(palavras_do_projeto(pasta_projeto), dur), "fonte": "sinais",
+    def com_as_marcas(momentos: list) -> list:
+        return pistas.completar(momentos, da_live["marcas"],
+                                lambda x, a, b: {"inicio": a, "fim": b, "nota": pistas.NOTA_DA_MARCA, "titulo": x["texto"]})  # fmt: skip
+
+    if pedir is None and not claude_local.disponivel():
+        from autoedit.analisar import palavras_do_projeto
+
+        dados = {"momentos": com_as_marcas(pelos_sinais(palavras_do_projeto(pasta_projeto), dur)), "fonte": "sinais",
                  "aviso": "Sem o Claude Code: os melhores momentos foram escolhidos só por onde mais se fala."}  # fmt: skip
         gravar_cache(arq, video, VERSAO, dados, ajustes)
         return dados
-    partes = claude_local.dividir_transcricao(arq_txt.read_text(encoding="utf-8"))
-    pedidos = [pedido(p, k, len(partes)) for k, p in enumerate(partes, 1)]
+    partes = claude_local.dividir_transcricao(transcricao)
+    pedidos = [pedido(p, k, len(partes), pistas.para_o_pedido(da_live)) for k, p in enumerate(partes, 1)]
     progresso(*etapa, "O Claude escolhendo os melhores momentos", 0.0)
     try:
         if pedir:
@@ -115,7 +134,7 @@ def classificar(video: Path, pasta_projeto: Path, pasta_analise: Path, cancelar_
         raise
     except Exception as e:
         return {"momentos": [], "fonte": "", "aviso": f"O Claude não conseguiu escolher os melhores momentos ({e})."}
-    dados = {"momentos": juntar_respostas(respostas), "fonte": "claude", "aviso": ""}
+    dados = {"momentos": com_as_marcas(juntar_respostas(respostas)), "fonte": "claude", "aviso": ""}
     gravar_cache(arq, video, VERSAO, dados, ajustes)
     progresso(*etapa, "O Claude escolhendo os melhores momentos", 1.0)
     return {"versao": VERSAO, **dados}

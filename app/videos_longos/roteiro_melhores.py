@@ -220,10 +220,21 @@ FORMATO = """{
 }"""
 
 
+MARCADO = " | MARCADO PELO DONO"
+
+
+def sobre_os_marcados(candidatos: list) -> str:
+    """O aviso do pedido sobre os momentos que o dono marcou durante a live (autoedit/pistas.py); "" se nao tem nenhum."""
+    if not any(m.get("marcado") for m in candidatos):
+        return ""
+    return ("Os candidatos com MARCADO PELO DONO são pontos em que ele apertou o botão durante a live. É a pista mais "
+            "forte que existe: só deixe um deles de fora se ele repetir outro que já entrou.\n\n")  # fmt: skip
+
+
 def _linha_candidato(m: dict) -> str:
     return (f"{m['id']} | EP {m['ep']} | {_dur(m):.0f} s | nota {m['nota']:g} | {m.get('tipo') or '-'} | "
             f"{m.get('clima') or '-'} | {m.get('titulo') or '-'} | progresso: {'sim' if m.get('progresso') else 'não'}"
-            f" | {m.get('por_que') or ''}")  # fmt: skip
+            f" | {m.get('por_que') or ''}" + (MARCADO if m.get("marcado") else ""))  # fmt: skip
 
 
 def pedido(candidatos: list, titulos_ep: dict, duracao: dict, perfil: dict, serie: str, conf: dict,
@@ -261,6 +272,7 @@ def pedido(candidatos: list, titulos_ep: dict, duracao: dict, perfil: dict, seri
         + "- capitulos: um por bloco, na ordem, com o texto da cartela e o titulo_en (o Studio calcula os tempos).\n"
         "- thumbs: 3 ideias nos momentos de maior reação. shorts: os momentos que viram Short sozinhos.\n\n"
         "Episódios:\n" + eps + "\n\n"
+        + sobre_os_marcados(candidatos) +
         "Candidatos (id | episódio | duração | nota | tipo | clima | título | progresso | por quê):\n"
         + "\n".join(_linha_candidato(m) for m in candidatos)
         + "\n\nResponda SÓ com um JSON válido neste formato:\n" + FORMATO

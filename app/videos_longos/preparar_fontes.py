@@ -1,6 +1,7 @@
 # Prepara as lives que vao servir de FONTE para uma retrospectiva (videos_longos/compilacao.py), em lote e em
 # segundo plano (processo separado). Cada live so precisa de duas coisas: a transcricao e os melhores momentos
 # (analise\melhores.json). Proxy, imagem, miniaturas e cenas NAO sao feitos (e bem mais rapido que "Analisar a live").
+# Antes de escolher os momentos, o detector de sons escuta a live: as risadas e gritos que ele acha vao no pedido.
 #   - Videos BAIXADOS do YouTube (as lives antigas que nao estao mais no PC; o Studio nao baixa nada da internet):
 #     cada um vira um projeto leve em shorts\<nome do arquivo>\ com projeto.json "fonte_baixada": true e a serie /
 #     o numero do episodio que voce conferiu na lista (o numero vem do nome do arquivo: "GTA SA #12" = 12).
@@ -84,11 +85,17 @@ def melhores_se_falta(pasta: Path, video: Path) -> str:
 
 
 def preparar_uma(pasta: Path, video: Path) -> list:
-    """Transcreve (se falta) e escolhe os melhores momentos. Devolve os avisos."""
+    """Transcreve (se falta), escuta as reacoes e escolhe os melhores momentos. Devolve os avisos."""
     if not video.exists():
         raise RuntimeError(f"não achei o vídeo: {video}")
+    from autoedit import banco_momentos, eventos, melhores_momentos
+
     transcrever_se_falta(pasta, video)
+    if melhores_momentos.guardados(pasta) is None:  # ja escolhidos antes: marca nova faria pedir tudo de novo
+        print("Procurando risadas, gritos e sustos...", flush=True)
+        eventos.detectar(video, pasta)  # e um extra: se nao der, ele mesmo avisa aqui no registro e a live segue
     aviso = melhores_se_falta(pasta, video)
+    banco_momentos.guardar_projeto(pasta)  # o banco de momentos do ano (nunca da erro)
     return [aviso] if aviso else []
 
 

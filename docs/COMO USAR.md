@@ -646,6 +646,9 @@ Abra em *Configurações → Configurações avançadas (config.json)* (Bloco de
 | `sons_limiar_risada` / `sons_limiar_grito` | Nota mínima (de 0 a 1) para contar: menor = acha mais e erra mais | `0.25` / `0.4` |
 | `sons_grito_db` | Quantos dB a sua voz precisa passar da média dela para ser grito | `5` |
 | `sons_passo` | De quantos em quantos segundos ele escuta (`0.5` acha um pouco mais e demora o dobro) | `1` |
+| `triagem_teto_horas` / `triagem_ler_horas` | Retrospectiva: no máximo tantas horas novas transcritas / no máximo tantas horas lidas pelo Claude, contando as lives que já tinham transcrição (mais = acha mais e demora mais) | `6` / `12` |
+| `triagem_folga_antes_s` / `triagem_folga_depois_s` | Retrospectiva: quantos segundos antes e depois de cada reação entram no pedaço transcrito | `90` / `60` |
+| `triagem_pular_min` / `triagem_cota_jogo` | Retrospectiva: minutos do começo e do fim da live que só entram com sinal forte / no máximo esta parte das horas para um jogo só | `5` / `0.35` |
 | `marcador_antes_s` / `marcador_depois_s` / `marcador_pico_s` | Marca feita na live (atalho do OBS): segundos antes e depois da marca que contam como o momento / quantos segundos antes da marca foi o auge (você sempre aperta depois) | `45` / `10` / `8` |
 | `chat_atraso_seg` / `chat_minimo_mensagens` | Chat da live: quantos segundos a reação do chat demora / abaixo de tantas mensagens na live inteira, o chat não conta | `20` / `40` |
 | `mm_modelo_momentos` / `mm_modelo_roteiro` | Melhores momentos de série: modelo do Claude que marca os momentos de cada episódio / que monta o roteiro da série | `sonnet` / `opus` |

@@ -465,15 +465,14 @@ def _pico_do_efeito(arq: Path) -> float:
 # --------------------------------------------------------------------------- tudo junto
 
 def _sinais(fonte: dict) -> dict:
-    from autoedit import sinais_audio
-    from autoedit.base import PASSO, cache_valido
+    """As palavras e o volume ja medido da live. 1.21.0: o volume vem de onde a analise guardou (pela versao leve ou pelo
+    detector de sons); antes so valia o medido no video original, e o render ficava sem ele."""
+    from autoedit.base import PASSO
+    from autoedit.momentos_v2 import volumes_guardados
     from videos_longos.pedido_edicao import carregar_palavras
 
     pasta = Path(fonte["pasta"])
-    som = cache_valido(pasta / "analise" / sinais_audio.nome_arquivo(0.0, None), Path(fonte["video"]),
-                       sinais_audio.VERSAO) or {}  # fmt: skip
-    return {"palavras": carregar_palavras(pasta), "volume": list(som.get("volume") or []),
-            "passo": float(som.get("passo") or PASSO)}  # fmt: skip
+    return {"palavras": carregar_palavras(pasta), "volume": volumes_guardados(pasta, Path(fonte["video"])), "passo": PASSO}
 
 
 def _mixar(ffmpeg, bases, pecas, inicios, roteiro, sinais, cfg, perfil, serie, temp, avisos) -> tuple:

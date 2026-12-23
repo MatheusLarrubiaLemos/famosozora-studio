@@ -138,9 +138,9 @@ As versões são pequenas para dar para lançar aos poucos. Cada uma tem a sua s
 2. 🟦 A retrospectiva usa o motor da série (zonas, bordas, momentos, roteiro, render, trilha e volume). Fontes em ordem de
    data; cartela e selo "Jogo · mês"; no máximo 30% do tempo por jogo; cada fonte com a sua câmera e o seu tamanho.
    Projetos antigos de `compilacao.py` continuam abrindo. Pronta no código, com tela de criação, revisão e ponte.
-3. 🟨 Banco de momentos (`sqlite3`, na pasta de trabalho): toda live analisada alimenta.
-4. 🟨 Triagem barata do ano: sons e volume em tudo, juntar o que já foi escolhido, transcrever só as janelas candidatas (com
-   60 a 90 s de folga) e só então pedir ao Claude. **Enquanto ela não entra, a análise da retrospectiva não roda.**
+3. 🟦 Banco de momentos (`autoedit/banco_momentos.py`, `sqlite3`, na pasta de trabalho): toda live analisada alimenta.
+4. 🟦 Triagem barata do ano (`videos_longos/triagem.py`): sons e volume em tudo, juntar o que já foi escolhido, transcrever só
+   as janelas candidatas (com 60 a 90 s de folga) e só então pedir ao Claude.
 5. 🟦 Estrutura: abre num dos melhores momentos; blocos por jogo em ordem do ano; até 2 blocos temáticos fora da ordem;
    termina no auge, com agradecimento curto e o outro. De 30 a 60 min para começar. Número na tela só se for real.
 6. 🟦 Uma live nunca entra duas vezes com trecho sobreposto.
@@ -161,7 +161,8 @@ O que a fase pede e como está:
 - 🟨 chat da live: a análise existe (`autoedit/chat_da_live.py`); a coleta é da Fase 5;
 - 🟨 várias vozes ao mesmo tempo (`autoedit/vozes.py`) e olhar a tela (`autoedit/olhar_tela.py`: o acontecimento é visível? dá
   para entender no celular? onde está a ação?);
-- ⬜ série, Shorts e episódio usarem as marcas do detector, do marcador e do chat.
+- 🟨 usar as marcas do detector, do marcador e do chat: 🟦 série, retrospectiva e versão Melhores momentos (`autoedit/pistas.py`:
+  todo ponto que o dono marcou vira momento); 🟨 Shorts (na escolha nova da Fase 3); ⬜ episódio (Fase 4).
 - **Pronta quando:** `eventos.json` sai para uma live de 3 h em poucos minutos, com o acerto medido no kit ouro, e série,
   Shorts e episódio leem dele.
 

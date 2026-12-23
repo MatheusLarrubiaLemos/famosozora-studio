@@ -177,6 +177,18 @@ def preparar_episodio(fonte: dict, outro=None, info_outro=None) -> dict:
     return {"versao": VERSAO_PREPARO, **dados}
 
 
+def _ouvir(fonte: dict) -> bool:
+    """Risadas, gritos, sustos e silencios do episodio (autoedit/eventos.py): entram na transcricao que o Claude le para
+    marcar os momentos. E um extra: False = nao deu para ouvir, e o episodio segue sem eles."""
+    from autoedit import eventos
+    from nucleo.comum import carregar_config
+
+    if not carregar_config().get("detector_sons", True):
+        return True
+    print("Procurando risadas, gritos e sustos...", flush=True)
+    return eventos.detectar(Path(fonte["video"]), Path(fonte["pasta"])) is not None
+
+
 def _resultado(pasta: Path, dados: dict):
     """automacao\\resultados\\<projeto da serie>.json: o andamento e o resultado, para o Claude (ponte) ler."""
     try:
@@ -263,7 +275,7 @@ def analisar(pasta: Path, pedir=None, pedir_roteiro=None) -> dict:
     n = len(lista) + 3
     base = {"serie": serie, "projeto": pasta.name, "perfil": projeto.get("perfil"), "fazer": "analisar",
             "duracao_calculada": None, "arquivos": []}  # fmt: skip
-    episodios, avisos, prontos = [], [], []
+    episodios, avisos, prontos, surdos = [], [], [], 0
     for k, f in enumerate(lista, 1):
         print(f"[{k}/{n}] Episódio {f['ep']}: {f['titulo_ep']}", flush=True)
         _resultado(pasta, {**base, "etapa": f"preparando o episódio {f['ep']} de {len(lista)}",
@@ -272,6 +284,7 @@ def analisar(pasta: Path, pedir=None, pedir_roteiro=None) -> dict:
             anotar_episodio(f, serie)
             r = preparar_episodio(f, outro, info)
             f["fim_util"] = r["fim_util"]
+            surdos += not _ouvir(f)
             item = {"ep": f["ep"], "titulo": f["titulo_ep"], "duracao": r["duracao"], "fim_util": r["fim_util"],
                     "outro_achado": r["outro"]["achou"], "alucinacoes": len(r["alucinacoes"]),
                     "aviso": r["aviso"]}  # fmt: skip
@@ -285,6 +298,9 @@ def analisar(pasta: Path, pedir=None, pedir_roteiro=None) -> dict:
             item = {"ep": f["ep"], "titulo": f["titulo_ep"], "erro": str(e)}
             avisos.append(f"Episódio {f['ep']} ficou de fora: {e}")
         episodios.append(item)
+    if surdos:
+        avisos.append(f"O detector de risadas e gritos não funcionou em {surdos} episódio(s): neles a escolha dos momentos "
+                      "usou só a fala e o volume.")  # fmt: skip
     print(f"[{n - 2}/{n}] O Claude marcando os momentos de cada episódio", flush=True)
     _resultado(pasta, {**base, "etapa": "marcando os momentos de cada episódio", "pct": round(100 * (n - 3) / n),
                        "episodios": episodios, "avisos": avisos})  # fmt: skip
