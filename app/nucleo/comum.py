@@ -480,9 +480,11 @@ def trocar_arquivo(novo: Path, arq: Path, tentativas: int = 10):
 
 
 # ------------------------------------------------------------------ internet
-def abrir_url(endereco: str, tempo: int = 30, cabecalhos: dict | None = None):
+def abrir_url(endereco: str, tempo: int = 30, cabecalhos: dict | None = None, dados: bytes | None = None,
+              metodo: str | None = None):  # fmt: skip
     """Abre um endereco da internet conferindo o certificado do jeito do Windows (biblioteca truststore).
-    Sem ela, o Python as vezes recusava o GitHub ("certificate verify failed"), dependendo do servidor."""
+    Sem ela, o Python as vezes recusava o GitHub ("certificate verify failed"), dependendo do servidor.
+    dados e metodo: para mandar alguma coisa (sem eles, so busca)."""
     import ssl
     import urllib.request
 
@@ -492,7 +494,9 @@ def abrir_url(endereco: str, tempo: int = 30, cabecalhos: dict | None = None):
         contexto = truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     except Exception:
         contexto = None  # sem a biblioteca: usa a conferencia normal do Python
-    pedido = urllib.request.Request(endereco, headers={"User-Agent": "FamosoZora-Studio", **(cabecalhos or {})})
+    pedido = urllib.request.Request(
+        endereco, data=dados, method=metodo, headers={"User-Agent": "FamosoZora-Studio", **(cabecalhos or {})}
+    )
     return urllib.request.urlopen(pedido, timeout=tempo, context=contexto)
 
 
