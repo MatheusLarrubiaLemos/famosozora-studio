@@ -697,6 +697,7 @@ def _um_video(v: dict, c: dict) -> tuple:
 def gerar(pasta: Path, cod: str | None = None, so: str = "", comparar: bool = False) -> dict:
     """Renderiza os videos do kit pelo roteiro.json (so = "completo", "curta" ou "top10": so ele; comparar = tambem a
     versao curta) e grava o melhores.json: {"videos": [...], "avisos", "shorts", "thumbs"}."""
+    from autoedit import banco_momentos
     from videos_longos import aprendizado_serie, duas_duracoes, kit_serie
 
     pasta = Path(pasta)
@@ -740,6 +741,7 @@ def gerar(pasta: Path, cod: str | None = None, so: str = "", comparar: bool = Fa
              "gerado_em": datetime.now().isoformat(timespec="seconds"),
              "thumbs": kit_serie.thumbs(pasta, c["roteiro"], c["fontes"], prontos[0]["titulo"])}  # fmt: skip
     gravar_json(pasta / ARQ_FINAL, saida)
+    banco_momentos.guardar_projeto(pasta)  # em que video cada momento foi usado (nunca da erro)
     return saida
 
 

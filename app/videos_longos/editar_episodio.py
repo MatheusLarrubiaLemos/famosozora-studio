@@ -26,6 +26,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 from pathlib import Path
 
+from autoedit import banco_momentos
 from nucleo import codificador, comum
 from nucleo.comum import carregar_config, gravar_json, mover_para_antigos, nome_seguro, pausar_e_sair, rodar, tempo_txt
 from nucleo.video import achar_programa, dimensoes_video, nvenc_funciona
@@ -835,6 +836,7 @@ def modo_episodio(ctx: dict):
             **_dados_do_intervalo(ctx),
         },
     )
+    banco_momentos.guardar_projeto(pasta)  # em que episodio cada momento foi usado (nunca da erro)
     if k:  # os outros episodios podem estar pela metade: so o temporario deste sai
         limpar_temp(ctx["temp"])
         try:

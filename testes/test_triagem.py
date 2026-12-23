@@ -379,6 +379,9 @@ def test_marca_nova_entra_no_pedido_e_a_analise_antiga_continua_valendo(ano, mon
     assert pedidos[0].endswith(texto.strip()) and "marcas" not in pedidos[0].split("=== TRANSCRIÇÃO ===")[0]
     # o detector escutou: pede de novo, uma vez so, com as marcas e a explicacao
     eventos.detectar(f["video"], f["pasta"])
+    if pedido_de == "serie":  # numa serie inteira isso sairia caro: o que ja foi marcado sem os sons continua valendo
+        assert set(escolher(f)) == AJUSTES_DE_ANTES["serie"] and len(pedidos) == 1
+        (pasta_analise(f["pasta"]) / arquivo).unlink()
     assert set(escolher(f)) == AJUSTES_DE_ANTES[pedido_de] | {"marcas"}
     assert escolher(f) and len(pedidos) == 2
     antes, depois = pedidos[1].split("=== TRANSCRIÇÃO ===")

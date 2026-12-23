@@ -9,6 +9,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from autoedit import banco_momentos
 from nucleo import codificador
 from nucleo.comum import (
     PASTA_SHORTS,
@@ -406,6 +407,7 @@ def main():
     feitos, erros = contagem["feitos"], contagem["erros"]
 
     salvar_publicacao(pasta, saida, itens, proj["projeto"])
+    banco_momentos.guardar_projeto(pasta)  # em que Short cada momento foi usado (nunca da erro)
 
     print("\n" + "=" * 60)
     print(f" PRONTO! {feitos} criado(s), {pulados} ja existia(m), {erros} com erro.")

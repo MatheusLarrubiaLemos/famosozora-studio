@@ -484,9 +484,13 @@ def _marca(zonas: list) -> str:
 
 def _ainda_vale(guardado: dict | None, ajustes: dict) -> dict | None:
     """Os momentos guardados servem se tudo e igual e ja foram pedidos pelo menos tantos por hora quanto agora
-    (quem diminui a duracao do video nao precisa perguntar de novo ao Claude)."""
+    (quem diminui a duracao do video nao precisa perguntar de novo ao Claude). Os marcados antes de o Studio saber
+    escutar risadas e gritos (sem "marcas") tambem servem: so por isso a serie inteira nao e pedida outra vez."""
     velhos = (guardado or {}).get("ajustes")
-    if not isinstance(velhos, dict) or {**velhos, "por_hora": 0} != {**ajustes, "por_hora": 0}:
+    if not isinstance(velhos, dict):
+        return None
+    novos = ajustes if "marcas" in velhos else {k: v for k, v in ajustes.items() if k != "marcas"}
+    if {**velhos, "por_hora": 0} != {**novos, "por_hora": 0}:
         return None
     return guardado if velhos.get("por_hora", POR_HORA[1]) >= ajustes["por_hora"] else None
 
