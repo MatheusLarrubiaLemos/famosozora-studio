@@ -42,14 +42,19 @@ def anotar_pedidos(claude_local) -> list:
     return pedidos
 
 
-def conferir(cortes: list, plantados: list) -> dict:
-    """{"bons": achados com a virada dentro do corte, "sem_virada", "armadilhas": que viraram Short, "outros"}."""
-    r = {"bons": [], "sem_virada": [], "armadilhas": [], "outros": []}
+def conferir(cortes: list, plantados: list, palavras: list) -> dict:
+    """{"bons": achados com a virada dentro do corte, "sem_virada", "armadilhas": que viraram Short, "outros",
+    "gancho_entrega": o gancho mostra a virada, "corta_palavra": comeca ou acaba no meio de uma palavra}."""
+    r = {"bons": [], "sem_virada": [], "armadilhas": [], "outros": [], "gancho_entrega": [], "corta_palavra": []}
     for c in cortes:
         a, b = c["inicio"], c["fim"]
         junto = {k: min(b, p["fim"]) - max(a, p["inicio"]) for k, p in enumerate(plantados)}
         k = max(junto, key=junto.get)
-        p = plantados[k]
+        p, ab = plantados[k], c.get("abertura")
+        if any(i + 0.02 < t < f - 0.02 for t in (a, b) for i, f in palavras):
+            r["corta_palavra"].append(c["titulo"])
+        if ab and p["bom"] and junto[k] > 0 and _segundos(ab["fim"]) > p["virada"]:
+            r["gancho_entrega"].append(p["nome"])
         if junto[k] <= 0.5 * min(b - a, p["fim"] - p["inicio"]):
             r["outros"].append(c["titulo"])
         elif not p["bom"]:
@@ -59,9 +64,13 @@ def conferir(cortes: list, plantados: list) -> dict:
     return {k: sorted(set(v)) for k, v in r.items()}
 
 
+_segundos = amostra._segundos
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("live", choices=sorted(JOGOS))
+    ap.add_argument("live", help="live_a, live_b ou o caminho de um .txt no mesmo formato")
+    ap.add_argument("--jogo", default="", help="o nome do jogo (so para um .txt seu)")
     ap.add_argument("--sim", action="store_true", help="pode gastar a assinatura do Claude")
     ap.add_argument("--codigo", type=Path, default=RAIZ / "app")
     ap.add_argument("--pasta", type=Path)
@@ -75,11 +84,12 @@ def main():
     from nucleo.comum import carregar_config, ler_json, ler_tempo
     from shorts import cortes_com_claude as cc
 
-    live, nome = amostra.ler_live(a.live), NOMES[a.live]
+    live = amostra.ler_live(a.live)
+    nome, jogo = NOMES.get(a.live, live["nome"]), a.jogo or JOGOS.get(a.live, "")
     base = (a.pasta or Path(tempfile.mkdtemp(prefix="medir_escolha_"))).resolve()
     pasta = base / nome
     if not pasta.exists():
-        amostra.montar(pasta, live, JOGOS[a.live], erros=not a.certos)
+        amostra.montar(pasta, live, jogo, erros=not a.certos)
     os.chdir(base)  # o Claude Code nao pode ler as instrucoes deste repositorio
     pedidos, avisos, comeco = anotar_pedidos(claude_local), [], time.monotonic()
     dados = cc.gerar_cortes(pasta, nome, carregar_config(), ["risada", "suspense", "impacto"],
@@ -87,7 +97,7 @@ def main():
                             lambda k, de, texto: print(f"  [{k}/{de}] {texto}", flush=True), avisos.append)  # fmt: skip
     levou = time.monotonic() - comeco
     cortes = [{**c, "inicio": ler_tempo(c["inicio"]), "fim": ler_tempo(c["fim"])} for c in dados["cortes"]]
-    r = conferir(cortes, live["plantados"])
+    r = conferir(cortes, live["plantados"], [(w["i"], w["f"]) for f in live["falas"] for w in f["palavras"]])
     guardados = ler_json(pasta / "analise" / "shorts_candidatos.json", {}) or {}
     r.update({"live": a.live, "codigo": str(a.codigo), "minutos_da_live": round(live["duracao"] / 60, 1),
               "cortes": cortes, "segundos": round(levou), "pedidos": pedidos, "avisos": avisos,
@@ -108,6 +118,8 @@ def mostrar(r: dict, plantados: list):
         f"  armadilhas que passaram: {len(r['armadilhas'])} de {len(ruins)} ({', '.join(r['armadilhas']) or 'nenhuma'})"
     )
     print(f"  sem a virada dentro: {r['sem_virada'] or 'nenhum'}; fora do que foi plantado: {r['outros'] or 'nenhum'}")
+    print(f"  gancho que mostra a virada: {r['gancho_entrega'] or 'nenhum'}; corte que comeca ou acaba no meio de uma "
+          f"palavra: {len(r['corta_palavra'])} de {len(r['cortes'])}")  # fmt: skip
     print(f"  {len(r['pedidos'])} pedidos, {r['segundos']} s, US$ {r['custo']:.2f}; juiz: {r['juiz'] or 'nao tem'}")
     for c in r["cortes"]:
         print(f"    nota {c.get('nota100') or c.get('nota')}: {c['inicio']:.1f} a {c['fim']:.1f} s "

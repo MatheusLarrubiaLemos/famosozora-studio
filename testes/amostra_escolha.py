@@ -29,9 +29,10 @@ def _segundos(texto: str) -> float:
 # ------------------------------------------------------------------ as lives inventadas
 def ler_live(nome: str) -> dict:
     """{"nome", "duracao", "falas" (segmentos como os do Whisper), "eventos", "marcas", "plantados"}. plantados =
-    [{"nome", "bom", "inicio", "fim", "virada"}]."""
+    [{"nome", "bom", "inicio", "fim", "virada"}]. nome = "live_a" ou o caminho de outro .txt no mesmo formato."""
+    arq = Path(nome) if str(nome).endswith(".txt") else PASTA / f"{nome}.txt"
     falas, eventos, marcas, plantados, t, aberto = [], [], [], [], 0.0, None
-    for linha in (PASTA / f"{nome}.txt").read_text(encoding="utf-8").splitlines():
+    for linha in arq.read_text(encoding="utf-8").splitlines():
         linha = linha.strip()
         if not linha or linha.startswith("# "):
             continue
@@ -76,7 +77,7 @@ def ler_live(nome: str) -> dict:
         if palavras:
             falas.append({"inicio": palavras[0]["i"], "fim": palavras[-1]["f"], "palavras": palavras,
                           "texto": " ".join(p["p"] for p in palavras)})  # fmt: skip
-    return {"nome": nome, "duracao": round(t + 5, 2), "falas": falas, "eventos": eventos, "marcas": marcas,
+    return {"nome": arq.stem, "duracao": round(t + 5, 2), "falas": falas, "eventos": eventos, "marcas": marcas,
             "plantados": plantados}  # fmt: skip
 
 
@@ -149,7 +150,8 @@ CRITERIOS = ("virada", "entende", "prende", "reacao", "celular")
 
 def lance(inicio, fim, virada, prova, pontos=8, **mais) -> dict:
     """Um lance que o ClaudeFalso conhece. pontos = de 0 a 10 (igual em todos os criterios, ou um dicionario). Em mais:
-    titulo, vetos, so_lendo (nenhum sinal apontou), manda ("sim"/"nao" do juiz), graca (quem ganha a comparacao)."""
+    titulo, vetos, so_lendo (nenhum sinal apontou), manda (o juiz: "sim", "talvez" ou "nao"; ou uma lista, uma resposta
+    para cada vez), graca (quem ganha a comparacao)."""
     return {"inicio": inicio, "fim": fim, "virada": virada, "prova": prova, "pontos": pontos, "titulo": f"Lance {inicio}",
             "vetos": [], "so_lendo": False, "manda": "sim", "explicacao_s": 2, **mais}  # fmt: skip
 
@@ -240,8 +242,12 @@ class ClaudeFalso:
         for k, a, b in re.findall(r"^par (\d+): (\w+) ou (\w+)$", pedido, re.M):
             melhor = a if self.primeiro_sempre or graca(a) > graca(b) else b if graca(b) > graca(a) else "empate"
             pares.append({"par": int(k), "melhor": melhor, "por_que": "ri mais"})
-        return {"pares": pares, "trechos": [{"id": n, "mandaria": (x or {}).get("manda", "sim"), "por_que": "ri"}
-                                            for n, x in quem.items()]}  # fmt: skip
+
+        def manda(x):
+            m = (x or {}).get("manda", "sim")
+            return m if isinstance(m, str) else m[(self.passos().count("juiz") - 1) % len(m)]
+
+        return {"pares": pares, "trechos": [{"id": n, "mandaria": manda(x), "por_que": "ri"} for n, x in quem.items()]}
 
     def _textos(self, pedido: str) -> dict:
         out = []

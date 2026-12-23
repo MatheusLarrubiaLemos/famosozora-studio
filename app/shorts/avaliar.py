@@ -20,7 +20,8 @@ ANTES, DEPOIS = 10.0, 8.0  # segundos em volta do trecho que o Claude tambem ve
 TELA_DE_LER = ("mapa", "menu", "texto")
 
 REGUA = """1. "virada": acontece uma piada, um susto ou uma reviravolta clara DENTRO do trecho?
-   9 ou 10: surpresa de verdade; dá para contar em uma frase ("ele fez X e aconteceu Y") e a frase já é engraçada.
+   9 ou 10: surpresa de verdade; dá para contar em uma frase ("ele fez X e aconteceu Y") e a frase já é engraçada. Uma
+   resposta ou comparação que ninguém esperava também é virada, mesmo sem nada acontecer no jogo.
    5: acontece alguma coisa, mas é fraca ou dava para prever.
    0 a 2: ninguém diria "olha isso": conversa, andança, empolgação sem acontecimento.
 2. "entende": quem nunca viu o canal nem o jogo entende sozinho?
@@ -33,6 +34,7 @@ REGUA = """1. "virada": acontece uma piada, um susto ou uma reviravolta clara DE
    0 a 2: começa com silêncio, "então...", explicação ou o fim do assunto anterior.
 4. "reacao": tem reação de verdade, não de apresentador?
    9 ou 10: ri de perder o ar, grita, xinga no calor, a voz muda.
+   7: não ri nem grita, mas a graça é essa: diz um absurdo com a voz séria, no tempo certo.
    5: comenta, acha graça, reage com calma.
    0 a 2: fala normal, ou ri sozinho de algo que não teve graça para quem está de fora.
 5. "celular": numa tela de celular dá para entender o que acontece?
@@ -173,16 +175,18 @@ def _tipo_da_marca(marca: str) -> str:
     return simples(re.sub(r"\d+\s*s?\b", " ", marca.split(":")[0]))
 
 
-def achar_prova(prova: str, a: float, b: float, c: dict, mat: Material) -> tuple | None:
-    """Onde a prova acontece: (inicio, fim, "fala" | "marca" | "tela"). None = ela nao existe em [a, b]."""
+def achar_prova(prova: str, a: float, b: float, virada: float, c: dict, mat: Material) -> tuple | None:
+    """Onde a prova acontece: (inicio, fim, "fala" | "marca" | "tela"), a mais perto da virada se ela se repete (duas
+    risadas, dois "nao acredito"). None = ela nao existe em [a, b]."""
     prova = str(prova or "").strip()
-    achou = mat.achar_fala(prova, a, b)
+    achou = mat.achar_fala(prova, a, b, virada)
     if achou:
         return (*achou, "fala")
     pedidas = {_tipo_da_marca(m) for m in re.findall(r"\[[^\]]+\]", prova)} - {""}
-    for i, f, marca in mat.marcas_em(a, b) if pedidas else []:
-        if _tipo_da_marca(marca) in pedidas:
-            return i, f, "marca"
+    iguais = [m for m in mat.marcas_em(a, b) if _tipo_da_marca(m[2]) in pedidas] if pedidas else []
+    if iguais:
+        i, f, _ = min(iguais, key=lambda m: abs(m[0] - virada))
+        return i, f, "marca"
     if prova.lower().startswith("tela") and (c.get("olhar") or {}).get("visivel") in ("sim", "em parte"):
         return c["virada"], c["virada"], "tela"
     return None
@@ -197,7 +201,7 @@ def conferir(c: dict, r: dict, mat: Material, usados: list) -> dict:
     if not (de - 1 <= inicio < fim <= ate + 1) or fim - inicio < 5:
         inicio, fim = c["inicio"], c["fim"]
     virada = min(max(_tempo(r.get("virada"), c["virada"]), de), ate)
-    prova = achar_prova(r.get("prova"), de, ate, c, mat)
+    prova = achar_prova(r.get("prova"), de, ate, virada, c, mat)
     if prova and prova[2] != "tela" and not prova[0] - 3 <= virada <= prova[1] + 3:
         virada = prova[0]  # a hora e a frase nao combinam: a frase esta gravada na transcricao, vale a hora dela
     if prova:

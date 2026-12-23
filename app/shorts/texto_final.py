@@ -45,7 +45,8 @@ def bloco(c: dict, mat: Material) -> str:
     tela = o_que_se_ve(c.get("olhar"))
     return (
         f"===== {c['id']} =====\nCorte: {hora(c['inicio'])} a {hora(c['fim'])}. A virada é em {hora(c['virada'])}.\n"
-        + (f"O que ele tem de bom: {c['motivo']}\n" if c.get("motivo") else "")
+        + f"Quem leu a live inteira resumiu: {c['titulo']}. {c['por_que']}".rstrip(". ")
+        + (f". O que tem de bom: {c['motivo']}\n" if c.get("motivo") else "\n")
         + (f"NA TELA: {tela}\n" if tela else "")
         + "FALA:\n"
         + (mat.trecho(c["inicio"], c["fim"], por_linha=4) or "(sem fala)")
@@ -64,7 +65,9 @@ def pedido_dos_textos(nome: str, aprovados: list, mat: Material, categorias: lis
         f'Você vai escrever os textos de {len(aprovados)} Short(s) da live "{nome}" do canal FamosoZora'
         + (f' (jogo: "{mat.jogo}")' if mat.jogo else "")
         + ". Os trechos já foram escolhidos e o começo e o fim já estão certos: não mude os tempos.\n"
-        "Quem vai ver nunca viu o canal e decide em 2 segundos se fica.\n\n"
+        "Quem vai ver nunca viu o canal e decide em 2 segundos se fica.\n"
+        'Quem escreve é o dono do canal, que é quem está jogando ("eu"). A fala não diz quem falou cada frase: para saber '
+        "quem fez o quê, siga o resumo de quem leu a live inteira; na dúvida, escreva sem dizer quem.\n\n"
         "PARA CADA UM\n"
         '- "titulo" e "youtube_titulo" (até 100 caracteres): honesto e chamativo, só sobre o que acontece no corte, com as '
         "palavras de quem conta para um amigo. Não prometa o que não acontece. NÃO coloque o nome do vídeo, da live, do "

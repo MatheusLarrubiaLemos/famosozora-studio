@@ -4,7 +4,8 @@
 # primeiro): discordou de si mesmo, e empate. Poucos finalistas: todos contra todos. Muitos: so os vizinhos na nota.
 #   A ordem final e simples: nota de 0 a 100 + ate "shorts_peso_juiz" pontos (10): ganhou todos os pares soma 10,
 #   perdeu todos tira 10, metade e metade fica igual.
-#   "Eu mandaria isso para um amigo?" Respondeu "nao" nas duas vezes: nao vira Short, seja qual for a nota.
+#   "Eu mandaria isso para um amigo?" (sim, talvez, nao). Respondeu "nao" nas duas vezes: nao vira Short, seja qual for a
+#   nota. O "talvez" existe porque, so com sim ou nao, tudo o que e apenas bom caia no "nao".
 from shorts.avaliar import o_que_se_ve
 from shorts.conversa import exigente_uma_vez
 from shorts.material import Material
@@ -12,6 +13,7 @@ from shorts.material import Material
 TODOS_CONTRA_TODOS = 5  # ate 5 finalistas (10 pares)
 VIZINHOS = 2  # com mais que isso, cada um e comparado com os 2 seguintes na nota
 POR_PEDIDO = 40  # pares por pedido
+RESPOSTAS = ("sim", "talvez", "nao")
 
 
 def pares(finalistas: list) -> list:
@@ -27,19 +29,21 @@ def pedido_do_juiz(trechos: list, comparar: list) -> str:
                          for nome, tela, fala in trechos)  # fmt: skip
     lista = "\n".join(f"par {k}: {a} ou {b}" for k, (a, b) in enumerate(comparar, 1))
     return (
-        "Alguém te mandou estes trechos curtos de gente jogando videogame. Você não conhece quem joga, está com o celular "
-        "na mão e sem paciência.\n"
+        "Alguém te mandou estes trechos curtos de gente jogando videogame. Você não conhece quem joga e está com o celular "
+        "na mão.\n"
         "Os números entre colchetes são os segundos do trecho. [RISADA 3s], [GRITO], [SUSTO] e [SILÊNCIO 2s] são sons que "
         "um programa ouviu (ele deixa passar alguns).\n\n"
         + (
             "1. Para cada PAR, diga qual dos dois faria MAIS gente rir, se espantar ou mandar para um amigo. A ordem em que "
-            'eles aparecem não quer dizer nada. Tanto faz? Responda "empate".\n'
-            "2. Para cada TRECHO sozinho: você mandaria"
+            'eles aparecem não quer dizer nada. Tanto faz? Responda "empate".\n2. '
             if lista
-            else "Para cada TRECHO: você mandaria"
+            else ""
         )
-        + ' para um amigo que não conhece o canal? "sim" ou "nao", com o porquê em uma frase curta. Seja sincero: a maioria '
-        "das coisas ninguém manda.\n\n"
+        + "Para cada TRECHO sozinho: você mandaria para um amigo que não conhece o canal? Responda uma das três, com o porquê "
+        "em uma frase curta:\n"
+        '- "sim": riu ou se espantou de verdade;\n'
+        '- "talvez": tem graça, mas só mandaria para quem gosta do assunto;\n'
+        '- "nao": passaria direto, sem rir nem se espantar.\n\n'
         + (f"=== PARES ===\n{lista}\n\n" if lista else "")
         + "Responda SÓ com um JSON válido neste formato:\n"
         + (
@@ -49,7 +53,7 @@ def pedido_do_juiz(trechos: list, comparar: list) -> str:
         )
         + '"trechos": [{"id": "'
         + trechos[0][0]
-        + '", "mandaria": "sim ou nao", "por_que": "..."}]}\n\n=== TRECHOS ===\n'
+        + '", "mandaria": "sim, talvez ou nao", "por_que": "..."}]}\n\n=== TRECHOS ===\n'
         + blocos
     )
 
@@ -63,11 +67,15 @@ def validar_juiz(nomes: list, comparar: list):
         for k, (a, b) in enumerate(comparar, 1):
             if vieram.get(k) not in (a, b, "empate"):
                 erros.append(f'par {k}: "melhor" precisa ser {a}, {b} ou empate')
-        ditos = {str(x.get("id")): str(x.get("mandaria")).lower() for x in dados["trechos"] if isinstance(x, dict)}
-        erros += [f'{x}: "mandaria" precisa ser sim ou nao' for x in nomes if ditos.get(x) not in ("sim", "nao", "não")]
+        ditos = {str(x.get("id")): _resposta(x) for x in dados["trechos"] if isinstance(x, dict)}
+        erros += [f'{x}: "mandaria" precisa ser sim, talvez ou nao' for x in nomes if ditos.get(x) not in RESPOSTAS]
         return erros
 
     return exigente_uma_vez(essencial)
+
+
+def _resposta(trecho: dict) -> str:
+    return str(trecho.get("mandaria")).strip().lower().replace("ã", "a")
 
 
 def _numero(valor) -> int:
@@ -87,7 +95,7 @@ def julgar(finalistas: list, mat: Material, conversa, ao_terminar=None) -> tuple
     ida = [_montar(p, finalistas, mat, False) for p in pedacos]
     volta = [_montar(p, finalistas, mat, True) for p in pedacos]
     feitos = conversa.pedir_varios("juiz", [x[0] for x in (*ida, *(volta if todos else []))], ao_terminar)
-    if not todos and any(str(t.get("mandaria")).lower() != "sim" for t in feitos[0]["trechos"]):
+    if not todos and any(_resposta(x) == "nao" for x in feitos[0]["trechos"] if isinstance(x, dict)):
         feitos += conversa.pedir_varios(
             "juiz", [volta[0][0]]
         )  # um finalista so: a 2a pergunta e para confirmar o "nao"
@@ -106,9 +114,7 @@ def julgar(finalistas: list, mat: Material, conversa, ao_terminar=None) -> tuple
             conta["primeiro"] += melhor == a
         for x in resposta["trechos"]:
             if isinstance(x, dict) and str(x.get("id")) in nomes:
-                votos[nomes[str(x["id"])]].append(
-                    (str(x.get("mandaria")).lower() == "sim", str(x.get("por_que") or ""))
-                )
+                votos[nomes[str(x["id"])]].append((RESPOSTAS.index(_resposta(x)), str(x.get("por_que") or "")))
     for par, (um, *outro) in escolhas.items():
         outro = outro[0] if outro else ""
         conta["discordou"] += bool(um and outro and um != outro)
@@ -116,9 +122,9 @@ def julgar(finalistas: list, mat: Material, conversa, ao_terminar=None) -> tuple
             campo = "empates" if not um or um != outro else "vitorias" if um == x else "derrotas"
             out[x][campo] += 1
     for x, lista in votos.items():
-        sims = [v for v in lista if v[0]]
-        out[x]["mandaria"] = "sim" if len(sims) == len(lista) else "talvez" if sims else "nao"
-        out[x]["por_que"] = (sims or lista or [(False, "")])[0][1]
+        ditas = {RESPOSTAS[v] for v, _ in lista}
+        out[x]["mandaria"] = ditas.pop() if len(ditas) == 1 else "talvez"  # so vale "sim" ou "nao" quando os dois dizem
+        out[x]["por_que"] = min(lista, default=(0, ""))[1]
     return out, conta
 
 

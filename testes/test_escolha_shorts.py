@@ -429,8 +429,9 @@ def test_pedido_da_nota_mostra_as_marcas_e_nao_entrega_quem_achou(tmp_path):
     assert "MOTIVO DE QUEM ACHOU" not in pedido and "[00:00:30.0] caiu tudo no buraco" in pedido
     assert "(depois)\n[00:00:45.0] agora outro assunto" in pedido and "de 0 a 10 em cada critério" in pedido
     for criterio in avaliar.PESOS:  # a mesma regua, com ancora alta, media e baixa em cada criterio
-        parte = avaliar.REGUA.split(f'"{criterio}"')[1].split("\n1.")[0].split("\n   ")
-        assert [x.split(":")[0] for x in parte[1:4]] == ["9 ou 10", "5", "0 a 2"]
+        parte = re.split(r"\n\d\. ", avaliar.REGUA.split(f'"{criterio}"')[1])[0]
+        ancoras = re.findall(r"^   (\d+(?: \w+ \d+)?):", parte, re.M)
+        assert [x for x in ancoras if x != "7"] == ["9 ou 10", "5", "0 a 2"]
     validar = avaliar.validar_notas(["C01"])
     assert validar({"avaliacoes": [_resposta()]}) == []
     assert validar({"avaliacoes": []}) and validar({"avaliacoes": [_resposta(pontos={"virada": 11})]}) and validar("x")
@@ -477,6 +478,21 @@ def test_juiz_compara_dois_a_dois_sem_saber_das_notas(tmp_path, monkeypatch):
     assert [(c["id"], c["final"]) for c in ordem] == [("C01", 80.0), ("C02", 80.0), ("C03", 80.0)]
     ordem = juiz.ordem_final(finalistas, julgamentos, {**CFG, "shorts_peso_juiz": 15})
     assert [c["id"] for c in ordem] == ["C03", "C02", "C01"]
+
+
+@pytest.mark.parametrize("respostas, vale, pedidos", [
+    (("sim", "sim"), "sim", 2), (("nao", "nao"), "nao", 2), (("nao", "sim"), "talvez", 2), (("talvez", "nao"), "talvez", 2),
+    (("talvez", "talvez"), "talvez", 2), (("não", "Nao"), "nao", 2)])  # fmt: skip
+def test_so_o_nao_das_duas_vezes_tira_o_short(tmp_path, monkeypatch, respostas, vale, pedidos):
+    from amostra_escolha import ClaudeFalso, falado, lance
+
+    from shorts import juiz
+
+    mat = _material(falado(tmp_path / "a", _frases(100)))
+    finalistas = _finalistas(mat, [90, 80])
+    falso = ClaudeFalso([lance(0, 1, 0, c["prova"], manda=list(respostas)) for c in finalistas])
+    julgamentos, _ = juiz.julgar(finalistas, mat, _conversa(monkeypatch, falso))
+    assert {j["mandaria"] for j in julgamentos.values()} == {vale} and len(falso.pedidos) == pedidos
 
 
 def test_juiz_que_escolhe_sempre_o_primeiro_da_empate(tmp_path, monkeypatch):
@@ -646,9 +662,11 @@ def test_pedido_dos_textos_tem_as_regras_novas_e_o_validador_e_exigente_uma_vez(
     from shorts import texto_final
 
     mat = _duas_falas(tmp_path / "a", [_som("risada", 32.5, 3)])
-    c = _aprovado(mat)
+    c = _aprovado(mat, titulo="mandei o amigo pular", por_que="ele confiou")
     pedido = texto_final.pedido_dos_textos("live", [c], mat, ["risada"], "gancho = o melhor momento")
     assert "===== C01 =====\nCorte: 00:00:20.0 a" in pedido and "de 3 a 7 palavras" in pedido
+    # quem ve so o pedaco nao sabe quem fez o que (a transcricao nao diz quem fala): vai o resumo de quem leu tudo
+    assert "Quem leu a live inteira resumiu: mandei o amigo pular. ele confiou. O que tem de bom: m\n" in pedido
     assert "NUNCA mostra a virada" in pedido and "valem as de cima" in pedido and "gancho = o melhor momento" in pedido
     assert "Categorias disponíveis: risada." in pedido and "Tudo em português" in pedido and "_en" not in pedido
     mat.cfg = {**CFG, "traducao_ingles": True}

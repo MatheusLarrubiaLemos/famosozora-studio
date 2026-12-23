@@ -113,9 +113,9 @@ class Material:
         """So o que foi dito em [a, b], sem hora nem marca."""
         return " ".join(p for _, _, p in self.palavras_em(a, b))
 
-    def achar_fala(self, frase: str, a: float, b: float) -> tuple | None:
+    def achar_fala(self, frase: str, a: float, b: float, perto: float | None = None) -> tuple | None:
         """(inicio, fim) da frase, se ela foi dita com essas palavras seguidas em [a, b]. Maiuscula, acento, pontuacao
-        e marcas no meio nao contam. None = essa frase nao existe no trecho."""
+        e marcas no meio nao contam. Dita mais de uma vez: vale a mais perto do segundo "perto". None = nao foi dita."""
         from autoedit.alucinacao import simples
 
         alvo = simples(re.sub(r"\[[^\]]*\]", " ", str(frase or ""))).split()
@@ -123,10 +123,9 @@ class Material:
             return None
         ditas = [(pedaco, w) for w in self.palavras_em(a, b) for pedaco in simples(w[2]).split()]
         so_texto = [d[0] for d in ditas]
-        for k in range(len(ditas) - len(alvo) + 1):
-            if so_texto[k : k + len(alvo)] == alvo:
-                return ditas[k][1][0], ditas[k + len(alvo) - 1][1][1]
-        return None
+        achou = [(ditas[k][1][0], ditas[k + len(alvo) - 1][1][1]) for k in range(len(ditas) - len(alvo) + 1)
+                 if so_texto[k : k + len(alvo)] == alvo]  # fmt: skip
+        return min(achou, key=lambda x: abs(x[0] - (a if perto is None else perto)), default=None)
 
 
 # ------------------------------------------------------------------ juntar tudo
