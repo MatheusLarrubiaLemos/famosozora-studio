@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import time
+from fractions import Fraction
 from pathlib import Path
 
 import numpy as np
@@ -195,14 +196,25 @@ def medir(video: Path) -> dict:
     numero = lambda nome: float(re.search(nome + r":\s+(-?[\d.]+|-inf)", resumo)[1])  # noqa: E731
     return {"video": float(faixas["video"]["duration"]), "som": float(faixas["audio"]["duration"]),
             "quadros": int(faixas["video"]["nb_frames"]), "fps": faixas["video"]["avg_frame_rate"],
-            "lufs": numero("I"), "pico": numero("Peak"), "sincronia": sincronia(video)}  # fmt: skip
+            "lufs": numero("I"), "pico": numero("Peak"),
+            "sincronia": sincronia(video, float(Fraction(faixas["video"]["avg_frame_rate"])))}  # fmt: skip
 
 
-def sincronia(video: Path) -> list:
+def sincronia(video: Path, fps: float = 30.0) -> list:
     """Para cada bipe agudo (3 kHz) do Short: quantos milesimos ele vem depois do clarao mais perto (0 = junto)."""
-    fps = 30
     bruto = _ffmpeg(
-        "-loglevel", "error", "-i", video, "-an", "-vf", f"fps={fps},scale=54:96,format=gray", "-f", "rawvideo", "-"
+        "-loglevel",
+        "error",
+        "-i",
+        video,
+        "-an",
+        "-vf",
+        "scale=54:96,format=gray",
+        "-fps_mode",
+        "passthrough",
+        "-f",
+        "rawvideo",
+        "-",
     )
     claro = np.frombuffer(bruto.stdout, np.uint8).reshape(-1, 96 * 54).mean(axis=1)
     antes = np.r_[claro[:1], claro[:-1]]

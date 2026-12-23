@@ -701,6 +701,24 @@ def test_imagem_parada_da_o_mesmo_tempo_para_a_imagem_e_o_som(pv, tmp_path):
     assert f"atrim=start_sample={amostra(q)}," in grafo and (v, a) == ("[vc0]", "[ac0]")
 
 
+def test_imagem_parada_na_ponta_do_corte_fica_de_fora(pv, tmp_path):
+    """A pausa entre as palavras mais perto podia cair depois do fim do corte: o Short nem era gerado."""
+    from shorts import edicao
+
+    prova = "meu deus do céu"
+    m, _, _ = _com_efeitos(pv, tmp_path, _efeito("falha", 25.55, prova=prova), fim=25.6)
+    (falha,) = m["plano"]["efeitos"]
+    assert falha["tempo"] > 25.6 and not falha["ligado"] and "ponta do corte" in falha["por_que"]
+    pasta, cfg = tmp_path / "amostra", _cfg()
+    with pytest.raises(ValueError, match="ponta do corte"):
+        pv.mudar(pasta, 1, {"efeito": {"id": falha["id"], "ligado": True}}, cfg)
+    # ja estava ligado quando o corte encolheu: o Short continua saindo, sem a parada e sem o som dela
+    edicao.salvar_meu_plano(pasta, 1, 8.0, 25.6, {"efeitos": {falha["id"]: True}})
+    m = _medir(pv, pasta, cfg=cfg)
+    assert m["congela"] == [] and not m["plano"]["efeitos"][0]["ligado"]
+    assert m["abertura"] is None and m["total"] == pytest.approx(17.6 + m["final"])
+
+
 def test_legenda_espera_a_imagem_parada(pv, tmp_path, monkeypatch):
     from shorts import gerar_shorts
 

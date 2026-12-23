@@ -284,11 +284,14 @@ def _efeitos(corte: dict, m: dict, virada, trecho: dict, cfg: dict) -> list:
             continue
         if not motivo and e.get("foco") == "rosto" and not trecho["camera"]:
             motivo = "é um zoom no rosto, e a câmera não foi marcada"
+        congela = float(e.get("congela") or 0)  # a imagem e o som do video param juntos: so entre duas palavras
+        if congela:
+            t = borda_de_palavra(t, palavras)
+            motivo = motivo or ("" if _cabe_parar(t - m["ini"], m) else "cai na ponta do corte")
         quem = " e ".join(SINAIS[s] for s in p["sinais"] if s in SINAIS)
         por_que = str(p.get("motivo_do_pedido") or "") or e.get("nome", p["tipo"])
-        congela = float(e.get("congela") or 0)  # a imagem e o som do video param juntos: so entre duas palavras
-        efeito = {"id": f"{p['tipo']}-{t:.2f}", "tipo": p["tipo"], "nome": e.get("nome", p["tipo"]), "ligado": not motivo,
-                  "tempo": borda_de_palavra(t, palavras) if congela else t, "congela": congela, "sinais": p["sinais"],
+        efeito = {"id": f"{p['tipo']}-{float(p['tempo']):.2f}", "tipo": p["tipo"], "nome": e.get("nome", p["tipo"]),
+                  "ligado": not motivo, "tempo": t, "congela": congela, "sinais": p["sinais"],
                   "por_que": f"{por_que}; ficou de fora: {motivo}" if motivo else f"{por_que} (confirmado {quem})",
                   "no_rosto": e.get("foco") == "rosto" or bool(p.get("no_rosto")),
                   "musica": str(e.get("musica") or "segue")}  # fmt: skip
@@ -297,6 +300,11 @@ def _efeitos(corte: dict, m: dict, virada, trecho: dict, cfg: dict) -> list:
         )  # nunca em cima de fala
         out.append({**efeito, "som": {"categoria": som[0]["categoria"], "db": som[0]["db"]} if som else None})
     return out
+
+
+def _cabe_parar(t: float, m: dict) -> bool:
+    """Da para a imagem parar t segundos depois do comeco do corte? (nao na pontinha dele, nem num pedaco cortado no editor)"""
+    return 0.2 < t < m["fim"] - m["ini"] - 0.3 and not any(a < t < b for a, b in m["internos"])
 
 
 def montar(corte: dict, m: dict, sinais: dict, cfg: dict) -> dict:
@@ -613,6 +621,8 @@ def medir(c: dict, n: int, dur_video: float, pasta: Path | None, cfg: dict, sina
     if m["plano_base"]:
         meu = edicao.ler_meu_plano(pasta, n, ini, fim)
         m["plano"] = aplicar(m["plano_base"], meu, bool(areas(pasta, cfg)[0]))
+        for e in m["plano"]["efeitos"]:  # a imagem so para onde cabe, mesmo que o dono tenha ligado esse efeito
+            e["ligado"] = e["ligado"] and (not e["congela"] or _cabe_parar(e["tempo"] - ini, m))
         ab = m["plano"]["abertura"] if (m["plano"]["abertura"] or {}).get("ligada") else None
         abertura, D = ((ab["inicio"], ab["fim"] - ab["inicio"]), ab["fusao"]) if ab else (None, 0.0)
         final = tamanho.duracao_do_final(cfg, m["plano"]["final"]["usado"])
@@ -624,7 +634,7 @@ def medir(c: dict, n: int, dur_video: float, pasta: Path | None, cfg: dict, sina
     if m["plano"] and final < 0.5:  # o video acaba junto com o corte: nao ha imagem para o final borrado
         m["plano"]["final"]["usado"], final = "seco", 0.0
     congela = [(round(e["tempo"] - ini, 3), e["congela"]) for e in (m["plano"] or {}).get("efeitos") or []
-               if e["ligado"] and e["congela"] and not any(a < e["tempo"] - ini < b for a, b in internos)]  # fmt: skip
+               if e["ligado"] and e["congela"]]  # fmt: skip
     total = (abertura[1] if abertura else 0) + m["dur"] + sum(d for _, d in congela) + final - D
     velocidade = tamanho.velocidade_para_caber(total, cfg)  # passou do maximo: acelera (ate 1.25x) para caber
     return {
@@ -750,11 +760,14 @@ def mudar(pasta: Path, n: int, mudancas: dict, cfg: dict | None = None) -> dict:
                 raise ValueError("Este corte não tem gancho: ele já abre direto na ação.")
             _guardar(meu, "abertura", bool(valor), base["abertura"]["ligada"])
         elif chave == "efeito":
-            quais = {e["id"]: e["ligado"] for e in base["efeitos"]}
-            if not isinstance(valor, dict) or valor.get("id") not in quais:
+            quais = {e["id"]: e for e in base["efeitos"]}
+            efeito = quais.get(valor.get("id")) if isinstance(valor, dict) else None
+            if not efeito:
                 raise ValueError("Esse efeito não existe mais neste Short.")
+            if valor.get("ligado") and efeito["congela"] and not _cabe_parar(efeito["tempo"] - m["ini"], m):
+                raise ValueError("Aqui não dá para parar a imagem: é bem na ponta do corte.")
             dele = dict(meu.get("efeitos") or {})
-            _guardar(dele, valor["id"], bool(valor.get("ligado")), quais[valor["id"]])
+            _guardar(dele, valor["id"], bool(valor.get("ligado")), efeito["ligado"])
             _guardar(meu, "efeitos", dele, {})
         elif chave == "final":
             if valor not in ("inscreva", "seco", "alternar"):
