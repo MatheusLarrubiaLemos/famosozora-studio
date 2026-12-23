@@ -266,7 +266,17 @@ Trocar de versão é na hora (os cortes que você marcou à mão ficam; **Ctrl+Z
 - **Capítulos:** botão direito → **📑 Virar capítulo aqui**. Os tempos são recalculados para o vídeo final.
 - **Short:** botão direito → **⭐ Mandar para Shorts**. O corte vai para o estúdio de Shorts, com começo e fim sugeridos.
 
-**6. Gerar.** **Gerar o episódio** (botão claro, no topo do editor): gera a partir do vídeo **original**, com os cortes, o fade de áudio em cada emenda e o **outro** no final. Se o app fechar no meio, na próxima vez ele **continua de onde parou**.
+**6. Revisar e gerar (desde a 1.23.0).** No cartão do projeto, **Revisar e gerar o episódio** mostra, antes de gastar horas gerando, o que vai sair e o que o Studio vai pôr no vídeo:
+- **Conversas que vão sair**, com o total de minutos. Clique numa para ouvir. **Manter** devolve a conversa ao vídeo.
+- **Papo que fica, mas pode sair:** só sugestão. Sai se você clicar em **Tirar**.
+- **Cartões** (“20 minutos procurando a chave depois...”): mude o texto ou desligue.
+- **No episódio anterior:** até 30 segundos do episódio passado, dentro da introdução. O Studio decide se entra, e você pode pôr, tirar ou dizer qual é o episódio anterior. **Montar agora para ouvir** pede ao Claude para escolher as falas.
+- **Efeitos** e **todos os cortes do Claude**, cada um com a sua chave. **Desfazer** volta a última mudança.
+- Embaixo: a duração do episódio pronto, **Prévia de 10 minutos** e **Gerar o episódio**. Numa live separada em vários episódios, cada um tem a sua aba.
+
+> O que muda sozinho nos episódios: conversa boa fica mesmo com o jogo parado; desfecho só entra com a explicação dele; o som atravessa a emenda quando não tem fala no caminho; tentativas repetidas viram uma montagem com contador. Para voltar ao jeito antigo de ligar os trechos: `episodio_costura` = `false` no `config.json` (seção 11).
+
+**Gerar direto do editor.** **Gerar o episódio** (botão claro, no topo do editor): gera a partir do vídeo **original**, com os cortes, o fade de áudio em cada emenda e o **outro** no final. Se o app fechar no meio, na próxima vez ele **continua de onde parou**.
 
 > Tudo é salvo sozinho (no máximo 1 s depois de cada mudança). A primeira versão do `edicao.json` de cada vez que você abre o editor fica guardada em `edicao.anterior.json`.
 
@@ -623,6 +633,17 @@ Abra em *Configurações → Configurações avançadas (config.json)* (Bloco de
 | `episodio_contexto_antes` / `episodio_contexto_depois` | Segundos que ficam antes de você voltar a falar / depois de parar | `3` / `1` |
 | `episodio_acao_sensibilidade` | Quanto o som do jogo precisa subir (em dB) para contar como ação e não ser cortado (menor = guarda mais) | `8` |
 | `episodio_fade_emenda` | Transição curta em cada emenda do episódio, em segundos (`0` = corte seco) | `0.2` |
+| `episodio_costura` | Liga os trechos do episódio com cartões, som que atravessa a emenda, recapitulação, montagem e efeitos (`false` = só corta, como antes) | `true` |
+| `episodio_cartoes` | Cartão curto onde o episódio pula tempo ou lugar | `true` |
+| `episodio_cartao_salto_s` / `episodio_cartao_cada_min` | A partir de quantos segundos cortados a emenda ganha cartão / no máximo 1 cartão a cada tantos minutos | `120` / `3.5` |
+| `episodio_jl_cut` | Quanto o som atravessa a emenda, em segundos (de `0.2` a `0.5`; `0` desliga) | `0.4` |
+| `episodio_montagem` | Tentativas repetidas viram uma montagem com contador | `true` |
+| `episodio_conversa_pausa` | Dentro de uma conversa, só sai pausa a partir de tantos segundos | `5` |
+| `episodio_recapitulacao` | “No episódio anterior”, até 30 segundos, quando o episódio depende do que passou | `true` |
+| `episodio_promessa_s` | Avisa se o que o título promete aparece depois de tantos segundos | `30` |
+| `episodio_efeitos` | Poucos efeitos, só nas grandes reações | `true` |
+| `episodio_musica` | Música só na recapitulação e na montagem das tentativas | `true` |
+| `episodio_guardar_pedacos_dias` | Por quantos dias os pedaços prontos ficam guardados, para gerar de novo só o que mudou (`0` = não guarda) | `3` |
 | `outro_transicao` | Transição entre o fim do episódio e o outro, em segundos | `0.6` |
 | `redes` | Onde você publica (um Short conta como publicado quando saiu em todas) | `["youtube"]` |
 | `publicar_shorts_hora` | Horário dos Shorts (Brasília), um por dia | `12:00` |

@@ -8,6 +8,57 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
+## [1.23.0] - em andamento
+
+**Episódio com cara de programa de TV.** Terceira parte do plano que está em `docs/PLANO QUALIDADE.md`: tirar o tempo morto e
+manter a história.
+
+### Revisar o episódio antes de gerar
+- O botão do projeto agora é **Revisar e gerar o episódio**. Antes de gastar horas gerando, uma janela mostra tudo o que vai sair e
+  tudo o que o Studio vai pôr no vídeo, com a duração do episódio pronto.
+- **Conversas que vão sair**, com o total de minutos. Cada uma tem o assunto, a duração e o vídeo no ponto certo para você ouvir.
+  **Manter** devolve a conversa na hora.
+- **Papo que fica, mas pode sair:** o que o Claude achou sem interesse é só sugestão. Sai se você clicar em **Tirar**.
+- **Todos os cortes do Claude**, cada um com a sua chave, e a chave das pausas daquele vídeo.
+- **Cartões, recapitulação e efeitos:** veja, mude o texto, desligue. **Desfazer** volta a última mudança, e a edição de antes da
+  revisão fica guardada em `edicao.antes_da_revisao.json`.
+- **Avisos** com o botão que resolve: o desfecho ficou e a explicação dele saiu; uma conversa que parece boa vai sair; o que o título
+  promete demora mais de 30 segundos; quem não viu o episódio anterior não vai entender; o episódio 1 precisa funcionar sozinho.
+- Quem gera pelo Studio de antes ou pela automação vê a lista das conversas que saem no começo da geração.
+
+### O Claude entende o papel de cada trecho
+- Ao ler a live, ele separa **preparação, progresso, desfecho, contexto, conversa e tempo morto**, e diz qual preparação cada
+  desfecho precisa.
+- **Desfecho não entra sem a preparação dele.** Se um corte tirava a explicação, o Studio encurta esse corte.
+- **Conversa não é silêncio.** Fofoca, história e piada com amigos ficam, mesmo com o jogo parado. Nenhum corte automático tira
+  conversa sem você ver.
+- **Silêncio protegido:** cena do jogo, chefe chegando, terror, furtividade, quebra-cabeça sendo resolvido e os segundos antes de um
+  susto não são cortados como tempo morto.
+
+### Os pedaços se ligam
+- **Cartão curto** onde o vídeo pula tempo ou lugar (“20 minutos procurando a chave depois...”), no máximo 1 a cada 3,5 minutos.
+- O **som atravessa a emenda** por 0,4 segundo quando não tem fala no caminho: o próximo trecho entra pelo som, ou o de antes
+  termina por cima da imagem nova. No fim de capítulo, a imagem escurece por um instante.
+- **Tentativas repetidas** viram uma montagem com contador: ficam inteiras a primeira, a que chegou mais perto, a que deu certo e as
+  que tiveram reação forte. Das outras fica só o final.
+- **No episódio anterior:** quando o de hoje depende do que passou, entram até 30 segundos dele, dentro da introdução. O Claude
+  escolhe as falas, sempre de partes que ficaram no vídeo passado, e o Studio deixa o volume igual ao de hoje.
+- **Poucos efeitos**, só nas grandes reações, e só quando dois sinais concordam: a frase que o Claude leu e o som, ou a sua marca.
+- **Música** só na recapitulação e na montagem das tentativas.
+- Melhores momentos e retrospectiva seguem a mesma regra: **câmera em destaque e zoom** só onde o som confirma a reação, ou onde você
+  marcou. Os outros ficam de fora, com aviso, e dá para ligar de volta na revisão.
+
+### Consertos
+- **Palavra comida na emenda:** o som sumia por 0,2 segundo em cima do fim da palavra que encostava no corte. Num teste com falas
+  sorteadas, acontecia em 30% a 49% das emendas comuns e em 6% a 27% dos fins de capítulo, conforme o ritmo da fala. Agora, em
+  nenhuma.
+- **Duração prevista errada:** o cartão do projeto e o editor não contavam os cortes do Claude quando o vídeo também tinha cortes do
+  editor. O editor agora avisa quantos são e abre a revisão.
+- A **prévia de 10 minutos** de uma live separada em episódios faz o episódio que você está vendo. Antes fazia sempre o primeiro.
+- A edição que entra por **Colar edicao.json** ou pela automação passa pelas mesmas regras, e o Studio conta o que ajustou.
+- Mudou um corte e gerou de novo? Só o pedaço que mudou é refeito. Os pedaços prontos ficam guardados por 3 dias, se houver espaço.
+- Os avisos do canto não tapam mais os botões de baixo das janelas.
+
 ## [1.22.0] - em andamento
 
 **Shorts melhores de assistir.** Segunda parte do plano que está em `docs/PLANO QUALIDADE.md`.
