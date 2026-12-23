@@ -11,7 +11,7 @@ from tkinter import ttk
 from types import SimpleNamespace
 
 import pytest
-from conftest import PASTA_TRABALHO
+from conftest import JANELAS, PASTA_TRABALHO
 
 pytestmark = pytest.mark.lento
 
@@ -204,6 +204,7 @@ def studio(monkeypatch, tmp_path):
     st.raiz.update()
     yield st, registro, erros
     st.raiz.destroy()
+    JANELAS.append(1)  # o conftest termina de apagar a janela
 
 
 def _esperar(st, condicao, segundos=5.0):
@@ -1452,6 +1453,7 @@ def test_publicacao_seleciona_varios_de_uma_vez(studio, monkeypatch):
     assert str(pag.tree.cget("selectmode")) == "extended"  # Ctrl/Shift + clique escolhem varios
     pag.tree.selection_set(pag.tree.get_children())
     assert len(pag.selecionados()) == 3
+    st.raiz.update()  # (sem desenhar a lista, a linha ainda nao tem posicao)
     evento = SimpleNamespace(y=pag.tree.bbox(itens[0]["id"])[1] + 5)
     rotulos = [r for r, *_ in todos_os_itens(pag.menu_do_item(evento))]
     assert "📤  Mandar para o Claude de novo (3)" in rotulos and "🗑  Tirar da fila (3)" in rotulos

@@ -77,7 +77,7 @@ def lista_de_shorts(nome: str) -> dict:
     saida = []
     for s in shorts:
         c = corte(s["n"])
-        editado = bool(revisao.ler_editada(pasta, s["n"]) or edicao_short.ler_edicao(pasta, s["n"]))
+        editado = bool(revisao.ler_editada(pasta, s["n"]) or edicao_short.arq_edicao(pasta, s["n"]).exists())
         arq = pasta / "prontos" / s.get("arquivo", "")
         saida.append({"n": s["n"], "arquivo": s.get("arquivo", ""), "duracao": s.get("duracao"),
                       "nota": nota(c)[0], "nota_de": nota(c)[1], "prova": c.get("prova") or "", "clima": clima_do(c) or "",

@@ -232,6 +232,18 @@ def carregar_config() -> dict:
         "shorts_juntar_sinais_s": 12,  # sinais a menos disso um do outro sao do mesmo lance
         # quanto vale cada sinal (o que nao estiver aqui fica com o valor de shorts/candidatos.PESOS)
         "shorts_pesos_sinais": {"marcador": 10, "momentos": 5, "serie": 5, "risada": 4, "grito": 4, "susto": 4, "chat": 2},
+        # montagem dos Shorts (shorts/plano_visual.py, legendas.py e montagem.py)
+        "shorts_area_segura": [110, 290, 930, 1300],  # todo texto fica dentro disto (x1, y1, x2, y2 em 1080x1920)
+        "shorts_texto_tela": True,  # o texto curto do comeco ("texto_tela" do corte); sem ele no corte, nao inventa
+        "shorts_texto_tela_s": 2.6,  # quantos segundos ele fica (2 a 3 costuma bastar)
+        "tamanho_texto_tela": 88,
+        "shorts_gancho": [1.0, 2.5],  # tamanho do gancho (s) nos cortes novos (os de antes ficam com o que tinham)
+        "shorts_fusao_gancho": 0.2,  # mistura entre esse gancho curto e o corte (s); 0 = corte seco
+        "shorts_final": "alternar",  # "inscreva" (segundos borrados com INSCREVA-SE), "seco" (acaba na reacao) ou "alternar"
+        "shorts_fade_seco": 0.12,  # o final seco abaixa o som neste tempo (s), para nao dar estalo
+        "shorts_efeitos": True,  # zoom, tremor, imagem parada... (Configuracoes > Efeitos), so com dois sinais de acordo
+        "shorts_destaque_grito": True,  # a palavra gritada fica maior na legenda enquanto e falada
+        "shorts_normalizar": True,  # som do Short no volume do YouTube (alvo_lufs e teto_tp, os mesmos do video longo)
         # musica
         "musica": "aleatoria",
         # climas que podem usar a pasta "geral" quando a pasta do clima esta vazia (1.11.4). A "geral" que vem com o

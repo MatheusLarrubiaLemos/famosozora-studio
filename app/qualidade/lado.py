@@ -107,17 +107,22 @@ def contar_shorts(pasta: Path, _segundos: float) -> list:
             continue
         vel, abertura, meio = m["velocidade"], m["abertura"], m["D"] / 2
         inicio = abertura[1] - m["D"] if abertura else 0.0  # onde o corte comeca dentro do Short
-        cortes, saiu = ([inicio + meio] if abertura else []), 0.0
+        paradas, cortes, saiu = m.get("congela") or [], ([inicio + meio] if abertura else []), 0.0  # (antes da 1.22.0 nao tem)
         for a, b in m["internos"]:
-            cortes.append(inicio + a - saiu)
+            cortes.append(inicio + a - saiu + sum(d for c, d in paradas if c < a))
             saiu += b - a
+        # a imagem que para de proposito (efeito) nao e defeito
+        parou = [inicio + c - sum(min(b, c) - a for a, b in m["internos"] if a < c) + sum(d for x, d in paradas if x < c)
+                 for c, _ in paradas]  # fmt: skip
+        parou = [{"inicio": t / vel, "fim": (t + d) / vel, "tipo": "congelado", "motivo": "efeito que para a imagem"}
+                 for t, (_, d) in zip(parou, paradas)]  # fmt: skip
         ed = g.edicao_short.valendo(pasta, n, m["ini"], m["fim"]) or {}
         efeitos = [e["tempo"] for e in ed.get("efeitos") or []] if ed.get("efeitos_ligados", True) else []
         efeitos += [x["tempo"] for x in ed.get("trocas_musica") or []]
-        final = [] if not m["final"] else [((inicio + m["dur"]) / vel, "final")]
+        final = [] if not m["final"] else [((m["total"] - m["final"]) / vel, "final")]
         out.append({"chave": f"{n:02d}", "titulo": m["titulo"], "arquivo": str(arquivo), "trecho": [m["ini"], m["fim"]],
                     "nota": c.get("nota"), "cortes": [t / vel for t in cortes], "efeitos": [t / vel for t in efeitos],
-                    "marcas": final, "esperados": [],
+                    "marcas": final, "esperados": parou,
                     "extras": {"Palavras cortadas nas pontas": _palavras_cortadas(palavras, [m["ini"], m["fim"]])}})  # fmt: skip
     return out
 

@@ -1,8 +1,14 @@
 # Legendas dos Shorts: pega as palavras da transcricao, encaixa o texto corrigido pelo Claude
 # no tempo de cada palavra e escreve o arquivo .ass (legenda, titulo, gancho e final).
 import difflib
+import os
 import re
+import shutil
+import struct
+import subprocess
 import unicodedata
+from functools import lru_cache
+from itertools import combinations
 from pathlib import Path
 
 from nucleo.comum import config_compartilhada, gravar_json, ler_json, ler_vocabulario
@@ -323,8 +329,180 @@ def agrupar(palavras, por_grupo):
     return grupos
 
 
-def _cabecalho_ass(fonte: str, borda: float) -> list:
-    """Inicio do arquivo .ass: tamanho da tela e os estilos (legenda, titulo, gancho e final)."""
+# ------------------------------------------------------------------ onde o texto pode ficar e quanto ele ocupa
+AREA_SEGURA = (110, 290, 930, 1300)  # x1, y1, x2, y2 em 1080x1920: fora disso o celular tapa com botoes e o nome do canal
+POSICAO_ANTIGA = 520  # "posicao_legenda" que vinha com o Studio: a legenda descia ate y 1400 (fora da area segura)
+SOMBRA = 2
+RESPIRO = 14  # espaco entre um texto e outro, ou entre o texto e a camera
+MAIOR_NO_GRITO = 1.18  # a palavra gritada cresce 18% enquanto e falada
+LETRA_SEM_FONTE = 0.62  # sem achar o arquivo da fonte: largura de cada letra em partes do tamanho (com folga)
+
+
+def area_segura() -> tuple:
+    """(x1, y1, x2, y2) onde o texto pode ficar ("shorts_area_segura" do config). Numero errado = o que vem no Studio."""
+    try:
+        x1, y1, x2, y2 = (float(v) for v in CFG.get("shorts_area_segura") or AREA_SEGURA)
+    except (TypeError, ValueError):
+        return AREA_SEGURA
+    cabe = 0 <= x1 and x1 + 300 <= x2 <= LARG and 0 <= y1 and y1 + 300 <= y2 <= ALT
+    return (x1, y1, x2, y2) if cabe else AREA_SEGURA
+
+
+def margem_lateral() -> int:
+    """A mesma margem dos dois lados: o texto continua no meio da tela e nao entra embaixo dos botoes da direita."""
+    x1, _, x2, _ = area_segura()
+    return int(max(x1, LARG - x2))
+
+
+def base_da_legenda(com_camera: bool) -> float:
+    """Ate que altura (y) a legenda desce. Com a camera em cima, ela para um pouco acima do meio do jogo: no meio fica a
+    mira (ou o personagem), que o texto tapava."""
+    base = area_segura()[3]
+    if com_camera:
+        alto = int(CFG.get("altura_camera", 600))
+        base = min(base, max((alto + ALT) / 2 - 80, area_segura()[1] + 300))
+    return base
+
+
+def posicao_do_dono() -> int | None:
+    """A "posicao_legenda" que o dono escolheu (vale sempre a dele), ou None se ele nunca mudou."""
+    try:
+        valor = int(CFG.get("posicao_legenda", POSICAO_ANTIGA))
+    except (TypeError, ValueError):
+        return None
+    return None if valor == POSICAO_ANTIGA else valor
+
+
+def aviso_da_posicao() -> str:
+    """Frase para o registro quando a posicao escolhida pelo dono deixa a legenda onde o celular tapa ("" = tudo bem)."""
+    dele, y2 = posicao_do_dono(), area_segura()[3]
+    if dele is None or ALT - dele <= y2:
+        return ""
+    return (f"a legenda esta na posicao que voce escolheu (posicao_legenda = {dele}), mais baixa que a area livre do celular: "
+            f"o nome do canal pode tapar. Para o Studio cuidar disso, volte para {POSICAO_ANTIGA}.")  # fmt: skip
+
+
+def topo_da_legenda(base: float, mostrar_nome: bool = False) -> float:
+    """Ate que altura a legenda sobe quando ocupa duas linhas (mais o nome de quem fala)."""
+    dele, tam = posicao_do_dono(), int(CFG["tamanho_legenda"])
+    pe = ALT - dele if dele is not None else base
+    return pe - 2 * tam - (max(30, tam // 2) if mostrar_nome else 0) - 2 * float(CFG.get("borda_legenda", 4))
+
+
+def _ler_fonte(arq: Path) -> dict:
+    """{"altura", "largura": funcao(letra)} de um arquivo .ttf, .otf ou .ttc, nas medidas dele. altura = a que vale como
+    "Fontsize" no .ass (a mesma conta da libass, conferida com texto desenhado)."""
+    b = arq.read_bytes()
+
+    def u16(p, n=1):
+        v = struct.unpack_from(f">{n}H", b, p)
+        return v if n > 1 else v[0]
+
+    comeco = struct.unpack_from(">I", b, 12)[0] if b[:4] == b"ttcf" else 0
+    tab = {}
+    for k in range(u16(comeco + 4)):
+        nome, _, onde, _ = struct.unpack_from(">4sIII", b, comeco + 12 + 16 * k)
+        tab[nome.decode("latin-1")] = onde
+    sobe, desce = struct.unpack_from(">hh", b, tab["hhea"] + 4)
+    altura = sobe - desce
+    if "OS/2" in tab:
+        altura = sum(u16(tab["OS/2"] + 74, 2)) or altura
+    medidas, mapa, cmap = u16(tab["hhea"] + 34), None, tab["cmap"]
+    for k in range(u16(cmap + 2)):
+        plataforma, _, onde = struct.unpack_from(">HHI", b, cmap + 4 + 8 * k)
+        if plataforma in (0, 3) and u16(cmap + onde) == 4:
+            mapa = cmap + onde
+    if mapa is None:
+        raise ValueError("fonte sem a tabela de letras que o Studio le")
+    n = u16(mapa + 6) // 2
+    fins, comecos = u16(mapa + 14, n), u16(mapa + 16 + 2 * n, n)
+    soma, desvio = u16(mapa + 16 + 4 * n, n), mapa + 16 + 6 * n
+
+    def largura(letra: str) -> int:
+        c = ord(letra)
+        for k in range(n):
+            if c <= fins[k]:
+                break
+        else:
+            k = None
+        g = 0
+        if k is not None and comecos[k] <= c:
+            pulo = u16(desvio + 2 * k)
+            g = c if pulo == 0 else u16(desvio + 2 * k + pulo + 2 * (c - comecos[k]))
+            g = (g + soma[k]) & 0xFFFF if g or pulo == 0 else 0
+        return u16(tab["hmtx"] + 4 * min(g, medidas - 1))
+
+    return {"altura": altura, "largura": largura}
+
+
+def _arquivo_da_fonte(nome: str) -> Path | None:
+    """O arquivo que o ffmpeg vai usar para esta fonte, em negrito: no Windows, pela lista de fontes instaladas; no Linux,
+    pelo fontconfig (o mesmo que ele usa)."""
+    try:
+        import winreg
+    except ImportError:
+        programa = shutil.which("fc-match")
+        if not programa:
+            return None
+        r = subprocess.run([programa, "-f", "%{file}", f"{nome}:bold"], capture_output=True, text=True)
+        return Path(r.stdout) if r.stdout else None
+    pastas = {winreg.HKEY_LOCAL_MACHINE: Path(os.environ.get("SystemRoot", r"C:\Windows")) / "Fonts",
+              winreg.HKEY_CURRENT_USER: Path(os.environ.get("LOCALAPPDATA", "")) / r"Microsoft\Windows\Fonts"}  # fmt: skip
+    achadas = {}
+    for raiz, pasta in pastas.items():
+        try:
+            with winreg.OpenKey(raiz, r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts") as chave:
+                for k in range(winreg.QueryInfoKey(chave)[1]):
+                    rotulo, arquivo, _ = winreg.EnumValue(chave, k)
+                    for parte in re.sub(r"\(.*?\)", "", str(rotulo)).split("&"):
+                        achadas.setdefault(parte.strip().lower(), pasta / str(arquivo))
+        except OSError:
+            continue
+    return achadas.get(f"{nome} bold".lower()) or achadas.get(nome.lower())
+
+
+@lru_cache(maxsize=8)
+def _medidas(nome: str):
+    """A funcao que diz a largura de uma letra, em partes do tamanho da fonte. Sem achar o arquivo: uma conta com folga."""
+    try:
+        fonte = _ler_fonte(_arquivo_da_fonte(nome))
+        return lru_cache(maxsize=1024)(lambda letra: fonte["largura"](letra) / fonte["altura"])
+    except Exception:  # noqa: BLE001 (fonte estranha ou que nao existe neste PC: medir por alto nao pode parar o Short)
+        return lambda letra: LETRA_SEM_FONTE * (0.6 if letra in " .,!?:;'-iIl1" else 1.0)
+
+
+def largura_do_texto(texto: str, tamanho: float) -> float:
+    """Quantos pixels este texto ocupa na tela, com a fonte do config neste tamanho."""
+    medida = _medidas(str(CFG["fonte"]))
+    return tamanho * sum(medida(letra) for letra in texto)
+
+
+def encaixar(palavras: list, tamanho: float, limite: float, linhas: int = 2) -> tuple:
+    """(tamanho da letra, [lista de palavras de cada linha]) para caber em `limite` pixels de largura e ate `linhas` linhas.
+    Usa o menor numero de linhas; entre as divisoes possiveis, a mais igual. A letra so diminui se nada couber (palavra
+    comprida). palavras = [(texto, aumento)]: aumento 1.12 = esta palavra ainda cresce 12%."""
+    larguras = [largura_do_texto(p, tamanho) * aumento for p, aumento in palavras]
+    espaco, melhor = largura_do_texto(" ", tamanho), None
+    for quantas in range(1, min(linhas, len(palavras)) + 1):
+        for cortes in combinations(range(1, len(palavras)), quantas - 1):
+            pontas = list(zip((0, *cortes), (*cortes, len(palavras))))
+            maior = max(sum(larguras[a:b]) + espaco * (b - a - 1) for a, b in pontas)
+            chave = (round(maior, 2), quantas, [-c for c in cortes])  # empate: a linha de cima fica com mais palavras
+            if melhor is None or chave < melhor[0]:
+                melhor = (chave, pontas)
+        if melhor[0][0] <= limite:
+            break
+    if melhor[0][0] > limite:
+        tamanho = max(12, int(tamanho * limite / melhor[0][0]))
+    return tamanho, melhor[1]
+
+
+def _cabecalho_ass(fonte: str, borda: float, base: float) -> list:
+    """Inicio do arquivo .ass: tamanho da tela e os estilos (legenda, titulo, texto na tela, gancho e final). Todos com a
+    mesma margem dos lados (a da area segura); base = ate que altura a legenda desce."""
+    lado, topo = margem_lateral(), int(area_segura()[1]) + 10
+    dele = posicao_do_dono()
+    pe = dele if dele is not None else round(ALT - base + borda + SOMBRA)
     return [
         "[Script Info]",
         "ScriptType: v4.00+",
@@ -338,48 +516,90 @@ def _cabecalho_ass(fonte: str, borda: float) -> list:
         "Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, "
         "Alignment, MarginL, MarginR, MarginV, Encoding",
         f"Style: Legenda,{fonte},{CFG['tamanho_legenda']},&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,"
-        f"-1,0,0,0,100,100,0,0,1,{borda},2,2,60,60,{CFG['posicao_legenda']},1",
+        f"-1,0,0,0,100,100,0,0,1,{borda},{SOMBRA},2,{lado},{lado},{pe},1",
         f"Style: Titulo,{fonte},{CFG['tamanho_titulo']},&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,"
-        f"-1,0,0,0,100,100,0,0,1,6,2,8,70,70,300,1",
+        f"-1,0,0,0,100,100,0,0,1,6,2,8,{lado},{lado},{topo},1",
+        f"Style: Tela,{fonte},{TAMANHO_TELA},&H00FFFFFF,&H00FFFFFF,&H00000000,&H60000000,"
+        f"-1,0,0,0,100,100,0,0,1,{CONTORNO_TELA},3,8,{lado},{lado},0,1",
         f"Style: Gancho,{fonte},{CFG['tamanho_gancho']},&H00FFFFFF,&H00FFFFFF,&H00000000,&H90000000,"
-        f"-1,0,0,0,100,100,1,0,1,4,3,5,70,70,0,1",
+        f"-1,0,0,0,100,100,1,0,1,4,3,5,{lado},{lado},0,1",
         f"Style: FinalTopo,{fonte},56,&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,"
-        f"-1,0,0,0,100,100,1,0,1,5,2,5,60,60,0,1",
+        f"-1,0,0,0,100,100,1,0,1,5,2,5,{lado},{lado},0,1",
         f"Style: FinalCTA,{fonte},104,&H00FFFFFF,&H00FFFFFF,&H002020E0,&H002020E0,"
-        f"-1,0,0,0,100,100,2,0,3,20,0,5,60,60,0,1",
+        f"-1,0,0,0,100,100,2,0,3,20,0,5,{lado},{lado},0,1",
         f"Style: FinalURL,{fonte},60,&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,"
-        f"-1,0,0,0,100,100,0,0,1,5,2,5,60,60,0,1",
+        f"-1,0,0,0,100,100,0,0,1,5,2,5,{lado},{lado},0,1",
         "",
         "[Events]",
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
     ]
 
 
-def _linhas_gancho_e_titulo(gancho: str, titulo: str, fim_conteudo: float, layout: str, maiusc: bool) -> list:
-    """Texto do gancho no comeco (desligado por padrao) e o titulo fixo na tela (fora do layout camera)."""
+TAMANHO_TELA = 88  # letra do texto na tela dos primeiros segundos (diminui sozinha se nao couber)
+MENOR_TELA = 44  # menor que isso nao da para ler no celular
+CONTORNO_TELA = 7
+
+
+def _so_letras(texto: str, maiusc: bool) -> str:
+    """O texto sem emoji (a fonte nao tem) e, se for o caso, em maiusculas."""
+    texto = "".join(ch for ch in str(texto) if ord(ch) < 0x2000)
+    return texto.upper() if maiusc else texto
+
+
+def _letra_do_texto_tela() -> int:
+    """"tamanho_texto_tela" do config. Numero errado = o que vem no Studio."""
+    try:
+        return max(MENOR_TELA, min(200, int(CFG.get("tamanho_texto_tela", TAMANHO_TELA))))
+    except (TypeError, ValueError):
+        return TAMANHO_TELA
+
+
+def _linhas_texto_tela(texto: str, dura: float, topo: float, fundo: float, maiusc: bool) -> list:
+    """O texto curto que diz do que se trata, nos primeiros segundos, entre as alturas topo e fundo. Ja aparece inteiro no
+    quadro 0 (que e a capa do Short no feed): nada de entrada suave. [] = nao coube em tamanho que de para ler."""
+    palavras = [(p, 1.0) for p in esc_ass(_so_letras(texto, maiusc)).split()]
+    if not palavras or dura <= 0:
+        return []
+    limite = LARG - 2 * margem_lateral() - 2 * CONTORNO_TELA
+    for tamanho in range(_letra_do_texto_tela(), MENOR_TELA - 1, -4):
+        letra, linhas = encaixar(palavras, tamanho, limite, 3)
+        if letra * len(linhas) + 2 * CONTORNO_TELA <= fundo - topo:
+            break
+    else:
+        return []
+    corpo = r"\N".join(" ".join(p for p, _ in palavras[a:b]) for a, b in linhas)
+    y = round(topo + CONTORNO_TELA)
+    return [f"Dialogue: 3,{ass_tempo(0)},{ass_tempo(dura)},Tela,,0,0,0,,"
+            f"{{\\an8\\pos({LARG // 2},{y})\\fad(0,200)\\fs{letra}}}{corpo}"]  # fmt: skip
+
+
+def _linhas_gancho_e_titulo(
+    gancho: str, titulo: str, fim_conteudo: float, layout: str, maiusc: bool, depois_de: float = 0.0
+) -> list:
+    """Texto do gancho no comeco (desligado por padrao) e o titulo fixo na tela (fora do layout camera). depois_de = o texto
+    na tela dos primeiros segundos acaba ali: o titulo espera por ele."""
     L = []
     y_gancho = int(CFG.get("altura_camera", 600)) if layout == "camera" else (400 if layout == "desfocado" else 360)
     dur_gancho = min(float(CFG["duracao_gancho"]), fim_conteudo)
-    if gancho and CFG.get("mostrar_texto_gancho"):  # desligado por padrao (era a caixa amarela)
+    if gancho and CFG.get("mostrar_texto_gancho") and not depois_de:  # desligado por padrao (era a caixa amarela)
         g = texto_multilinha(gancho.upper())
         anim = r"{\an5\pos(540,%d)\fad(250,300)}" % y_gancho
         L.append(f"Dialogue: 3,{ass_tempo(0)},{ass_tempo(dur_gancho)},Gancho,,0,0,0,,{anim}{g}")
 
     if CFG["mostrar_titulo"] and titulo and layout != "camera":
-        t0 = dur_gancho if gancho else 0
+        t0 = max(dur_gancho if gancho and not depois_de else 0, depois_de)
         if fim_conteudo > t0:
-            t = titulo.upper() if maiusc else titulo
-            t = "".join(ch for ch in t if ord(ch) < 0x2000)
+            t = _so_letras(titulo, maiusc)
             L.append(
                 f"Dialogue: 0,{ass_tempo(t0)},{ass_tempo(fim_conteudo)},Titulo,,0,0,0,,{{\\fad(200,0)}}{esc_ass(t)}"
             )
     return L
 
 
-def _etiqueta_falante(nome: str) -> str:
+def _etiqueta_falante(nome: str, tam: int) -> str:
     """Nome pequeno de quem fala, como uma linha a mais no topo da propria legenda (na cor da pessoa).
-    Assim ele fica sempre logo acima do texto, mesmo quando a legenda quebra em duas linhas."""
-    tam, borda = int(CFG["tamanho_legenda"]), float(CFG.get("borda_legenda", 4))
+    Assim ele fica sempre logo acima do texto, mesmo quando a legenda quebra em duas linhas. tam = letra da legenda."""
+    borda = float(CFG.get("borda_legenda", 4))
     pequeno = max(30, int(tam * 0.5))
     return (
         f"{{\\fs{pequeno}\\bord{max(2.0, borda * 0.75):g}\\1a&H00&}}{esc_ass(nome)}"
@@ -389,9 +609,12 @@ def _etiqueta_falante(nome: str) -> str:
 
 def _linhas_legenda(blocos, maiusc: bool, quem: QuemFala, mostrar_nome: bool) -> list:
     """A legenda palavra por palavra: a palavra falada fica cheia (as outras levemente apagadas), cada pessoa com a
-    sua cor. Desde a 1.11.4 ela NAO cresce mais (a cor ja mostra; "legenda_palavra_maior": true traz de volta)."""
+    sua cor. Desde a 1.11.4 ela NAO cresce mais (a cor ja mostra; "legenda_palavra_maior": true traz de volta), a nao ser
+    a palavra gritada (w["grito"], marcada por quem gera o Short)."""
     L = []
-    por = max(1, int(CFG["palavras_por_legenda"]))
+    por, normal = max(1, int(CFG["palavras_por_legenda"])), int(CFG["tamanho_legenda"])
+    limite = LARG - 2 * margem_lateral() - 2 * (float(CFG.get("borda_legenda", 4)) + SOMBRA)
+    maior = bool(CFG.get("legenda_palavra_maior"))
     for offset, palavras, dur_bloco in blocos:
         grupos = agrupar(palavras, por)
         for gi, g in enumerate(grupos):
@@ -403,23 +626,39 @@ def _linhas_legenda(blocos, maiusc: bool, quem: QuemFala, mostrar_nome: bool) ->
             textos = [esc_ass(w["p"].upper() if maiusc else w["p"]) for w in g]
             pessoa = quem.pessoa(g[0])
             cor = cor_ass(pessoa["cor"])
-            etiqueta = _etiqueta_falante(pessoa["nome"]) if mostrar_nome and not pessoa["padrao"] else ""
+            cresce = [MAIOR_NO_GRITO if w.get("grito") else 1.12 if maior else 1.0 for w in g]
+            tam, linhas = encaixar(list(zip(textos, cresce)), normal, limite, 2 if por <= 4 else 3)
+            menor = f"\\fs{tam}" if tam != normal else ""  # palavra comprida: esta legenda sai com a letra menor
+            etiqueta = _etiqueta_falante(pessoa["nome"], tam) if mostrar_nome and not pessoa["padrao"] else ""
             for wi, w in enumerate(g):
                 ini = w["i"]
                 fim = g[wi + 1]["i"] if wi + 1 < len(g) else fim_g
                 fim = min(fim, dur_bloco)
                 if fim <= ini:
                     continue
-                # palavra falada agora: cheia (e maior, se ligado no config); as outras: levemente apagadas
-                maior = bool(CFG.get("legenda_palavra_maior"))
-                abre = "{\\1a&H00&\\fscx112\\fscy112}" if maior else "{\\1a&H00&}"
-                fecha = "{\\1a&H30&\\fscx100\\fscy100}" if maior else "{\\1a&H30&}"
+                # palavra falada agora: cheia (e maior, se for gritada ou ligado no config); as outras: levemente apagadas
+                x = round(100 * cresce[wi])
+                abre = f"{{\\1a&H00&\\fscx{x}\\fscy{x}}}" if x > 100 else "{\\1a&H00&}"
+                fecha = "{\\1a&H30&\\fscx100\\fscy100}" if x > 100 else "{\\1a&H30&}"
                 partes = [(f"{abre}{tx}{fecha}" if k == wi else tx) for k, tx in enumerate(textos)]
+                corpo = r"\N".join(" ".join(partes[a:b]) for a, b in linhas)  # a quebra e a mesma em todas as palavras
                 L.append(
                     f"Dialogue: 1,{ass_tempo(offset + ini)},{ass_tempo(offset + fim)},Legenda,,0,0,0,,"
-                    f"{{\\c{cor}\\1a&H30&}}{etiqueta}{' '.join(partes)}"
+                    f"{{\\c{cor}\\1a&H30&{menor}}}{etiqueta}{corpo}"
                 )
     return L
+
+
+def _linha_do_final(chave: str, tamanho: int, folga: float) -> str:
+    """Uma linha do final, com a letra menor se ela nao couber na area segura (endereco comprido, por exemplo)."""
+    texto = esc_ass(str(CFG.get(chave, "")))
+    if not texto:
+        return ""
+    letra, linhas = encaixar([(p, 1.0) for p in texto.split()], tamanho, LARG - 2 * margem_lateral() - folga)
+    if letra == tamanho and len(linhas) == 1:
+        return texto
+    palavras = texto.split()
+    return f"{{\\fs{letra}}}" + r"\N".join(" ".join(palavras[a:b]) for a, b in linhas)
 
 
 def _linhas_final(t_final, total: float) -> list:
@@ -427,7 +666,9 @@ def _linhas_final(t_final, total: float) -> list:
     L = []
     if t_final is None or total <= t_final:
         return L
-    l1, l2, l3 = (esc_ass(str(CFG.get(k, ""))) for k in ("final_linha_1", "final_linha_2", "final_linha_3"))
+    l1 = _linha_do_final("final_linha_1", 56, 30)
+    l2 = _linha_do_final("final_linha_2", 104, 120)  # tem a caixa em volta e entra 12% maior
+    l3 = _linha_do_final("final_linha_3", 60, 30)
     if l1:
         L.append(
             f"Dialogue: 4,{ass_tempo(t_final + 0.05)},{ass_tempo(total)},FinalTopo,,0,0,0,,"
@@ -446,14 +687,29 @@ def _linhas_final(t_final, total: float) -> list:
     return L
 
 
-def montar_ass(blocos, gancho: str, titulo: str, total: float, t_final, quem=None, mostrar_nome=False):
-    """Arquivo de legenda .ass do Short inteiro: estilos, gancho, titulo, legenda e final.
-    quem = QuemFala (cor e nome de cada pessoa); sem ele, todos sao a pessoa padrao."""
+def montar_ass(
+    blocos, gancho: str, titulo: str, total: float, t_final, quem=None, mostrar_nome=False, texto_tela=None, camera=None
+):
+    """Arquivo de legenda .ass do Short inteiro: estilos, texto na tela, gancho, titulo, legenda e final.
+    quem = QuemFala (cor e nome de cada pessoa); sem ele, todos sao a pessoa padrao.
+    texto_tela = {"texto", "dura"}: o texto dos primeiros segundos. camera = [(inicio, fim)] em que a camera esta na parte
+    de cima da tela (None = o Short inteiro, se o layout for "camera"): os textos ficam longe do rosto."""
     maiusc = bool(CFG["legenda_maiuscula"])
     layout = CFG["layout"] if (CFG["layout"] != "camera" or CFG.get("camera_area")) else "desfocado"
     fim_conteudo = t_final if t_final is not None else total
-    L = _cabecalho_ass(CFG["fonte"], float(CFG.get("borda_legenda", 4)))
-    L += _linhas_gancho_e_titulo(gancho, titulo, fim_conteudo, layout, maiusc)
+    if camera is None:
+        camera = [(0.0, total)] if layout == "camera" else []
+    base = base_da_legenda(bool(camera))
+    L = _cabecalho_ass(CFG["fonte"], float(CFG.get("borda_legenda", 4)), base)
+    dura = min(float((texto_tela or {}).get("dura") or 0), fim_conteudo)
+    na_tela = []
+    if texto_tela and texto_tela.get("texto"):
+        topo = area_segura()[1]
+        if any(a < dura for a, _ in camera):  # logo abaixo da camera: nem no rosto, nem na legenda
+            topo = max(topo, int(CFG.get("altura_camera", 600)) + RESPIRO)
+        na_tela = _linhas_texto_tela(texto_tela["texto"], dura, topo, topo_da_legenda(base, mostrar_nome) - RESPIRO, maiusc)
+    L += na_tela
+    L += _linhas_gancho_e_titulo(gancho, titulo, fim_conteudo, layout, maiusc, dura if na_tela else 0.0)
     L += _linhas_legenda(blocos, maiusc, quem or QuemFala(), mostrar_nome)
     L += _linhas_final(t_final, total)
     return "\n".join(L) + "\n"

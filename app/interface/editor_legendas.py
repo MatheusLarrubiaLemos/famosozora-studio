@@ -962,7 +962,7 @@ class EditorLegendas:
         self.lista.selection_set(sel[0])
 
     def foi_editado(self, n: int) -> bool:
-        return bool(revisao.ler_editada(self.pasta, n) or edicao_short.ler_edicao(self.pasta, n))
+        return bool(revisao.ler_editada(self.pasta, n) or edicao_short.arq_edicao(self.pasta, n).exists())
 
     def renderizar(self):
         if self.n is None:
