@@ -48,6 +48,17 @@ São cinco produtos, todos feitos das lives do canal: **a live** (só a embalage
 Também precisa dele: dizer se há outra sessão do Claude Code aberta neste repositório; 2 lives já transcritas (uma solo e
 uma com amigos) e uma série, no PC dele, para o "antes e depois"; marcar uns 20 Shorts bons e 20 ruins (o **kit ouro**).
 
+### Textos novos para `docs/DIRETRIZES DO CANAL.md` (esperando o "sim" do dono)
+A 1.22.0 muda duas regras dos Shorts que estão escritas nas diretrizes. Código e diretriz não podem se contradizer: os textos
+abaixo só entram com o "sim" dele, e a 1.22.0 não é lançada antes disso.
+
+| Regra | Hoje | Proposta |
+|---|---|---|
+| Shorts, 3 (gancho) | "a abertura (cold open) é o melhor momento do corte. Depois vem o corte inteiro, com uma transição suave entre os dois." | "**Abertura:** o primeiro quadro já mostra ação ou um rosto reagindo. Se o corte demora para esquentar, entra um gancho de 1 a 2,5 segundos que mostra a tensão e **não entrega a piada**; se não demora, o Short abre direto na ação." |
+| Shorts, 4 (final) | "banner de inscrição + chamada pro vídeo completo (o Studio coloca sozinho)." | "**Final:** o Studio alterna entre dois jeitos, para os números do canal dizerem qual é melhor: 3,5 segundos com INSCREVA-SE, ou o corte seco logo depois da reação." |
+
+O resto das diretrizes continua igual.
+
 ---
 
 ## 3. Diagnóstico confirmado na 1.20.0
@@ -155,6 +166,8 @@ O que a fase pede e como está:
   Shorts e episódio leem dele.
 
 ### Fase 3 · Shorts engraçados de verdade (1.22.0) 🟨
+🟦 **Prontos no código:** a ordem de publicação (no máximo 2 seguidos do mesmo jogo, dias vazios, estoque), o painel dos efeitos e
+os sons do Studio para o dono aprovar. Em andamento: escolha e montagem.
 Candidatos de várias fontes, nota de 0 a 100 com a frase da piada como prova, vetos, juiz separado que compara de dois em
 dois nas duas ordens, no máximo 2 Shorts seguidos do mesmo jogo. Montagem: quadro 0 com ação, abrir direto ou com gancho
 curto que não entrega a piada, texto de 3 a 7 palavras no começo, enquadramento por corte, 1 ou 2 efeitos, −14 LUFS.
@@ -213,6 +226,9 @@ e explicam, sem prometer que o YouTube vai aprovar.
 | D18 | Placa Intel só depois de medida no PC do dono, com SSIM, tamanho e tempo; sem medição, fica o x264 | aqui não há placa Intel para testar, e trocar no escuro pode piorar a imagem |
 | D19 | Escolha do Short: um pedido acha os candidatos, outro dá a nota, outro (o juiz) compara sem ver as notas, e só os aprovados ganham texto | quem achou não dá a própria nota; e escrever título e legenda para 40 candidatos seria gasto à toa |
 | D20 | Ao escolher de novo, os Shorts já gerados, editados ou publicados ficam no número deles | o número é a posição no `cortes.json`: mudar bagunçaria a legenda e a edição do dono |
+| D21 | A fila já agendada não muda de dia; só os Shorts novos são intercalados | o dono já confirmou aqueles dias, e mexer em agendamento do YouTube pede o "sim" dele |
+| D22 | Som criado pelo Studio tem que ter força acima de 300 Hz | o "impacto" da receita vivia em 46 Hz: alto-falante de celular não toca, e Short se assiste no celular |
+| D23 | Aprovar som e mudar efeito só na tela, nunca pela ponte de automação | o pedido é que o dono ouça e aprove um por um |
 
 ---
 
@@ -232,6 +248,8 @@ e explicam, sem prometer que o YouTube vai aprovar.
 | Tempo do detector | — | 40 s por hora de live (20 min em 13,3 s, 4 núcleos) | `testes/medir_eventos.py tempo` | o PC do canal |
 | Marca da live depois de "Juntar partes" (recodificando) | caía em 3,0 s em vez de 9,0 s, ou sumia | no lugar certo nos dois modos | teste de ponta a ponta com duas partes de mentira | gravação real do OBS com capítulos |
 | Retrospectiva: um jogo passa de 30% do vídeo? | (o motor antigo não controlava) | em 2.100 anos inventados, 2 passaram 1 a 2 pontos do teto | sorteio repetível com lives, jogos e notas inventadas | um ano de verdade |
+| Ordem dos Shorts: mais de 2 seguidos do mesmo jogo | acontecia sempre que um projeto tinha 3 ou mais Shorts prontos | só quando não dá: no fim da fila, sempre a melhor ordem possível (300 filas sorteadas); com dias vazios no meio, 97,5% de 3.435 | comparado com a força bruta (todas as ordens possíveis) | — |
+| Sons do Studio num alto-falante de celular (acima de 300 Hz) | — | todos a no máximo 14 dB do som inteiro; o mais fraco é o "Tensão grave" (−11 dB) | `testes/test_sons_e_painel.py` | **ninguém ouviu**: o dono aprova um por um |
 | Rosto cortado no zoom do jogo | cortado ao meio na beirada | inteiro e parado | folha de quadros dos 12 efeitos, que eu olhei (imagem desenhada, câmera colada e com margem) | câmera recortada, sem fundo: pode aparecer o retângulo em volta |
 
 ---
@@ -276,7 +294,7 @@ e explicam, sem prometer que o YouTube vai aprovar.
 **Ao mesmo tempo, para a 1.22.0:** olhar a tela e vozes juntas (resto da Fase 2); escolha e montagem dos Shorts (Fase 3); depois as
 telas, a ponte e a ordem de publicação dos Shorts (no máximo 2 seguidos do mesmo jogo).
 
-**Depois:** painel dos efeitos nas Configurações, pacote de sons para o dono ouvir e aprovar, Fases 4 a 7.
+**Depois:** Fases 4 a 7.
 
 **Ideias guardadas:** separar os melhores pedaços de cada live antes de apagar o vídeo original, para a retrospectiva do ano seguinte
 não depender de guardar tudo.
