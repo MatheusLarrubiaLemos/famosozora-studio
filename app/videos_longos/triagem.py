@@ -62,6 +62,7 @@ MINIMO_POR_JOGO = 3  # todo jogo tem pelo menos estas janelas
 MINIMO_POR_LIVE = 480.0  # o limite de cada live nunca e menor que isso (s)
 QUASE_TUDO = 0.7  # as janelas cobrem esta parte da live: le inteira de uma vez
 SEM_JOGO = "outras lives"  # o nome que a retrospectiva da para quem esta sem jogo
+CLAUDE_PAROU = 3  # tantos pedidos seguidos sem resposta: para de pedir nesta vez
 
 # --------------------------------------------------------------------------- previsao de tempo
 ESCUTA_S_POR_HORA = 40.0  # segundos para escutar uma hora de live (medido em 4 nucleos), ate este PC ser medido
@@ -726,8 +727,10 @@ class _Triagem:
 
     def __init__(self, fontes: list, raiz: Path, cfg: dict, pedir, cancelar, avisar, progresso):
         self.raiz, self.cfg, self.conf = Path(raiz), cfg, config_triagem(cfg)
-        self.pedir, self.avisar, self.parar = pedir, avisar, _Parar(cancelar)
+        self.do_teste, self.avisar, self.parar = pedir, avisar, _Parar(cancelar)
         self.com_claude = pedir is not None or claude_local.disponivel()
+        self.pedir = self._pedir if self.com_claude else None
+        self.falhas, self.parou = 0, ""  # pedidos seguidos sem resposta, e o erro que fez parar de pedir
         self.lives = _abrir(fontes, self.raiz)
         self.velocidade, self.medido = _velocidade(), {}
         p, v = _prever(self.lives, self.conf, self.com_claude), self.velocidade
@@ -849,8 +852,31 @@ class _Triagem:
                 raise
         if feito > 60:
             self.medido["whisper"] = feito / max(0.1, gasto)
-        if self.tempos and self.pedir is None:
+        if self.tempos and self.do_teste is None:
             self.medido["claude"] = sum(self.tempos) / len(self.tempos)
+        if self.parou:  # o aviso e um so, para todas (avisos)
+            for live in ler:
+                live.aviso = "" if live.veio_de == "sinais" and live.modo != "erro" else live.aviso
+
+    def _pedir(self, pedido: str, validar):
+        """Um pedido ao Claude. Falhou em CLAUDE_PAROU seguidos (acabou o limite de uso, caiu a internet): as lives que
+        faltam ficam pelos sinais, sem pedir (cada uma tentaria 3 vezes, com espera), e a proxima vez so pede essas."""
+        if self.parou:
+            raise claude_local.ErroClaude(self.parou)
+        try:
+            if self.do_teste:
+                resposta = self.do_teste(pedido, validar)
+            else:
+                modelo = mv.config_momentos(self.cfg)["modelo"]
+                resposta = claude_local.pedir_json(pedido, validar, self.parar, self.avisar, modelo)
+        except claude_local.Cancelado:
+            raise
+        except Exception as e:
+            self.falhas += 1
+            self.parou = str(e) if self.falhas >= CLAUDE_PAROU else ""
+            raise
+        self.falhas = 0
+        return resposta
 
     def _ler_uma(self, live: _Live):
         self.tentar(live, "marcar os momentos desta live", self._marcar)
@@ -887,6 +913,11 @@ class _Triagem:
         if not self.com_claude and any(v.janelas for v in fizemos):
             out.append("Sem o Claude Code: os momentos saíram dos sons e do que já tinha sido escolhido. Com ele, a "
                        "escolha fica bem melhor.")  # fmt: skip
+        if self.parou:
+            quantas = sum(v.veio_de == "sinais" for v in fizemos if v.janelas)
+            out.append(f"O Claude parou de responder: em {quantas} live(s) os momentos saíram só dos sons. Quando ele "
+                       "voltar (o limite de uso renova sozinho em algumas horas), analise de novo: o Studio só pede o que "
+                       f"faltou. O erro foi: {self.parou}")  # fmt: skip
         surdas = sum(v.surda for v in fizemos)
         if surdas:
             out.append(f"O detector de risadas e gritos não funcionou em {surdas} live(s): nelas a escolha usou só o "

@@ -889,6 +889,63 @@ def test_sem_o_claude_sai_pelos_sinais_com_um_aviso_so(ano):
     assert len(ano.pedidos) == 4 and len(ano.ouvidas) == 4 and depois["fontes"][2]["fonte"] == "claude"
 
 
+def test_claude_que_para_de_responder_nao_e_tentado_em_todas(ano, monkeypatch):
+    """Acabou o limite de uso no meio: as lives que faltam ficam pelos sinais, com um aviso so."""
+    monkeypatch.setattr(claude_local, "simultaneos", lambda _cfg: 1)
+    for k in range(8):
+        ano.live(f"live {k}", risada=[1000 + k, 2000])
+    tentou = []
+
+    def acaba_o_limite(pedido, validar):
+        tentou.append(pedido)
+        if len(tentou) <= 2:
+            return ano.pedir(pedido, validar)
+        raise claude_local.ErroClaude("o limite de uso acabou")
+
+    r = triagem.triar(ano.fontes, ano.raiz, carregar_config(), acaba_o_limite, avisar=lambda _x: None)
+    assert len(tentou) == 2 + triagem.CLAUDE_PAROU
+    assert [f["fonte"] for f in r["fontes"]] == ["claude"] * 2 + ["sinais"] * 6
+    assert all(f["momentos"] and f["aviso"] == "" for f in r["fontes"])
+    [aviso] = r["avisos"]
+    assert "6 live(s)" in aviso and "analise de novo" in aviso and "o limite de uso acabou" in aviso
+    # ele voltou: so faltava pedir aquelas 6
+    ano.pedidos.clear()
+    r = ano.triar()
+    assert len(ano.pedidos) == 6 and {f["fonte"] for f in r["fontes"]} == {"claude"} and r["avisos"] == []
+
+
+def test_falha_de_vez_em_quando_nao_faz_parar_de_pedir(ano, monkeypatch):
+    monkeypatch.setattr(claude_local, "simultaneos", lambda _cfg: 1)
+    for k in range(8):
+        ano.live(f"live {k}", risada=[1000])
+    tentou = []
+
+    def falha_em_duas_de_cada_tres(pedido, validar):
+        tentou.append(pedido)
+        if len(tentou) % 3:
+            raise claude_local.ErroClaude("a internet piscou")
+        return ano.pedir(pedido, validar)
+
+    r = triagem.triar(ano.fontes, ano.raiz, carregar_config(), falha_em_duas_de_cada_tres, avisar=lambda _x: None)
+    assert len(tentou) == 8 and r["avisos"] == []
+    assert ["a internet piscou" in f["aviso"] for f in r["fontes"]] == [True, True, False] * 2 + [True, True]
+
+
+def test_pedido_de_verdade_usa_o_modelo_dos_momentos(ano, monkeypatch):
+    chamadas = []
+
+    def pedir_json(pedido, validar, cancelar, avisar, modelo):
+        chamadas.append((cancelar.is_set(), modelo))
+        return ano.pedir(pedido, validar)
+
+    monkeypatch.setattr(claude_local, "disponivel", lambda: True)
+    monkeypatch.setattr(claude_local, "pedir_json", pedir_json)
+    ano.live("a", risada=[1000])
+    [x] = ano.triar(com_claude=False, cfg={"mm_modelo_momentos": "opus"})["fontes"]
+    assert chamadas == [(False, "opus")] and x["fonte"] == "claude"
+    assert ler_json(comum.DADOS_APP / triagem.ARQ_VELOCIDADE, {}).get("claude") is not None
+
+
 def test_sem_o_claude_nenhum_momento_passa_do_tamanho_nem_cruza_com_outro(ano):
     f = ano.live("a", projeto=True, risada=[1112])  # logo depois do primeiro corte: os dois se cruzariam
     gravar_json(f["pasta"] / "cortes.json", {"cortes": [
