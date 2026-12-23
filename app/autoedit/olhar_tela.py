@@ -45,7 +45,7 @@ class Cancelado(base.Cancelado, claude_local.Cancelado):
     """Voce apertou Cancelar (serve para quem espera o Cancelado da analise e para quem espera o do Claude)."""
 
 
-class _Cancelar:
+class Cancelar:
     """Aceita o Cancelar como evento (tela), como funcao (analise) ou nenhum."""
 
     def __init__(self, cancelar):
@@ -361,7 +361,7 @@ def olhar(video: Path, momentos: list, pasta: Path, jogo: str = "", cfg: dict | 
     """momentos = [{"id", "inicio", "pico", "fim", "titulo"?}] -> {"olhares": {id: olhar}, "aviso": ""}.
     pedir = funcao(texto, validar) de teste no lugar do Claude. progresso = funcao(fracao de 0 a 1)."""
     video, pasta, cfg = Path(video), Path(pasta), cfg if cfg is not None else carregar_config()
-    parar, avisar = _Cancelar(cancelar), avisar or (lambda texto: None)
+    parar, avisar = Cancelar(cancelar), avisar or (lambda texto: None)
     todos = _ler(pasta, video)
     em_ordem = sorted(todos, key=lambda g: g["inicio"])
     prontos = {m["id"]: _procurar(m, em_ordem) for m in momentos}
