@@ -71,18 +71,23 @@ Os vídeos originais **nunca são alterados**: o Studio só lê os vídeos e cri
 
 ### Passo 2 — Gerar cortes com o Claude
 - Selecione o vídeo e clique no botão claro (ou na etapa **Cortes** da trilha, ou botão direito → Gerar cortes com o Claude).
-- O Studio manda a transcrição e as diretrizes do canal para o **Claude Code** do seu PC e recebe o `cortes.json` **sozinho**, sem copiar e colar. Uma janela mostra o progresso, com **Cancelar**.
+- O Studio ouve a live (risadas, gritos), manda a transcrição e as diretrizes do canal para o **Claude Code** do seu PC e recebe os cortes **sozinho**, sem copiar e colar. O andamento aparece em **Rodando agora**, com **Parar**.
+  - São passos separados: achar os trechos, dar a nota, um **juiz** que compara os melhores sem saber das notas e, só para os aprovados, o título e a legenda.
+  - Parou no meio (internet, limite do Claude)? Peça de novo: ele continua de onde parou.
   - Live muito longa: o Studio divide em partes e junta as respostas.
   - Erro de rede: tenta de novo sozinho até 3 vezes. Resposta quebrada: pede de novo uma vez. Se não der, avisa e não muda nada.
-  - Já tinha cortes? O Studio pergunta antes, e os antigos vão para `cortes_anterior.json`.
+  - Já tinha cortes? O Studio pergunta antes. Os Shorts que você já gerou, editou ou agendou ficam no número deles; os outros dão lugar aos novos, e a lista de antes vai para `cortes_anterior.json`.
   - **Sem o Claude Code instalado:** o botão copia o pedido (jeito antigo). Cole (**Ctrl+V**) na conversa com o Claude e envie; ele salva o `cortes.json` na pasta. Esse jeito também está no botão direito: **Copiar pedido de cortes**.
-- O Claude escolhe **só os momentos que valem a pena** (chamativos e/ou engraçados). **Não tem número fixo:** pode vir 0, 3 ou 15 cortes. Se não vier nenhum, o Studio mostra "Nenhum trecho forte o bastante nesse vídeo".
+- O Claude escolhe **só os momentos que valem a pena** (chamativos e/ou engraçados). **Não tem número fixo:** pode vir 0, 3 ou 15 cortes. **A régua não baixa para preencher o dia:** se nada chegar a 65 de 100, a lista mostra "Nenhum trecho passou na nota" e o melhor é usar um Short que já está pronto.
+- **Ver os trechos e as notas** (em *Mais ações*, desde a 1.22.0): todos os trechos avaliados, inclusive os que ficaram de fora. Você assiste cada um, vê a nota aberta nos cinco critérios, a frase que prova a graça, o motivo e a opinião do juiz.
+  - **Trocar o Short por este** ou **Fazer um Short com este**: a escolha final é sua, mesmo que a nota seja baixa. O título e a legenda são escritos na hora, se faltarem, e o vídeo já é gerado. Short agendado ou publicado não dá para trocar.
+  - **Dar nota às sugestões da série:** os Shorts que os *Melhores momentos* sugeriram passam pela mesma nota antes de virar Short.
 - Para pôr um teto: *Configurações → Máximo de Shorts por vídeo...* (vazio = sem limite). É só um teto: se o Claude mandar mais, o Studio gera os de nota mais alta.
 - Cada corte vem com:
   - **Clima** (engraçado, épico, tenso, emocionante, calmo ou caótico): escolhe a música (seção 10).
-  - **Motivo** (por que o trecho prende) e **nota** de 1 a 10: aparecem no editor, e a lista fica ordenada pela nota.
+  - **Motivo** (por que o trecho prende) e **nota** de 0 a 100: aparecem na revisão, e a lista fica ordenada pela nota.
   - **Sons** (opcional): efeitos sonoros e troca de música sugeridos pelo Claude (seção 10).
-  - **Abertura:** o momento mais forte do corte, mostrado logo no começo, como num trailer.
+  - **Abertura** (só quando ajuda): 1 a 2,5 segundos que mostram a tensão e param **antes** da virada, para não entregar a piada.
   - **Legenda corrigida:** nomes, gírias e palavras que o Whisper errou.
   - **Textos do YouTube:** título (até 100 caracteres), descrição e tags.
 
@@ -622,6 +627,16 @@ Abra em *Configurações → Configurações avançadas (config.json)* (Bloco de
 | `redes` | Onde você publica (um Short conta como publicado quando saiu em todas) | `["youtube"]` |
 | `publicar_shorts_hora` | Horário dos Shorts (Brasília), um por dia | `12:00` |
 | `shorts_seguidos_do_jogo` | Ao publicar vários Shorts, no máximo quantos seguidos do mesmo jogo (0 = não intercala) | `2` |
+| `shorts_nota_minima` | Nota mínima (0 a 100) para um trecho virar Short | `65` |
+| `shorts_pesos_nota` | Quanto vale cada critério da nota (`virada`, `entende`, `prende`, `reacao`, `celular`) | `25, 20, 20, 20, 15` |
+| `shorts_explicacao_maxima` | Segundos de explicação que o trecho pode precisar | `15` |
+| `shorts_peso_juiz` | Pontos que o juiz pode somar ou tirar (muda a ordem, não quem passa) | `10` |
+| `shorts_candidatos_hora` | Trechos por hora de live que recebem nota (mínimo de 12 por live) | `12` |
+| `shorts_vaga_so_claude` | Parte das vagas para o que só o Claude viu, sem som forte | `0.34` |
+| `shorts_olhar_maximo` | Em quantos trechos o Claude olha a tela (`0` = nenhum) | `24` |
+| `shorts_pontos_hora` | Pontos de som e chat por hora que o Claude confere | `30` |
+| `shorts_juntar_sinais_s` | Sinais a menos disso são do mesmo lance (segundos) | `12` |
+| `shorts_pesos_sinais` | Quanto vale cada sinal: `marcador` 10, `momentos` 5, `serie` 5, `risada`, `grito` e `susto` 4, `chat` 2 | (os do lado) |
 | `publicar_longo_hora` / `publicar_longo_daqui_a_dias` | Sugestão de horário para o vídeo longo | `18:00` / `1` |
 | `traducao_ingles` | `true` = o Claude escreve também título e descrição em inglês e põe como tradução em **Idiomas** no YouTube (quem usa o YouTube em inglês vê o vídeo em inglês). Também em Configurações > Claude | `false` |
 | `publicar_limpar_pacotes_dias` | Quantos dias depois de o vídeo entrar no ar o pacote de publicação (pasta `publicar`) vai sozinho para a Lixeira (`0` = nunca) | `7` |

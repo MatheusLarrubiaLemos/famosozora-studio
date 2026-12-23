@@ -24,8 +24,8 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   `qualidade\<data>\` (comparações de antes e depois) e `configuracoes\kit_ouro.json` (Shorts marcados como bons e ruins).
 - **Projeto** = `shorts\<nome_seguro(nome do vídeo)>\`: `projeto.json` (vídeo, duração, `limpo_em`,
   `link_video_completo`, `episodio_publicado`, `serie`), `transcricao.json` (segmentos com palavras `{i, f, p}`),
-  `transcricao_para_claude.txt`, `legenda_video_completo.srt`, `cortes.json` (versão 3; `cortes_anterior.json`,
-  `cortes.bak.json`), `prontos\` (`NN - título.mp4`, `publicacao.json`, `textos_para_postar.txt`, `antigos\`,
+  `transcricao_para_claude.txt`, `legenda_video_completo.srt`, `cortes.json` (versão 4; `cortes_anterior.json`;
+  cópias da migração `cortes.bak.json` e `cortes.v3.bak.json`), `prontos\` (`NN - título.mp4`, `publicacao.json`, `textos_para_postar.txt`, `antigos\`,
   `_gerando_NN.mp4` temporário), `legendas\NN_original.json` / `NN_editada.json` (com o trecho; as de outro trecho
   vão para `legendas\antigas`), `edicao_shorts\NN_sugestao.json` / `NN_edicao.json`, `falantes.json` (voz → pessoa
   por Short, com o trecho), `retranscricao_cache.json`, `falantes_cache.json`, `edicao.json` (vídeo longo,
@@ -113,6 +113,21 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   `shorts_velocidade_maxima`, 1.25) e `montagem` acelera tudo no fim (`setpts` + `atempo`). `m["total"]` = antes de
   acelerar (legenda/música usam), `m["total_final"]` = o arquivo.
 - `--so N` renderiza só o Short N (editor). O número do Short = posição do corte no `cortes.json`.
+- **Escolha dos Shorts (1.22.0)**: `cortes_com_claude.gerar_cortes` → `escolha.py`, em passos: `material.py` (fala, sons,
+  marcas, chat, série; sem `eventos.json`, roda o detector à parte), `candidatos.py` (sinais viram pontos; o Claude lê com as
+  marcas; vaga reservada ao que só ele viu), `autoedit/olhar_tela.py` (se existir), `avaliar.py` (pontos, prova e vetos; quem
+  soma é o código), `juiz.py` (pares vizinhos na nota, nas duas ordens, sem ver notas) e `texto_final.py` (só dos aprovados).
+  `bordas_do_corte.py` acerta começo e fim. Nada passou = `"cortes": []`: nunca baixar a régua.
+- **Arquivos da escolha** (`analise\`): `shorts_candidatos.json` (todos, com nota e motivo), `shorts_conversa.json` (respostas
+  guardadas; salvou, começa do zero) e `shorts_sugeridos.json` (sugestões da série).
+- **Número do Short = posição no `cortes.json`**: `salvar_cortes` deixa no lugar os que estão em `cortes.em_uso` e os
+  `cortes.do_dono` (criados no editor ou escolhidos na janela; o teto de Shorts não tira esses). `situacao: "avaliar"` =
+  sugestão da série esperando a nota, não vira Short. `cortes.ja_escolheu` diz se a etapa foi feita.
+- **Janela da escolha**: `interface_web/escolha.py` (ações `escolha_ver`, `escolha_trocar`, `escolha_sugestoes`) +
+  `web/escolha.{js,css}` (entra na classe `Janelas`). `cortes_com_claude.conferir_troca` recusa na hora; `trocar` põe o trecho
+  no FIM da lista (n = 0: ninguém sai) e depois roda `gerar_shorts --so`. Na lista, `sem_corte` = o Claude leu e nada passou.
+- **Conferir a nota com o kit ouro**: `shorts/calibrar.py`. **Medir o pedido**: `testes/medir_escolha.py`, com as lives
+  inventadas de `testes/amostras_escolha/`.
 - **Lote** (`shorts/lote.py`, telas `janela_preparar_lote.py` e `janela_lote.py`): vários vídeos; duas linhas ao
   mesmo tempo (linha 1: transcrever + Claude; linha 2: gerar Shorts), processos escondidos, estado em `lote.json`
   (retoma se o app fechar). O progresso vem lendo a saída (`[n/total]`, `xx%`).
@@ -536,8 +551,8 @@ Plano completo nas fases da 1.20.0 (CHANGELOG). O diagnóstico do jeito antigo e
   isso entram na chave do cache. `filtros` monta câmera/zoom; `ass_textos` o `.ass` da peça (`<peça>_t.ass`);
   `gravar_legendas` escreve `<título>.pt.srt` e `.en.srt` (o inglês só é pedido de novo se o português mudou).
 - `videos_longos/kit_serie.py` (Fase 9): `videos` tira do mesmo `roteiro.json` o completo (ou `completo_1`,
-  `completo_2`) e o `top10`; `sugerir_shorts` escreve no `cortes.json` do episódio (`video_relacionado` = projeto da
-  série; `rascunhos.link_dos_shorts` usa isso); `thumbs` tira os quadros. `render_melhores.gerar` faz todos (ou `--so
+  `completo_2`) e o `top10`; `sugerir_shorts` guarda as sugestões em `analise\shorts_sugeridos.json` do
+  episódio (`video_relacionado` = projeto da série; `rascunhos.link_dos_shorts` usa isso); só viram Short depois da nota; `thumbs` tira os quadros. `render_melhores.gerar` faz todos (ou `--so
   completo|top10`) em `episodio\` e grava `melhores.json` = `{videos, thumbs, shorts, avisos, assinatura}`; a
   `assinatura` diz se o roteiro mudou depois de gerar. A peça `final` é o fim do último momento + o outro. Publicação:
   `rascunhos.rascunhos_da_serie` (o `id` do vídeo vira o `episodios_publicados` do `projeto.json`).

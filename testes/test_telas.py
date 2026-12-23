@@ -148,6 +148,8 @@ def studio(monkeypatch, tmp_path):
         if "remover" in pedido:
             return json.dumps({"versao": 2, "remover": [{"inicio": "00:00:00", "fim": "00:00:40", "motivo": "menu"}],
                                "capitulos": [{"tempo": "00:00:41", "titulo": "Começo"}], "titulo": "Ep"})  # fmt: skip
+        if "separar a live" in pedido:
+            return json.dumps({"episodios": [{"inicio": "00:00:00", "titulo": "A live inteira"}]})
         return dos_cortes.rodar_claude(pedido, cancelar)
 
     monkeypatch.setattr(claude_local, "rodar_claude", claude_falso)

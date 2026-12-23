@@ -135,7 +135,9 @@ testes/                 testes automáticos (pytest)
 | O cadastro de pessoas, as cores e a regra "sem dono = FamosoZora" | `app/shorts/pessoas.py` |
 | O painel Falantes e a janela Pessoas e cores | `app/interface/painel_falantes.py` e `app/interface/janela_pessoas.py` |
 | A aba Áudio e edição do editor (música e efeitos de um Short) | `app/interface/painel_audio.py` |
-| O pedido de cortes ao Claude (quantidade, clima, nota, sons) | `app/shorts/pedido_cortes.py` |
+| Como os Shorts são escolhidos (os passos, a nota de 0 a 100, os vetos, o juiz) | `app/shorts/escolha.py` (os passos), `avaliar.py`, `juiz.py` e `texto_final.py` |
+| A janela com todos os trechos avaliados e o botão de trocar um Short | `app/interface_web/escolha.py` e `web/escolha.js` |
+| O pedido de cortes de copiar e colar (sem o Claude Code no PC) | `app/shorts/pedido_cortes.py` |
 | O formato do `cortes.json` (versão, migração, teto de Shorts) | `app/shorts/cortes.py` |
 | As pastas de músicas e efeitos e a escolha da música por clima | `app/shorts/biblioteca.py` |
 | A sugestão de música e efeitos de cada Short e a prévia de áudio | `app/shorts/audio_short.py` |

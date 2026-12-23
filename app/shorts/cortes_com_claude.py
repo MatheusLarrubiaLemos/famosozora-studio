@@ -3,7 +3,7 @@
 #   salvar_cortes      grava o cortes.json: Short que ja existe (gerado, editado, na fila ou no ar) fica no numero dele,
 #                      os novos entram nos numeros livres ou no fim. O anterior vira cortes_anterior.json
 #   avaliar_sugestoes  da a nota so nos Shorts que a serie sugeriu, e salva
-#   lista e trocar     os candidatos com nota e motivo, e a troca de um Short por outro deles
+#   lista e trocar     os candidatos com nota e motivo, e a troca de um Short por outro deles (ou so mais um Short)
 #   validador e juntar a resposta unica (pedido de copiar e colar e da ponte: pedido_cortes.py)
 import shutil
 from pathlib import Path
@@ -156,7 +156,7 @@ def encaixar(antigo: dict, dados: dict, em_uso: dict, motivos: dict, ficam_todos
     esperam = {n for n, c in enumerate(lista, 1) if ct.esperando(c)}
     fixos = {n for n, c in enumerate(lista, 1) if n not in esperam and (
         ficam_todos or n in em_uso or escolha.do_dono_excluido(c)
-        or (isinstance(c, dict) and c.get("origem") == "editor"))}  # fmt: skip
+        or ct.do_dono(c))}  # fmt: skip
     certos = dict.fromkeys(fixos) | dict.fromkeys(esperam)  # {numero: corte que fica nele}
     for n in certos:
         certos[n] = lista[n - 1]
@@ -258,23 +258,36 @@ def lista(pasta: Path) -> list:
     return out
 
 
-def trocar(pasta: Path, n: int, id_: str, nome: str, cfg: dict, categorias: list, diretrizes: Path, cancelar=None,
-           avisar=None) -> int:  # fmt: skip
-    """O Short n sai (o .mp4 vai para a Lixeira) e o candidato entra no FIM da lista, para ninguem mudar de numero.
-    Candidato sem textos: pede ao Claude so os dele. Devolve o numero novo. Short na fila ou publicado nao sai."""
+def conferir_troca(pasta: Path, n: int, id_: str) -> tuple:
+    """(os candidatos guardados, o candidato pedido). RuntimeError, com a frase para o dono, quando a troca nao pode ser
+    feita. Rapido (so le): a tela chama antes de comecar a tarefa."""
     pasta = Path(pasta)
     dados = escolha.guardados(pasta)
     c = next((x for x in dados.get("candidatos") or [] if x["id"] == id_), None)
-    antigos = (ct.ler_cortes(pasta) or {}).get("cortes") or []
     if c is None:
         raise RuntimeError("Esse candidato não existe mais. Abra a lista de novo.")
-    if not 0 < n <= len(antigos) or ct.descartado(antigos[n - 1]):
-        raise RuntimeError(f"O Short {n} não está mais na lista.")
-    if ct.em_uso(pasta).get(n) in ("na fila", "publicado"):
-        raise RuntimeError(f"O Short {n} está na fila de publicação ou já foi publicado: não dá para trocar.")
+    atual = ct.ler_cortes(pasta, gravar_migracao=False)
+    if (pasta / "cortes.json").exists() and not (atual and isinstance(atual["cortes"], list)):
+        raise RuntimeError("O cortes.json está com erro de formatação: conserte (ou peça os cortes de novo) antes.")
+    if n:
+        antigos = atual["cortes"] if atual else []
+        if not 0 < n <= len(antigos) or ct.descartado(antigos[n - 1]):
+            raise RuntimeError(f"O Short {n} não está mais na lista.")
+        if ct.em_uso(pasta).get(n) in ("na fila", "publicado"):
+            raise RuntimeError(f"O Short {n} está na fila de publicação ou já foi publicado: não dá para trocar.")
     repetido = next((x["short"] for x in lista(pasta) if x["id"] == id_), None)
     if repetido:
         raise RuntimeError(f"Esse trecho já é o Short {repetido}.")
+    return dados, c
+
+
+def trocar(pasta: Path, n: int, id_: str, nome: str, cfg: dict, categorias: list, diretrizes: Path, cancelar=None,
+           avisar=None) -> int:  # fmt: skip
+    """O Short n sai (o .mp4 vai para a Lixeira) e o candidato entra no FIM da lista, para ninguem mudar de numero.
+    n = 0: ninguem sai, o candidato so entra. Candidato sem textos: pede ao Claude so os dele. Devolve o numero novo.
+    Short na fila ou publicado nao sai. O corte que o dono pos assim leva "do_dono": o teto de Shorts nao tira ele."""
+    pasta = Path(pasta)
+    dados, c = conferir_troca(pasta, n, id_)
     correcoes = {}
     if not c.get("corte"):
         rodada = escolha.Rodada(pasta, nome, cfg, categorias, diretrizes, cancelar, None, avisar, arq=None)
@@ -282,15 +295,16 @@ def trocar(pasta: Path, n: int, id_: str, nome: str, cfg: dict, categorias: list
         escolha.guardar(pasta, dados)  # os textos ficam no candidato: trocar de novo nao paga outra vez
     from nucleo.limpeza import excluir_short
 
-    mp4 = next((f.name for f in (pasta / "prontos").glob(f"{n:02d} - *.mp4")), "")
+    mp4 = next((f.name for f in (pasta / "prontos").glob(f"{n:02d} - *.mp4")), "") if n else ""
     if mp4:
         excluir_short(pasta, n, mp4)
-    else:
+    elif n:
         ct.descartar_corte(pasta, n)
-    atual, em_uso = ct.ler_cortes(pasta), ct.em_uso(pasta)
+    atual = ct.ler_cortes(pasta) or {"versao": VERSAO, "correcoes": {}, "cortes": []}
+    em_uso = ct.em_uso(pasta)
     while len(atual["cortes"]) + 1 in em_uso:
         atual["cortes"].append(_vago())
-    atual["cortes"].append(c["corte"])
+    atual["cortes"].append({**c["corte"], "do_dono": True})
     atual["correcoes"] = {**atual["correcoes"], **correcoes}
     gravar_json(pasta / "cortes.json", atual)
     return len(atual["cortes"])

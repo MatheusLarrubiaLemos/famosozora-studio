@@ -203,7 +203,7 @@ class Janelas {
         </div>
       </section></div>
       <footer class="janela-pe"><button class="botao" data-b="desfazer">${icone("de_novo")} Desfazer</button><button class="botao" data-b="original">Voltar ao original</button>
-        <span class="espaco"></span><button class="botao" data-b="renderizar">${icone("de_novo")} Renderizar de novo só este</button>
+        <span class="espaco"></span>${lista.tem_escolha ? `<button class="botao" data-b="trocar">${icone("comparar")} Trocar por outro trecho</button>` : ""}<button class="botao" data-b="renderizar">${icone("de_novo")} Renderizar de novo só este</button>
         <button class="botao" data-b="publicar">${icone("enviar")} Publicar este Short</button><button class="botao principal" data-b="salvar">${icone("feito")} Salvar (Ctrl+S)</button></footer>`;
     const video = el.querySelector("[data-video]");
     const short = () => est.shorts.find((s) => s.n === est.n);
@@ -248,7 +248,7 @@ class Janelas {
       desenharShorts();
       const s = short();
       video.src = s && s.existe ? arq(s.video) : "";
-      el.querySelector("[data-info]").textContent = s ? [s.nota != null ? `nota ${s.nota}/10` : "", s.clima ? `clima: ${s.clima}` : "", s.motivo ? `por que prende: ${s.motivo}` : ""].filter(Boolean).join(" · ") : "";
+      el.querySelector("[data-info]").textContent = s ? [s.nota != null ? `nota ${s.nota} de ${s.nota_de}` : "", s.clima ? `clima: ${s.clima}` : "", s.motivo ? `por que prende: ${s.motivo}` : ""].filter(Boolean).join(" · ") : "";
     };
     const mudar = async (op, valor, k = est.k) => {
       const antes = { palavras: est.palavras, censurar: est.censurar, k: est.k };
@@ -318,6 +318,11 @@ class Janelas {
       } else if (b.dataset.b === "renderizar") {
         if (est.mudou && !(await salvar())) return;
         if (await api("renderizar", { p: nome, n: est.n })) app.avisar("Renderizando este Short de novo (só ele). Acompanhe em Rodando agora.");
+      } else if (b.dataset.b === "trocar") {
+        const s = short();
+        if (s && s.agendado) return app.avisar("Este Short já está agendado ou no ar: não dá para trocar.", "aviso");
+        if (est.mudou && !(await app.dialogo.confirmar({ titulo: "Trocar por outro trecho", texto: "Você mudou a legenda e não salvou. Sair e perder as mudanças?", sim: "Sair sem salvar", perigo: true }))) return;
+        this.escolhaDosShorts(nome, est.n);
       } else if (b.dataset.b === "publicar") {
         if (est.mudou && !(await salvar())) return;
         this.publicarDe(api("publicar", { p: nome, numeros: [est.n] }));
