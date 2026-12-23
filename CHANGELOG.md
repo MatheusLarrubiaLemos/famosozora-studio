@@ -60,6 +60,20 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
 - As retrospectivas antigas continuam abrindo. Para criar uma do jeito antigo, use o Studio de antes.
 - Projeto de série e de retrospectiva agora tem uma miniatura de verdade na lista (era um quadrado preto).
 
+### Um ano inteiro sem transcrever tudo
+- Transcrever centenas de horas demoraria semanas. Na retrospectiva, o Studio **escuta todas as lives** (uns 40 segundos por
+  hora), junta com o que já foi escolhido antes (Shorts, episódios, séries e as suas marcas) e **só transcreve os pedaços que
+  prometem**, com folga para o contexto. Aí o Claude lê esses pedaços e escolhe.
+- Nenhum jogo ou live come o tempo dos outros, e o que já foi analisado antes é aproveitado. Se o PC desligar no meio, ele
+  continua de onde parou. Uma live com problema fica de fora com um aviso, e as outras seguem.
+- Os limites (até 6 horas novas transcritas e 12 lidas pelo Claude) mudam em `triagem_teto_horas` e `triagem_ler_horas`.
+
+### Banco de momentos
+- Toda live analisada passa a alimentar um arquivo só, `momentos.db`, na pasta de trabalho: o que cada live tem de bom, a nota,
+  o tipo, se você marcou na hora e **em quais vídeos cada pedaço já foi usado**. Na retrospectiva do ano que vem, boa parte da
+  escolha já estará feita, mesmo de live apagada. (O vídeo continua sendo preciso para mostrar o momento.)
+- Se o arquivo sumir ou estragar, o Studio refaz sozinho a partir dos projetos.
+
 ### Melhores momentos de série na duração certa
 - O vídeo mirava **2 minutos por hora de jogo** e não deixava passar de 3. Agora o ponto de partida é **6 minutos por hora**
   (perto de 10% do que foi jogado), com pelo menos 60 minutos quando há material. Dá para mudar em Configurações. Quem já
@@ -81,7 +95,8 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
 
 ### O Studio agora escuta a live
 - A análise marca sozinha onde tem **risada, grito, susto, silêncio e silêncio que estoura**, com a hora e a força de cada
-  um. É a base para escolher melhor os momentos.
+  um. Essas marcas vão junto com a transcrição que o Claude lê (`[RISADA 3s]`, `[GRITO]`) para escolher os melhores momentos da
+  série, da retrospectiva e da versão Melhores momentos.
 - O grito é medido pela **sua voz contra a média dela** nos últimos minutos, e não pelo volume: jogo alto não vira grito.
 - Na primeira vez ele baixa um modelo pequeno (28 MB). Sem internet, aparece um aviso e a análise segue como antes. Leva uns
   40 segundos por hora de live (medido num computador de 4 núcleos), junto com as outras etapas.
@@ -93,7 +108,10 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
 - Guia novo, **`docs/GRAVAR NO OBS.md`** (botão em Configurações > Ajuda): como gravar a sua voz separada do jogo e dos amigos (é o que mais ajuda o Studio a
   achar os gritos) e como ligar um atalho que marca o momento na hora.
 - O Studio sabe ler essas marcas: os capítulos que o OBS grava no vídeo, um arquivo `<nome do vídeo>.marcas.txt` ou a hora do
-  relógio. (Ainda falta ligar as marcas na escolha dos momentos: vem na próxima etapa.)
+  relógio.
+- **Todo ponto que você marcar vira momento** nos melhores momentos da série, na versão Melhores momentos e na retrospectiva,
+  mesmo que o Claude não veja nada ali. Só fica de fora o que cair na intro, na despedida ou no outro. O roteiro também fica
+  sabendo que foi você quem marcou.
 - **Juntar partes** não perde mais as marcas: elas vão para o vídeo juntado, com o tempo certo. Antes, os capítulos sumiam ou,
   quando só a segunda parte tinha, apareciam no lugar errado.
 
@@ -105,6 +123,8 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
   o resultado ali mesmo.
 
 ### Consertado
+- Ao gerar os melhores momentos, o Studio não achava o volume que a análise já tinha medido: as esperas dentro de um momento
+  eram cortadas sem olhar o som do jogo, e o som das transições saía num volume padrão.
 - O botão **Guia: PUBLICAR no YouTube** (Configurações) não abria nada: procurava um arquivo com o nome errado.
 
 ### Qualidade: antes e depois

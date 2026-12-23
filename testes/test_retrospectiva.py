@@ -472,7 +472,7 @@ def pc(tmp_path, monkeypatch):
     video(videos / "junta" / "Parte 2.mp4", 60)
     juntado = video(videos / "junta" / "Noite inteira.mp4", 120)
     gravar_json(juntado.with_name(juntado.name + ".partes.json"),
-                {"partes": [{"arquivo": "Parte 1.mp4"}, {"arquivo": "Parte 2.mp4"}]})  # fmt: skip
+                {"partes": [{"arquivo": "Parte 1.mp4", "inicio": 0}, {"arquivo": "Parte 2.mp4", "inicio": 3600}]})  # fmt: skip
     for k in (1, 2):
         video(fora / "Stardew Valley" / f"{k:02d} - A fazenda.mp4", 40 + k)
     video(fora / "Stardew Valley" / "Stardew Valley (completa).mp4", 83)
@@ -701,6 +701,90 @@ def test_lista_dos_videos_longos_fala_em_retrospectiva(telas, sem_claude):
     retro.analisar(pasta)
     item = dados_da_lista.item_longo(projetos.info_projeto(pasta))
     assert item["situacao"].startswith("Retrospectiva:") and "série" not in item["botao"]["texto"].lower()
+
+
+@pytest.fixture
+def ouvidos(monkeypatch, sem_ffprobe):
+    """O detector de sons, o Whisper e o outro do canal de mentira, para a triagem de VERDADE rodar sem ffmpeg nem modelo.
+    Devolve {nome do video: o que soa nele} (vazio = so o jogo baixinho) e a lista do que foi transcrito."""
+    import numpy as np
+    from test_triagem import WhisperFalso, leitura
+
+    from autoedit import eventos
+    from nucleo import transcrever
+    from videos_longos import outro
+
+    sons, transcritos = {}, []
+
+    def som(video, inicio, segundos):
+        transcritos.append((Path(video).name, segundos))
+        return np.zeros(int(segundos * 16000), np.float32)
+
+    monkeypatch.setattr(eventos, "_faixas_de_som", lambda v: (1, retro.medir(v)["duracao"]))
+    monkeypatch.setattr(eventos, "_carregar_modelo", lambda: object())
+    monkeypatch.setattr(eventos, "_escutar",
+                        lambda _m, v, *_a: leitura(int(retro.medir(v)["duracao"]), **sons.get(Path(v).name, {})))  # fmt: skip
+    monkeypatch.setattr(transcrever, "modelo_whisper", WhisperFalso)
+    monkeypatch.setattr(transcrever, "extrair_audio", som)
+    monkeypatch.setattr(outro, "achar_outro", lambda: None)
+    return sons, transcritos
+
+
+def test_da_lista_de_lives_ao_roteiro_com_a_triagem_de_verdade(pc, ouvidos, monkeypatch):
+    """Sem simular a triagem: ela escuta as 6 lives do PC, transcreve so o que promete, o Claude (de mentira) marca os
+    momentos, e o roteiro sai com os quatro jogos, na ordem do ano, com o ponto que o dono marcou na live."""
+    import re
+
+    from nucleo import claude_local, comum
+    from nucleo.comum import ler_tempo
+
+    raiz, fora = pc
+    sons, transcritos = ouvidos
+    monkeypatch.setattr(comum, "PASTA_SHORTS", raiz / "shorts")
+    monkeypatch.setattr(comum, "PASTA_CANAL", raiz)
+    monkeypatch.setattr(claude_local, "disponivel", lambda: False)  # o roteiro sai pela conta do Studio
+    lives = retro.lives_do_pc([fora])
+    for k, x in enumerate(lives):
+        segundos = int(x["duracao"])
+        sons[Path(x["arquivo"]).name] = {"risada": [t for t in range(400 + 37 * k, segundos - 400, 500)]}
+    marcada = Path(next(x["arquivo"] for x in lives if x["jogo"] == "Elden Ring"))
+    marcada.with_name(marcada.stem + ".marcas.txt").write_text("1:00:00;vitoria;o chefe caiu\n", encoding="utf-8")
+    pedidos = []
+
+    def claude(pedido, validar):
+        pedidos.append(pedido)
+        texto = pedido.split("=== TRANSCRIÇÃO ===")[1]
+        pedacos = re.findall(r"\[=== PEDAÇO \d+: ([\d:]+) a ([\d:]+) ===\]", texto)
+        ms = []
+        for n, (a, b) in enumerate(pedacos):
+            if ler_tempo(a) < 3592 < ler_tempo(b):  # o Claude "nao viu nada" no ponto que o dono marcou
+                continue
+            meio = (ler_tempo(a) + ler_tempo(b)) / 2
+            ms.append({"inicio_setup": meio - 18, "pico": meio, "fim_reacao": meio + 14, "nota": 7 + n % 3,
+                       "tipo": TIPOS[n % 9], "clima": CLIMAS[n % 6], "titulo": f"lance {n}", "por_que": "caiu",
+                       "reacao_forte": True, "progresso": True})  # fmt: skip
+        r = {"momentos": ms, "trechos_nao_usar": []}
+        assert validar(r) == []
+        return r
+
+    pasta = retro.criar("2026", lives)
+    r = retro.analisar(pasta, pedir=claude)
+    assert r["pct"] == 100 and len(r["episodios"]) == 6 and len(pedidos) == 6
+    horas = sum(x["duracao"] for x in lives) / 3600
+    assert sum(s for _v, s in transcritos) / 3600 < 0.55 * horas  # transcreveu so o que promete
+    rot = rm.guardado(pasta)
+    usados = [next(m for m in rot["candidatos"] if m["id"] == i) for i in rot["ordem"]]
+    assert {m["jogo"] for m in usados} >= {"Hytale", "Elden Ring", "Stardew Valley"}
+    marcado = [m for m in rot["candidatos"] if m.get("marcado")]
+    assert [m["titulo"] for m in marcado] == ["o chefe caiu"] and marcado[0]["nota"] >= 8
+    # tudo o que o render precisa de cada live esta no lugar, e nenhum trecho passa do tamanho dela
+    fontes = retro.fontes(pasta)
+    assert all((Path(f["pasta"]) / "transcricao.json").exists() for f in fontes)
+    duracoes = {f["ep"]: f["duracao"] for f in fontes}
+    assert all(0 <= m["inicio"] < m["fim"] <= duracoes[m["ep"]] for m in usados)
+    antes = len(transcritos)
+    retro.analisar(pasta, pedir=claude)  # de novo: nada e escutado, transcrito nem perguntado outra vez
+    assert len(transcritos) == antes and len(pedidos) == 6
 
 
 def test_so_serve_os_videos_que_o_projeto_usa(pc, monkeypatch):

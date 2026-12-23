@@ -57,6 +57,9 @@ testes/                 testes automáticos (pytest)
 | A animação dos painéis que abrem e fecham (menu da esquerda, lista de lives do editor) | `app/interface/animacao.py` |
 | As regras dos cortes automáticos (silêncio, sem jogo, sem ação, margens, ímã) | `app/autoedit/decidir_cortes.py` (a conta) e `app/autoedit/predefinicoes.py` (os números) |
 | Onde o Studio acha risada, grito, susto e silêncio no som da live | `app/autoedit/eventos.py` |
+| O que as suas marcas da live e o chat fazem na escolha dos momentos | `app/autoedit/pistas.py` (e `marcador.py`, `chat_da_live.py`) |
+| O banco com os momentos de todas as lives | `app/autoedit/banco_momentos.py` |
+| Quais pedaços das lives do ano são transcritos | `app/videos_longos/triagem.py` |
 | As etapas do "Analisar a live" (proxy, som, imagem, miniaturas, Claude) | `app/autoedit/analisar.py` (e um arquivo por etapa na mesma pasta) |
 | O que o Claude vê nas telas e na conversa (Auto-Edit) | `app/autoedit/classificar_cenas.py` e `app/autoedit/classificar_fala.py` |
 | Cortes que se sobrepõem, tempo original → final, desfazer | `app/autoedit/trechos.py` |

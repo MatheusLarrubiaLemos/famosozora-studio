@@ -571,7 +571,32 @@ O plano, as decisões e as medições ficam em `docs/PLANO QUALIDADE.md`. Aqui f
   primeira parte que tiver, no tempo errado.
 - **`autoedit/chat_da_live.py`** acha os picos de mensagem e de risada em `<projeto>\chat.jsonl` (`{"t", "autor", "texto"}`),
   descontando o atraso do chat. Sinal fraco. O resultado não guarda quem falou nem o que falou. A coleta ainda não existe.
-- Guia do dono: `docs/GRAVAR NO OBS.md`. Testes: `test_eventos.py`, `test_marcador.py`; medir: `testes/medir_eventos.py`.
+- **`autoedit/pistas.py`** leva as marcas e o chat para quem escolhe momentos (`momentos_v2.marcar` / `marcar_janelas` e
+  `melhores_momentos.classificar`): `ler` → `para_o_pedido` (o texto) e `assinatura` (marca nova refaz a escolha; sem marca
+  nenhuma, o que estava guardado continua valendo). `completar` garante que toda marca do dono tem momento: o que já a cobre
+  ganha `"marcado": true` e nota de pelo menos 8; marca sem momento vira um novo (`"fonte": "marca"`), sem entrar nos vizinhos
+  nem nas zonas proibidas. O roteiro mostra `MARCADO PELO DONO` ao Claude.
+- As marcas do detector entram na transcrição do pedido (`momentos_v2.com_marcas`). O `serie_melhores` escuta cada episódio
+  antes (`_ouvir`); se o detector falhar, a série segue com um aviso.
+- `momentos_v2.volumes_guardados` acha o volume que qualquer análise já mediu (som.json do vídeo ou da versão leve, ou o do
+  detector). O render usa ele (`render_melhores._sinais`).
+- Guia do dono: `docs/GRAVAR NO OBS.md`. Testes: `test_eventos.py`, `test_marcador.py`, `test_pistas.py`; medir:
+  `testes/medir_eventos.py`.
+
+### Banco de momentos e triagem do ano
+- **`autoedit/banco_momentos.py`** = `momentos.db` (sqlite3) na pasta de trabalho: tabelas `lives`, `momentos`, `usos` (em que
+  vídeo cada trecho entrou), `desempenho` (para os números do canal) e `meta`. A fonte da verdade continua sendo os JSON de cada
+  projeto: `guardar_projeto(pasta)` relê tudo dele e nunca dá erro para quem chamou; `refazer()` reconstrói o banco (na primeira
+  consulta ele se refaz sozinho). Quem alimenta: `analisar`, `preparar_fontes`, `momentos_v2.marcar` e `marcar_janelas`.
+  Consultar: `consultar(ano, jogo, serie, nota_min, tipos, limite, so_com_video)` e `resumo()`; na linha de comando,
+  `python -m autoedit.banco_momentos --resumo` ou `--refazer`. `momentos_do_projeto(pasta)` = tudo o que já foi escolhido de uma
+  live, sem banco.
+- **`videos_longos/triagem.py`** (só a retrospectiva usa): `estimar` (a conta do tempo, antes de criar) e `triar`. Passos: escuta
+  todas as lives → pontos (marca do dono 1; escolha antiga 0,55 a 0,95; som; chat 0,25) → janelas com folga
+  (`triagem_folga_antes_s`/`_depois_s`), com cota por jogo e por live até `triagem_teto_horas` → transcreve só as janelas
+  (`transcrever.transcrever_janelas`) → `momentos_v2.marcar_janelas`. Live já analisada entra com os momentos dela. Guarda por
+  live em `analise\triagem.json` e `momentos_janelas.json`; a pasta leve fica em `<retrospectiva>\_fontes\<live>\`.
+- Testes: `test_banco_momentos.py`, `test_triagem.py`, e `test_retrospectiva.py` (da lista de lives ao roteiro).
 
 ### Codificador de vídeo (`nucleo/codificador.py`)
 - A escolha é NVIDIA → Intel → processador, sempre depois de um teste de verdade no tamanho do vídeo que vai sair. Quem
