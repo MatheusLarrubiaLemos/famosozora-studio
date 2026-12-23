@@ -44,7 +44,8 @@ VER = [("tudo", "Tudo"), ("editado", "Editado"), ("so_cortes", "Só os cortes")]
 DICA_ESTILO_TV = "Estilo TV: pausas naturais durante o jogo ficam. Isso segue as diretrizes do canal."
 LARGURA_LIVES = 200  # a lista de lives da esquerda, aberta
 NOMES_FILTRO = [("todos", "Todas"), ("silencio", "Silêncio"), ("sem_jogo", "Sem jogo"), ("sem_acao", "Sem ação"),
-                ("papo_fora", "Papo fora / dúvida"), ("fora_melhores", "Fora dos melhores")]  # fmt: skip
+                ("papo_fora", "Papo fora / dúvida"), ("tentativas", "Tentativas repetidas"),
+                ("fora_melhores", "Fora dos melhores")]  # fmt: skip
 
 
 SEGUNDOS_ANOTAR_DEMORA = 40  # abrir o editor demorou isso: anota no studio.log onde parou
@@ -215,7 +216,8 @@ class JanelaEditor(EpisodiosDoEditor):
         # o que cada cor da timeline quer dizer: num balao (1.16.0), em vez de uma fileira de textos fixa
         cores = [("■ " + nome, cor) for nome, cor in (
             ("silêncio", CORES["silencio"]), ("sem jogo", CORES["sem_jogo"]), ("sem ação", CORES["sem_acao"]),
-            ("dúvida / papo fora", CORES["duvida"]), ("corte seu", CORES["manual"]), ("fica", tema.VERDE),
+            ("dúvida / papo fora", CORES["duvida"]), ("tentativas repetidas", CORES["tentativas"]),
+            ("corte seu", CORES["manual"]), ("fica", tema.VERDE),
             ("sai", tema.VERMELHO), ("acelera", tema.AZUL))]  # fmt: skip
         balao_info(tk.Label(zoom, text="Cores", bg=tema.FUNDO, fg=tema.TEXTO_2, font=tema.F_PEQUENA),
              [*cores, ("Clique para pular · arraste as bordas para ajustar · botão direito: mais opções",

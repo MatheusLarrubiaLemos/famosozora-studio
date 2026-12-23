@@ -8,9 +8,10 @@
 import copy
 
 ACOES = ("manter", "cortar", "acelerar")
-MOTIVOS = ("silencio", "sem_jogo", "sem_acao", "papo_fora", "duvida", "fora_melhores", "manual")
+MOTIVOS = ("silencio", "sem_jogo", "sem_acao", "papo_fora", "duvida", "fora_melhores", "tentativas", "manual")
 NOMES_MOTIVO = {"silencio": "silêncio", "sem_jogo": "sem jogo", "sem_acao": "sem ação", "papo_fora": "papo fora",
-                "duvida": "dúvida", "fora_melhores": "fora dos melhores", "manual": "manual"}  # fmt: skip
+                "duvida": "dúvida", "fora_melhores": "fora dos melhores", "tentativas": "tentativas",
+                "manual": "manual"}  # fmt: skip
 
 
 # 1.20.0: nos MELHORES MOMENTOS nada e "protegido" (antes a introducao era: ela abria o video e o corte automatico

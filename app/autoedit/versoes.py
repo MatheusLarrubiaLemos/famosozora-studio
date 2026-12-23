@@ -30,32 +30,33 @@ def alvo(versao: str, duracao: float) -> float:
     return 15 * 60.0 if versao == "resumao" else melhores_momentos.alvo_automatico(duracao)
 
 
-def _decidir(pasta: Path, versao: str, duracao: float, linha=None, papo=None) -> list:
-    """As sugestoes da conta fixa (sem os melhores momentos). linha/papo ja prontos = nao le nada de novo."""
+def _decidir(pasta: Path, versao: str, duracao: float, linha=None, papo=None, papeis=None) -> list:
+    """As sugestoes da conta fixa (sem os melhores momentos). linha/papo/papeis ja prontos = nao le nada de novo."""
     from autoedit import analisar, decidir_cortes
 
     if linha is None:
         return analisar.sugerir(Path(pasta), "longo", regras_da_versao(versao), 0.0, duracao, duracao)
-    return decidir_cortes.decidir(linha, regras_da_versao(versao), papo or [])
+    return decidir_cortes.decidir(linha, regras_da_versao(versao), papo or [], papeis)
 
 
 def sugestoes(pasta: Path, versao: str, duracao: float, protegidos=(), momentos=None, base=None, linha=None,
-              papo=None) -> list | None:  # fmt: skip
+              papo=None, papeis=None) -> list | None:  # fmt: skip
     """As sugestoes de corte desta versao. None = precisa dos melhores momentos e eles ainda nao foram escolhidos.
     base = as sugestoes do Padrao, se ja calculadas (os melhores momentos usam elas dentro de cada momento)."""
     if versao not in PRECISA_CLAUDE:
-        return _decidir(pasta, versao, duracao, linha, papo)
+        return _decidir(pasta, versao, duracao, linha, papo, papeis)
     momentos = melhores_momentos.guardados(pasta) if momentos is None else momentos
     if momentos is None:
         return None
     from autoedit import zonas as zn
 
-    padrao = base if base is not None else _decidir(pasta, PADRAO, duracao, linha, papo)
+    padrao = base if base is not None else _decidir(pasta, PADRAO, duracao, linha, papo, papeis)
     # 1.20.0: sem "protegidos" (a intro nao entra mais sozinha) e longe das zonas proibidas (intro, despedida...)
     ficam = melhores_momentos.escolher(momentos, alvo(versao, duracao), duracao, zonas=zn.guardadas(pasta),
                                        divisas=zn.divisas(pasta))  # fmt: skip
     ficam = _nas_fronteiras(pasta, ficam, duracao)
-    dentro = [s for s in padrao if any(a <= (s["inicio"] + s["fim"]) / 2 < b for a, b in ficam)]
+    dentro = [s for s in padrao if s["motivo"] != "tentativas"  # a montagem com contador e so do episodio
+              and any(a <= (s["inicio"] + s["fim"]) / 2 < b for a, b in ficam)]  # fmt: skip
     return sorted(melhores_momentos.cortes_fora(ficam, duracao) + dentro, key=lambda s: (s["inicio"], s["fim"]))
 
 
@@ -91,10 +92,11 @@ def todas(pasta: Path, duracao: float, protegidos=(), sinais=None, palavras=None
     sinais = sinais or analisar.carregar_sinais(Path(pasta))
     linha = analisar.linha_do_tempo(Path(pasta), 0.0, duracao, sinais, palavras)
     papo = (sinais.get("fala") or {}).get("papo_fora") or []
+    papeis = analisar.regras_dos_papeis(Path(pasta), sinais, palavras)
     momentos = melhores_momentos.guardados(pasta)
     out, base = {}, None
     for versao, _ in VERSOES:
-        s = sugestoes(pasta, versao, duracao, protegidos, momentos, base, linha, papo)
+        s = sugestoes(pasta, versao, duracao, protegidos, momentos, base, linha, papo, papeis)
         if versao == PADRAO:
             base = s
         prot = tr.protegidos_da_versao(versao, protegidos)

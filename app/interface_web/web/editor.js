@@ -332,6 +332,7 @@ class Editor {
   _legenda() {
     const itens = [["Fica", COR_TL.mantido], ["Sai", COR_TL.corteLinha], ["Acelera", COR_TL.acelera], ["Silêncio", COR_TL.sugestao.silencio],
       ["Sem jogo", COR_TL.sugestao.sem_jogo], ["Sem ação", COR_TL.sugestao.sem_acao], ["Dúvida / papo fora", COR_TL.sugestao.duvida],
+      ["Tentativas", COR_TL.sugestao.tentativas],
       ["Introdução", COR_TL.intro], ["Marcador", COR_TL.marcador]];
     $("legenda").innerHTML = itens.map(([n, c]) => `<span><i style="background:${c}"></i>${n}</span>`).join("");
   }

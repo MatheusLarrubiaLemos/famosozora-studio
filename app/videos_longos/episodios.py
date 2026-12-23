@@ -283,6 +283,8 @@ def dados_do_episodio(dados: dict, lista: list, k: int) -> dict:
             d[campo] = ep[campo]
     if len(lista) > 1 and ep.get("titulo"):
         d.pop("opcoes_titulo", None)  # as opcoes eram da live inteira
+    if len(lista) > 1:  # a promessa era a do titulo da live inteira
+        d.pop("promessa", None)
     if len(lista) > 1:  # o ingles da live inteira nao serve para um pedaco dela: so o do proprio episodio
         for campo in ("titulo_en", "descricao_en"):
             d[campo] = str(ep.get(campo) or "")

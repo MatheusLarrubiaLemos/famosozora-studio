@@ -17,7 +17,7 @@ from videos_longos.pedido_edicao import (
 )
 
 LIMITE_TEXTOS = 120_000  # caracteres da amostra da transcricao no pedido so dos textos (rapido)
-TEXTOS = ("titulo", "descricao", "titulo_en", "descricao_en", "opcoes_titulo", "ideia_miniatura", "tags")
+TEXTOS = ("titulo", "descricao", "titulo_en", "descricao_en", "opcoes_titulo", "ideia_miniatura", "tags", "promessa")
 
 
 def validador(duracao: float):
@@ -129,9 +129,12 @@ def salvar_textos(pasta: Path, textos: dict):
     gravar_edicao(arq, dados)
 
 
-def salvar_edicao(pasta: Path, dados: dict):
+def salvar_edicao(pasta: Path, dados: dict) -> list:
     """Grava o edicao.json. Se ja tinha um, ele vira edicao_anterior.json (nada se perde).
-    O que veio do Auto-Edit e do editor (trechos, marcadores, introducao...) continua: o Claude so troca a parte dele."""
+    O que veio do Auto-Edit e do editor (trechos, marcadores, introducao...) continua: o Claude so troca a parte dele.
+    Antes de gravar vale a regra da casa (autoedit/papeis.py): desfecho com a preparacao dele, e conversa so como
+    sugestao. Devolve as frases do que foi mudado por causa disso."""
+    from autoedit import papeis
     from nucleo.comum import ler_json
     from videos_longos.pedido_edicao import CAMPOS_AUTOEDIT
 
@@ -140,4 +143,6 @@ def salvar_edicao(pasta: Path, dados: dict):
         shutil.copy2(arq, pasta / "edicao_anterior.json")
         antigo = ler_json(arq, {}) or {}
         dados = {**dados, **{k: antigo[k] for k in CAMPOS_AUTOEDIT if k in antigo and antigo[k] not in (None, [])}}
+    frases = papeis.conferir_edicao(pasta, dados)
     gravar_edicao(arq, dados)
+    return frases
