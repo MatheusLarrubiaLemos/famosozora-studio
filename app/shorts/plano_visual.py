@@ -418,7 +418,9 @@ def _janela_da_area(area: list, regiao: list, prop: float) -> tuple | None:
     meio = (area[0] + area[2] / 2, area[1] + area[3] / 2)
     alto = max(h, w / prop, maior / ZOOM_DA_AREA)
     inteira = alto > maior * 1.02
-    if not inteira:
+    if inteira:
+        h = max(h, 0.5 * w)  # uma faixa muito fina (uma linha de texto) vem com um pouco do que esta em volta
+    else:
         h = min(alto, maior)
         w = h * prop
     w, h = min(w, regiao[2]), min(h, regiao[3])

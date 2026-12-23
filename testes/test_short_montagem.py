@@ -467,6 +467,9 @@ def test_area_pequena_fica_perto_e_larga_aparece_inteira(pv):
     placar, inteira = pv._janela_da_area([0.2, 0.05, 0.6, 0.15], CHEIA, PROP_REACAO)
     assert inteira and placar[0] <= 0.2 and placar[0] + placar[2] >= 0.8
     assert pv._janela_da_area([0.02, 0.02, 0.95, 0.95], CHEIA, PROP_REACAO) is None  # a tela toda: vale o foco
+    # uma faixa fina (uma linha de texto comprida) nao vira um risco no meio do fundo desfocado
+    (x, y, w, h), inteira = pv._janela_da_area([0.2, 0.42, 0.5, 0.02], CHEIA, PROP_REACAO)
+    assert inteira and h == pytest.approx(w / 2) and y < 0.42 and y + h > 0.44
 
 
 def test_reacao_mostra_o_meio_e_vai_para_o_foco_antes_da_virada(pv, tmp_path):
