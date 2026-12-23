@@ -3,10 +3,11 @@
 # repete com crossfade (sem "pulo" na emenda). Os efeitos entram no tempo certo, cada um com o seu volume.
 # Tudo roda no processador (filtros de audio do ffmpeg): nao precisa de placa de video.
 import math
+import subprocess
 
 from nucleo import codificador
 from nucleo.comum import config_compartilhada
-from nucleo.video import ALT, LARG, filtro_layout, misturar, nvenc_funciona, som_no_tempo
+from nucleo.video import ALT, LARG, SEM_JANELA, filtro_layout, misturar, nvenc_funciona, som_no_tempo
 
 CFG = config_compartilhada()
 
@@ -80,13 +81,14 @@ def _filtros_internos(entrada_v: str, entrada_a: str, pecas: list, fps) -> list:
     return f
 
 
-def _filtros_video_e_audio(src_w, src_h, ini_abertura, ini_corte, abertura, dur, final, fps, internos=None):
+def _filtros_video_e_audio(src_w, src_h, ini_abertura, ini_corte, abertura, dur, final, fps, internos=None, fusao=None):
     """Enquadramento 9:16 e audio do corte e da abertura, e a transicao entre os dois.
     internos = [(a, b)] relativos ao inicio do corte que saem (editor do Short); dur ja vem sem eles.
+    fusao = segundos da mistura entre a abertura e o corte (None = a do config).
     Devolve (filtros, T): T = instante em que o corte termina e comeca o final."""
     f = []
     dm = dur + final
-    D = duracao_transicao() if abertura else 0.0
+    D = (duracao_transicao() if fusao is None else fusao) if abertura else 0.0
     tipo = str(CFG.get("transicao", "fade")).lower()
     tipo = "fade" if tipo in ("", "suave", "auto") else tipo
     if internos:
@@ -289,13 +291,17 @@ def montar_comando(
     audio=None,
     internos=None,
     velocidade=1.0,
+    fusao=None,
+    fim_seco=0.0,
 ):
     """Comando completo do ffmpeg para um Short: entradas, filtros (imagem, audio, censura, final,
     legenda, musica e efeitos) e a saida.
     audio = {"faixas": [{"arquivo", "inicio", "dur"}], "volume": v ou None, "efeitos": [{"arquivo", "tempo", "volume"}]}
     (musica = um arquivo so, do jeito antigo: vira uma faixa desde o inicio).
     velocidade > 1 = o Short pronto (ja com legenda, musica e efeitos) e acelerado para caber no tamanho maximo
-    (shorts/duracao.py): tudo anda junto, entao legenda e som continuam no lugar."""
+    (shorts/duracao.py): tudo anda junto, entao legenda e som continuam no lugar.
+    fusao = segundos da mistura entre a abertura e o corte (None = a do config). fim_seco = o Short acaba junto com o corte:
+    o som todo abaixa nestes ultimos segundos (0,12), so para nao dar estalo."""
     if audio is None:
         audio = {"faixas": [{"arquivo": musica, "inicio": 0.0, "dur": None}] if musica else [], "volume": None}
     cmd = [ffmpeg, "-hide_banner", "-loglevel", "error", "-stats", "-y"]
@@ -324,16 +330,56 @@ def montar_comando(
             efeitos.append({**e, "entrada": entradas})
             entradas += 1
 
-    f, T = _filtros_video_e_audio(src_w, src_h, ini_abertura, ini_corte, abertura, dur, final, fps, internos)
+    f, T = _filtros_video_e_audio(src_w, src_h, ini_abertura, ini_corte, abertura, dur, final, fps, internos, fusao)
     censura, voz_base = _filtros_censura(calar, bip, T + final)
     final_legenda, voz = _filtros_final_e_legenda(final, T, voz_base, legenda)
     f += censura + final_legenda + _filtros_audio_final(voz, faixas, audio.get("volume"), efeitos, total, T)
 
     saida_v, saida_a, dura = "[v]", "[a]", total
+    if fim_seco > 0:
+        f.append(f"[a]afade=t=out:st={max(0.0, total - fim_seco):.3f}:d={fim_seco:.3f}[aseco]")
+        saida_a = "[aseco]"
     if velocidade and velocidade > 1.0001:
         f.append(f"[v]setpts=PTS/{velocidade:.4f}[vrapido]")
-        f.append(f"[a]atempo={velocidade:.4f}[arapido]")  # atempo: acelera sem a voz ficar fina
+        f.append(f"{saida_a}atempo={velocidade:.4f}[arapido]")  # atempo: acelera sem a voz ficar fina
         saida_v, saida_a, dura = "[vrapido]", "[arapido]", total / velocidade
     cmd += ["-filter_complex", ";".join(f), "-map", saida_v, "-map", saida_a, *args_video(cod),
             "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-t", f"{dura:.3f}", str(saida_tmp)]  # fmt: skip
     return cmd
+
+
+# ------------------------------------------------------------------ conferir o video pronto
+COMECO = 0.5  # segundos do comeco que sao conferidos: e o que decide se quem desliza o feed para
+
+
+def quadros_do_comeco(ffmpeg, arquivo):
+    """Os quadros do primeiro meio segundo do Short pronto, pequenos (54x96) e em cinza."""
+    import numpy as np
+
+    r = subprocess.run([ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error", "-i", str(arquivo), "-t", str(COMECO), "-an",
+                        "-vf", "scale=54:96,format=gray", "-f", "rawvideo", "-"],
+                       capture_output=True, creationflags=SEM_JANELA)  # fmt: skip
+    dados = np.frombuffer(r.stdout, np.uint8)
+    return dados[: len(dados) // (96 * 54) * (96 * 54)].reshape(-1, 96, 54).astype(float)
+
+
+def julgar_comeco(quadros) -> list:
+    """O que esta ruim no comeco do Short, em frases para o dono ([] = tudo certo): quadro 0 preto, liso (tela de carregamento)
+    ou ainda aparecendo aos poucos. O texto e a legenda ocupam pouco da tela e nao mudam a conta."""
+    import numpy as np
+
+    if not len(quadros):
+        return ["Não consegui conferir o começo do Short."]
+
+    def parecido(q, com, folga):
+        return float((np.abs(q - com) <= folga).mean())
+
+    zero, ultimo = quadros[0], quadros[-1]
+    if parecido(zero, 16, 14) > 0.75:
+        return ["O Short começa numa tela preta: comece o corte um pouco depois."]
+    if parecido(zero, float(np.median(zero)), 5) > 0.75:
+        return ["O Short começa numa tela lisa, sem nada acontecendo: comece o corte um pouco depois."]
+    junto = float(np.corrcoef(zero.ravel(), ultimo.ravel())[0, 1]) if zero.std() > 1 and ultimo.std() > 1 else 0.0
+    if junto > 0.8 and zero.std() < 0.6 * ultimo.std():
+        return ["O começo do Short ainda está aparecendo aos poucos: comece o corte um pouco depois."]
+    return []

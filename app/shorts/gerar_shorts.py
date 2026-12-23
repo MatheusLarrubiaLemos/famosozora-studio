@@ -17,14 +17,12 @@ from nucleo.comum import (
     escolher_pasta,
     ler_correcoes,
     ler_json,
-    ler_tempo,
-    nome_seguro,
     pausar_e_sair,
     rodar,
     tempo_txt,
 )
 from nucleo.video import achar_programa, dimensoes_video, duracao_video, fps_video
-from shorts import audio_short, biblioteca
+from shorts import audio_short, biblioteca, plano_visual
 from shorts import duracao as tamanho
 from shorts import edicao as edicao_short
 from shorts.censura import aplicar as censurar
@@ -41,7 +39,7 @@ from shorts.cortes import (
 )
 from shorts.falantes import Falantes, marcar_palavras
 from shorts.legendas import Retranscritor, aviso_da_posicao, montar_ass, palavras_do_trecho, relativas
-from shorts.montagem import duracao_transicao, escolher_codificador, montar_comando
+from shorts.montagem import escolher_codificador, julgar_comeco, montar_comando, quadros_do_comeco
 from shorts.pessoas import quem_fala
 from shorts.revisao import editada_do_trecho, salvar_original
 from shorts.textos import salvar_publicacao
@@ -123,58 +121,29 @@ def preparar_ferramentas(proj: dict) -> dict:
     }
 
 
-def medir_corte(c: dict, n: int, dur_video: float, pasta: Path | None = None) -> dict:
-    """Tempos de um corte: inicio, fim, abertura, final e duracao total do Short.
-    Com a pasta: os pedacos cortados DENTRO do Short no editor ("Ajustar corte", desde a 1.9.0) saem, e "dur" ja
-    vem sem eles ("internos" = [(a, b)] relativos ao inicio do corte).
-    Da ValueError/KeyError se os tempos do corte forem invalidos."""
-    ini, fim = ler_tempo(c["inicio"]), ler_tempo(c["fim"])
-    titulo = c.get("titulo") or f"Corte {n}"
-    nome = f"{n:02d} - {nome_seguro(titulo, 60)}.mp4"
-    internos = []
-    if pasta is not None:
-        from editor.arquivos import cortes_internos
+def medir_corte(c: dict, n: int, dur_video: float, pasta: Path | None = None, sinais: dict | None = None) -> dict:
+    """Os tempos de um corte (e, com a pasta, como ele e montado): veja plano_visual.medir. sinais = decide a montagem de novo
+    (Short gerado do zero). Da ValueError/KeyError se os tempos do corte forem invalidos."""
+    return plano_visual.medir(c, n, dur_video, pasta, CFG, sinais)
 
-        internos = [(round(a - ini, 3), round(b - ini, 3)) for a, b in cortes_internos(pasta, n, ini, fim)]
-    dur = fim - ini - sum(b - a for a, b in internos)
 
-    abertura = None
-    ab = c.get("abertura")
-    if ab and CFG.get("usar_abertura", True):
-        try:
-            a_ini, a_fim = ler_tempo(ab["inicio"]), ler_tempo(ab["fim"])
-            if a_fim > a_ini:
-                abertura = (a_ini, a_fim - a_ini)
-        except Exception:
-            print("   [AVISO] abertura com tempo invalido; ignorando.")
-    final = float(CFG.get("duracao_final", 0) or 0)
-    if dur_video > 0:
-        final = max(0.0, min(final, dur_video - fim))
-    D = duracao_transicao() if abertura else 0.0
-    total = (abertura[1] if abertura else 0) + dur + final - D
-    velocidade = tamanho.velocidade_para_caber(total, CFG)  # passou do maximo: acelera (ate 1.25x) para caber
-    return {
-        "n": n,
-        "ini": ini,
-        "fim": fim,
-        "dur": dur,
-        "titulo": titulo,
-        "nome": nome,
-        "abertura": abertura,
-        "final": final,
-        "D": D,
-        "total": total,  # na linha do tempo do Short, antes de acelerar (legenda, musica e efeitos usam esta)
-        "velocidade": velocidade,
-        "total_final": total / velocidade,  # o tamanho do arquivo pronto
-        "internos": internos,
-    }
+def _depois_das_paradas(palavras: list, base: float, m: dict) -> list:
+    """A imagem para (efeito de congelar) e o som para junto: a fala dali em diante vem mais tarde."""
+    paradas = [(c - sum(min(b, c) - a for a, b in m["internos"] if a < c), d) for c, d in m["congela"]]
+    out = []
+    for w in palavras:
+        i, f = w["i"] - base, w["f"] - base
+        mais = sum(d for c, d in paradas if (i + f) / 2 > c)
+        out.append({**w, "i": i + mais, "f": f + mais})
+    return out
 
 
 def legendas_do_corte(proj: dict, ferr: dict, c: dict, m: dict):
     """Palavras da legenda ja no tempo do Short. Retorna (blocos, instante em que comeca o final)."""
     video, segmentos, correcoes = proj["video"], proj["segmentos"], proj["correcoes"]
     retrans, falantes = ferr["retrans"], ferr["falantes"]
-    ini, fim, dur, abertura, D = m["ini"], m["fim"], m["dur"], m["abertura"], m["D"]
+    ini, fim, abertura, D = m["ini"], m["fim"], m["abertura"], m["D"]
+    dur = m["dur"] + sum(d for _, d in m.get("congela") or [])
 
     editada = editada_do_trecho(proj["pasta"], m["n"], ini, fim)  # so a deste trecho (cortes novos: nao vale)
     if editada:  # revisada a mao no editor de legendas: vale ela, sem refazer transcricao nem alinhamento
@@ -192,6 +161,8 @@ def legendas_do_corte(proj: dict, ferr: dict, c: dict, m: dict):
         mapa = MapaTempo([(ini + a, ini + b, "cortar", 1.0) for a, b in m["internos"]], ini)
         palavras = mapa.palavras(palavras)
         base = 0.0
+    if m.get("congela"):
+        palavras, base = _depois_das_paradas(palavras, base, m), 0.0
     blocos, off = [], 0.0
     if abertura:
         a_ini, a_dur = abertura
@@ -216,23 +187,33 @@ def edicao_do_corte(proj: dict, c: dict, m: dict, refazer_sugestao: bool) -> dic
     """Grava a sugestao do Short (musica do clima e efeitos do Claude) e devolve a edicao que vale:
     a sua (feita no editor), se for deste trecho; senao a sugestao.
     refazer_sugestao=False (render de um Short so): mantem a sugestao que ja existe."""
-    pasta, n = proj["pasta"], m["n"]
+    pasta, n, plano = proj["pasta"], m["n"], m.get("plano_base")
     sug = edicao_short.ler_sugestao(pasta, n)
-    if refazer_sugestao or sug is None or not edicao_short.mesmo_corte(sug, m["ini"], m["fim"]):
+    serve = sug and edicao_short.mesmo_corte(sug, m["ini"], m["fim"]) and audio_short.mesma_linha_do_tempo(sug["corte"], m)
+    if refazer_sugestao or not serve:
         sug = audio_short.sugestao(c, m, proj["plano_musicas"].get(n, ""), pasta.name)
-        edicao_short.salvar_sugestao(pasta, n, sug)
-    return edicao_short.valendo(pasta, n, m["ini"], m["fim"]) or sug
+        edicao_short.salvar_sugestao(pasta, n, sug, plano)
+    elif plano and plano != edicao_short.ler_plano(pasta, n):  # so a montagem mudou: os sons ficam
+        edicao_short.salvar_sugestao(pasta, n, sug, plano)
+    minha = edicao_short.ler_edicao(pasta, n)
+    if not minha or not edicao_short.mesmo_corte(minha, m["ini"], m["fim"]):
+        return sug
+    agora = audio_short.no_tempo_de_agora(minha, m)
+    if agora != minha:
+        edicao_short.salvar_edicao(pasta, n, agora)
+    return agora
 
 
 def sugestao_sem_render(pasta: Path, n: int):
-    """Sugestao do Short n montada do mesmo jeito que o render faz (para o editor, em Short gerado antes da 1.4.0).
-    Grava o NN_sugestao.json e devolve a sugestao, ou None se o corte nao existe ou tem tempo invalido."""
+    """Sugestao do Short n montada do mesmo jeito que o render faz (para o editor, em Short gerado antes da 1.4.0 ou que ainda
+    nao foi gerado). Grava o NN_sugestao.json e devolve a sugestao, ou None se o corte nao existe ou tem tempo invalido."""
     dados = ler_cortes(pasta, gravar_migracao=False) or {"cortes": []}
     cortes = dados["cortes"] if isinstance(dados["cortes"], list) else []
     if not 0 < n <= len(cortes) or not isinstance(cortes[n - 1], dict):
         return None
     try:
-        m = medir_corte(cortes[n - 1], n, float((ler_json(pasta / "projeto.json", {}) or {}).get("duracao") or 0))
+        duracao = float((ler_json(pasta / "projeto.json", {}) or {}).get("duracao") or 0)
+        m = medir_corte(cortes[n - 1], n, duracao, pasta)
     except (KeyError, TypeError, ValueError):
         return None
     biblioteca.preparar_pastas()
@@ -240,7 +221,7 @@ def sugestao_sem_render(pasta: Path, n: int):
         cortes, [clima_do(c) if isinstance(c, dict) else "" for c in cortes], pasta.name, CFG.get("musica")
     )
     sug = audio_short.sugestao(cortes[n - 1], m, plano.get(n, ""), pasta.name)
-    edicao_short.salvar_sugestao(pasta, n, sug)
+    edicao_short.salvar_sugestao(pasta, n, sug, m["plano_base"])
     return sug
 
 
@@ -248,12 +229,13 @@ def renderizar_corte(proj: dict, ferr: dict, c: dict, m: dict, blocos, t_final, 
     """Escreve a legenda .ass e roda o ffmpeg. Retorna True se o Short ficou pronto."""
     pasta, video = proj["pasta"], proj["video"]
     arq_ass = pasta / f"temp_legenda_{m['n']:02d}.ass"  # um por Short: da para gerar dois ao mesmo tempo
-    ed = ed or edicao_short.vazia()
+    ed, plano = ed or edicao_short.vazia(), m.get("plano")
+    if plano:
+        print(f"   montagem: {plano_visual.resumo(m)}")
     arq_ass.write_text(
         montar_ass(blocos, c.get("texto_gancho", ""), m["titulo"], m["total"], t_final,
                    quem=quem_fala(pasta, m["n"], m["ini"], m["fim"]), mostrar_nome=ed["mostrar_nome_falante"],
-                   texto_tela={"texto": c.get("texto_tela") if CFG.get("shorts_texto_tela", True) else "",
-                               "dura": CFG.get("shorts_texto_tela_s", 2.6)}),
+                   texto_tela=plano["texto_tela"] if plano and plano["texto_tela"]["ligado"] else None),
         encoding="utf-8",
     )  # fmt: skip
     audio = audio_short.para_mixagem(ed, m["total"])
@@ -292,6 +274,8 @@ def renderizar_corte(proj: dict, ferr: dict, c: dict, m: dict, blocos, t_final, 
             bip=(modo_audio == "bip"),
             audio=audio,
             velocidade=m.get("velocidade", 1.0),
+            fusao=m["D"] if plano else None,
+            fim_seco=float(CFG.get("shorts_fade_seco", 0.12)) if plano and not m["final"] else 0.0,
         )
         return subprocess.run(cmd, cwd=str(pasta))
 
@@ -303,7 +287,11 @@ def renderizar_corte(proj: dict, ferr: dict, c: dict, m: dict, blocos, t_final, 
     finally:
         arq_ass.unlink(missing_ok=True)
     if r.returncode == 0 and temp_saida.exists():
+        avisos = julgar_comeco(quadros_do_comeco(ferr["ffmpeg"], temp_saida))
+        for aviso in avisos:
+            print(f"   [AVISO] {aviso}")
         temp_saida.replace(destino)
+        edicao_short.anotar_conferencia(pasta, m["n"], {"avisos": avisos})
         return True
     if temp_saida.exists():
         temp_saida.unlink()
@@ -376,6 +364,7 @@ def main():
     print(f" Saida:  {saida}")
     print("=" * 60 + "\n")
 
+    sinais = plano_visual.sinais_do_projeto(pasta, proj["segmentos"], CFG)
     contagem = {"feitos": 0, "erros": 0}
     pulados = 0
     itens = []
@@ -394,8 +383,9 @@ def main():
             if n not in vale:
                 print(f"[{n}/{len(cortes)}] {por_que_fica_fora(c)}: {c.get('titulo', '')}")
                 continue
-            try:
-                m = medir_corte(c, n, ferr["dur_video"], pasta)
+            try:  # Short feito agora do zero: a montagem e decidida de novo; os outros ficam com a que tem
+                do_zero = not so_este and not (saida / plano_visual.nome_do_arquivo(c, n)).exists()
+                m = medir_corte(c, n, ferr["dur_video"], pasta, sinais if do_zero else None)
             except Exception:
                 print(f"[{n}/{len(cortes)}] [ERRO] tempos invalidos: {c.get('inicio')} -> {c.get('fim')}")
                 contagem["erros"] += 1
@@ -413,7 +403,8 @@ def main():
                 pulados += 1
                 continue
             print(
-                f"[{n}/{len(cortes)}] {tempo_txt(m['ini'])} -> {tempo_txt(m['fim'])} ({m['dur']:.0f}s + final)  "
+                f"[{n}/{len(cortes)}] {tempo_txt(m['ini'])} -> {tempo_txt(m['fim'])} "
+                f"({m['dur']:.0f}s{' + final' if m['final'] else ''})  "
                 f"{m['titulo']}"
             )
             avisar_tamanho(m)

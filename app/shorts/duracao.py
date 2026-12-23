@@ -26,7 +26,8 @@ def velocidade_maxima(cfg: dict) -> float:
     return max(1.0, min(2.0, v))
 
 
-def _transicao(cfg: dict) -> float:
+def transicao(cfg: dict) -> float:
+    """Segundos da mistura entre o gancho e o corte (0 = corte seco)."""
     if str(cfg.get("transicao", "fade")).lower() in ("nenhuma", "corte", "off", "false"):
         return 0.0
     try:
@@ -35,8 +36,18 @@ def _transicao(cfg: dict) -> float:
         return 0.45
 
 
-def duracao_do_final(cfg: dict) -> float:
-    """Segundos do final com INSCREVA-SE."""
+def jeito_do_final(cfg: dict) -> str:
+    """Como o Short acaba: "inscreva" (os segundos borrados com INSCREVA-SE), "seco" (logo depois da reacao) ou
+    "alternar" (um Short de cada jeito, para os numeros do canal dizerem qual e melhor)."""
+    valor = str(cfg.get("shorts_final") or "alternar").strip().lower()
+    return valor if valor in ("inscreva", "seco") else "alternar"
+
+
+def duracao_do_final(cfg: dict, usado: str | None = None) -> float:
+    """Segundos do final com INSCREVA-SE. usado = o jeito deste Short ("seco" nao tem final); sem ele, vale o do config
+    (com "alternar" conta o maior: assim o pedido ao Claude serve para os dois)."""
+    if (usado or jeito_do_final(cfg)) == "seco":
+        return 0.0
     try:
         return max(0.0, float(cfg.get("duracao_final", 3.5) or 0))
     except (TypeError, ValueError):
@@ -46,7 +57,7 @@ def duracao_do_final(cfg: dict) -> float:
 def total_do_short(cfg: dict, dur_corte: float, dur_gancho: float = 0.0) -> float:
     """Tamanho do Short pronto, sem acelerar: gancho + corte + final (o gancho entra com transicao por cima)."""
     if dur_gancho > 0 and cfg.get("usar_abertura", True):
-        return dur_gancho + dur_corte + duracao_do_final(cfg) - _transicao(cfg)
+        return dur_gancho + dur_corte + duracao_do_final(cfg) - transicao(cfg)
     return dur_corte + duracao_do_final(cfg)
 
 

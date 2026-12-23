@@ -24,27 +24,83 @@ def maximo_de_efeitos() -> int:
         return 3
 
 
+def no_corte(t: float, m: dict) -> float:
+    """Segundos desde o comeco do corte no video original -> segundos no corte montado: sem os pedacos cortados dentro dele
+    ("internos") e com o tempo em que a imagem para ("congela", o efeito de congelar)."""
+    saiu = sum(min(b, t) - a for a, b in m.get("internos") or [] if a < t)
+    parou = sum(d for c, d in m.get("congela") or [] if c < t - 0.001)
+    return t - saiu + parou
+
+
+def _no_original(u: float, m: dict) -> float:
+    """O contrario de no_corte: segundos no corte montado -> segundos desde o comeco dele no video original."""
+    internos = sorted(m.get("internos") or [])
+    for c, d in sorted(m.get("congela") or []):
+        parada = c - sum(min(b, c) - a for a, b in internos if a < c)
+        if u > parada:
+            u -= min(d, u - parada)
+    for a, b in internos:
+        if u >= a:
+            u += b - a
+    return u
+
+
 def tempo_no_short(t: float, m: dict):
     """Tempo do video original -> tempo do Short (com a abertura na frente). None se cai fora do Short.
     Se o momento esta no corte, vale o corte (a abertura costuma repetir um momento do proprio corte)."""
     abertura, D = m.get("abertura"), m.get("D", 0.0)
     inicio_do_corte = (abertura[1] - D) if abertura else 0.0
     if m["ini"] <= t < m["fim"]:
-        return round(inicio_do_corte + t - m["ini"], 3)
+        if any(a < t - m["ini"] < b for a, b in m.get("internos") or []):
+            return None  # este pedaco foi cortado de dentro do Short
+        return round(inicio_do_corte + no_corte(t - m["ini"], m), 3)
     if abertura and abertura[0] <= t < abertura[0] + abertura[1] - D:
         return round(t - abertura[0], 3)
     return None
+
+
+def _linha_do_tempo(m: dict) -> dict:
+    """Onde o corte comeca dentro do Short (depois da abertura), quanto o Short dura, o que saiu de dentro dele e onde a
+    imagem para: o editor usa para levar os tempos do Short para o video original e de volta."""
+    abertura = m.get("abertura")
+    linha = {"inicio_no_short": round(abertura[1] - m.get("D", 0.0), 3) if abertura else 0.0,
+             "total": round(m.get("total") or (m["fim"] - m["ini"]), 3),
+             "abertura": abertura[0] if abertura else None}  # fmt: skip
+    return {**linha, **{k: [list(x) for x in m[k]] for k in ("internos", "congela") if m.get(k)}}
+
+
+def mesma_linha_do_tempo(corte: dict, m: dict) -> bool:
+    """Os tempos guardados com este "corte" ainda servem para o Short de agora? (o gancho e as paradas sao os mesmos)"""
+    if corte.get("inicio_no_short") is None:
+        return True  # arquivo sem essa anotacao: vale como esta
+    agora = _linha_do_tempo(m)
+    return (abs(float(corte["inicio_no_short"]) - agora["inicio_no_short"]) < 0.02
+            and [list(x) for x in corte.get("congela") or []] == agora.get("congela", []))  # fmt: skip
+
+
+def no_tempo_de_agora(ed: dict, m: dict) -> dict:
+    """A edicao foi feita com outra montagem (voce ligou ou desligou o gancho, por exemplo): cada som continua no momento do
+    video em que voce o colocou."""
+    antes = ed.get("corte") or {}
+    if mesma_linha_do_tempo(antes, m):
+        return ed
+    out = {**ed, "corte": {**antes, **_linha_do_tempo(m)}}
+    for lista in ("efeitos", "trocas_musica"):
+        out[lista] = []
+        for som in ed.get(lista) or []:
+            t = tempo_no_short(video_do_short(antes, float(som["tempo"])), m)
+            if t is None:
+                print("   [AVISO] um som que estava no gancho saiu junto com ele")
+            else:
+                out[lista].append({**som, "tempo": t})
+    return out
 
 
 def sugestao(corte: dict, m: dict, musica: str, semente: str = "") -> dict:
     """O que sai da geracao para o Short: a musica do clima do corte e os sons que o Claude sugeriu
     (efeitos e trocas de musica), ja com os arquivos escolhidos e no tempo do Short."""
     ed = vazia(m["ini"], m["fim"])
-    abertura = m.get("abertura")
-    # onde o corte comeca dentro do Short (depois da abertura) e quanto o Short dura: o editor usa para os tempos
-    ed["corte"]["inicio_no_short"] = round(abertura[1] - m.get("D", 0.0), 3) if abertura else 0.0
-    ed["corte"]["total"] = round(m.get("total") or (m["fim"] - m["ini"]), 3)
-    ed["corte"]["abertura"] = abertura[0] if abertura else None  # onde a abertura comeca no video original
+    ed["corte"].update(_linha_do_tempo(m))
     ed["musica"]["arquivo"] = musica or ""
     efeitos_disponiveis = biblioteca.listar("efeito")
     usados, limite = set(), maximo_de_efeitos()
@@ -76,7 +132,7 @@ def sugestao(corte: dict, m: dict, musica: str, semente: str = "") -> dict:
 
 def short_do_video(corte: dict, t: float) -> float:
     """Tempo do video original (dentro do corte) -> tempo do Short."""
-    return round(float(corte.get("inicio_no_short") or 0.0) + t - float(corte.get("inicio") or 0.0), 3)
+    return round(float(corte.get("inicio_no_short") or 0.0) + no_corte(t - float(corte.get("inicio") or 0.0), corte), 3)
 
 
 def video_do_short(corte: dict, t: float) -> float:
@@ -84,7 +140,7 @@ def video_do_short(corte: dict, t: float) -> float:
     no_short = float(corte.get("inicio_no_short") or 0.0)
     if t < no_short and corte.get("abertura") is not None:
         return float(corte["abertura"]) + t
-    return float(corte.get("inicio") or 0.0) + t - no_short
+    return float(corte.get("inicio") or 0.0) + _no_original(t - no_short, corte)
 
 
 def comando_previa(ffmpeg, video, ed: dict, t: float, efeito=None, antes=2.0, depois=3.0, saida=None) -> list:

@@ -3,6 +3,11 @@
 #   edicao_shorts\NN_sugestao.json  -> o que saiu da geracao (sugestao do Claude, ja com os arquivos escolhidos)
 #   edicao_shorts\NN_edicao.json    -> o que voce mudou no editor (so existe se voce mexeu)
 # "Restaurar sugestao do Claude" = apagar o NN_edicao.json.
+# VERSAO 2 (1.22.0): os dois guardam tambem a montagem na tela (shorts/plano_visual.py), cada um na sua chave, fora do que o
+# editor de audio le e grava:
+#   sugestao: "plano" = o que o Studio decidiu (abertura, texto, enquadramento, efeitos e final) e "conferido" = o que ele viu
+#             no video pronto;  edicao: "meu_plano" = so o que voce mudou nisso (com o trecho a que pertence).
+# Arquivo da versao 1 continua valendo: sem "plano", o Short e refeito do jeito que era.
 # (O nome "edicao.json" solto na pasta do projeto ja e do video longo; por isso esta pasta separada.)
 import copy
 from pathlib import Path
@@ -10,7 +15,7 @@ from pathlib import Path
 from nucleo.comum import gravar_json, ler_json
 
 PASTA = "edicao_shorts"
-VERSAO = 1
+VERSAO = 2
 
 
 def vazia(ini: float | None = None, fim: float | None = None) -> dict:
@@ -32,7 +37,7 @@ def normalizar(dados) -> dict:
         return base
     out = copy.deepcopy(base)
     for k in base:
-        if k in dados:
+        if k in dados and k != "versao":
             out[k] = copy.deepcopy(dados[k])
     if not isinstance(out["musica"], dict):
         out["musica"] = base["musica"]
@@ -66,31 +71,92 @@ def arq_edicao(pasta: Path, n: int) -> Path:
     return pasta / PASTA / f"{n:02d}_edicao.json"
 
 
-def _gravar(arq: Path, dados: dict):
+def _cru(arq: Path) -> dict:
+    """O arquivo como esta gravado ({} = nao existe ou esta com erro)."""
+    dados = ler_json(arq, None)
+    return dados if isinstance(dados, dict) else {}
+
+
+def _gravar(arq: Path, dados: dict, mais: dict):
+    """Grava a parte do audio e o que mais houver ("plano", "meu_plano"...); o que for vazio nao entra."""
     arq.parent.mkdir(exist_ok=True)
-    gravar_json(arq, normalizar(dados))
+    gravar_json(arq, {**dados, **{k: v for k, v in mais.items() if v}})
 
 
-def salvar_sugestao(pasta: Path, n: int, dados: dict):
-    _gravar(arq_sugestao(pasta, n), dados)
+def salvar_sugestao(pasta: Path, n: int, dados: dict, plano: dict | None = None):
+    _gravar(arq_sugestao(pasta, n), normalizar(dados), {"plano": plano})
 
 
 def salvar_edicao(pasta: Path, n: int, dados: dict):
-    _gravar(arq_edicao(pasta, n), dados)
+    """O que voce mudou no audio. O que voce mudou na montagem (meu_plano) continua no arquivo."""
+    arq = arq_edicao(pasta, n)
+    _gravar(arq, normalizar(dados), {"meu_plano": _cru(arq).get("meu_plano")})
 
 
 def ler_sugestao(pasta: Path, n: int):
-    d = ler_json(arq_sugestao(pasta, n), None)
-    return normalizar(d) if isinstance(d, dict) else None
+    d = _cru(arq_sugestao(pasta, n))
+    return normalizar(d) if d else None
 
 
 def ler_edicao(pasta: Path, n: int):
-    d = ler_json(arq_edicao(pasta, n), None)
-    return normalizar(d) if isinstance(d, dict) else None
+    """O que voce mudou no audio, ou None (o arquivo so com mudanca na montagem nao tem a parte do audio)."""
+    d = _cru(arq_edicao(pasta, n))
+    return normalizar(d) if d and set(d) != {"versao", "meu_plano"} else None
 
 
 def restaurar_sugestao(pasta: Path, n: int):
-    arq_edicao(pasta, n).unlink(missing_ok=True)
+    """O audio volta a ser o da sugestao. O que voce mudou na montagem fica."""
+    arq = arq_edicao(pasta, n)
+    meu = _cru(arq).get("meu_plano")
+    if meu:
+        _gravar(arq, {"versao": VERSAO}, {"meu_plano": meu})
+    else:
+        arq.unlink(missing_ok=True)
+
+
+# ------------------------------------------------------------------ a montagem na tela (shorts/plano_visual.py)
+def ler_plano(pasta: Path, n: int, ini: float | None = None, fim: float | None = None) -> dict | None:
+    """O plano guardado na sugestao, se ela tiver um (a da versao 1 nao tem). Com ini e fim: so se for deste trecho."""
+    d = _cru(arq_sugestao(pasta, n))
+    vale = isinstance(d.get("plano"), dict) and (ini is None or mesmo_corte(d, ini, fim))
+    return d["plano"] if vale else None
+
+
+def ler_meu_plano(pasta: Path, n: int, ini: float, fim: float) -> dict:
+    """So o que voce mudou na montagem deste trecho ({} = nada). Mexer um pouco no comeco ou no fim do corte nao perde."""
+    from shorts.cortes import mesmo_trecho
+
+    meu = _cru(arq_edicao(pasta, n)).get("meu_plano")
+    try:
+        dele = isinstance(meu, dict) and mesmo_trecho(float(meu["inicio"]), float(meu["fim"]), ini, fim)
+    except (KeyError, TypeError, ValueError):
+        return {}
+    return {k: v for k, v in meu.items() if k not in ("inicio", "fim")} if dele else {}
+
+
+def salvar_meu_plano(pasta: Path, n: int, ini: float, fim: float, meu: dict):
+    """Troca o que voce mudou na montagem, sem mexer no que voce mudou no audio. Vazio = volta ao que o Studio decidiu."""
+    arq = arq_edicao(pasta, n)
+    antes = {k: v for k, v in _cru(arq).items() if k != "meu_plano"}
+    if meu:
+        _gravar(arq, {**antes, "versao": VERSAO}, {"meu_plano": {"inicio": ini, "fim": fim, **meu}})
+    elif set(antes) - {"versao"}:
+        _gravar(arq, antes, {})
+    else:
+        arq.unlink(missing_ok=True)
+
+
+def anotar_conferencia(pasta: Path, n: int, conferido: dict):
+    """O que o Studio viu no video pronto (comeco ruim, volume) fica junto da sugestao, para a tela mostrar."""
+    arq = arq_sugestao(pasta, n)
+    d = _cru(arq)
+    if d:
+        gravar_json(arq, {**d, "conferido": conferido})
+
+
+def ler_conferencia(pasta: Path, n: int) -> dict:
+    c = _cru(arq_sugestao(pasta, n)).get("conferido")
+    return c if isinstance(c, dict) else {}
 
 
 def mesmo_corte(dados: dict | None, ini: float, fim: float) -> bool:

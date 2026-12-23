@@ -237,6 +237,10 @@ def carregar_config() -> dict:
         "shorts_texto_tela": True,  # o texto curto do comeco ("texto_tela" do corte); sem ele no corte, nao inventa
         "shorts_texto_tela_s": 2.6,  # quantos segundos ele fica (2 a 3 costuma bastar)
         "tamanho_texto_tela": 88,
+        "shorts_gancho": [1.0, 2.5],  # tamanho do gancho (s) nos cortes novos (os de antes ficam com o que tinham)
+        "shorts_fusao_gancho": 0.2,  # mistura entre esse gancho curto e o corte (s); 0 = corte seco
+        "shorts_final": "alternar",  # "inscreva" (segundos borrados com INSCREVA-SE), "seco" (acaba na reacao) ou "alternar"
+        "shorts_fade_seco": 0.12,  # o final seco abaixa o som neste tempo (s), para nao dar estalo
         # musica
         "musica": "aleatoria",
         # climas que podem usar a pasta "geral" quando a pasta do clima esta vazia (1.11.4). A "geral" que vem com o
