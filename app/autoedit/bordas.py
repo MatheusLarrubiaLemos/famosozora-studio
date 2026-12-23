@@ -135,15 +135,16 @@ def ajustar(a: float, b: float, pausas: Pausas, duracao: float | None = None) ->
     return (na, nb) if nb > na else (a, b)
 
 
-def para_dentro(a: float, b: float, pausas: Pausas, comeco: bool = True, fim_: bool = True) -> tuple:
+def para_dentro(a: float, b: float, pausas: Pausas, comeco: bool = True, fim_: bool = True,
+                maximo: float = PARA_DENTRO_MAX) -> tuple:  # fmt: skip
     """1.21.0: as pontas que uma zona proibida empurrou, levadas para uma pausa (sem pausa perto, para a ponta da
-    palavra) sempre para DENTRO do momento: voltar seria entrar na zona. comeco / fim_ = quais pontas mexer."""
+    palavra) sempre para DENTRO do momento: voltar seria entrar na zona. comeco / fim_ = quais pontas mexer; maximo = ate quantos segundos procurar a pausa."""
     na, nb = a, b
     if comeco:
         p = pausas.dentro(a)
         if p is None or p[1] - p[0] < PAUSA_BOA:
             p = pausas.depois(a)
-        if p and p[0] - a <= PARA_DENTRO_MAX:
+        if p and p[0] - a <= maximo:
             na = max(a, min(p[0] + LONGE, p[1] - LONGE))
         else:
             na = (_palavra(pausas, a) or (a, a))[1]
@@ -151,7 +152,7 @@ def para_dentro(a: float, b: float, pausas: Pausas, comeco: bool = True, fim_: b
         p = pausas.dentro(b)
         if p is None or p[1] - p[0] < PAUSA_BOA:
             p = pausas.antes(b)
-        if p and b - p[1] <= PARA_DENTRO_MAX:
+        if p and b - p[1] <= maximo:
             nb = min(b, max(p[1] - LONGE, p[0] + LONGE))
         else:
             nb = (_palavra(pausas, b) or (b, b))[0]

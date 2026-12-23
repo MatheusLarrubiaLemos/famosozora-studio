@@ -26,6 +26,7 @@ FALA_MINIMA = 3.0  # menos fala que isso num corte nao e "conversa"
 FOLGA_DA_FALA = 0.3  # antes da primeira palavra e depois da ultima de uma conversa que sai
 CORTE_QUE_SOBRA = 2.0  # pedaco de corte menor que isso, depois de aparado, nao vale a pena
 CONVERSA_NO_CORTE = 10.0  # um corte do Claude com menos conversa que isso dentro sai inteiro
+PONTA_ANDA = 2.0  # a ponta de um corte anda ate isso para cair numa pausa (episodio_ajuste_silencio)
 INTRO_FICOU = 0.5  # a introducao "ficou" no episodio se sobrou pelo menos esta parte dela
 
 
@@ -257,7 +258,8 @@ def _em_texto(cortes: list) -> list:
     from videos_longos.pedido_edicao import fmt_tempo
 
     return [{**c, "inicio": fmt_tempo(c["inicio"]), "fim": fmt_tempo(c["fim"])}
-            for c in sorted(cortes, key=lambda c: c["inicio"])]  # fmt: skip
+            for c in sorted(cortes, key=lambda c: c["inicio"])
+            if round(c["fim"], 2) > round(c["inicio"], 2)]  # corte de tamanho zero deixava a edicao invalida  # fmt: skip
 
 
 def aplicar_na_edicao(dados: dict, leitura: dict, palavras, duracao: float) -> list:
@@ -291,7 +293,9 @@ def introducao_fica(cortes: list, introducao: dict | None) -> tuple:
         return cortes, []
     a, b = float(introducao["inicio"]), float(introducao["fim"])
     ligados = [c for c in cortes if c.get("ativo", True) and c["inicio"] < b and c["fim"] > a]
-    if Tirados([(c["inicio"], c["fim"]) for c in ligados]).ficam(a, b) >= INTRO_FICOU * (b - a):
+    # as pontas do corte ainda vao para uma pausa, ate PONTA_ANDA segundos mais longe: conta com o pior caso
+    piores = [(c["inicio"] - PONTA_ANDA, c["fim"] + PONTA_ANDA) for c in ligados]
+    if Tirados(piores).ficam(a, b) >= INTRO_FICOU * (b - a):
         return cortes, []
     novos = [y for c in cortes for y in (aparar([c], [(a, b)]) if c in ligados else [c])]
     return novos, ["A introdução fica no episódio: um corte passava por cima dela."]

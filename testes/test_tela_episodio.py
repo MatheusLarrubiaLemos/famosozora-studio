@@ -639,3 +639,88 @@ def test_edicao_do_claude_conta_o_que_o_studio_ajustou(live):
         and horas(d["podem"]) == [160]
         and [c["ligado"] for c in d["cortes"]] == [True, False, True, True]
     )  # fmt: skip  (so a conversa voltou: o silencio em volta dela continua saindo)
+
+
+# --------------------------------------------------------------------------- 2a revisao: cliques repetidos e pontas de corte
+
+
+def fala_colada(a, b):
+    """Palavras de 0,3 s com 50 ms entre elas: nenhuma pausa boa la dentro."""
+    n = int((b - a) / 0.35)
+    return [(round(a + k * 0.35, 3), round(a + k * 0.35 + 0.3, 3)) for k in range(n)]
+
+
+def test_manter_tirar_manter_nao_estraga_a_edicao():
+    """O 3o clique criava um corte de tamanho zero: a revisao nao abria mais e o episodio nao gerava."""
+    from videos_longos import pedido_edicao as pe
+    from videos_longos import revisao_episodio as rev
+
+    palavras = [
+        (*w, "x") for a, b in ((1, 38.5), (40.955, 54.9), (58.115, 118)) for w in fala_colada(a, b)
+    ]  # fmt: skip
+    dados = {"cortes": [{"inicio": "00:00:20", "fim": "00:01:30", "motivo": "papo"}], "trechos": []}
+    rev.manter(dados, 40.655, 54.855, palavras, 120)
+    rev.tirar(dados, 40.66, 54.85, palavras, 120)
+    rev.manter(dados, 40.655, 54.855, palavras, 120)
+    out, erros, _ = pe.normalizar({**dados, "titulo": "T"}, 120)
+    assert not erros
+    assert [c.get("ativo", True) for c in out["cortes"]] == [True, False, True]
+
+
+def test_tirar_conversa_sem_pausa_dentro_tira_a_fala_toda():
+    """A ponta do corte procurava uma pausa ate 4 s para dentro, e a geracao andava mais 2 s: a conversa curta ficava."""
+    from videos_longos import pedido_edicao as pe
+    from videos_longos import revisao_episodio as rev
+
+    palavras = [(*w, "x") for a, b in ((1, 38.9), (39.1, 42.9), (43.9, 48.5), (49.5, 118)) for w in fala_colada(a, b)]
+    dados = {"cortes": [{"inicio": 30, "fim": 46, "motivo": "papo", "ativo": False}], "cortar_pausas": False}
+    rev.tirar(dados, 40, 46, palavras, 120)
+    pronto, erros, _ = pe.normalizar({**dados, "titulo": "T"}, 120)  # a marca "justo" passa pela leitura do arquivo
+    assert not erros
+    plano = pe.montar_plano(pronto, 120, Fraction(30), [w[:2] for w in palavras], {"episodio_ajuste_silencio": 2.0})
+    ficam = [(float(q / plano["fps"]), float((q + n) / plano["fps"])) for q, n in plano["trechos"]]
+    dela = [w for w in palavras if w[0] >= 40 and w[1] <= 46]
+    assert dela and not [w for w in dela if any(a <= w[0] + 0.03 and w[1] - 0.03 <= b for a, b in ficam)]
+
+
+def test_corte_curto_do_claude_nao_parte_palavra():
+    from videos_longos import pedido_edicao as pe
+
+    for semente in range(150):
+        sorte, t, palavras = random.Random(semente), 0.3, []
+        while t < 58:
+            fim = t + sorte.uniform(0.15, 0.7)
+            palavras.append((round(t, 3), round(fim, 3)))
+            t = fim + (sorte.uniform(0, 0.1) if sorte.random() < 0.8 else sorte.uniform(0.3, 1.5))
+        a = sorte.randint(5, 40)
+        dados = {"cortes": [{"inicio": a, "fim": a + sorte.randint(1, 3), "motivo": "x"}], "cortar_pausas": False}
+        plano = pe.montar_plano(dados, 60, Fraction(30), palavras, {"episodio_ajuste_silencio": 2.0})
+        ficam = [(float(q / plano["fps"]), float((q + n) / plano["fps"])) for q, n in plano["trechos"]]
+        for i, f in palavras:
+            dentro = sum(max(0, min(f, y) - max(i, x)) for x, y in ficam)
+            assert dentro < 0.04 or dentro > f - i - 0.04, (semente, i, f, dentro)
+
+
+def test_a_escolha_do_cartao_segue_o_corte_quando_a_ponta_anda():
+    """O dono desliga (ou escreve) o cartao e depois mexe nas pausas: o fim do corte anda, e a escolha dele continua."""
+    from videos_longos import costura
+    from videos_longos import revisao_episodio as rev
+
+    dados = {}
+    rev.cartao(dados, 188.0, "Fui comer", True, de=41.0)
+    emendas = [{"k": 1, "a": 41.0, "b": 180.0}, {"k": 2, "a": 260.0, "b": 400.0}]
+    assert costura._cartoes_do_dono(emendas, dados["costura"]["cartoes"])[1]["texto"] == "Fui comer"
+    rev.cartao(dados, 180.0, "Outro texto", True, de=41.0)  # mudou de novo: troca, nao junta dois
+    assert [c["texto"] for c in dados["costura"]["cartoes"]] == ["Outro texto"]
+    outro = [{"k": 1, "a": 10.0, "b": 45.0}, {"k": 2, "a": 260.0, "b": 400.0}]  # so encosta: nao e o mesmo corte
+    assert not costura._cartoes_do_dono(outro, dados["costura"]["cartoes"])
+
+
+@pytest.mark.parametrize("texto", ["", '{"versao": 3, "remover": [', "[]"])
+def test_mudar_nao_grava_por_cima_de_edicao_estragada(live, texto):
+    from videos_longos import revisao_episodio as rev
+
+    (live / "edicao.json").write_text(texto, encoding="utf-8")
+    with pytest.raises(rev.NaoDa):
+        rev.mudar(live, None, "pausas", {"ligado": True})
+    assert (live / "edicao.json").read_text(encoding="utf-8") == texto

@@ -340,7 +340,9 @@ def _juntar_cortes(cortes: list, avisos: list) -> list:
             avisos.append(
                 f"Cortes sobrepostos juntados: {fmt_tempo(u['inicio'])} → {fmt_tempo(max(u['fim'], c['fim']))}."
             )
-            u["fim"] = max(u["fim"], c["fim"])
+            justo = [p for p, quem in (("inicio", u), ("fim", max(u, c, key=lambda x: x["fim"])))
+                     if p in quem.get("justo", ())]  # fmt: skip
+            u["fim"], u["justo"] = max(u["fim"], c["fim"]), justo
             if c["motivo"] and c["motivo"] not in u["motivo"]:
                 u["motivo"] = (u["motivo"] + " + " + c["motivo"]).strip(" +")
         else:
@@ -380,6 +382,7 @@ def _normalizar_cortes(dados: dict, duracao: float, dur_txt: str, erros: list, a
                 "fim": fim,
                 "motivo": str(c.get("motivo", "")).strip(),
                 "ativo": c.get("ativo", True) is not False,
+                "justo": [p for p in ("inicio", "fim") if p in (c.get("justo") or ())],
             }
         )
     juntos = _juntar_cortes([c for c in cortes if c["ativo"]], avisos)
@@ -388,7 +391,7 @@ def _normalizar_cortes(dados: dict, duracao: float, dur_txt: str, erros: list, a
         pos = c["inicio"]
         for u in [u for u in juntos if u["ativo"] and u["inicio"] < c["fim"] and u["fim"] > c["inicio"]]:
             if u["inicio"] - pos >= TRECHO_MINIMO:
-                juntos.append({**c, "inicio": pos, "fim": u["inicio"]})
+                juntos.append({**c, "inicio": pos, "fim": u["inicio"], "justo": []})
             pos = max(pos, u["fim"])
         if c["fim"] - pos >= TRECHO_MINIMO or pos == c["inicio"]:
             juntos.append({**c, "inicio": pos})
@@ -397,6 +400,8 @@ def _normalizar_cortes(dados: dict, duracao: float, dur_txt: str, erros: list, a
         item = {"inicio": fmt_tempo(c["inicio"]), "fim": fmt_tempo(c["fim"]), "motivo": c["motivo"]}
         if not c["ativo"]:
             item["ativo"] = False
+        if c["justo"]:
+            item["justo"] = c["justo"]
         prontos.append(item)
     return prontos
 
@@ -570,6 +575,19 @@ def ponto_silencio(t: float, lista_pausas, janela: float) -> float:
     return min(max(alvo, lo), hi)
 
 
+def _corte_curto(ini: float, fim: float, palavras) -> tuple:
+    """O corte pequeno com as pontas puxadas para dentro, para as beiradas das palavras (nenhuma sai pela metade)."""
+    from bisect import bisect_left, bisect_right
+
+    k = bisect_right(palavras, (ini, 1e9)) - 1
+    if k >= 0 and palavras[k][0] < ini < palavras[k][1]:
+        ini = palavras[k][1]
+    k = bisect_left(palavras, (fim,)) - 1
+    if k >= 0 and palavras[k][0] < fim < palavras[k][1]:
+        fim = palavras[k][0]
+    return (ini, fim) if fim > ini else (ini, ini)
+
+
 # ================================================================== plano do episodio
 def _q(t: float, fps: Fraction) -> int:
     return int(round(Fraction(t).limit_denominator(100000) * fps))
@@ -598,10 +616,12 @@ def montar_plano(dados: dict, duracao: float, fps: Fraction, palavras=None, cfg=
     cortes = []
     for n, c in enumerate(dados.get("cortes", []), 1):
         ini, fim = ler_tempo(c["inicio"]), ler_tempo(c["fim"])
-        ia = 0.0 if ini <= 0.05 else ponto_silencio(ini, lp, janela)
-        fa = duracao if fim >= duracao - 0.05 else ponto_silencio(fim, lp, janela)
-        if fa <= ia:
-            ia, fa = ini, fim
+        # "justo" = a ponta que uma decisao do dono (revisao do episodio) ja pos entre duas palavras: nao anda mais
+        justo = c.get("justo") or ()
+        ia = 0.0 if ini <= 0.05 else ini if "inicio" in justo else ponto_silencio(ini, lp, janela)
+        fa = duracao if fim >= duracao - 0.05 else fim if "fim" in justo else ponto_silencio(fim, lp, janela)
+        if fa <= ia:  # corte curto: as duas pontas foram para a mesma pausa. Fica so com as palavras inteiras dele
+            ia, fa = _corte_curto(ini, fim, palavras or [])
         cortes.append(
             {
                 "n": n,

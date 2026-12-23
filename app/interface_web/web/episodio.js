@@ -199,8 +199,8 @@ Object.assign(Janelas.prototype, {
     };
     el.onchange = (e) => {
       const dado = e.target.dataset;
-      if (dado.cartao) { const c = d.cartoes[Number(dado.cartao)], texto = e.target.value.trim(); return mudar("cartao", { tempo: c.tempo, texto: texto || c.texto, ativo: texto ? true : false }); }
-      if (dado.ligarCartao) { const c = d.cartoes[Number(dado.ligarCartao)]; return mudar("cartao", { tempo: c.tempo, texto: c.texto, ativo: e.target.checked }); }
+      if (dado.cartao) { const c = d.cartoes[Number(dado.cartao)], texto = e.target.value.trim(); return mudar("cartao", { tempo: c.tempo, de: c.de, texto: texto || c.texto, ativo: texto ? true : false }); }
+      if (dado.ligarCartao) { const c = d.cartoes[Number(dado.ligarCartao)]; return mudar("cartao", { tempo: c.tempo, de: c.de, texto: c.texto, ativo: e.target.checked }); }
       if (dado.efeito) return mudar("efeito", { tempo: d.efeitos[Number(dado.efeito)].tempo, ligado: e.target.checked });
       if (dado.corte) { const c = d.cortes[Number(dado.corte)]; return mudar("corte", { inicio: c.inicio, fim: c.fim, ligado: e.target.checked }); }
       if (dado.pausas != null) return mudar("pausas", { ligado: e.target.checked });

@@ -225,6 +225,9 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   ficou nele (`_o_que_corta`: título e cartão não contam) e o motivo. Antes de perguntar ao Claude, `obter` confere o lugar dela no
   episódio (`costura.lugar_da_recapitulacao`) e o vídeo do anterior (`problema_do_video`: sumiu, não abre, sem som, outra duração).
   Nada dela impede o episódio de sair: vira aviso.
+- **Pontas de corte**: o plano leva cada ponta até 2 s para uma pausa (`ponto_silencio`), menos as marcadas em `remover[].justo`
+  (`["inicio", "fim"]`): são as que uma decisão do dono na revisão já pôs entre duas palavras. Cartão do dono guarda `tempo` e `de` (o
+  corte inteiro): se a ponta andar, `costura.mesmo_corte` acha a emenda de novo.
 - **Tela "Revisar o episódio"** (1.23.0): contas em `videos_longos/revisao_episodio.py` (`contexto`, `mostrar`, `mudar`: o MESMO plano
   da geração, e um teste de ponta a ponta confere), ações `episodio_revisar/mudar/desfazer/recapitular` em `interface_web/episodio.py`
   (também na ponte), tela em `web/episodio.{js,css}`. "Manter" só muda cortes que existem e "Tirar" cria um corte em `cortes`: pôr um

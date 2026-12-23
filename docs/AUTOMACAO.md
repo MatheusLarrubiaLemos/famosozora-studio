@@ -155,7 +155,7 @@ Para mudar, `episodio_mudar` com `"p"`, `"episodio"`, `"o_que"` e os campos da t
 | `manter` / `tirar` | `inicio`, `fim` | a conversa fica / sai (as pontas vão para uma pausa: nunca corta palavra) |
 | `corte` | `inicio`, `fim`, `ligado` | liga ou desliga um corte da lista `cortes` |
 | `pausas` | `ligado` | tirar ou não as pausas sem fala e sem ação deste vídeo |
-| `cartao` | `tempo`, `texto`, `ativo` | muda o texto do cartão ou desliga ele |
+| `cartao` | `tempo`, `de`, `texto`, `ativo` (`tempo` e `de` como vieram na lista) | muda o texto do cartão ou desliga ele |
 | `efeito` | `tempo`, `ligado` | liga ou desliga um efeito |
 | `recapitulacao` | `quer` (`true`, `false` ou `null`) | põe, tira ou deixa o Studio decidir |
 | `anterior` | `nome` | qual projeto é o episódio anterior (vazio = o Studio descobre pela série) |

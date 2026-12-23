@@ -239,14 +239,28 @@ def texto_do_cartao(j: dict, leitura: dict, salto: float) -> str:
     return ""
 
 
+def mesmo_corte(escolha: dict, a: float, b: float) -> bool:
+    """A escolha do dono foi feita para o corte [a, b)? Vale se mais da metade do maior dos dois e a mesma parte da live."""
+    try:
+        de, ate = float(escolha["de"]), float(escolha["tempo"])
+    except (KeyError, TypeError, ValueError):
+        return False  # escolha sem o comeco do corte: so vale perto do tempo dela
+    return min(b, ate) - max(a, de) > 0.5 * max(b - a, ate - de, 0.0)
+
+
 def _cartoes_do_dono(emendas: list, minhas: list) -> dict:
-    """{k: a escolha do dono para a emenda k}: cada escolha vale so para a emenda mais perto dela (a ate DO_DONO segundos)."""
+    """{k: a escolha do dono para a emenda k}: cada escolha vale so para a emenda mais perto dela (a ate DO_DONO segundos) ou,
+    se a ponta do corte andou, para a do mesmo corte."""
     tempos, out = [j["b"] for j in emendas], {}
     for c in minhas:
         t = float(c.get("tempo", -1e9))
         i = bisect_left(tempos, t)
         perto = min((x for x in (i - 1, i) if 0 <= x < len(tempos)), key=lambda x: abs(tempos[x] - t), default=None)
         if perto is None or abs(tempos[perto] - t) > DO_DONO:
+            # o mesmo corte com o fim em outro lugar: e a emenda antes ou a depois do tempo guardado
+            perto = next((x for x in (i - 1, i) if 0 <= x < len(emendas)
+                          and mesmo_corte(c, emendas[x]["a"], emendas[x]["b"])), None)  # fmt: skip
+        if perto is None:
             continue
         k, longe = emendas[perto]["k"], abs(tempos[perto] - t)
         if k not in out or longe < out[k][0]:

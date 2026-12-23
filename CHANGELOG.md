@@ -118,6 +118,10 @@ manter a história.
   vai até a pausa.
 - **Corte começando quase 1 segundo antes:** acontecia com 1 em cada 229 tempos ao guardar a edição (12,997 virava 12).
 - Os avisos do canto não tapam mais os botões de baixo das janelas.
+- **Corte curto do Claude (2 ou 3 segundos)** podia partir uma palavra ao meio. Num teste sorteado, 26% dos cortes de 2 segundos;
+  agora, nenhum.
+- **O que você tira sai inteiro, e o que você mantém fica inteiro.** Na revisão, a ponta do corte fica onde você decidiu, entre duas
+  palavras. Um cartão escrito ou desligado por você continua assim mesmo se você ligar ou desligar as pausas.
 
 ## [1.22.0] - em andamento
 
