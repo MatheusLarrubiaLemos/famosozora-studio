@@ -252,6 +252,7 @@ def analisar(pasta: Path, pedir=None, pedir_roteiro=None) -> dict:
     """Prepara todos os episodios da serie e marca os momentos de cada um (um erro num episodio nao para os
     outros) e monta o roteiro (Fase 4). pedir / pedir_roteiro = o Claude de teste (pedir(pedido, validar)).
     Devolve o resultado."""
+    from autoedit import banco_momentos
     from nucleo.registro import registrar
     from videos_longos import outro as outro_mod
     from videos_longos import perfil_serie, roteiro_melhores
@@ -321,6 +322,7 @@ def analisar(pasta: Path, pedir=None, pedir_roteiro=None) -> dict:
     print(f"[{n}/{n}] Guardando", flush=True)
     projeto["fontes"] = [{k: v for k, v in f.items() if k not in ("video", "pasta")} for f in lista]
     gravar_json(pasta / "projeto.json", projeto)
+    banco_momentos.guardar_projeto(pasta)  # o banco de momentos do ano (nunca da erro)
     resultado = {**base, "etapa": "roteiro pronto",
                  "pct": 100, "episodios": episodios, "avisos": avisos}  # fmt: skip
     _resultado(pasta, resultado)

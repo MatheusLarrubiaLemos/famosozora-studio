@@ -1013,6 +1013,11 @@ def test_ponta_a_ponta_render_da_serie(tmp_path, monkeypatch):
     duas_duracoes.escolher(pasta, "curta")
     final = json.loads((pasta / "melhores.json").read_text(encoding="utf-8"))["videos"]
     assert [v["id"] for v in final] == ["completo", "top10"] and final[0]["arquivo"] == curta["arquivo"]
+    # 1.21.0: o banco de momentos do ano ja sabe em que video cada momento entrou
+    from autoedit import banco_momentos
+
+    usados = [m for m in banco_momentos.consultar() if any(u["tipo"] == "serie" for u in m["usos"])]
+    assert len(usados) >= len(curta["momentos"])
     assert projetos.info_projeto(pasta)["proximo_longo"] == "publicar"
 
 

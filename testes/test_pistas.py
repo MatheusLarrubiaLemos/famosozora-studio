@@ -6,6 +6,7 @@ import random
 
 import pytest
 
+from autoedit import eventos
 from autoedit import melhores_momentos as mm
 from autoedit import momentos_v2 as mv
 from autoedit import pistas
@@ -85,6 +86,33 @@ def test_marca_nova_refaz_a_escolha_e_sem_marca_nada_muda(live):
     _marcar_na_live(video, "15:00;susto\n")
     r = mv.marcar(pasta, video, DUR, {"ep": 1}, {}, pedir=claude)
     assert len(vezes) == 2 and [m.get("marcado") for m in r["momentos"]] == [None, True]
+
+
+def test_marcada_antes_de_o_studio_escutar_nao_e_pedida_de_novo_so_por_isso(live):
+    """Serie analisada na 1.20.0 (sem o detector de sons): escutar os episodios agora nao pode fazer o Studio pedir
+    todos ao Claude outra vez. Quem ja foi marcado COM os sons e pedido de novo se eles mudarem."""
+    pasta, video = live
+    pedidos = []
+
+    def claude(pedido, _validar):
+        pedidos.append(pedido)
+        return {"momentos": [_arco(300)], "trechos_nao_usar": []}
+
+    def ouvir(*sons):
+        lista = [{"tipo": x, "inicio": t, "fim": t + 3.0, "pico": t + 1, "forca": 0.9, "confianca": 0.9} for x, t in sons]
+        gravar_json(pasta / "analise" / "eventos.json", {"versao": eventos.VERSAO, "eventos": lista, "vozes": []})
+
+    mv.marcar(pasta, video, DUR, {"ep": 1}, {}, pedir=claude)
+    ouvir(("risada", 300.0))
+    assert "[RISADA" in mv.com_marcas(pasta)[0]
+    mv.marcar(pasta, video, DUR, {"ep": 1}, {}, pedir=claude)
+    assert len(pedidos) == 1
+    (pasta / "analise" / mv.ARQUIVO).unlink()  # agora com os sons desde o comeco
+    r = mv.marcar(pasta, video, DUR, {"ep": 1}, {}, pedir=claude)
+    assert len(pedidos) == 2 and "[RISADA" in pedidos[1] and r["ajustes"]["marcas"]
+    ouvir(("risada", 300.0), ("grito", 700.0))
+    mv.marcar(pasta, video, DUR, {"ep": 1}, {}, pedir=claude)
+    assert len(pedidos) == 3 and "[GRITO" in pedidos[2]
 
 
 def test_marca_na_despedida_nao_abre_a_zona_proibida(live):

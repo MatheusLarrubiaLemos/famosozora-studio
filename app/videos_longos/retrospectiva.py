@@ -357,6 +357,7 @@ def fontes(pasta: Path) -> list:
 def analisar(pasta: Path, pedir=None, pedir_roteiro=None, cancelar=None) -> dict:
     """Escuta as lives, transcreve so o que promete, marca os momentos (triagem.py) e monta o roteiro. pedir /
     pedir_roteiro = o Claude de teste (pedir(pedido, validar)). Uma live com problema nao para as outras."""
+    from autoedit import banco_momentos
     from videos_longos import aprendizado_serie, perfil_serie, triagem
     from videos_longos.serie_melhores import _resultado
 
@@ -403,6 +404,7 @@ def analisar(pasta: Path, pedir=None, pedir_roteiro=None, cancelar=None) -> dict
     projeto["horas"] = {k: round(float(v or 0), 2) for k, v in (r.get("horas") or {}).items()}
     gravar_json(pasta / "projeto.json", {**projeto, "atualizado_em": datetime.now().isoformat(timespec="seconds")})
     print(f"{base['roteiro']['duracao']} · {base['roteiro']['momentos']} momento(s) no roteiro", flush=True)
+    banco_momentos.guardar_projeto(pasta)  # o banco de momentos do ano (nunca da erro)
     resultado = {**base, "etapa": "roteiro pronto", "pct": 100, "episodios": episodios, "avisos": avisos}
     _resultado(pasta, resultado)
     return resultado
