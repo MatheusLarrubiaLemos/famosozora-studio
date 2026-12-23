@@ -108,8 +108,7 @@ def preparar_ferramentas(proj: dict) -> dict:
     CFG["camera_area"], CFG["gameplay_area"] = plano_visual.areas(pasta, CFG)
     if CFG["layout"] == "camera" and not CFG.get("camera_area"):
         print("[AVISO] layout 'camera' escolhido, mas a camera ainda nao foi marcada.")
-        print("        Use 'Marcar camera' no Studio. Usando o fundo desfocado por enquanto.\n")
-        CFG["layout"] = "desfocado"
+        print("        Use 'Marcar camera' no Studio. Por enquanto os Shorts saem so com o jogo.\n")
     retrans = Retranscritor(pasta)
     falantes = Falantes(pasta, CFG)
     fps = fps_video(video)

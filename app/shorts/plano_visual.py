@@ -211,7 +211,7 @@ def _enquadramento(corte: dict, camera, foco, area, cfg: dict) -> dict:
     (o "recorte" e o "desfocado" que o dono pode ter escolhido nas configuracoes tambem mostram so o jogo)."""
     valor = corte.get("enquadramento") if corte.get("enquadramento") in ("reacao", "jogo") else ""
     layout = cfg.get("layout", "camera")
-    if layout in ("recorte", "desfocado") and camera:
+    if layout in ("recorte", "desfocado"):
         nome = "recortado" if layout == "recorte" else "com o fundo desfocado"
         return {"valor": valor, "usado": "jogo", "jeito": layout, "por_que": f"o layout das configurações é {nome}"}
     if not camera:
@@ -708,7 +708,7 @@ def ler(pasta: Path, n: int, cfg: dict | None = None) -> dict | None:
     avisos = []
     if p["texto_tela"]["ligado"] and not p["texto_tela"]["texto"]:
         avisos.append("Este corte não tem o texto curto do começo: escreva um de 3 a 7 palavras, se quiser.")
-    if not areas(pasta, cfg)[0]:
+    if cfg.get("layout", "camera") == "camera" and not areas(pasta, cfg)[0]:
         avisos.append("A câmera ainda não foi marcada: os Shorts saem só com o jogo.")
     if m["total_final"] > tamanho.duracao_maxima(cfg) + 0.5:
         avisos.append(f"Mesmo acelerado, o Short fica com {m['total_final']:.0f} s: encurte o corte.")

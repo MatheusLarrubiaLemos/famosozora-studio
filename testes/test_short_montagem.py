@@ -722,6 +722,29 @@ def test_sem_camera_e_com_o_layout_do_dono(pv, tmp_path):
     assert pv.mudar(pasta, 1, {"enquadramento": ""}, _cfg(layout="desfocado"))["mudou"] is False
 
 
+def test_o_layout_escolhido_vale_mesmo_sem_a_camera_marcada(pv, tmp_path, monkeypatch):
+    """Na tela e no render: quem escolheu "recorte" ou "desfocado" nao precisa marcar a camera, nem ser cobrado por isso."""
+    from shorts import gerar_shorts as gs
+
+    corte = {**ms.CORTE, "titulo": "Um", "enquadramento": "reacao"}  # (com foco)
+    pasta = _projeto(tmp_path, corte, {**corte, "foco": None})
+    de_mentira = {"achar_programa": "ffmpeg", "dimensoes_video": (1920, 1080), "duracao_video": 60.0, "Retranscritor": None,
+                  "Falantes": None, "fps_video": "30", "escolher_codificador": "x264"}  # fmt: skip
+    for nome, valor in de_mentira.items():
+        monkeypatch.setattr(gs, nome, lambda *a, valor=valor: valor)
+    for layout, com_foco, sem_foco in (("recorte",) * 3, ("desfocado",) * 3, ("camera", "jogo", "desfocado")):
+        cfg = _cfg(layout=layout, camera_area=None)
+        for chave, valor in cfg.items():
+            monkeypatch.setitem(gs.CFG, chave, valor)
+        gs.preparar_ferramentas({"video": pasta / "v.mp4", "pasta": pasta})
+        for n, jeito in ((1, com_foco), (2, sem_foco)):
+            no_render = gs.medir_corte({**corte, **({} if n == 1 else {"foco": None})}, n, 60.0, pasta)["plano"]["enquadramento"]
+            lido = pv.ler(pasta, n, cfg)
+            assert (layout, n, no_render["jeito"]) == (layout, n, jeito)
+            assert lido["enquadramento"]["por_que"] == no_render["por_que"]
+            assert any("câmera" in a for a in lido["avisos"]) == (layout == "camera")
+
+
 def test_camera_marcada_depois_vale_no_short_refeito(pv, tmp_path):
     """O Short saiu sem a camera; o dono marcou e mandou refazer so ele: o plano guardado nao prende o layout antigo."""
     from shorts import edicao
