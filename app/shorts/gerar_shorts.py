@@ -156,6 +156,10 @@ def legendas_do_corte(proj: dict, ferr: dict, c: dict, m: dict):
         marcar_palavras(palavras, falantes.trechos(video, ini, fim))
         salvar_original(proj["pasta"], m["n"], m["nome"], ini, fim, palavras)
     palavras = censurar(palavras, bool(editada and editada.get("censurar_lista")))
+    if m.get("plano") and CFG.get("shorts_destaque_grito", True):
+        gritos = m["plano"]["gritos"]
+        for w in palavras:
+            w["grito"] = any(a - 0.1 <= (w["i"] + w["f"]) / 2 <= b + 0.1 for a, b in gritos)
     base, brutas = ini, palavras  # brutas = no tempo do original (a abertura usa)
     if m.get("internos"):  # pedacos cortados dentro do Short: a legenda acompanha (as palavras de la somem)
         from autoedit.trechos import MapaTempo
@@ -191,9 +195,12 @@ def edicao_do_corte(proj: dict, c: dict, m: dict, refazer_sugestao: bool) -> dic
     refazer_sugestao=False (render de um Short so): mantem a sugestao que ja existe."""
     pasta, n, plano = proj["pasta"], m["n"], m.get("plano_base")
     sug = edicao_short.ler_sugestao(pasta, n)
-    serve = sug and edicao_short.mesmo_corte(sug, m["ini"], m["fim"]) and audio_short.mesma_linha_do_tempo(sug["corte"], m)
+    da_montagem = audio_short.sons_da_montagem(m)
+    serve = (sug and edicao_short.mesmo_corte(sug, m["ini"], m["fim"]) and audio_short.mesma_linha_do_tempo(sug["corte"], m)
+             and {x["do_efeito"] for x in sug["efeitos"] if x.get("do_efeito")} == {e["id"] for e, _ in da_montagem})  # fmt: skip
     if refazer_sugestao or not serve:
-        sug = audio_short.sugestao(c, m, proj["plano_musicas"].get(n, ""), pasta.name)
+        pico = {"pico": audio_short.pico_da_fala(proj["video"], m["ini"], m["fim"])} if da_montagem else {}
+        sug = audio_short.sugestao(c, m, proj["plano_musicas"].get(n, ""), pasta.name, **pico)
         edicao_short.salvar_sugestao(pasta, n, sug, plano)
     elif plano and plano != edicao_short.ler_plano(pasta, n):  # so a montagem mudou: os sons ficam
         edicao_short.salvar_sugestao(pasta, n, sug, plano)
@@ -203,7 +210,9 @@ def edicao_do_corte(proj: dict, c: dict, m: dict, refazer_sugestao: bool) -> dic
     agora = audio_short.no_tempo_de_agora(minha, m)
     if agora != minha:
         edicao_short.salvar_edicao(pasta, n, agora)
-    return agora
+    # efeito que o dono desligou na tela da montagem: o som dele sai junto (sem mexer no arquivo)
+    ligados = {e["id"] for e in (m.get("plano") or {}).get("efeitos") or [] if e["ligado"]}
+    return {**agora, "efeitos": [x for x in agora["efeitos"] if x.get("do_efeito") is None or x["do_efeito"] in ligados]}
 
 
 def sugestao_sem_render(pasta: Path, n: int):
@@ -232,10 +241,12 @@ def renderizar_corte(proj: dict, ferr: dict, c: dict, m: dict, blocos, t_final, 
     pasta, video = proj["pasta"], proj["video"]
     arq_ass = pasta / f"temp_legenda_{m['n']:02d}.ass"  # um por Short: da para gerar dois ao mesmo tempo
     ed, plano = ed or edicao_short.vazia(), m.get("plano")
-    quadros = camera = None
+    quadros, camera, efeitos, paradas = None, None, [], []
     if plano:
         camera, jogo = plano_visual.areas(pasta, CFG)
         quadros = plano_visual.enquadrar(m, ferr["src_w"], ferr["src_h"], CFG, camera, jogo)
+        efeitos = plano_visual.efeitos_no_short(m, quadros, CFG)
+        paradas = [(audio_short.tempo_no_short(m["ini"] + c, m), d) for c, d in m["congela"]]
         print(f"   montagem: {plano_visual.resumo(m)}")
     arq_ass.write_text(
         montar_ass(blocos, c.get("texto_gancho", ""), m["titulo"], m["total"], t_final,
@@ -284,6 +295,8 @@ def renderizar_corte(proj: dict, ferr: dict, c: dict, m: dict, blocos, t_final, 
             fim_seco=float(CFG.get("shorts_fade_seco", 0.12)) if plano and not m["final"] else 0.0,
             quadros=quadros,
             camera=camera,
+            paradas=paradas,
+            efeitos_da_imagem=efeitos,
         )
         return subprocess.run(cmd, cwd=str(pasta))
 

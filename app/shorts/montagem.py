@@ -6,7 +6,7 @@ import math
 import subprocess
 from fractions import Fraction
 
-from nucleo import codificador
+from nucleo import codificador, efeitos_video
 from nucleo.comum import config_compartilhada
 from nucleo.video import ALT, LARG, SEM_JANELA, filtro_layout, misturar, nvenc_funciona, som_no_tempo
 
@@ -156,13 +156,36 @@ def _filtros_video_e_audio(src_w, src_h, ini_abertura, ini_corte, abertura, dur,
     return f, a_dur + dur - D
 
 
-def _filtros_censura(calar, bip: bool, total: float):
+def _filtros_dos_efeitos(paradas, efeitos, fps) -> tuple:
+    """A imagem que para (com o som do video parado junto) e os efeitos por cima da montagem, antes da legenda.
+    paradas = [(quando, segundos)], no tempo do Short ja com as paradas de antes; efeitos = plano_visual.efeitos_no_short.
+    Tudo contado em quadros inteiros: a imagem e o som ganham exatamente o mesmo tempo. Devolve (filtros, video, audio)."""
+    f, v, a, taxa = [], "vc", "ac", Fraction(str(fps))
+    for k, (quando, segundos) in enumerate(paradas or []):
+        q, n = round(quando * taxa), round(segundos * taxa)
+        if q < 1 or n < 1:
+            continue
+        antes, parado = round(q * 48000 / taxa), round((q + n) * 48000 / taxa)
+        f.append(efeitos_video.congelar(v, f"vc{k}", float((q - Fraction(1, 2)) / taxa), float(n / taxa) - 0.0005, fps,
+                                        f"cg{k}"))  # fmt: skip
+        f.append(f"[{a}]asplit[ap{k}][aq{k}];[ap{k}]atrim=end_sample={antes},afade=t=out:st="
+                 f"{max(0.0, antes / 48000 - FADE_EMENDA):.4f}:d={FADE_EMENDA},apad,atrim=end_sample={parado}[ar{k}];"
+                 f"[aq{k}]atrim=start_sample={antes},asetpts=PTS-STARTPTS,afade=t=in:st=0:d={FADE_EMENDA}[as{k}];"
+                 f"[ar{k}][as{k}]concat=n=2:v=0:a=1[ac{k}]")  # fmt: skip
+        v, a = f"vc{k}", f"ac{k}"
+    if efeitos:
+        f.append(efeitos_video.grafo(v, "vfx", efeitos, LARG, ALT, fps, "fx"))
+        v = "vfx"
+    return f, f"[{v}]", f"[{a}]"
+
+
+def _filtros_censura(calar, bip: bool, total: float, entrada: str = "[ac]"):
     """Censura no audio: cala (ou troca por um bip) os trechos das palavras censuradas.
     Devolve (filtros, nome do audio que segue adiante)."""
     if not calar:
-        return [], "[ac]"
+        return [], entrada
     quando = "+".join(f"between(t,{a:.3f},{b:.3f})" for a, b in calar)
-    f = [f"[ac]volume=0:enable='{quando}'[ac_calado]"]
+    f = [f"{entrada}volume=0:enable='{quando}'[ac_calado]"]
     if not bip:
         return f, "[ac_calado]"
     f.append(
@@ -173,18 +196,18 @@ def _filtros_censura(calar, bip: bool, total: float):
     return f, "[ac_bip]"
 
 
-def _filtros_final_e_legenda(final: float, T: float, voz_base: str, legenda: str):
+def _filtros_final_e_legenda(final: float, T: float, voz_base: str, legenda: str, entrada: str = "[vc]"):
     """Final borrado (a partir de T) e a legenda por cima. Devolve (filtros, audio da voz)."""
     if final > 0:
         f = [
-            f"[vc]split=2[vn][vb];"
+            f"{entrada}split=2[vn][vb];"
             f"[vb]boxblur=24:3:enable='gte(t,{T - 0.2:.3f})',eq=brightness=-0.12,"
             f"format=yuva420p,fade=t=in:st={T:.3f}:d=0.6:alpha=1[vbf];"
             f"[vn][vbf]overlay=format=auto[vo]"
         ]
         voz = f"{voz_base}afade=t=out:st={T:.3f}:d=0.9"
     else:
-        f = ["[vc]null[vo]"]
+        f = [f"{entrada}null[vo]"]
         voz = f"{voz_base}anull"
     f.append(f"[vo]subtitles={legenda},format=yuv420p[v]")
     return f, voz
@@ -320,6 +343,8 @@ def montar_comando(
     fim_seco=0.0,
     quadros=None,
     camera=None,
+    paradas=None,
+    efeitos_da_imagem=None,
 ):
     """Comando completo do ffmpeg para um Short: entradas, filtros (imagem, audio, censura, final,
     legenda, musica e efeitos) e a saida.
@@ -329,7 +354,7 @@ def montar_comando(
     (shorts/duracao.py): tudo anda junto, entao legenda e som continuam no lugar.
     fusao = segundos da mistura entre a abertura e o corte (None = a do config). fim_seco = o Short acaba junto com o corte:
     o som todo abaixa nestes ultimos segundos (0,12), so para nao dar estalo. quadros = o que aparece em cada momento
-    (plano_visual.enquadrar), com a camera [x, y, w, h] do projeto."""
+    (plano_visual.enquadrar), com a camera [x, y, w, h] do projeto. paradas e efeitos_da_imagem: _filtros_dos_efeitos."""
     if audio is None:
         audio = {"faixas": [{"arquivo": musica, "inicio": 0.0, "dur": None}] if musica else [], "volume": None}
     cmd = [ffmpeg, "-hide_banner", "-loglevel", "error", "-stats", "-y"]
@@ -360,9 +385,11 @@ def montar_comando(
 
     f, T = _filtros_video_e_audio(src_w, src_h, ini_abertura, ini_corte, abertura, dur, final, fps, internos, fusao,
                                   quadros, camera)  # fmt: skip
-    censura, voz_base = _filtros_censura(calar, bip, T + final)
-    final_legenda, voz = _filtros_final_e_legenda(final, T, voz_base, legenda)
-    f += censura + final_legenda + _filtros_audio_final(voz, faixas, audio.get("volume"), efeitos, total, T)
+    na_imagem, video_pronto, som_pronto = _filtros_dos_efeitos(paradas, efeitos_da_imagem, fps)
+    T += sum(segundos for _, segundos in paradas or [])
+    censura, voz_base = _filtros_censura(calar, bip, T + final, som_pronto)
+    final_legenda, voz = _filtros_final_e_legenda(final, T, voz_base, legenda, video_pronto)
+    f += na_imagem + censura + final_legenda + _filtros_audio_final(voz, faixas, audio.get("volume"), efeitos, total, T)
 
     saida_v, saida_a, dura = "[v]", "[a]", total
     if fim_seco > 0:

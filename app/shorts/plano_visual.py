@@ -27,7 +27,7 @@ ZOOM_DA_AREA = 2.5  # o quanto o recorte se aproxima de um mapa ou menu pequeno
 ZOOM_DO_DESVIO = 1.8  # e de um lado sem a camera, para ela nao aparecer duas vezes
 TEXTO_PALAVRAS, TEXTO_LETRAS = (3, 7), 60
 REACOES = ("risada", "grito", "susto", "comemoracao", "choro")
-SINAIS = {"som": "o som", "fala": "a fala", "tela": "a tela", "marcador": "a sua marca"}
+SINAIS = {"som": "pelo som", "fala": "pela fala", "tela": "pela tela", "marcador": "pela sua marca"}
 
 
 # ------------------------------------------------------------------ o que o Studio sabe da live
@@ -272,30 +272,31 @@ def _efeitos(corte: dict, m: dict, virada, trecho: dict, cfg: dict) -> list:
             tipo = "risada" if reacao["tipo"] == "risada" else "zoom"
             nome = {"risada": "risada", "grito": "grito", "susto": "susto"}.get(reacao["tipo"], "reação")
             pedidos.append({"tipo": tipo, "tempo": round(min(max(float(reacao["inicio"]), virada), m["fim"]), 2),
-                            "prova": str(corte.get("prova") or ""),
+                            "prova": str(corte.get("prova") or ""), "no_rosto": bool(trecho["camera"]),
                             "motivo_do_pedido": f"{nome} logo depois da virada"})  # fmt: skip
     contexto = {"eventos": eventos, "palavras": palavras, "marcadores": trecho["marcadores"],
                 "tela": sorted(telas, key=lambda x: x["tempo"])}  # fmt: skip
     aceitos, recusados = efeitos_video.aprovar(pedidos, contexto, cat, "short")
     out = []
-    for p, entra in [(p, True) for p in aceitos] + [(p, False) for p in recusados]:
-        e, t = cat["efeitos"][p["tipo"]], float(p["tempo"])
+    for p in sorted([*aceitos, *recusados], key=lambda p: p["tempo"]):
+        e, t, motivo = cat["efeitos"][p["tipo"]], float(p["tempo"]), p.get("motivo", "")
+        if "violência" in motivo:  # esse nem aparece na tela para o dono ligar
+            continue
+        if not motivo and e.get("foco") == "rosto" and not trecho["camera"]:
+            motivo = "é um zoom no rosto, e a câmera não foi marcada"
         quem = " e ".join(SINAIS[s] for s in p["sinais"] if s in SINAIS)
         por_que = str(p.get("motivo_do_pedido") or "") or e.get("nome", p["tipo"])
-        por_que = f"{por_que} (confirmado por {quem})" if entra else f"{por_que}; ficou de fora: {p['motivo']}"
-        parada = borda_de_palavra(t, palavras) if float(e.get("congela") or 0) else None
-        congela = float(e["congela"]) if parada is not None and abs(parada - t) <= 0.8 else 0.0
-        out.append({"id": f"{p['tipo']}-{t:.2f}", "tipo": p["tipo"], "nome": e.get("nome", p["tipo"]), "ligado": entra,
-                    "tempo": round(parada if congela else t, 3), "borda": borda_de_palavra(t, palavras),
-                    "congela": congela, "sinais": p["sinais"], "por_que": por_que,
-                    "musica": str(e.get("musica") or "segue")})  # fmt: skip
-    # o som de cada um: nenhum em cima de fala. Na imagem congelada ninguem fala (o som do video para junto)
-    for e in out:
-        sons = (
-            efeitos_video.sons_dos_efeitos([e], [] if e["congela"] else palavras, cat, "short") if e["ligado"] else []
-        )
-        e["som"] = {"categoria": sons[0]["categoria"], "db": sons[0]["db"]} if sons else None
-    return sorted(out, key=lambda e: e["tempo"])
+        congela = float(e.get("congela") or 0)  # a imagem e o som do video param juntos: so entre duas palavras
+        efeito = {"id": f"{p['tipo']}-{t:.2f}", "tipo": p["tipo"], "nome": e.get("nome", p["tipo"]), "ligado": not motivo,
+                  "tempo": borda_de_palavra(t, palavras) if congela else t, "congela": congela, "sinais": p["sinais"],
+                  "por_que": f"{por_que}; ficou de fora: {motivo}" if motivo else f"{por_que} (confirmado {quem})",
+                  "no_rosto": e.get("foco") == "rosto" or bool(p.get("no_rosto")),
+                  "musica": str(e.get("musica") or "segue")}  # fmt: skip
+        som = efeitos_video.sons_dos_efeitos(
+            [efeito], [] if congela else palavras, cat, "short"
+        )  # nunca em cima de fala
+        out.append({**efeito, "som": {"categoria": som[0]["categoria"], "db": som[0]["db"]} if som else None})
+    return out
 
 
 def montar(corte: dict, m: dict, sinais: dict, cfg: dict) -> dict:
@@ -315,7 +316,8 @@ def montar(corte: dict, m: dict, sinais: dict, cfg: dict) -> dict:
     camera = sinais.get("camera")
     abertura, por_que_abertura = _abertura(corte, sinais.get("palavras") or [], cfg)
     texto = str(corte.get("texto_tela") or "").strip()
-    trecho = {"eventos": eventos, "palavras": palavras, "marcadores": sinais.get("marcadores") or [], "tela": tela}
+    trecho = {"eventos": eventos, "palavras": palavras, "marcadores": sinais.get("marcadores") or [], "tela": tela,
+              "camera": camera}  # fmt: skip
     efeitos = _efeitos(corte, m, virada, trecho, cfg)
     gritos = [[round(float(e["inicio"]), 2), round(min(float(e["fim"]), float(e["inicio"]) + 4), 2)]
               for e in eventos if e["tipo"] == "grito" and e["fim"] > ini and e["inicio"] < fim]  # fmt: skip
@@ -329,6 +331,7 @@ def montar(corte: dict, m: dict, sinais: dict, cfg: dict) -> dict:
     parado = sum(e["congela"] for e in efeitos if e["ligado"])
     return {
         "versao": VERSAO,
+        "virada": virada,
         "abertura": {**abertura, "ligada": bool(cfg.get("usar_abertura", True))} if abertura else None,
         "por_que_abertura": por_que_abertura,
         "texto_tela": {"texto": texto if texto_valido(texto) else "", "ligado": bool(cfg.get("shorts_texto_tela", True)),
@@ -433,6 +436,10 @@ def enquadrar(m: dict, src_w: int, src_h: int, cfg: dict, camera=None, jogo=None
     if foco and camera and _parte_da_camera([foco[0] - 0.001, foco[1] - 0.001, 0.002, 0.002], camera) > 0:
         foco = None  # o Claude apontou para o rosto, que ja aparece em cima
     para_o_rosto = p["reacao_em"] if jeito == "jogo" and camera else None
+    if para_o_rosto is not None:  # um zoom no rosto, antes disso, adianta a troca (senao o rosto nem estaria na tela)
+        zooms = [e["tempo"] for e in p["efeitos"] if e["ligado"] and e["no_rosto"] and not e["congela"]]
+        cedo = [t for t in zooms if p["virada"] is not None and p["virada"] - 0.3 <= t < para_o_rosto]
+        para_o_rosto = min([para_o_rosto, *cedo])
     foco_em, area_em = p.get("foco_em", ini), p["area_em"] if p["area"] else None
     if foco:
         x, y, w, h = _janela(foco, regiao, prop["reacao" if jeito == "reacao" else "jogo"], camera)
@@ -473,16 +480,69 @@ def enquadrar(m: dict, src_w: int, src_h: int, cfg: dict, camera=None, jogo=None
 
 def camera_em_cima(m: dict, quadros: dict) -> list:
     """[(inicio, fim)] no tempo do Short em que a camera esta em cima: a legenda fica em outro lugar."""
-    from shorts.audio_short import no_corte
-
     abertura, D = m["abertura"], m["D"]
     antes = abertura[1] - D if abertura else 0.0
     out = [(0.0, antes + D / 2)] if abertura and quadros["abertura"]["jeito"] == "reacao" else []
     for q in quadros["corte"]:
         if q["jeito"] == "reacao":
-            fim = m["total"] + 1 if q is quadros["corte"][-1] else antes + no_corte(q["b"], m)
-            out.append((antes + (no_corte(q["a"], m) if q["a"] else D / 2 if abertura else 0.0), fim))
+            fim = m["total"] + 1 if q is quadros["corte"][-1] else antes + _no_corte(q["b"], m)
+            out.append((antes + (_no_corte(q["a"], m) if q["a"] else D / 2 if abertura else 0.0), fim))
     return out
+
+
+def _no_quadro(ponto: list, q: dict, topo: float) -> list | None:
+    """Um ponto da tela original -> onde ele aparece no Short (0 a 1), ou None se esta fora do recorte."""
+    x, y, w, h = q["janela"]
+    px, py = (ponto[0] - x) / w, (ponto[1] - y) / h
+    return [round(px, 4), round(topo + (1 - topo) * py, 4)] if 0.02 < px < 0.98 and 0.02 < py < 0.98 else None
+
+
+def efeitos_no_short(m: dict, quadros: dict, cfg: dict) -> list:
+    """Os efeitos ligados, prontos para o efeitos_video.grafo: no tempo do Short (sem a velocidade) e na tela dele. O zoom no
+    rosto mira o meio da camera, que esta em cima; o zoom no jogo mira o foco e nao puxa a camera junto. Nenhum passa por
+    cima de uma troca de enquadramento, nem do final. A imagem parada nao esta aqui: ela e outra conta (m["congela"]).
+    """
+    from shorts.audio_short import tempo_no_short
+
+    cat, out, corte = efeitos_video.catalogo(), [], quadros["corte"]
+    topo = (int(cfg.get("altura_camera", 600)) // 2 * 2) / ALT
+    antes = m["abertura"][1] - m["D"] if m["abertura"] else 0.0
+    T = m["total"] - m["final"]
+    for e in m["plano"]["efeitos"]:
+        t = tempo_no_short(e["tempo"], m)
+        if not e["ligado"] or e["congela"] or t is None or e["tipo"] not in cat["efeitos"]:
+            continue
+        inicios = [antes + _no_corte(q["a"], m) for q in corte]
+        k = max(0, bisect_right(inicios, t + 0.02) - 1)
+        if e["no_rosto"] and corte[k]["jeito"] != "reacao":
+            if k + 1 == len(corte) or corte[k + 1]["jeito"] != "reacao" or inicios[k + 1] - t > 1.0:
+                continue  # o rosto nao esta na tela nessa hora
+            k, t = k + 1, inicios[k + 1]
+        q = corte[k]
+        com_camera = q["jeito"] == "reacao"
+        if q["inteira"] or (e["tipo"] == "contexto" and q["janela"] and q["janela"][3] < 0.65):
+            continue  # o mapa ou o menu ja esta de perto
+        fim = next((a for a, x in zip(inicios[k + 1 :], corte[k + 1 :])
+                    if not (e["no_rosto"] and x["jeito"] == "reacao")), T)  # fmt: skip
+        camera = [0.0, 0.0, 1.0, round(topo, 4)] if com_camera else None
+        zoom = float(cat["efeitos"][e["tipo"]].get("zoom", 1.0))
+        meio = [0.5, topo + (1 - topo) / 2 if com_camera else 0.5]
+        acao = None
+        if not e["no_rosto"]:
+            foco = m["plano"]["foco"]
+            acao = (_no_quadro(foco, q, topo if com_camera else 0.0) if foco and q["janela"] else None) or meio
+            if com_camera:  # o alvo vai para o meio do jogo, e nada da camera entra na parte de baixo
+                acao[1] = max(acao[1] - topo / 2 / zoom, topo * (1 - 1 / zoom) + 0.5 / zoom)
+        pronto = efeitos_video.montar(e["tipo"], t, cat, min(fim, T), camera, acao, reacao=e["no_rosto"])
+        if pronto:
+            out.append(pronto)
+    return out
+
+
+def _no_corte(t: float, m: dict) -> float:
+    from shorts.audio_short import no_corte
+
+    return no_corte(t, m)
 
 
 # ------------------------------------------------------------------ o que o dono mudou
@@ -498,6 +558,8 @@ def aplicar(base: dict, meu: dict, camera=True) -> dict:
         p["abertura"]["ligada"] = bool(meu["abertura"])
     for e in p["efeitos"]:
         e["ligado"] = bool((meu.get("efeitos") or {}).get(e["id"], e["ligado"]))
+        if e["ligado"] and e["tipo"] == "raiva":  # a palavra da raiva tambem fica maior na legenda
+            p["gritos"] = [*p["gritos"], [e["tempo"], e["tempo"] + 1.0]]
     if meu.get("final") in ("inscreva", "seco"):
         p["final"].update(valor=meu["final"], usado=meu["final"], por_que="você escolheu")
     return p

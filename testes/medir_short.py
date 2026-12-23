@@ -217,6 +217,34 @@ def sincronia(video: Path) -> list:
     return [round(1000 * (b - claroes[np.argmin(np.abs(claroes - b))])) for b in bipes] if len(claroes) else []
 
 
+def _som_de(video: Path, filtro: str = "anull"):
+    bruto = _ffmpeg(
+        "-loglevel", "error", "-i", video, "-vn", "-af", filtro, "-ac", "1", "-ar", TAXA, "-f", "f32le", "-"
+    )
+    return np.frombuffer(bruto.stdout, np.float32)
+
+
+def volume(video: Path, t: float, dura: float) -> float:
+    """Volume medio (dB) de um pedaco do som do Short."""
+    parte = _som_de(video)[int(t * TAXA) : int((t + dura) * TAXA)]
+    return round(20 * float(np.log10(max(1e-6, float(np.sqrt(np.mean(parte**2)))))), 1)
+
+
+def quando_grita(video: Path, desde: float) -> float:
+    """O instante em que o tom do grito (1290 Hz) comeca."""
+    som = np.abs(_som_de(video, "bandpass=f=1290:width_type=q:w=8"))
+    forte = np.nonzero(som[int(desde * TAXA) :] > 0.3 * som.max())[0]
+    return round(desde + forte[0] / TAXA, 3)
+
+
+def quando_abre_a_boca(video: Path, desde: float, fps: int = 30) -> float:
+    """O instante do primeiro quadro com a boca aberta (a caixa preta no rosto, com a camera em cima)."""
+    bruto = _ffmpeg("-loglevel", "error", "-ss", desde, "-i", video, "-t", "3", "-an", "-vf",
+                    f"fps={fps},crop=60:60:510:460,format=gray", "-f", "rawvideo", "-")  # fmt: skip
+    boca = np.frombuffer(bruto.stdout, np.uint8).reshape(-1, 3600).mean(axis=1)
+    return round(desde + float(np.nonzero(boca < 60)[0][0]) / fps, 3)
+
+
 # ------------------------------------------------------------------ gerar com o codigo de uma versao
 def instalar(base: Path, app: Path, config: dict | None = None) -> dict:
     """Uma copia do Studio "instalada" em base, com a pasta de dados dela. Devolve {"codigo", "env", "dados"}."""

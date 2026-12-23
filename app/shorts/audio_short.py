@@ -1,7 +1,10 @@
 # Audio de cada Short: monta a sugestao (musica do clima e os efeitos e trocas de musica do Claude) e transforma
 # a edicao que vale (a sua ou a sugestao) na lista de arquivos e tempos que a mixagem do ffmpeg usa.
+import re
+import subprocess
+
 from nucleo.comum import config_compartilhada
-from nucleo.video import duracao_video, misturar
+from nucleo.video import SEM_JANELA, achar_programa, duracao_video, misturar, som_no_tempo
 from shorts import biblioteca
 from shorts.cortes import clima_do, sons_do
 from shorts.edicao import vazia
@@ -96,14 +99,48 @@ def no_tempo_de_agora(ed: dict, m: dict) -> dict:
     return out
 
 
-def sugestao(corte: dict, m: dict, musica: str, semente: str = "") -> dict:
-    """O que sai da geracao para o Short: a musica do clima do corte e os sons que o Claude sugeriu
-    (efeitos e trocas de musica), ja com os arquivos escolhidos e no tempo do Short."""
+PICO_DA_FALA = -6.0  # dB, quando nao da para medir
+
+
+def pico_da_fala(video, ini: float, fim: float) -> float:
+    """O ponto mais alto do som deste trecho do video, em dB (0 = o maximo). O som de cada efeito fica abaixo dele."""
+    r = subprocess.run([achar_programa("ffmpeg"), "-nostdin", "-hide_banner", "-ss", f"{max(0.0, ini):.3f}", "-t",
+                        f"{max(0.1, fim - ini):.3f}", "-i", str(video), "-map", "0:a:0", "-vn", "-af",
+                        f"{som_no_tempo(48000)},volumedetect", "-f", "null", "-"],
+                       capture_output=True, creationflags=SEM_JANELA)  # fmt: skip
+    achei = re.search(rb"max_volume: (-?[\d.]+) dB", r.stderr)
+    return max(-40.0, float(achei[1])) if achei else PICO_DA_FALA
+
+
+def sons_da_montagem(m: dict) -> list:
+    """Os efeitos ligados que tem som e arquivo na biblioteca: [(efeito, [arquivos])]. Cada categoria toca uma vez."""
+    out, usadas = [], set()
+    for e in (m.get("plano") or {}).get("efeitos") or []:
+        cat = (e.get("som") or {}).get("categoria")
+        if e["ligado"] and cat and cat not in usadas and tempo_no_short(e["tempo"], m) is not None:
+            arquivos = list((biblioteca.listar("efeito").get(cat) or {}).keys())
+            if arquivos:
+                usadas.add(cat)
+                out.append((e, arquivos))
+    return out
+
+
+def sugestao(corte: dict, m: dict, musica: str, semente: str = "", pico: float = PICO_DA_FALA) -> dict:
+    """O que sai da geracao para o Short: a musica do clima do corte, os sons dos efeitos da imagem e os sons que o Claude
+    sugeriu (efeitos e trocas de musica), ja com os arquivos escolhidos e no tempo do Short.
+    pico = pico_da_fala deste trecho: o som de um efeito fica "som_db" (Configuracoes > Efeitos) abaixo dele."""
     ed = vazia(m["ini"], m["fim"])
     ed["corte"].update(_linha_do_tempo(m))
     ed["musica"]["arquivo"] = musica or ""
     efeitos_disponiveis = biblioteca.listar("efeito")
     usados, limite = set(), maximo_de_efeitos()
+    for e, arquivos in sons_da_montagem(m)[:limite]:  # (os arquivos da biblioteca tem o pico em -1 dB)
+        arq = biblioteca.sortear(arquivos, f"{semente}-{m['n']}-{e['id']}", usados)
+        usados.add(arq)
+        volume = round(min(1.5, 10 ** ((pico + float(e["som"]["db"]) + 1) / 20)), 3)
+        ed["efeitos"].append({"tempo": tempo_no_short(e["tempo"], m), "categoria": e["som"]["categoria"], "arquivo": arq,
+                              "volume": volume, "motivo": f"efeito: {e['nome']}", "do_efeito": e["id"]})  # fmt: skip
+    da_montagem = [x["tempo"] for x in ed["efeitos"]]
     for k, som in enumerate(sons_do(corte)):
         t = tempo_no_short(som["tempo"], m)
         if t is None:
@@ -120,6 +157,8 @@ def sugestao(corte: dict, m: dict, musica: str, semente: str = "") -> dict:
         if not arquivos:
             print(f"   [AVISO] categoria de efeito '{cat}' sem arquivos na pasta efeitos; ignorado.")
             continue
+        if any(abs(t - x) < 1.0 for x in da_montagem):
+            continue  # o efeito da imagem ja tem o som dele aqui
         if len(ed["efeitos"]) >= limite:
             print(f"   [AVISO] mais de {limite} efeitos sugeridos; fiquei com os {limite} primeiros.")
             break

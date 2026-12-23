@@ -334,6 +334,7 @@ AREA_SEGURA = (110, 290, 930, 1300)  # x1, y1, x2, y2 em 1080x1920: fora disso o
 POSICAO_ANTIGA = 520  # "posicao_legenda" que vinha com o Studio: a legenda descia ate y 1400 (fora da area segura)
 SOMBRA = 2
 RESPIRO = 14  # espaco entre um texto e outro, ou entre o texto e a camera
+MAIOR_NO_GRITO = 1.18  # a palavra gritada cresce 18% enquanto e falada
 LETRA_SEM_FONTE = 0.62  # sem achar o arquivo da fonte: largura de cada letra em partes do tamanho (com folga)
 
 
@@ -599,7 +600,8 @@ def _etiqueta_falante(nome: str, tam: int) -> str:
 
 def _linhas_legenda(blocos, maiusc: bool, quem: QuemFala, mostrar_nome: bool) -> list:
     """A legenda palavra por palavra: a palavra falada fica cheia (as outras levemente apagadas), cada pessoa com a
-    sua cor. Desde a 1.11.4 ela NAO cresce mais (a cor ja mostra; "legenda_palavra_maior": true traz de volta)."""
+    sua cor. Desde a 1.11.4 ela NAO cresce mais (a cor ja mostra; "legenda_palavra_maior": true traz de volta), a nao ser
+    a palavra gritada (w["grito"], marcada por quem gera o Short)."""
     L = []
     por, normal = max(1, int(CFG["palavras_por_legenda"])), int(CFG["tamanho_legenda"])
     limite = LARG - 2 * margem_lateral() - 2 * (float(CFG.get("borda_legenda", 4)) + SOMBRA)
@@ -615,7 +617,8 @@ def _linhas_legenda(blocos, maiusc: bool, quem: QuemFala, mostrar_nome: bool) ->
             textos = [esc_ass(w["p"].upper() if maiusc else w["p"]) for w in g]
             pessoa = quem.pessoa(g[0])
             cor = cor_ass(pessoa["cor"])
-            tam, linhas = encaixar([(tx, 1.12 if maior else 1.0) for tx in textos], normal, limite, 2 if por <= 4 else 3)
+            cresce = [MAIOR_NO_GRITO if w.get("grito") else 1.12 if maior else 1.0 for w in g]
+            tam, linhas = encaixar(list(zip(textos, cresce)), normal, limite, 2 if por <= 4 else 3)
             menor = f"\\fs{tam}" if tam != normal else ""  # palavra comprida: esta legenda sai com a letra menor
             etiqueta = _etiqueta_falante(pessoa["nome"], tam) if mostrar_nome and not pessoa["padrao"] else ""
             for wi, w in enumerate(g):
@@ -624,9 +627,10 @@ def _linhas_legenda(blocos, maiusc: bool, quem: QuemFala, mostrar_nome: bool) ->
                 fim = min(fim, dur_bloco)
                 if fim <= ini:
                     continue
-                # palavra falada agora: cheia (e maior, se ligado no config); as outras: levemente apagadas
-                abre = "{\\1a&H00&\\fscx112\\fscy112}" if maior else "{\\1a&H00&}"
-                fecha = "{\\1a&H30&\\fscx100\\fscy100}" if maior else "{\\1a&H30&}"
+                # palavra falada agora: cheia (e maior, se for gritada ou ligado no config); as outras: levemente apagadas
+                x = round(100 * cresce[wi])
+                abre = f"{{\\1a&H00&\\fscx{x}\\fscy{x}}}" if x > 100 else "{\\1a&H00&}"
+                fecha = "{\\1a&H30&\\fscx100\\fscy100}" if x > 100 else "{\\1a&H30&}"
                 partes = [(f"{abre}{tx}{fecha}" if k == wi else tx) for k, tx in enumerate(textos)]
                 corpo = r"\N".join(" ".join(partes[a:b]) for a, b in linhas)  # a quebra e a mesma em todas as palavras
                 L.append(

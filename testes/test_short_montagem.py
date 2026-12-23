@@ -582,3 +582,203 @@ def test_o_pedaco_certo_da_tela_aparece_no_video_pronto(pv, shorts_prontos, n):
         claro = (mapa.min(axis=2) > 200).any(axis=0)
         assert np.ptp(np.nonzero(claro)[0]) > 850
     assert abs(ms.medir(short)["sincronia"][0]) <= 34
+
+
+# ------------------------------------------------------------------ parte D: efeitos e destaque do grito
+def _efeito(tipo, tempo, *sinais, prova="olha o que tem ali"):
+    return {"tipo": tipo, "tempo": tempo, "motivo": f"pedi {tipo}", "prova": prova, "sinais": list(sinais)}
+
+
+def _com_efeitos(pv, tmp_path, *efeitos, cfg=None, **mais):
+    """(medidas, quadros, efeitos prontos) de um corte com estes efeitos pedidos."""
+    cfg = cfg or _cfg(shorts_final="seco")
+    corte = {
+        **ms.CORTE,
+        "titulo": "Um",
+        "enquadramento": "reacao",
+        "abertura": None,
+        "efeitos_video": list(efeitos),
+        **mais,
+    }
+    m = _medir(pv, _projeto(tmp_path, corte), cfg=cfg)
+    quadros = _enquadrar(pv, m, cfg, camera=cfg["camera_area"])
+    return m, quadros, pv.efeitos_no_short(m, quadros, cfg)
+
+
+def test_efeito_so_entra_com_dois_sinais_e_os_outros_dizem_por_que(pv, tmp_path):
+    m, _, prontos = _com_efeitos(
+        pv, tmp_path,
+        _efeito("raiva", 20.35),  # grito + a frase dita perto
+        _efeito("vitoria", 13.0, prova="ganhei de todo mundo"),  # nada disso aconteceu
+        _efeito("nao_existe", 12.0),
+    )  # fmt: skip
+    ligados = {e["tipo"]: e["ligado"] for e in m["plano"]["efeitos"]}
+    assert ligados == {"vitoria": False, "raiva": True} and [p["tipo"] for p in prontos] == ["raiva"]
+    raiva = m["plano"]["efeitos"][-1]
+    assert "confirmado pelo som e pela fala" in raiva["por_que"]
+    assert "ficou de fora: nada confirma este momento" in m["plano"]["efeitos"][0]["por_que"]
+    assert raiva["som"] is None  # tem gente falando (gritando) em cima: o efeito vai sem som
+
+
+def test_sem_efeito_pedido_so_um_zoom_leve_na_reacao_confirmada(pv, tmp_path):
+    m, _, prontos = _com_efeitos(pv, tmp_path)
+    assert [(e["tipo"], e["tempo"], e["ligado"]) for e in m["plano"]["efeitos"]] == [("zoom", 20.3, True)]
+    assert prontos[0]["zoom"] < 1.1 and prontos[0]["foco"] == [0.5, 0.1562]  # no rosto
+    calado, _, nada = _com_efeitos(
+        pv, tmp_path / "b", prova="uma frase que ninguem disse"
+    )  # um sinal so: na duvida, nenhum
+    assert nada == [] and not any(e["ligado"] for e in calado["plano"]["efeitos"])
+    desligado = _com_efeitos(pv, tmp_path / "c", cfg=_cfg(shorts_efeitos=False))[0]
+    assert desligado["plano"]["efeitos"] == []
+
+
+def test_zoom_no_jogo_mira_o_foco_e_nao_puxa_a_camera(pv, tmp_path):
+    m, quadros, (zoom,) = _com_efeitos(pv, tmp_path, _efeito("contexto", 20.05, "tela", "fala"))
+    q = quadros["corte"][-1]
+    x, y, w, h = q["janela"]
+    assert zoom["fixa"] == [0.0, 0.0, 1.0, 0.3125] and zoom["zoom"] == 1.5
+    assert zoom["foco"][0] == pytest.approx((0.8 - x) / w, abs=0.001)
+    alvo = 0.3125 + 0.6875 * (0.62 - y) / h  # onde o alvo esta no Short, de 0 a 1 na altura
+    topo_da_janela = zoom["foco"][1] - 0.5 / 1.5
+    assert (alvo - topo_da_janela) * 1.5 == pytest.approx(0.3125 + 0.6875 / 2, abs=0.002)  # vai para o meio do jogo
+    assert topo_da_janela + 0.3125 / 1.5 >= 0.3125  # o que aparece embaixo da camera e jogo
+    # mapa que ja esta de perto: nao aproxima de novo
+    assert (
+        _com_efeitos(pv, tmp_path / "b", _efeito("contexto", 20.05, "tela", "fala"), area=ms.MAPA, foco=None)[2] == []
+    )
+
+
+def test_zoom_no_rosto_adianta_a_troca_do_jogo(pv, tmp_path):
+    m, quadros, (susto,) = _com_efeitos(pv, tmp_path, _efeito("susto", 20.05), enquadramento="jogo")
+    troca = quadros["corte"][-1]
+    assert troca["jeito"] == "reacao" and 8 + troca["a"] == pytest.approx(20.05) and susto["a"] == pytest.approx(12.05)
+    # longe da virada o rosto nao esta na tela: o efeito nao entra (e nao aparece um zoom no meio do jogo)
+    assert _com_efeitos(pv, tmp_path / "b", _efeito("raiva", 18.5), enquadramento="jogo")[2] == []
+    # sem camera marcada tambem nao, e o dono fica sabendo o motivo
+    sem = _com_efeitos(pv, tmp_path / "c", _efeito("raiva", 20.35), cfg=_cfg(camera_area=None, shorts_final="seco"))
+    assert sem[2] == [] and "a câmera não foi marcada" in sem[0]["plano"]["efeitos"][0]["por_que"]
+
+
+def test_efeito_acaba_na_troca_de_enquadramento_e_no_fim_do_corte(pv, tmp_path):
+    m, quadros, (foco,) = _com_efeitos(pv, tmp_path, _efeito("contexto", 16.0, "tela", "fala"))
+    assert foco["b"] == pytest.approx(quadros["corte"][1]["a"])  # o recorte muda ali
+    _, _, (fim,) = _com_efeitos(pv, tmp_path / "b", _efeito("contexto", 20.6, "tela", "fala"), fim=21.6)
+    assert fim["b"] == pytest.approx(13.6) and "sai" not in fim  # acabou junto com o Short
+
+
+def test_imagem_parada_da_o_mesmo_tempo_para_a_imagem_e_o_som(pv, tmp_path):
+    from shorts import audio_short, montagem
+
+    m, _, prontos = _com_efeitos(pv, tmp_path, _efeito("falha", 20.6))
+    ((quando, dura),) = m["congela"]
+    assert prontos == [] and dura == 0.9 and m["total"] == pytest.approx(18.9)
+    assert not any(w["i"] < 8 + quando < w["f"] for w in ms.palavras())  # entre duas palavras
+    assert audio_short.tempo_no_short(19.0, m) == 11.0 and audio_short.tempo_no_short(22.0, m) == pytest.approx(14.9)
+    f, v, a = montagem._filtros_dos_efeitos([(12.22, 0.9)], [], "30000/1001")
+    grafo = ";".join(f)
+    q, n = round(12.22 * 30000 / 1001), 27
+    amostra = lambda k: round(k * 48000 * 1001 / 30000)  # noqa: E731
+    assert f"atrim=end_sample={amostra(q)}," in grafo and f"atrim=end_sample={amostra(q + n)}[" in grafo
+    assert f"atrim=start_sample={amostra(q)}," in grafo and (v, a) == ("[vc0]", "[ac0]")
+
+
+def test_legenda_espera_a_imagem_parada(pv, tmp_path, monkeypatch):
+    from shorts import gerar_shorts
+
+    m = _com_efeitos(pv, tmp_path, _efeito("falha", 20.6))[0]
+    falas = [{"i": 19.0, "f": 19.3, "p": "antes"}, {"i": 24.3, "f": 24.6, "p": "depois"}]
+    monkeypatch.setattr(gerar_shorts, "palavras_do_trecho", lambda *a, **k: [dict(w) for w in falas])
+    calado = type("F", (), {"trechos": lambda *a: []})()
+    proj = {"pasta": tmp_path / "amostra", "video": None, "segmentos": [], "correcoes": {}}
+    blocos, _ = gerar_shorts.legendas_do_corte(proj, {"retrans": None, "falantes": calado}, {}, m)
+    assert [(w["p"], round(w["i"], 2)) for w in blocos[0][1]] == [("antes", 11.0), ("depois", 17.2)]
+
+
+def test_so_a_palavra_gritada_cresce(lg):
+    palavras = _fala("eu nao acredito")
+    normal = lg.montar_ass([(0.0, [dict(w) for w in palavras], 1.2)], "", "", 1.2, None)
+    palavras[1]["grito"] = True
+    linhas = [
+        x for x in lg.montar_ass([(0.0, palavras, 1.2)], "", "", 1.2, None).splitlines() if x.startswith("Dialogue: 1")
+    ]
+    assert "fscx" not in normal
+    assert [x.count("\\fscx118") for x in linhas] == [0, 1, 0]  # so enquanto ela e falada
+    assert "\\fscx118\\fscy118}NAO{" in linhas[1]
+
+
+def test_palavras_do_grito_vem_do_som(pv, tmp_path):
+    m = _medir(pv, _projeto(tmp_path, {**ms.CORTE, "titulo": "Um"}))
+    assert m["plano"]["gritos"] == [[20.3, 21.4]]  # a risada (22 a 24) nao conta
+
+
+def _biblioteca(monkeypatch, tmp_path, *categorias):
+    from shorts import biblioteca
+
+    arquivos = {c: {f"{c}/a.wav": tmp_path / "a.wav"} for c in categorias}
+    monkeypatch.setattr(biblioteca, "listar", lambda tipo: arquivos if tipo == "efeito" else {})
+
+
+def test_som_do_efeito_fica_abaixo_da_fala_e_sai_junto_com_ele(pv, tmp_path, monkeypatch):
+    from shorts import audio_short, edicao, gerar_shorts
+
+    _biblioteca(monkeypatch, tmp_path, "falha", "impacto")
+    monkeypatch.setattr(audio_short, "pico_da_fala", lambda video, a, b: -12.0)
+    cfg = _cfg(shorts_final="seco")
+    sons = [{"tempo": t, "categoria": "impacto", "motivo": ""} for t in (10.0, 11.0, 13.9, 16.5)]
+    corte = {**ms.CORTE, "titulo": "Um", "efeitos_video": [_efeito("falha", 20.6)], "sons": sons, "abertura": None}
+    pasta = _projeto(tmp_path, corte)
+    proj = {"pasta": pasta, "video": None, "plano_musicas": {}}
+    m = _medir(pv, pasta, cfg=cfg)
+    ed = gerar_shorts.edicao_do_corte(proj, corte, m, True)
+    assert len(ed["efeitos"]) == 3  # somando os do Claude
+    falha = next(e for e in ed["efeitos"] if e.get("do_efeito"))
+    assert falha["volume"] == pytest.approx(10 ** ((-12 - 8 + 1) / 20), abs=0.001)  # 8 dB abaixo do pico da fala
+    assert falha["tempo"] == pytest.approx(audio_short.tempo_no_short(m["plano"]["efeitos"][0]["tempo"], m))
+    sugestao = edicao.arq_sugestao(pasta, 1).read_bytes()
+    gerar_shorts.edicao_do_corte(proj, corte, _medir(pv, pasta, cfg=cfg), False)
+    assert edicao.arq_sugestao(pasta, 1).read_bytes() == sugestao  # refazer so este Short nao mexe na sugestao
+    # o dono mexeu no audio e depois desligou o efeito: o som do efeito sai, os outros ficam
+    edicao.salvar_edicao(pasta, 1, ed)
+    pv.mudar(pasta, 1, {"efeito": {"id": falha["do_efeito"], "ligado": False}}, cfg)
+    sem = gerar_shorts.edicao_do_corte(proj, corte, _medir(pv, pasta, cfg=cfg), False)
+    assert [e.get("do_efeito") for e in sem["efeitos"]] == [None, None]
+
+
+def test_efeito_sem_arquivo_de_som_sai_so_com_a_imagem(pv, tmp_path, monkeypatch, capsys):
+    from shorts import audio_short
+
+    _biblioteca(monkeypatch, tmp_path)
+    m = _com_efeitos(pv, tmp_path, _efeito("falha", 20.6))[0]
+    assert audio_short.sugestao({}, m, "")["efeitos"] == [] and "AVISO" not in capsys.readouterr().out
+
+
+@pytest.mark.lento
+def test_efeitos_no_video_pronto(tmp_path):
+    """Com o ffmpeg: o rosto cresce no pico e volta; no zoom do jogo a camera nao se mexe; na imagem parada tudo para junto
+    e, depois dela, a boca que abre e o grito continuam no mesmo instante."""
+    amb = ms.instalar(tmp_path, RAIZ / "app", {"shorts_final": "seco"})
+    video = ms.video_de_amostra(tmp_path / "amostra.mp4")
+    base = {**ms.CORTE, "enquadramento": "reacao", "abertura": None, "texto_tela": "", "inicio": 16.0}
+    pasta = ms.projeto(tmp_path / "trabalho" / "shorts" / "amostra", video, [
+        {**base, "titulo": "Raiva", "efeitos_video": [_efeito("raiva", 20.35)]},
+        {**base, "titulo": "Detalhe", "efeitos_video": [_efeito("contexto", 20.05, "tela", "fala")]},
+        {**base, "titulo": "Falha", "efeitos_video": [_efeito("falha", 20.6)]}])  # fmt: skip
+    ms.gerar(amb, pasta)
+    raiva, detalhe, falha = sorted((pasta / "prontos").glob("*.mp4"))
+
+    def rosto(q):  # largura do rosto na faixa da camera, em pixels
+        pele = (q[:, :, 0] > 190) & (abs(q[:, :, 1] - 165) < 40) & (q[:, :, 2] < 170) & (q[:, :, 2] > 60)
+        return int(pele[100:500].sum(axis=1).max())
+
+    antes, pico, depois = (rosto(ms.quadro(raiva, t)) for t in (4.2, 5.1, 5.6))
+    assert pico / antes == pytest.approx(1.25, abs=0.03) and depois == pytest.approx(antes, abs=4)
+    perto, longe = ms.quadro(detalhe, 5.8), ms.quadro(detalhe, 6.5)  # o zoom vai de 4,05 a 6,05
+    assert np.abs(longe[:596] - perto[:596]).mean() < 2 and ms.camera_aparece(perto, 604, 1920) < 0.01
+    vermelho = lambda q: ((q[:, :, 0] > 200) & (q[:, :, 1] < 60) & (q[:, :, 2] < 60)).sum()  # noqa: E731
+    assert vermelho(perto) / vermelho(longe) == pytest.approx(1.5**2, abs=0.12)
+    m = ms.medir(falha)
+    assert m["video"] == pytest.approx(10.9, abs=0.02) and abs(m["video"] - m["som"]) < 0.035
+    a, b = ms.quadro(falha, 4.4, 270, 480), ms.quadro(falha, 5.0, 270, 480)
+    assert np.abs(a - b).mean() < 1.5 and np.ptp(a, axis=2).mean() < 6  # parada e sem cor
+    assert ms.volume(falha, 4.3, 0.75) < -60 < -40 < ms.volume(falha, 5.4, 0.5)  # o som do video parou junto
+    assert abs(ms.quando_abre_a_boca(falha, 4.5) - ms.quando_grita(falha, 4.5)) < 0.05
