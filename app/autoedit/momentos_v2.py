@@ -4,7 +4,8 @@
 # momentos com o arco completo (setup -> pico -> reacao), nota, tipo, clima, titulo e o porque, e os trechos que
 # nao devem entrar (viram zonas proibidas). O validador confere tudo e o pedir_json pede de novo com os erros.
 # Sem o Claude: nota pelos picos de volume e pela energia da voz (nao pela quantidade de fala), fora das zonas.
-# Se o detector de sons (eventos.py) ja escutou a live, a transcricao do pedido leva as marcas dele ([RISADA 3s]...).
+# Se o detector de sons (eventos.py) ja escutou a live, a transcricao do pedido leva as marcas dele ([RISADA 3s]...). O
+# que o dono marcou durante a live e os picos do chat vem do pistas.py (todo ponto marcado por ele vira momento).
 # Guarda em <projeto do episodio>\analise\momentos_v2.json (cache: video, transcricao, zonas e modelo).
 # marcar_janelas() faz o mesmo lendo so alguns pedacos da live (a triagem do ano: videos_longos/triagem.py) e guarda em
 # analise\momentos_janelas.json.
@@ -249,10 +250,12 @@ def sobre_as_marcas(transcricao: str) -> str:
 
 
 def pedido(transcricao: str, episodio: dict, perfil: dict, zonas: list, lista_picos: list, duracao: float,
-           cfg: dict | None = None, parte: int = 1, total: int = 1, janelas: list | None = None) -> str:  # fmt: skip
+           cfg: dict | None = None, parte: int = 1, total: int = 1, janelas: list | None = None,
+           pistas: str = "") -> str:  # fmt: skip
     """O texto do pedido de um episodio (ou de uma parte dele, se a transcricao for grande demais).
     episodio["do_ano"] = True: e uma live da retrospectiva, e nao o episodio de uma serie.
-    janelas = [(inicio, fim)]: a transcricao so tem estes pedacos da live (marcar_janelas)."""
+    janelas = [(inicio, fim)]: a transcricao so tem estes pedacos da live (marcar_janelas).
+    pistas = o que o dono marcou na live e os picos do chat (pistas.para_o_pedido)."""
     conf = config_momentos(cfg)
     horas = max(duracao, 60.0) / 3600.0 / max(1, total)  # episodio dividido: cada parte pede so a parte dela
     de, ate = max(3, round(conf["por_hora"][0] * horas)), max(5, round(conf["por_hora"][1] * horas))
@@ -304,7 +307,7 @@ def pedido(transcricao: str, episodio: dict, perfil: dict, zonas: list, lista_pi
         "(frase inventada pela transcrição) que você achar além das zonas abaixo.\n\n"
         "Zonas proibidas já marcadas pela regra:\n" + _linhas_zonas(zonas) + "\n\n"
         "Os maiores picos de volume do episódio (um clutch silencioso não aparece na fala; olhe estes também):\n"
-        + _linhas_picos(lista_picos) + "\n\n" + sobre_as_marcas(transcricao) + so_pedacos + sobre
+        + _linhas_picos(lista_picos) + "\n\n" + pistas + sobre_as_marcas(transcricao) + so_pedacos + sobre
         + "Responda SÓ com um JSON válido neste formato (tempos HH:MM:SS do episódio):\n" + FORMATO
         + "\n\n=== TRANSCRIÇÃO ===\n" + transcricao
     )  # fmt: skip
@@ -492,7 +495,7 @@ def marcar(pasta: Path, video: Path, duracao: float, episodio: dict, perfil: dic
            pedir=None, cancelar=None, avisar=print, cfg: dict | None = None) -> dict:  # fmt: skip
     """Os momentos de UM episodio (projeto leve do episodio). pedir(pedido, validar) = o Claude de teste.
     Devolve {"momentos", "trechos_nao_usar", "zonas", "fonte": "claude" | "sinais", "aviso"}."""
-    from autoedit import banco_momentos
+    from autoedit import banco_momentos, pistas
     from autoedit.analisar import palavras_do_projeto
     from nucleo import claude_local
 
@@ -500,6 +503,7 @@ def marcar(pasta: Path, video: Path, duracao: float, episodio: dict, perfil: dic
     cfg = cfg if cfg is not None else carregar_config()
     conf = config_momentos(cfg)
     ep = int(episodio.get("ep") or 1)
+    da_live = pistas.ler(pasta, video, duracao, cfg)  # o que o dono marcou durante a live e os picos do chat
     zonas_regra = zn.calcular(pasta, duracao, perfil)["zonas"]  # sem as do Claude (elas sao refeitas no fim)
     arq_txt = pasta / "transcricao_para_claude.txt"
     transcricao, marcas = com_marcas(pasta)
@@ -509,6 +513,8 @@ def marcar(pasta: Path, video: Path, duracao: float, episodio: dict, perfil: dic
                "limites": [conf["minimo"], conf["maximo"]], "por_hora": conf["por_hora"][1]}  # fmt: skip
     if marcas:  # so entra quando existe: o que foi guardado sem o detector nao e pedido de novo por nada
         ajustes["marcas"] = marcas
+    if sinal := pistas.assinatura(da_live):
+        ajustes["pistas"] = sinal
     arq = pasta_analise(pasta) / ARQUIVO
     pronto = _ainda_vale(cache_valido(arq, video, VERSAO), ajustes)
     if pronto and not (pronto.get("fonte") == "sinais" and usar_claude):  # sem o Claude antes, com ele agora: refaz
@@ -519,8 +525,8 @@ def marcar(pasta: Path, video: Path, duracao: float, episodio: dict, perfil: dic
     if usar_claude and arq_txt.exists():
         lista_picos = picos(vol, max(PICOS_NO_PEDIDO, round(15 * duracao / 3600)), PICOS_SEPARADOS)
         partes = claude_local.dividir_transcricao(transcricao)
-        pedidos = [pedido(p, episodio, perfil, zonas_regra, lista_picos, duracao, cfg, k, len(partes))
-                   for k, p in enumerate(partes, 1)]  # fmt: skip
+        pedidos = [pedido(p, episodio, perfil, zonas_regra, lista_picos, duracao, cfg, k, len(partes),
+                          pistas=pistas.para_o_pedido(da_live)) for k, p in enumerate(partes, 1)]  # fmt: skip
         validar = validador(duracao, zonas_regra, cfg)
         try:
             if pedir:
@@ -543,6 +549,7 @@ def marcar(pasta: Path, video: Path, duracao: float, episodio: dict, perfil: dic
     zonas_finais = zn.calcular(pasta, duracao, perfil, trechos)["zonas"]
     if fonte == "sinais":
         momentos = pelos_sinais(vol, palavras_do_projeto(pasta), duracao, zonas_finais, cfg)
+    momentos = pistas.completar(momentos, da_live["marcas"])
     momentos = com_ids(fora_das_zonas(nas_fronteiras(momentos, palavras_do_projeto(pasta), duracao), zonas_finais,
                                       cfg), ep)  # fmt: skip
     dados = {"ep": ep, "momentos": momentos, "trechos_nao_usar": trechos, "fonte": fonte, "aviso": aviso}
@@ -591,13 +598,14 @@ def _dentro_do_pedaco(momentos: list, pedacos: list, minimo: float) -> list:
 
 def marcar_janelas(pasta: Path, video: Path, duracao: float, episodio: dict, janelas: list, perfil: dict | None = None,
                    reserva=(), preparo: dict | None = None, pedir=None, cancelar=None, avisar=print,
-                   cfg: dict | None = None) -> dict:  # fmt: skip
+                   cfg: dict | None = None, marcas=()) -> dict:  # fmt: skip
     """Como o marcar(), lendo so alguns pedacos da live (a triagem do ano). janelas = [{"inicio", "fim", "pista" (o que ja
     se sabe daquele ponto; pode faltar)}]; nenhum momento passa de um pedaco para outro. preparo = onde o video acaba sem
     o outro do canal (zonas.achar). Guarda em analise\\momentos_janelas.json, pedaco por pedaco: o que o Claude ja leu nao
-    e pedido de novo. reserva = momentos pelos sinais, para os pedacos que ficarem sem o Claude.
+    e pedido de novo. reserva = momentos pelos sinais, para os pedacos que ficarem sem o Claude. marcas = o que o dono
+    marcou durante a live (pistas.ler): cada ponto dele que estiver nos pedacos vira momento.
     Devolve {"momentos" (o mesmo formato do marcar), "trechos_nao_usar", "fonte", "aviso", "pedidos" (quantos fez)}."""
-    from autoedit import banco_momentos, bordas, eventos
+    from autoedit import banco_momentos, bordas, eventos, pistas
     from autoedit.analisar import palavras_do_projeto
     from nucleo import claude_local
 
@@ -652,6 +660,7 @@ def marcar_janelas(pasta: Path, video: Path, duracao: float, episodio: dict, jan
         aviso = "Sem o Claude Code: os momentos foram escolhidos pelos sons e pelo que já tinha sido escolhido."
     if faltam and not usar_claude:
         novos = [m for m in reserva if _em_qual(faltam, m["pico"])]
+    novos = pistas.completar(novos, marcas, dentro=[(p["inicio"], p["fim"]) for p in faltam])
     finais = zn.achar(pasta, duracao, perfil, trechos, preparo=preparo)["zonas"]
     novos = _dentro_do_pedaco(nas_fronteiras(novos, palavras, duracao), faltam, conf["minimo"])
     novos = fora_das_zonas(novos, finais, cfg)

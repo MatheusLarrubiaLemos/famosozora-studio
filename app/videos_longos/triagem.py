@@ -23,7 +23,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from autoedit import eventos
+from autoedit import eventos, pistas
 from autoedit import momentos_v2 as mv
 from autoedit import zonas as zn
 from autoedit.banco_momentos import PASTA_LEVES, chave_do_nome, momentos_do_projeto
@@ -869,9 +869,10 @@ class _Triagem:
                     "pista": "; ".join(dict.fromkeys(p["pista"] for p in j["pontos"] if p["pista"]))}
                    for j in live.janelas]  # fmt: skip
         episodio = {"ep": live.fonte["ep"], "titulo": live.nome, "data": live.fonte.get("data"), "do_ano": True}
+        marcas = pistas.ler(live.projeto or live.casa, live.video, live.duracao, self.cfg)["marcas"]
         r = mv.marcar_janelas(live.casa, live.video, live.duracao, episodio, pedacos, perfil,
                               _pelos_sinais(live, self.do_ano, self.cfg), live.preparo, self.pedir, self.parar,
-                              self.avisar, self.cfg)  # fmt: skip
+                              self.avisar, self.cfg, marcas)  # fmt: skip
         live.momentos, live.veio_de = r["momentos"], r["fonte"]
         live.aviso = r["aviso"] if self.com_claude else ""  # sem o Claude o aviso e um so, para todas (avisos)
         # o render nao passa das zonas proibidas. Na pasta de uma live do Studio, quem grava as zonas e a analise dela

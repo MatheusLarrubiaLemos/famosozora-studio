@@ -3,10 +3,10 @@
 # Whisper nem internet: o som de cada live e inventado (o que o detector ouviria), e o Whisper e o Claude sao de mentira.
 # O lento (-m lento) faz a triagem de tres lives pequenas com o ffmpeg de verdade.
 import itertools
+import json
 import re
 import shutil
 import subprocess
-import sys
 import threading
 import types
 from collections import Counter
@@ -661,7 +661,7 @@ def test_a_pasta_leve_tem_o_que_o_render_precisa_e_a_da_live_fica_como_estava(an
         )
         novos = set(agora) - set(antes)
         assert novos <= {"analise/eventos.json", "analise/eventos_leitura.json", "analise/momentos_janelas.json",
-                         "analise/triagem.json"} and set(antes) <= set(agora)  # fmt: skip
+                         "analise/triagem.json", "analise/marcas.json"} and set(antes) <= set(agora)  # fmt: skip
 
 
 def test_de_novo_nao_escuta_nao_transcreve_e_nao_pede(ano):
@@ -776,20 +776,17 @@ def test_detector_que_nao_funciona_usa_o_volume_e_avisa(ano, monkeypatch):
     assert dentro(2005, r["fontes"][0]["janelas"]) and "1 live(s)" in r["avisos"][0] and "detector" in r["avisos"][0]
 
 
-def test_o_que_ja_foi_escolhido_guia_a_triagem_e_vai_no_pedido(ano, monkeypatch):
+def test_o_que_ja_foi_escolhido_guia_a_triagem_e_vai_no_pedido(ano):
     """Sem nenhum som: um corte de Short, uma marca feita durante a live e um minuto agitado do chat."""
     f = ano.live("a", projeto=True)
     gravar_json(f["pasta"] / "cortes.json", {"cortes": [
         {"inicio": "00:10:00", "fim": "00:10:40", "titulo": "o tombo", "nota": 9},
         {"inicio": "00:15:00", "fim": "00:15:40", "titulo": "excluído", "nota": 9, "descartado": True}]})  # fmt: skip
-    marcador = types.ModuleType("autoedit.marcador")
-    marcador.obter = lambda video, pasta, avisar=print: gravar_json(
-        pasta_analise(pasta) / "marcas.json", {"marcas": [{"t": 2000.0, "tipo": "risada", "texto": "o susto do gato"}]})  # fmt: skip
-    marcador.janela = lambda m, cfg=None: (m["t"] - 45, m["t"] - 8, m["t"] + 10)
-    chat = types.ModuleType("autoedit.chat_da_live")
-    chat.picos = lambda pasta, cfg=None: [{"t": 3000.0, "forca": 1.0, "mensagens": 90, "risos": 20}]
-    monkeypatch.setitem(sys.modules, "autoedit.marcador", marcador)
-    monkeypatch.setitem(sys.modules, "autoedit.chat_da_live", chat)
+    f["video"].with_name("a.marcas.txt").write_text("33:20;risada;o susto do gato\n", encoding="utf-8")
+    # o chat responde uns 20 s depois: uma mensagem por minuto, e 60 pessoas no minuto 50
+    chat = [{"t": 60.0 * k, "autor": f"p{k}", "texto": "oi"} for k in range(60)]
+    chat += [{"t": 3000.0 + 20 + k / 2 - 15, "autor": f"q{k}", "texto": "kkkkk"} for k in range(60)]
+    (f["pasta"] / "chat.jsonl").write_text("\n".join(map(json.dumps, chat)), encoding="utf-8")
     [x] = ano.triar()["fontes"]
     assert dentro(620, x["janelas"]) and dentro(1992, x["janelas"]) and dentro(3000, x["janelas"])
     assert not dentro(920, x["janelas"])
@@ -797,10 +794,10 @@ def test_o_que_ja_foi_escolhido_guia_a_triagem_e_vai_no_pedido(ano, monkeypatch)
     assert '(o dono marcou este ponto durante a live: "o susto do gato")' in ano.pedidos[0]
     # uma live com 3 pontos aceita sinal fraco (o do chat); a marca vale mais que o corte, e o corte mais que o chat
     velha = triagem._Live(f, f["video"], x["pasta"], True, f["pasta"], 3600.0, 3600.0)
-    notas = {
-        round(p["t"], -1): p["nota"]
-        for p in candidatas(velha, [], [], triagem._ja_escolhidos(velha), chat=chat.picos(None))
-    }
+    minuto = [{**p, "t": 3000.0} for p in triagem._do_chat(velha)]
+    assert len(minuto) == 1 and minuto[0]["risos"] > 40
+    escolhidos = [e for e in triagem._ja_escolhidos(velha) if e["momento"]["lista"] in ("cortes", "marcas")]
+    notas = {round(p["t"], -1): p["nota"] for p in candidatas(velha, [], [], escolhidos, chat=minuto)}
     assert notas[1990] > notas[620] > notas[3000]
 
 
