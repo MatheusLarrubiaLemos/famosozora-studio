@@ -224,16 +224,16 @@ def test_o_que_falta_vira_aviso_e_o_episodio_sai(lives, monkeypatch):
 
 def test_mais_de_30_segundos_perde_os_primeiros(lives):
     from shorts.material import Material
-    from videos_longos.recapitulacao import _clipes
+    from videos_longos.recapitulacao import _clipes, conferir
 
     pasta = falado(
-        PASTA_SHORTS / "Comprida", [(100 * k, " ".join(f"palavra{k}x{i}" for i in range(28))) for k in range(1, 6)]
+        PASTA_SHORTS / "Comprida", [(100 * k, " ".join(f"palavra{k}x{i}" for i in range(24))) for k in range(1, 6)]
     )
     try:
         mat = Material(pasta, {})
         pedidos = [{"inicio": f"00:0{100 * k // 60}:{100 * k % 60:02d}", "fim": f"00:0{100 * k // 60}:{100 * k % 60 + 9:02d}",
-                    "frase": " ".join(f"palavra{k}x{i}" for i in range(28))} for k in range(1, 6)]  # fmt: skip
-        clipes = _clipes({"clipes": pedidos}, mat, [(0.0, 600.0)])
+                    "frase": " ".join(f"palavra{k}x{i}" for i in range(24))} for k in range(1, 6)]  # fmt: skip
+        clipes = _clipes(conferir({"clipes": pedidos}, mat, [(0.0, 600.0)])[0], mat)
         assert sum(c["b"] - c["a"] for c in clipes) <= 30 and len(clipes) == 3 and clipes[-1]["a"] > 499
     finally:
         import shutil
@@ -280,3 +280,66 @@ def test_a_costura_recebe_os_clipes(lives):
     segundos = sum(c["b"] - c["a"] for c in r["clipes"])
     assert plano["recap"]["antes_de"] == 1 and abs(plano["recap"]["quadros"] / Fraction(30) - segundos) < 0.1
     assert abs(plano["dur_final"] - 300 - segundos) < 0.1 and not plano["avisos"]
+
+
+def _clipe(frases, frase, trechos=None):
+    """O clipe de uma frase, numa live inventada so com estas falas: (inicio, fim, o que toca nele)."""
+    import shutil
+
+    from shorts.material import Material
+    from videos_longos.recapitulacao import clipe
+
+    pasta = falado(PASTA_SHORTS / "Clipe", frases, 300)
+    try:
+        mat = Material(pasta, {})
+        faixa = clipe(mat.achar_fala(frase, 0, 300), mat, trechos or [(0.0, 300.0)])
+        return (*faixa, mat.fala(*faixa)) if faixa else None
+    finally:
+        shutil.rmtree(pasta, ignore_errors=True)
+
+
+def test_fala_curta_vira_clipe_com_respiro():
+    """Fala de live dura 1 ou 2 segundos: antes o Studio exigia 4 e a recapitulacao nao saia (medido com o Claude)."""
+    sozinha = [(100, "a gente perdeu o barco"), (110, "e agora outra coisa"), (92, "nada a ver")]
+    a, b, texto = _clipe(sorted(sozinha), "a gente perdeu o barco")
+    assert texto == "a gente perdeu o barco" and a == 99.6 and b == pytest.approx(101.7 + 0.9, abs=0.01)
+    # a frase seguinte vem junto se comecar logo; o respiro nunca encosta na fala de outra
+    juntas = [(98.6, "xi olha"), (100, "perdi o barco"), (101.5, "ele afundou com tudo dentro"), (103.8, "bora embora")]
+    a, b, texto = _clipe(juntas, "perdi o barco")  # curta: leva as seguintes ate passar de 4 segundos
+    assert texto == "perdi o barco ele afundou com tudo dentro bora embora" and a == 99.6
+    a, b, texto = _clipe([*juntas[:3], (104.6, "bora embora")], "perdi o barco")
+    assert texto == "perdi o barco ele afundou com tudo dentro" and b == pytest.approx(103.2 + 0.9, abs=0.01)
+    a, b, _ = _clipe(
+        [(99.0, "xi olha"), (100, "perdi o barco de madeira de novo"), (102.9, "e")], "perdi o barco de madeira"
+    )
+    assert a == pytest.approx(99.65 + 0.05, abs=0.01)  # a palavra de antes esta colada: nao encosta nela
+    # frase com uma pausa enorme no meio (o episodio passado cortou a pausa): fica o lado mais longo
+    partida = [(100, "ele abriu"), (107, "a porta do castelo que estava trancada")]
+    a, b, texto = _clipe(partida, "ele abriu a porta do castelo que estava trancada")
+    assert texto == "a porta do castelo que estava trancada" and a > 106
+    # o que saiu do episodio passado nao aparece nem no respiro; e fala cortada ao meio nao vira clipe
+    _, b, _ = _clipe(sorted(sozinha), "a gente perdeu o barco", [(0.0, 102.0), (108.0, 300.0)])
+    assert b == 102.0
+    assert _clipe(sorted(sozinha), "a gente perdeu o barco", [(0.0, 101.0), (108.0, 300.0)]) is None
+
+
+def test_pausa_que_o_studio_tirou_nao_pica_o_episodio_passado(lives):
+    """Os cortes de silencio (do Studio ou do Auto-Edit) nao contam; o que alguem tirou de proposito conta."""
+    from videos_longos.recapitulacao import anterior, o_que_ficou
+
+    ontem, hoje = lives
+    corte = {"acao": "cortar", "origem": "auto", "confianca": "alta", "revisado": False}
+    _edicao(ontem, titulo="A PONTE CAIU | Ponte #3", trechos=[
+        {**corte, "inicio": 20.0, "fim": 95.0, "motivo": "silencio"},
+        {**corte, "inicio": 110.0, "fim": 150.0, "motivo": "sem_jogo"},
+        {**corte, "inicio": 320.0, "fim": 390.0, "motivo": "silencio", "origem": "manual"}])  # fmt: skip
+    ficou = o_que_ficou(anterior(hoje, json.loads((hoje / "edicao.json").read_text(encoding="utf-8"))), {})
+    assert [(round(a), round(b)) for a, b in ficou] == [(0, 110), (150, 320), (390, 500)]
+
+
+def test_um_pedaco_ruim_nao_derruba_os_certos(lives):
+    """O Claude errou uma das falas duas vezes: a recapitulacao sai com as que estao certas (nunca com a inventada)."""
+    _, hoje = lives
+    r, avisos = _obter(hoje, Claude([CERTO[0], {**CERTO[1], "frase": "a ponte desabou completamente"}, CERTO[2]]))
+    assert [c["frase"].split()[0] for c in r["clipes"]] == ["a", "amanha"] and "só com as falas certas" in avisos
+    assert "[AVISO]" not in avisos and _obter(hoje, Claude())[0] == r  # guardada como qualquer outra
