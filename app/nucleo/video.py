@@ -68,6 +68,12 @@ def dimensoes_video(video: Path) -> tuple[int, int]:
         return 1920, 1080
 
 
+def som_no_tempo(taxa: int) -> str:
+    """Filtro que poe o som no relogio do video: o que falta vira silencio (som que comeca depois da imagem, ou live que
+    perdeu 1 s de som no meio). Sem ele o ffmpeg emenda o que tem, e dali em diante o som fica adiantado (1.21.0)."""
+    return f"aresample={int(taxa)}:async=1:min_hard_comp=0.03:first_pts=0"
+
+
 def extrair_audio(video: Path, inicio: float | None = None, duracao: float | None = None):
     """Audio 16 kHz mono como numpy float32 (sem depender do PyAV)."""
     import numpy as np
@@ -79,10 +85,13 @@ def extrair_audio(video: Path, inicio: float | None = None, duracao: float | Non
     cmd += ["-i", str(video)]
     if duracao is not None:
         cmd += ["-t", f"{duracao:.3f}"]
-    cmd += ["-map", "0:a:0", "-vn", "-ac", "1", "-ar", "16000", "-f", "s16le", "-"]
+    cmd += ["-map", "0:a:0", "-vn", "-af", som_no_tempo(16000), "-ac", "1", "-ar", "16000", "-f", "s16le", "-"]
     r = subprocess.run(cmd, capture_output=True, creationflags=SEM_JANELA)
+    erro = r.stderr.decode("utf-8", "ignore")
+    if "matches no streams" in erro:
+        raise RuntimeError("o vídeo não tem som (nenhuma trilha de áudio)")
     if r.returncode != 0 or not r.stdout:
-        raise RuntimeError("ffmpeg nao conseguiu extrair o audio: " + r.stderr.decode("utf-8", "ignore")[-300:])
+        raise RuntimeError("ffmpeg nao conseguiu extrair o audio: " + erro[-300:])
     return np.frombuffer(r.stdout, dtype=np.int16).astype(np.float32) / 32768.0
 
 

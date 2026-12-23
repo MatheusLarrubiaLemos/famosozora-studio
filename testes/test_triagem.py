@@ -740,7 +740,8 @@ def test_a_pasta_leve_tem_o_que_o_render_precisa_e_a_da_live_fica_como_estava(an
         )
         novos = set(agora) - set(antes)
         assert novos <= {"analise/eventos.json", "analise/eventos_leitura.json", "analise/momentos_janelas.json",
-                         "analise/triagem.json", "analise/marcas.json"} and set(antes) <= set(agora)  # fmt: skip
+                         "analise/triagem.json", "analise/marcas.json",
+                         "analise/zonas_janelas.json"} and set(antes) <= set(agora)  # fmt: skip
 
 
 def test_projeto_com_o_mesmo_nome_de_outra_live_nao_serve(ano):

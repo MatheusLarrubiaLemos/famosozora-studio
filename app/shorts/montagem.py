@@ -6,7 +6,7 @@ import math
 
 from nucleo import codificador
 from nucleo.comum import config_compartilhada
-from nucleo.video import ALT, LARG, filtro_layout, nvenc_funciona
+from nucleo.video import ALT, LARG, filtro_layout, nvenc_funciona, som_no_tempo
 
 CFG = config_compartilhada()
 
@@ -93,7 +93,7 @@ def _filtros_video_e_audio(src_w, src_h, ini_abertura, ini_corte, abertura, dur,
         bruto = dm + sum(b - a for a, b in internos)
         f.append(filtro_layout(CFG, src_w, src_h, LARG, ALT, f"{ini_corte}:v", "M")
                  + f",setsar=1,format=yuv420p,fps={fps},setpts=PTS-STARTPTS[brutoM_v]")  # fmt: skip
-        f.append(f"[{ini_corte}:a:0]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,apad,"
+        f.append(f"[{ini_corte}:a:0]{som_no_tempo(48000)},aformat=sample_fmts=fltp:channel_layouts=stereo,apad,"
                  f"atrim=0:{bruto:.3f},asetpts=PTS-STARTPTS[brutoM_a]")  # fmt: skip
         f += _filtros_internos("[brutoM_v]", "[brutoM_a]", pecas_mantidas(internos, bruto), fps)
         f.append(f"[int_v]trim=duration={dm:.3f},setpts=PTS-STARTPTS,settb=AVTB[segM_v]")
@@ -104,7 +104,7 @@ def _filtros_video_e_audio(src_w, src_h, ini_abertura, ini_corte, abertura, dur,
             + f",setsar=1,format=yuv420p,fps={fps},trim=duration={dm:.3f},setpts=PTS-STARTPTS,settb=AVTB[segM_v]"
         )
         f.append(
-            f"[{ini_corte}:a:0]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,apad,"
+            f"[{ini_corte}:a:0]{som_no_tempo(48000)},aformat=sample_fmts=fltp:channel_layouts=stereo,apad,"
             f"atrim=0:{dm:.3f},asetpts=PTS-STARTPTS[segM_a]"
         )
     if not abertura:
@@ -118,7 +118,7 @@ def _filtros_video_e_audio(src_w, src_h, ini_abertura, ini_corte, abertura, dur,
         f"settb=AVTB[segA_v]"
     )
     f.append(
-        f"[{ini_abertura}:a:0]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,apad,"
+        f"[{ini_abertura}:a:0]{som_no_tempo(48000)},aformat=sample_fmts=fltp:channel_layouts=stereo,apad,"
         f"atrim=0:{a_dur:.3f},asetpts=PTS-STARTPTS[segA_a]"
     )
     if D > 0:  # transicao suave: uma cena se mistura na outra (antes era um flash branco)

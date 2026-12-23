@@ -37,7 +37,7 @@ def contexto(pasta: Path) -> dict:
     perfil = perfil_serie.carregar(str(projeto.get("perfil") or projeto.get("serie") or ""))
     if projeto.get("top10") is not None:
         perfil = {**perfil, "top10": bool(projeto["top10"])}
-    eps = {f["ep"]: {**f, "zonas": zn.guardadas(f["pasta"])} for f in fontes(pasta)}
+    eps = {f["ep"]: {**f, "zonas": zn.da_fonte(f["pasta"])} for f in fontes(pasta)}
     conf = (rr.config_retrospectiva if projeto.get("modo") == rr.MODO else rm.config_roteiro)(cfg, perfil)
     return {"pasta": pasta, "cfg": cfg, "projeto": projeto, "perfil": perfil, "eps": eps, "conf": conf,
             "serie": str(projeto.get("serie") or pasta.name)}  # fmt: skip
@@ -246,7 +246,27 @@ def gravar(pasta: Path, antes: dict, novo: dict):
     pilha = (antes.get("desfazer") or [])[-(DESFAZER_MAX - 1) :]
     novo = {**novo, "desfazer": [*pilha, {k: antes.get(k) for k in MUDAM if antes.get(k) != novo.get(k)}]}
     gravar_json(Path(pasta) / rm.ARQUIVO, novo)
+    _anotar_a_frase(pasta, novo)
     return novo
+
+
+def _anotar_a_frase(pasta: Path, rot: dict):
+    """A frase do fim que o dono mudou aqui vale tambem para a proxima analise (que a le do projeto.json)."""
+    arq = Path(pasta) / "projeto.json"
+    projeto, frase = ler_json(arq, {}) or {}, str(rot.get("agradecimento") or "")
+    if "agradecimento" in projeto and projeto["agradecimento"] != frase:
+        gravar_json(arq, {**projeto, "agradecimento": frase})
+
+
+def por_cima_do_revisado(antes: dict, novo: dict) -> dict:
+    """A analise montou outro roteiro (novo) por cima do que o dono tinha revisado (antes): ele fica no Desfazer."""
+    if not antes.get("revisado") or not novo.get("ordem"):
+        return novo
+    volta = {k: antes.get(k) for k in (*MUDAM, "revisado") if antes.get(k) != novo.get(k)}
+    pilha = (antes.get("desfazer") or [])[-(DESFAZER_MAX - 1) :]
+    return {**novo, "desfazer": [*pilha, volta],
+            "avisos": ["O roteiro foi montado de novo. Para voltar ao que você tinha revisado, clique em Desfazer.",
+                       *(novo.get("avisos") or [])]}  # fmt: skip
 
 
 def desfazer(pasta: Path, rot: dict) -> dict:
@@ -256,6 +276,7 @@ def desfazer(pasta: Path, rot: dict) -> dict:
     volta = pilha.pop()
     novo = {**rot, **volta, "desfazer": pilha}
     gravar_json(Path(pasta) / rm.ARQUIVO, novo)
+    _anotar_a_frase(pasta, novo)
     return novo
 
 

@@ -451,28 +451,40 @@ def com_ids(momentos: list, ep: int) -> list:
 
 
 def nas_fronteiras(momentos: list, palavras: list, duracao: float) -> list:
-    """Fase 5: comeco e fim de cada momento na fronteira de palavra ou silencio (autoedit/bordas.py)."""
+    """Fase 5: comeco e fim de cada momento na fronteira de palavra ou silencio (autoedit/bordas.py).
+    1.21.0: dois vizinhos nunca passam a repetir a mesma cena. Cada borda pode andar ate 8 s atras de uma pausa e, com
+    fala corrida, uma cruzava com a outra."""
     from autoedit import bordas
 
     if not palavras:
         return momentos
     p = bordas.Pausas(palavras)
-    out = []
-    for m in momentos:
-        a, b = bordas.ajustar(m["inicio"], m["fim"], p, duracao)
-        out.append({**m, "inicio": round(a, 3), "fim": round(b, 3)})
-    return out
+    novos = [{**m, "inicio": a, "fim": b}
+             for m in momentos for a, b in [bordas.ajustar(m["inicio"], m["fim"], p, duracao)]]  # fmt: skip
+    fila = sorted(range(len(momentos)), key=lambda k: momentos[k]["inicio"])
+    for x, y in zip(fila, fila[1:]):
+        if novos[y]["inicio"] < novos[x]["fim"]:
+            t = bordas.divisa(momentos[x]["fim"], momentos[y]["inicio"], p)
+            if novos[x]["inicio"] < t < novos[y]["fim"]:
+                novos[x]["fim"] = novos[y]["inicio"] = t
+    return [{**m, "inicio": round(m["inicio"], 3), "fim": round(m["fim"], 3),
+             "pico": round(min(max(m["pico"], m["inicio"]), m["fim"]), 3)} for m in novos]  # fmt: skip
 
 
-def fora_das_zonas(momentos: list, zonas: list, cfg: dict | None = None) -> list:
-    """Recua as bordas de cada momento para fora das zonas finais (regra + Claude); sai se ficar curto demais."""
+def fora_das_zonas(momentos: list, zonas: list, cfg: dict | None = None, palavras: list | None = None) -> list:
+    """Recua as bordas de cada momento para fora das zonas finais (regra + Claude); sai se ficar curto demais. A borda
+    que recuou vai para uma pausa da fala, para dentro do momento (1.21.0: antes ela cortava a palavra ao meio)."""
+    from autoedit import bordas
+
     minimo = config_momentos(cfg)["minimo"]
-    out = []
+    p, out = bordas.Pausas(palavras) if palavras and zonas else None, []
     for m in momentos:
         dentro = zn.encaixar(m["inicio"], m["fim"], zonas, minimo) if zonas else (m["inicio"], m["fim"])
         if dentro is None:
             continue
         a, b = dentro
+        if p and (a, b) != (m["inicio"], m["fim"]):
+            a, b = bordas.para_dentro(a, b, p, a > m["inicio"], b < m["fim"])
         out.append({**m, "inicio": round(a, 3), "fim": round(b, 3), "pico": round(min(max(m["pico"], a), b), 3)})
     return out
 
@@ -554,8 +566,8 @@ def marcar(pasta: Path, video: Path, duracao: float, episodio: dict, perfil: dic
     if fonte == "sinais":
         momentos = pelos_sinais(vol, palavras_do_projeto(pasta), duracao, zonas_finais, cfg)
     momentos = pistas.completar(momentos, da_live["marcas"])
-    momentos = com_ids(fora_das_zonas(nas_fronteiras(momentos, palavras_do_projeto(pasta), duracao), zonas_finais,
-                                      cfg), ep)  # fmt: skip
+    palavras = palavras_do_projeto(pasta)
+    momentos = com_ids(fora_das_zonas(nas_fronteiras(momentos, palavras, duracao), zonas_finais, cfg, palavras), ep)
     dados = {"ep": ep, "momentos": momentos, "trechos_nao_usar": trechos, "fonte": fonte, "aviso": aviso}
     gravar_cache(arq, video, VERSAO, dados, ajustes)
     banco_momentos.guardar_projeto(pasta)  # o banco de momentos do ano (nunca da erro)
@@ -667,7 +679,7 @@ def marcar_janelas(pasta: Path, video: Path, duracao: float, episodio: dict, jan
     novos = pistas.completar(novos, marcas, dentro=[(p["inicio"], p["fim"]) for p in faltam])
     finais = zn.achar(pasta, duracao, perfil, trechos, preparo=preparo)["zonas"]
     novos = _dentro_do_pedaco(nas_fronteiras(novos, palavras, duracao), faltam, conf["minimo"])
-    novos = fora_das_zonas(novos, finais, cfg)
+    novos = fora_das_zonas(novos, finais, cfg, palavras)
     # no arquivo ficam todos os pedacos ja lidos (tambem os que nao entraram desta vez); os refeitos trocam os velhos
     ficam = [j for j in velho.get("janelas") or []
              if not any(j["inicio"] < p["fim"] and p["inicio"] < j["fim"] for p in faltam)]  # fmt: skip

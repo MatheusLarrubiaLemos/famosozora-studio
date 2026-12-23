@@ -11,6 +11,7 @@ PAUSA_BOA = 0.15  # pausa menor que isso e palavra emendada (so serve se nao tiv
 RESPIRO = 0.3  # a borda fica ate 0,3 s antes da 1a palavra (comeco) ou depois da ultima (fim)
 ESTENDER_MAX = 8.0  # sem pausa perto: estende ate isso procurando uma
 LONGE = 0.05  # borda que ja esta numa pausa fica pelo menos isso longe da palavra
+PARA_DENTRO_MAX = 4.0  # borda empurrada por uma zona proibida: procura a pausa ate isso para dentro do momento
 
 
 class Pausas:
@@ -132,6 +133,48 @@ def ajustar(a: float, b: float, pausas: Pausas, duracao: float | None = None) ->
     if duracao is not None:
         nb = min(nb, duracao)
     return (na, nb) if nb > na else (a, b)
+
+
+def para_dentro(a: float, b: float, pausas: Pausas, comeco: bool = True, fim_: bool = True) -> tuple:
+    """1.21.0: as pontas que uma zona proibida empurrou, levadas para uma pausa (sem pausa perto, para a ponta da
+    palavra) sempre para DENTRO do momento: voltar seria entrar na zona. comeco / fim_ = quais pontas mexer."""
+    na, nb = a, b
+    if comeco:
+        p = pausas.dentro(a)
+        if p is None or p[1] - p[0] < PAUSA_BOA:
+            p = pausas.depois(a)
+        if p and p[0] - a <= PARA_DENTRO_MAX:
+            na = max(a, min(p[0] + LONGE, p[1] - LONGE))
+        else:
+            na = (_palavra(pausas, a) or (a, a))[1]
+    if fim_:
+        p = pausas.dentro(b)
+        if p is None or p[1] - p[0] < PAUSA_BOA:
+            p = pausas.antes(b)
+        if p and b - p[1] <= PARA_DENTRO_MAX:
+            nb = min(b, max(p[1] - LONGE, p[0] + LONGE))
+        else:
+            nb = (_palavra(pausas, b) or (b, b))[0]
+    return (na, nb) if nb > na else (a, b)
+
+
+def divisa(fim_a: float, comeco_b: float, pausas: Pausas) -> float:
+    """1.21.0: onde um momento acaba e o vizinho comeca quando, ao procurar uma pausa, as bordas dos dois se cruzaram:
+    no maior vao entre palavras perto de onde eles se encontravam (nada fica pela metade nem toca duas vezes)."""
+    x, y = min(fim_a, comeco_b) - JANELA, max(fim_a, comeco_b) + JANELA
+    meio = (x + y) / 2
+    vaos = [(max(p[0], x), min(p[1], y)) for p in pausas.perto(meio, (y - x) / 2)]
+    vaos = [v for v in vaos if v[1] > v[0]]
+    if not vaos:  # palavras coladas uma na outra: na ponta de uma delas
+        return (_palavra(pausas, meio) or (meio, meio))[1]
+    a, b = max(vaos, key=lambda v: (min(v[1] - v[0], RESPIRO), -abs((v[0] + v[1]) / 2 - meio)))
+    return (a + b) / 2
+
+
+def na_ponta(t: float, pausas: Pausas, sentido: float) -> float:
+    """Se t caiu no meio de uma palavra, vai para o fim dela (sentido > 0) ou para o comeco (sentido < 0)."""
+    w = _palavra(pausas, t)
+    return t if w is None else w[1] if sentido > 0 else w[0]
 
 
 def corta_palavra(t: float, palavras) -> bool:

@@ -14,12 +14,12 @@
 import heapq
 import re
 import threading
-import unicodedata
 from collections import Counter, deque
 from itertools import combinations
 from pathlib import Path
 
 from autoedit import momentos_v2
+from autoedit.banco_momentos import chave_do_nome as chave_do_jogo
 from nucleo.comum import carregar_config, gravar_json, tempo_txt
 from videos_longos import roteiro_melhores as rm
 from videos_longos.roteiro_melhores import ABERTURA, _dur, _hm
@@ -51,10 +51,29 @@ def jogo_curto(nome: str, limite: int = NOME_MAX) -> str:
     return nome if len(nome) <= limite else nome[: limite - 1].rstrip() + "…"
 
 
-def chave_do_jogo(nome: str) -> str:
-    """ "Hytale", "hytale " e "HYTALE!" sao o mesmo jogo."""
-    limpo = unicodedata.normalize("NFKD", str(nome or "")).encode("ascii", "ignore").decode().lower()
-    return re.sub(r"[^a-z0-9]+", " ", limpo).strip()
+def nomes_curtos(nomes: list, limite: int = NOME_MAX) -> dict:
+    """{chave_do_jogo: o nome que cabe no selo}, sem dois jogos com o mesmo: "The Legend of Zelda: Breath of the Wild" e
+    "The Legend of Zelda: Tears of the Kingdom" viram "Breath of the Wild" e "Tears of the Kingdom"."""
+    inteiros = {}
+    for n in nomes:
+        inteiros.setdefault(chave_do_jogo(n), " ".join(str(n or "").split()))
+    curtos = {k: jogo_curto(n, limite) for k, n in inteiros.items()}
+    for outro_jeito in (_subtitulo, _fim_do_nome):
+        vezes = Counter(c.casefold() for c in curtos.values())
+        for k, c in curtos.items():
+            if vezes[c.casefold()] > 1:
+                curtos[k] = outro_jeito(inteiros[k], limite)
+    return curtos
+
+
+def _subtitulo(nome: str, limite: int) -> str:
+    partes = re.split(r"\s*[:(]\s*|\s+[-–—]\s+", nome, maxsplit=1)
+    return jogo_curto(partes[1].strip(" )") if len(partes) > 1 else nome, limite)
+
+
+def _fim_do_nome(nome: str, limite: int) -> str:
+    fim = nome[-(limite - 1) :]
+    return nome if len(nome) <= limite else "…" + (fim.split(" ", 1)[1] if " " in fim else fim)
 
 
 def mes(data: str, ano: str = "") -> str:
@@ -80,16 +99,18 @@ def rotulo(jogo: str, data: str, ano: str = "") -> str:
 
 
 def jogos_do_ano(fontes: list) -> list:
-    """Os jogos na ordem da primeira live de cada um: [{"n": 1, "jogo", "lives", "datas"}]. fontes = [{"ep", "jogo",
-    "data" ("" = nao se sabe ao certo)}] ("ep" ja esta em ordem de data)."""
+    """Os jogos na ordem da primeira live de cada um: [{"n": 1, "jogo", "curto" (o nome no selo), "eps", "datas"}].
+    fontes = [{"ep", "jogo", "data" ("" = nao se sabe ao certo)}] ("ep" ja esta em ordem de data)."""
     grupos = {}
     for f in sorted(fontes, key=lambda f: f["ep"]):
         g = grupos.setdefault(chave_do_jogo(f["jogo"]), {"nomes": Counter(), "eps": [], "datas": []})
         g["nomes"][" ".join(str(f["jogo"]).split())] += 1
         g["eps"].append(f["ep"])
         g["datas"] += [f["data"]] if f.get("data") else []
-    return [{"n": k, "jogo": g["nomes"].most_common(1)[0][0], "eps": g["eps"], "datas": g["datas"]}
-            for k, g in enumerate(grupos.values(), 1)]  # fmt: skip
+    nomes = [g["nomes"].most_common(1)[0][0] for g in grupos.values()]
+    curtos = nomes_curtos(nomes)
+    return [{"n": k, "jogo": nome, "curto": curtos[chave], "eps": g["eps"], "datas": g["datas"]}
+            for k, (nome, (chave, g)) in enumerate(zip(nomes, grupos.items()), 1)]  # fmt: skip
 
 
 def cartela_do_jogo(jogo: str, datas: list, ano: str, chamada: str = "") -> str:
@@ -134,7 +155,7 @@ def candidatos_das_fontes(fontes: list, jogos: list, ano: str = "") -> list:
         for k, m in enumerate(sorted(f.get("momentos") or [], key=lambda m: m["inicio"]), 1):
             out.append({**m, "id": f"f{int(f['ep']):03d}_{k:02d}", "ep": f["ep"], "bloco": n, "bloco_jogo": n,
                         "jogo": jogos[n - 1]["jogo"], "data": f.get("data") or "",
-                        "rotulo": f.get("rotulo") or rotulo(f["jogo"], f.get("data") or "", ano)})  # fmt: skip
+                        "rotulo": f.get("rotulo") or rotulo(jogos[n - 1]["curto"], f.get("data") or "", ano)})  # fmt: skip
     return out
 
 
@@ -526,7 +547,7 @@ def blocos_base(candidatos: list, jogos: list, ano: str, do_video: list) -> list
     for j in jogos:
         dele = [m for m in candidatos if m["bloco_jogo"] == j["n"]]
         if dele and j["n"] not in tem:
-            cartela = cartela_do_jogo(j["jogo"], [m["data"] for m in dele], ano)
+            cartela = cartela_do_jogo(j["curto"], [m["data"] for m in dele], ano)
             k = next((k for k, b in enumerate(out) if j["n"] < b["ep"] < N_TEMA or b["ep"] == N_FINAL), len(out))
             out.insert(k, _bloco_simples(j["n"], JOGO, j["jogo"], cartela, dele))
     return out
@@ -540,6 +561,7 @@ def _clima(momentos: list, padrao: str = "engracado") -> str:
 def do_claude(d: dict, candidatos: list, jogos: list, ano: str) -> dict:
     """A resposta conferida -> o roteiro no formato comum (com o "bloco" de cada momento em roteiro["bloco_do"])."""
     por_id, nomes = {m["id"]: m for m in candidatos}, {j["n"]: j["jogo"] for j in jogos}
+    curtos = {j["n"]: j["curto"] for j in jogos}
 
     def bloco(n, papel, nome, b, ids, cartela):
         cap = str(b.get("capitulo") or "").strip() or cartela or nome
@@ -558,7 +580,7 @@ def do_claude(d: dict, candidatos: list, jogos: list, ano: str) -> dict:
             temas += 1
         else:
             n = b["jogo"]
-            cartela = cartela_do_jogo(nomes[n], [por_id[i]["data"] for i in ids], ano, b.get("chamada") or "")
+            cartela = cartela_do_jogo(curtos[n], [por_id[i]["data"] for i in ids], ano, b.get("chamada") or "")
             grupos.append((bloco(n, JOGO, nomes[n], b, ids, cartela), ids))
     fim = _ids_do_bloco(d["final"])
     grupos.append((bloco(N_FINAL, FINAL, "Final", d["final"], fim, str(d["final"].get("chamada") or "").strip()
@@ -610,7 +632,7 @@ def pelo_studio(candidatos: list, duracao: dict, jogos: list, perfil: dict, seri
             if dele:
                 primeiro = next((m for m in dele if m["nota"] >= 8), None) or max(dele, key=lambda m: m["nota"])
                 ids = rm._sem_leves_demais([primeiro, *(m for m in dele if m is not primeiro)])
-                cartela = cartela_do_jogo(j["jogo"], [m["data"] for m in dele], ano)
+                cartela = cartela_do_jogo(j["curto"], [m["data"] for m in dele], ano)
                 grupos.append((_bloco_simples(j["n"], JOGO, j["jogo"], cartela, dele), ids))
         grupos.append((_bloco_simples(N_FINAL, FINAL, "Final", f"Pra fechar {ano}", [fim]), [fim["id"]]))
         grupos = _aparar(grupos, {m["id"]: m for m in candidatos}, duracao["teto_jogo"], 0.85 * duracao["alvo"])
@@ -749,8 +771,7 @@ def montar(pasta: Path, fontes: list, perfil: dict, projeto: dict, pedir=None, c
         "duracao_video": round(linha[-1]["fim_video"], 1), "capitulos": caps,
         "ordem_original": list(roteiro["ordem"]), "revisado": False, "avisos": avisos,
     }  # fmt: skip
-    gravar_json(Path(pasta) / rm.ARQUIVO, dados)
-    return dados
+    return rm.gravar(pasta, dados)
 
 
 def tempos(ordem: list, candidatos: list, blocos: list, conf: dict) -> tuple:

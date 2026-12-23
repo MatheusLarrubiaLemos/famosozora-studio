@@ -152,22 +152,26 @@ def filtro_cartela(largura: int, altura: int, quadros: int, fps, ident: dict, le
             f"s={largura}x{altura}:fps={fps},subtitles={legenda},format=yuv420p[v]")  # fmt: skip
 
 
-def filtro_juncao(tipo: str, j_a: float, ident: dict) -> tuple:
+def filtro_juncao(tipo: str, j_a: float, ident: dict, meio: float | None = None, lcut: float | None = None) -> tuple:
     """(filtro de video, filtro de audio) da emenda entre os pedacos [a] (fim do momento A) e [b] (comeco do B).
-    As entradas ja chegam do mesmo tamanho: [va][aa] e [vb][ab]. A duracao total fica a mesma do corte seco."""
+    As entradas ja chegam do mesmo tamanho: [va][aa] e [vb][ab]. A duracao total fica a mesma do corte seco.
+    meio / lcut = metade da transicao e quanto o som de A passa por cima, quando esta emenda tem menos espaco que o da
+    identidade (a proxima palavra ja vem: render_melhores.planejar)."""
     if tipo in ("whip", "flash"):
-        d = float(ident["whip"] if tipo == "whip" else ident["flash"])
+        d = float(ident["whip"] if tipo == "whip" else ident["flash"]) if meio is None else 2 * meio
         trans = "slideleft" if tipo == "whip" else "fadewhite"
         off = max(0.0, j_a - d / 2)
         video = f"[va][vb]xfade=transition={trans}:duration={d:.3f}:offset={off:.3f}[v]"
         audio = f"[aa][ab]acrossfade=d={d:.3f}:c1=tri:c2=tri[a]"
         return video, audio
     video = "[va][vb]concat=n=2:v=1:a=0[v]"
-    if tipo == "lcut" and float(ident["lcut"]) > 0:
-        L = float(ident["lcut"])
+    L = float(ident["lcut"]) if lcut is None else lcut
+    if tipo == "lcut" and L > 0:
         # o som de A continua L segundos por cima do comeco de B (e some); o de B entra logo depois
         audio = (f"[aa]afade=t=out:st={j_a:.3f}:d={L:.3f}[aa2];"
-                 f"[ab]afade=t=in:st=0:d={min(0.12, L):.3f},adelay={int(j_a * 1000)}:all=1[ab2];"
+                 f"[ab]afade=t=in:st=0:d={min(0.12, L):.3f},adelay={round(j_a * 48000)}S:all=1[ab2];"
                  f"[aa2][ab2]amix=inputs=2:duration=longest:normalize=0[a]")  # fmt: skip
         return video, audio
-    return video, "[aa][ab]concat=n=2:v=0:a=1[a]"
+    # corte seco: 15 ms de cada lado, para nao dar estalo
+    return video, (f"[aa]afade=t=out:st={max(0.0, j_a - 0.015):.3f}:d=0.015[aa2];[ab]afade=t=in:st=0:d=0.015[ab2];"
+                   "[aa2][ab2]concat=n=2:v=0:a=1[a]")  # fmt: skip

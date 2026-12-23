@@ -8,6 +8,7 @@ from pathlib import Path
 
 from nucleo import comum
 from nucleo.comum import EXTENSOES_VIDEO
+from nucleo.video import som_no_tempo
 
 TRANSICAO = 0.6  # segundos de transicao entre o fim do episodio e o outro
 SEM_JANELA = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -88,7 +89,7 @@ def comando_com_outro(ffmpeg: str, video: Path, ini: float, n_quadros: int, fps:
     amostras = int(round(total * taxa_audio))
     fps_txt = f"{fps.numerator}/{fps.denominator}"
     entrada = "" if fade_in <= 0 else f",fade=t=in:st=0:d={fade_in:.3f}"
-    aformat = f"aresample={taxa_audio},aformat=sample_fmts=s16:channel_layouts=stereo"
+    aformat = f"{som_no_tempo(taxa_audio)},aformat=sample_fmts=s16:channel_layouts=stereo"
     fi = max(0.015, fade_in)
     filtro = (
         f"[0:v]trim=end_frame={n_quadros},setpts=PTS-STARTPTS,fps={fps_txt}{entrada},format=yuv420p,setsar=1[v0];"

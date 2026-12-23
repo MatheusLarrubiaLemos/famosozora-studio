@@ -49,12 +49,15 @@ def projeto_do_episodio(video: Path) -> Path:
     """A pasta do projeto leve do episodio (cache por episodio): shorts\\<nome do arquivo>\\. Se ja existe um
     projeto desse nome feito de OUTRO arquivo com o MESMO tamanho, e o mesmo episodio copiado em outra pasta:
     aproveita. Tamanho diferente = outro video: ganha " (2)", " (3)"... (nunca mistura)."""
+    from videos_longos.preparar_fontes import outro_arquivo
+
     video = Path(video)
     base = nome_seguro(video.stem) or "episodio"
     k = 1
     while True:
         pasta = PASTA_SHORTS / (base if k == 1 else f"{base} ({k})")
-        anterior = (ler_json(pasta / "projeto.json", {}) or {}).get("video")
+        projeto = ler_json(pasta / "projeto.json", {}) or {}
+        anterior = projeto.get("video")
         if not anterior:
             return pasta
         try:
@@ -62,8 +65,9 @@ def projeto_do_episodio(video: Path) -> Path:
                 return pasta
         except OSError:
             pass
-        if assinatura(Path(anterior))["tamanho"] in (0, assinatura(video)["tamanho"]):
-            return pasta  # o mesmo episodio (ou o arquivo antigo sumiu): aproveita a transcricao e a analise
+        antigo = assinatura(Path(anterior))["tamanho"]
+        if antigo == assinatura(video)["tamanho"] or (not antigo and not outro_arquivo(projeto, video)):
+            return pasta  # o mesmo episodio (mesmo que o arquivo antigo tenha sumido): aproveita a transcricao e a analise
         k += 1
 
 

@@ -28,14 +28,19 @@ from datetime import datetime
 from fractions import Fraction
 from pathlib import Path
 
+from autoedit.base import assinatura
 from nucleo.comum import carregar_config, gravar_json, ler_json, mover_para_antigos, nome_seguro, rodar, tempo_txt
+from nucleo.video import som_no_tempo
 from videos_longos import imagem_melhores
 from videos_longos.roteiro_melhores import ABERTURA, bloco_da_peca, bloco_de, rotulo_de
 
-VERSAO = 4  # muda quando o jeito de montar uma peca mudar (refaz todas)
+VERSAO = 5  # muda quando o jeito de montar uma peca mudar (refaz todas)
 TAXA = 48000
+NO_TEMPO = som_no_tempo(TAXA)  # todo som que vem de um video passa por aqui antes de qualquer corte
 FADE = 0.015  # fade de audio nas pontas de uma peca que nao emenda direto na proxima (tira o estalo)
 CAUDA_DO_FIM = 0.6  # o som do ultimo momento some em ate isso, por baixo do agradecimento (s)
+LONGE = 0.05  # o que passa do fim de um momento para isto antes da proxima palavra (ou da zona proibida)
+LCUT_MIN = 0.05  # som que atravessa a emenda menos que isso: corte seco
 PASTA_VIDEO = "episodio"  # a mesma pasta dos outros videos longos (Excluir, espaco em disco, abrir a pasta)
 ARQ_FINAL = "melhores.json"
 SEM_JANELA = 0x08000000 if sys.platform == "win32" else 0
@@ -68,12 +73,29 @@ def esperas(a: float, b: float, palavras: list, volume: list, passo: float, regr
     return [(x, y) for x, y in out if y - x >= 1.0]
 
 
+def _livre(b: float, fonte: dict, palavras: list, proximo: dict | None = None) -> float:
+    """Quantos segundos da para passar do fim b de um momento sem entrar numa palavra, numa zona proibida, no outro do
+    canal nem no comeco do momento que vem logo depois (a mesma cena tocaria duas vezes)."""
+    from bisect import bisect_left
+
+    k = bisect_left(palavras, (b, 0.0))
+    ate = [palavras[k][0]] if k < len(palavras) else []
+    ate += [float(z["inicio"]) for z in fonte.get("zonas") or [] if float(z["fim"]) > b]
+    ate += [float(fonte[x]) for x in ("fim_util", "duracao") if fonte.get(x)]
+    livre = max(0.0, min(ate) - LONGE - b) if ate else 1e9
+    if proximo and float(proximo["inicio"]) >= b - 0.001:
+        livre = min(livre, float(proximo["inicio"]) - b)
+    return max(0.0, livre)
+
+
 def planejar(roteiro: dict, fontes: dict, ident: dict, cfg: dict, sinais: dict | None = None,
-             cartelas: dict | None = None, outro: dict | None = None) -> list:  # fmt: skip
+             cartelas: dict | None = None, outro: dict | None = None, fps: Fraction | None = None) -> list:  # fmt: skip
     """As pecas do video, na ordem. fontes = {ep: {"video", "fim_util", "zonas"}}; sinais = {ep: {"palavras",
     "volume", "passo"}} (para as esperas; None = sem tirar espera). Cada peca: {"tipo": "cartela" | "trecho" |
     "emenda" | "final" | "fim", ...} com a duracao em segundos ("dur"). cartelas = {id: texto}: uma cartela em cada
-    momento (Top 10). outro = {"video", "duracao", "tem_audio"}: entra no fim, com transicao."""
+    momento (Top 10). outro = {"video", "duracao", "tem_audio"}: entra no fim, com transicao. fps = o do video final:
+    o trecho acaba num quadro inteiro e a emenda comeca exatamente ali (sem isso faltavam ou sobravam ate 16 ms de som
+    em cada juncao: um estalo no meio da fala)."""
     from autoedit import predefinicoes
 
     por_id = {m["id"]: m for m in roteiro.get("candidatos") or []}
@@ -85,19 +107,26 @@ def planejar(roteiro: dict, fontes: dict, ident: dict, cfg: dict, sinais: dict |
     lentos = {e.get("id") for e in roteiro.get("efeitos") or [] if isinstance(e, dict) and e.get("tipo") == "lento"}
     lentos = lentos & set(roteiro.get("climax") or []) if imagem_melhores.ligados(cfg)["lento"] else set()
     J, cartela = float(ident["juncao"]), float(ident["cartela"]["duracao"])
-    entre = ident["entre_momentos"]
+    entre, lcut = ident["entre_momentos"], float(ident["lcut"])
     momentos = []
+
+    def falas_de(ep) -> list:
+        return ((sinais or {}).get(ep) or {}).get("palavras") or []
+
     for k, i in enumerate(ordem):
         m, fonte = por_id[i], fontes[por_id[i]["ep"]]
-        a, b = float(m["inicio"]), float(m["fim"])
-        mesmo_bloco = not cartelas and k + 1 < len(ordem) and bloco_de(por_id[ordem[k + 1]]) == bloco_de(m)
-        if mesmo_bloco and respiro:  # o respiro depois do momento: sem entrar numa zona nem no outro
-            limite = float(fonte.get("fim_util") or b + respiro)
-            for z in fonte.get("zonas") or []:
-                if float(z["inicio"]) >= b:
-                    limite = min(limite, float(z["inicio"]) - 0.05)
-            b = max(b, min(b + respiro, limite))
-        momentos.append({"id": i, "ep": m["ep"], "_bloco": bloco_de(m), "video": str(fonte["video"]), "a": a, "b": b})
+        a, b, sobra = float(m["inicio"]), float(m["fim"]), 0.0
+        proximo = por_id[ordem[k + 1]] if k + 1 < len(ordem) else None
+        vizinho = proximo if proximo and proximo["ep"] == m["ep"] else None
+        if vizinho and a < float(vizinho["inicio"]) < b:  # os dois se cruzam: a cena nao toca duas vezes
+            b = float(vizinho["inicio"])
+        if proximo and not cartelas and bloco_de(proximo) == bloco_de(m):
+            # o respiro depois do momento e o som que passa por cima do proximo param antes da proxima palavra
+            sobra = _livre(b, fonte, falas_de(m["ep"]), vizinho)
+            mais = min(respiro, max(0.0, sobra - lcut))
+            b, sobra = b + mais, sobra - mais
+        momentos.append({"id": i, "ep": m["ep"], "_bloco": bloco_de(m), "video": str(fonte["video"]), "a": a, "b": b,
+                         "_sobra": sobra})  # fmt: skip
     pecas = []
     for k, m in enumerate(momentos):
         antes = momentos[k - 1] if k else None
@@ -110,28 +139,26 @@ def planejar(roteiro: dict, fontes: dict, ident: dict, cfg: dict, sinais: dict |
         cabeca = m.get("_cabeca", 0.0)
         cauda, emenda = 0.0, None
         if depois is None and roteiro.get("agradecimento"):
-            falas = ((sinais or {}).get(m["ep"]) or {}).get("palavras") or []
-            emenda = _peca_do_fim(m, str(roteiro["agradecimento"]), outro, falas, fontes[m["ep"]], cfg)
+            emenda = _peca_do_fim(m, str(roteiro["agradecimento"]), outro, falas_de(m["ep"]), fontes[m["ep"]], cfg)
         elif depois is None and outro:
-            j = round(min(float(cfg.get("outro_transicao", 0.6) or 0.1), (m["b"] - m["a"]) / 3, outro["duracao"] / 2), 3)
-            cauda = max(0.1, j)
-            emenda = {"tipo": "final", "ep": m["ep"], "_bloco": m["_bloco"], "id_a": m["id"], "video_a": m["video"],
-                      "j": cauda, "a": round(m["b"] - cauda, 3), "outro": str(outro["video"]),
-                      "dur": round(outro["duracao"], 3), "tem_audio": bool(outro.get("tem_audio"))}  # fmt: skip
+            emenda = _peca_final(m, outro, falas_de(m["ep"]), fontes[m["ep"]], cfg)
+            cauda = m["b"] - emenda["a"]
         elif depois is not None and depois["_bloco"] == m["_bloco"] and not cartelas:
             trans = "flash" if depois["id"] in flash else entre
-            j = round(min(J, (m["b"] - m["a"]) / 3, (depois["b"] - depois["a"]) / 3), 3)
+            j = _em_quadros(min(J, (m["b"] - m["a"]) / 3, (depois["b"] - depois["a"]) / 3), fps)
             meio = float(ident["whip"] if trans == "whip" else ident["flash"]) / 2 if trans in ("whip", "flash") else 0
+            meio = min(meio, max(0.05, m["_sobra"]))
+            por_cima = min(lcut, m["_sobra"]) if trans == "lcut" else 0.0
             cauda, depois["_cabeca"] = j, j
             emenda = {"tipo": "emenda", "trans": trans, "id_a": m["id"], "id_b": depois["id"], "ep": m["ep"],
                       "video_a": m["video"], "a": round(m["b"] - j, 3), "video_b": depois["video"],
                       "b": round(depois["a"], 3), "j": j, "meio": round(meio, 3),
-                      "lcut": float(ident["lcut"]) if trans == "lcut" else 0.0, "dur": 2 * j,
+                      "lcut": round(por_cima, 3) if por_cima >= LCUT_MIN else 0.0, "dur": 2 * j,
                       "_bloco": m["_bloco"], **({"ep_b": depois["ep"]} if depois["ep"] != m["ep"] else {})}  # fmt: skip
         x, y = m["a"] + cabeca, m["b"] - cauda
         sinal = (sinais or {}).get(m["ep"])
         tirar = esperas(x, y, sinal["palavras"], sinal["volume"], sinal["passo"], regras) if sinal else []
-        montagem = imagem_melhores.tentativas(por_id[m["id"]], x, y)
+        montagem = imagem_melhores.tentativas(por_id[m["id"]], x, y, falas_de(m["ep"]))
         lenta = None
         if m["id"] in lentos and sinal and not montagem:
             lenta = imagem_melhores.janela_lenta(float(por_id[m["id"]].get("pico", x)), x, y, sinal["palavras"])
@@ -150,10 +177,15 @@ def planejar(roteiro: dict, fontes: dict, ident: dict, cfg: dict, sinais: dict |
             p, q, _ = pedacos[k]
             pedacos[k : k + 1] = [(p, lenta[0], {}), (*lenta, {"vel": imagem_melhores.LENTO_VEL}), (lenta[1], q, {})]
         pedacos = [(p, q, mais) for p, q, mais in pedacos if q - p > 0.05]
+        if fps and pedacos and emenda and emenda["tipo"] != "fim":
+            p, q, mais = pedacos[-1]
+            pedacos[-1] = (p, p + _em_quadros(q - p, fps), mais)
+            emenda["a"] = round(pedacos[-1][1], 6)
         for n, (p, q, mais) in enumerate(pedacos):
             pecas.append({"tipo": "trecho", "ep": m["ep"], "_bloco": m["_bloco"], "id": m["id"], "video": m["video"],
-                          "a": round(p, 3), "b": round(q, 3), "dur": round((q - p) / mais.get("vel", 1), 3),
-                          "fade_in": not (n == 0 and cabeca), "fade_out": not (n == len(pedacos) - 1 and cauda),
+                          "a": round(p, 6), "b": round(q, 6), "dur": round((q - p) / mais.get("vel", 1), 3),
+                          "fade_in": not (n == 0 and cabeca),
+                          "fade_out": not (n == len(pedacos) - 1 and emenda and emenda["tipo"] != "fim"),
                           "espera_antes": n > 0, **mais})  # fmt: skip
         if emenda:
             pecas.append(emenda)
@@ -166,6 +198,21 @@ def _texto_da_cartela(m: dict, blocos: dict, cartelas: dict | None) -> str:
     bloco = blocos.get(bloco_de(m)) or {}
     texto = (cartelas or {}).get(m["id"]) or bloco.get("cartela")
     return texto or ("" if bloco.get("papel") == ABERTURA and not cartelas else rotulo_de(m))
+
+
+def _peca_final(m: dict, outro: dict, palavras: list, fonte: dict, cfg: dict) -> dict:
+    """O fim do ultimo momento com o outro do canal aparecendo por cima, so DEPOIS da ultima palavra dele (ate a 1.20.0
+    ela sumia junto com a imagem). Se nao sobra imagem que possa aparecer, o ultimo quadro fica parado ("livre")."""
+    from bisect import bisect_left
+
+    j = min(float(cfg.get("outro_transicao", 0.6) or 0.1), (m["b"] - m["a"]) / 3, outro["duracao"] / 2)
+    j, k = round(max(0.1, j), 3), bisect_left(palavras, (m["b"], 0.0))
+    falou = max((f for _i, f in palavras[max(0, k - 4) : k]), default=0.0)
+    a = round(min(m["b"], max(m["b"] - j, falou + LONGE)), 3)
+    livre = min(j, m["b"] - a + _livre(m["b"], fonte, palavras))
+    return {"tipo": "final", "ep": m["ep"], "_bloco": m["_bloco"], "id_a": m["id"], "video_a": m["video"], "j": j, "a": a,
+            "livre": round(max(0.04, livre), 3), "outro": str(outro["video"]), "dur": round(outro["duracao"], 3),
+            "tem_audio": bool(outro.get("tem_audio"))}  # fmt: skip
 
 
 def _peca_do_fim(m: dict, texto: str, outro: dict | None, palavras: list, fonte: dict, cfg: dict) -> dict:
@@ -192,8 +239,19 @@ def chave(peca: dict, extra: dict) -> str:
     return hashlib.sha1(texto.encode("utf-8")).hexdigest()[:16]
 
 
+def _arquivos_da_peca(p: dict) -> dict:
+    """Tamanho e data dos videos que a peca usa: trocar um deles por outro com o mesmo nome (exportar de novo para tapar um
+    e-mail que apareceu, por exemplo) refaz as pecas; ate a 1.20.0 o video final ficava com a imagem antiga."""
+    return {k: assinatura(p[k]) for k in ("video", "video_a", "video_b", "outro") if p.get(k)}
+
+
 def quadros(dur: float, fps: Fraction) -> int:
     return max(1, int(round(Fraction(dur).limit_denominator(100000) * fps)))
+
+
+def _em_quadros(dur: float, fps: Fraction | None) -> float:
+    """A duracao arredondada para quadros inteiros (sem fps: so os milesimos)."""
+    return float(quadros(dur, fps) / fps) if fps else round(dur, 3)
 
 
 def tempos_das_pecas(pecas: list, fps: Fraction) -> list:
@@ -235,9 +293,11 @@ def _rodar(cmd: list, pasta: Path) -> int:
     return p.returncode
 
 
-def _escala(largura: int, altura: int, fps: Fraction) -> str:
+def _escala(largura: int, altura: int, fps: Fraction, do_zero: bool = False) -> str:
+    """do_zero: a imagem comeca no instante 0 mesmo que o 1o quadro venha um pouco depois (nas emendas, trazer esse quadro
+    para o 0 deixava a imagem ate 33 ms na frente do som)."""
     return (f"scale={largura}:{altura}:force_original_aspect_ratio=decrease,pad={largura}:{altura}:(ow-iw)/2:"
-            f"(oh-ih)/2,setsar=1,fps={fps},format=yuv420p")  # fmt: skip
+            f"(oh-ih)/2,setsar=1,fps={fps}{':start_time=0' if do_zero else ''},format=yuv420p")  # fmt: skip
 
 
 def _saida_video(cod_args: list, fps: Fraction, n: int, destino: Path) -> list:
@@ -248,7 +308,7 @@ def _saida_video(cod_args: list, fps: Fraction, n: int, destino: Path) -> list:
 
 def _audio_final(amostras: int, fade_in: bool, fade_out: bool) -> str:
     dur = amostras / TAXA
-    af = f"aresample={TAXA},aformat=sample_fmts=flt:channel_layouts=stereo,apad,atrim=end_sample={amostras}"
+    af = f"{NO_TEMPO},aformat=sample_fmts=flt:channel_layouts=stereo,apad,atrim=end_sample={amostras}"
     if fade_in:
         af += f",afade=t=in:st=0:d={FADE}"
     if fade_out:
@@ -287,15 +347,14 @@ def comando(peca: dict, ffmpeg: str, base: Path, ctx: dict) -> list:
         j, meio, lcut = peca["j"], peca["meio"], peca["lcut"]
         dur_a_v, dur_a_s = j + meio, j + meio + lcut
         dur_b = j + meio
-        video, audio = transicoes.filtro_juncao(peca["trans"], j + meio, ctx["ident"])
+        video, audio = transicoes.filtro_juncao(peca["trans"], j + meio, ctx["ident"], meio, lcut)
         selo = f"{base.name}.ass" if "ep_b" in peca else f"selo_ep{int(peca['ep']):03d}.ass"  # duas lives: 2 selos
-        esc = _escala(L, A, fps)
-        filtros = (f"[0:v]trim=duration={dur_a_v:.4f},setpts=PTS-STARTPTS,{esc}[va];"
-                   f"[1:v]trim=duration={dur_b:.4f},setpts=PTS-STARTPTS,{esc}[vb];"
-                   f"[0:a]atrim=duration={dur_a_s:.4f},asetpts=PTS-STARTPTS,"
-                   f"{_ganho(peca.get('ganho_a'))}aresample={TAXA},aformat=channel_layouts=stereo[aa];"
-                   f"[1:a]atrim=duration={dur_b:.4f},asetpts=PTS-STARTPTS,"
-                   f"{_ganho(peca.get('ganho_b'))}aresample={TAXA},aformat=channel_layouts=stereo[ab];"
+        esc = _escala(L, A, fps, True)
+        filtros = (f"[0:v]{esc},trim=duration={dur_a_v:.6f}[va];[1:v]{esc},trim=duration={dur_b:.6f}[vb];"
+                   f"[0:a]{NO_TEMPO},atrim=duration={dur_a_s:.6f},{_ganho(peca.get('ganho_a'))}"
+                   "aformat=channel_layouts=stereo[aa];"
+                   f"[1:a]{NO_TEMPO},atrim=duration={dur_b:.6f},{_ganho(peca.get('ganho_b'))}"
+                   "aformat=channel_layouts=stereo[ab];"
                    f"{video.replace('[v]', '[vj]')};[vj]subtitles={selo},format=yuv420p[v];{audio.replace('[a]', '[aj]')}")
         entradas = ["-ss", f"{peca['a']:.6f}", "-t", f"{dur_a_s + 1:.3f}", "-i", peca["video_a"],
                     "-ss", f"{max(0.0, peca['b'] - meio):.6f}", "-t", f"{dur_b + 1:.3f}", "-i", peca["video_b"]]
@@ -313,15 +372,16 @@ def comando(peca: dict, ffmpeg: str, base: Path, ctx: dict) -> list:
                                   *_saida_video(ctx["cod_args"], fps, n, mp4), "-map", "[a]", "-vn",
                                   "-c:a", "pcm_f32le", str(wav)]  # fmt: skip
     if peca["tipo"] == "final":  # o fim do ultimo momento some enquanto o outro aparece
-        j, dur = peca["j"], n / fps
+        j, livre, dur = peca["j"], peca["livre"], n / fps
         esc, selo = _escala(L, A, fps), f"selo_ep{int(peca['ep']):03d}.ass"
-        som_b = f"[1:a]{_ganho(peca.get('ganho_b'))}aresample={TAXA},aformat=channel_layouts=stereo,apad," if peca[
+        som_b = f"[1:a]{NO_TEMPO},{_ganho(peca.get('ganho_b'))}aformat=channel_layouts=stereo,apad," if peca[
             "tem_audio"] else f"anullsrc=r={TAXA}:cl=stereo,"  # fmt: skip
-        filtros = (f"[0:v]trim=duration={j:.4f},setpts=PTS-STARTPTS,{esc},subtitles={selo},format=yuv420p[va];"
+        filtros = (f"[0:v]{_escala(L, A, fps, True)},trim=duration={livre:.4f},subtitles={selo},format=yuv420p,"
+                   f"tpad=stop_mode=clone:stop_duration={j:.3f}[va];"
                    f"[1:v]setpts=PTS-STARTPTS,{esc},tpad=stop_mode=clone:stop_duration=1[vb];"
                    f"[va][vb]xfade=transition=fade:duration={j:.3f}:offset=0[v];"
-                   f"[0:a]atrim=duration={j:.4f},asetpts=PTS-STARTPTS,{_ganho(peca.get('ganho_a'))}aresample={TAXA},"
-                   f"aformat=channel_layouts=stereo,afade=t=out:st=0:d={j:.3f}[aa];"
+                   f"[0:a]{NO_TEMPO},atrim=duration={livre:.4f},{_ganho(peca.get('ganho_a'))}"
+                   f"aformat=channel_layouts=stereo,afade=t=out:st=0:d={livre:.3f}[aa];"
                    f"{som_b}atrim=duration={float(dur):.4f},afade=t=in:st=0:d={j:.3f}[ab];"
                    f"[ab][aa]amix=inputs=2:duration=first:normalize=0,{_audio_final(amostras, False, True)}[a]")  # fmt: skip
         return topo + ["-ss", f"{peca['a']:.6f}", "-t", f"{j + 1:.3f}", "-i", peca["video_a"], "-i", peca["outro"],
@@ -365,8 +425,8 @@ def _comando_do_fim(peca: dict, base: Path, ctx: dict, n: int, amostras: int) ->
     entradas = ["-loop", "1", "-framerate", str(fps), "-t", f"{parado + 0.5:.3f}", "-i", f"{base.name}.png"]
     if peca["cauda"]:
         entradas += ["-ss", f"{peca['b']:.6f}", "-t", f"{peca['cauda'] + 0.5:.3f}", "-i", peca["video"]]
-        filtros += (f";[1:a]atrim=duration={peca['cauda']:.3f},asetpts=PTS-STARTPTS,{_ganho(peca.get('ganho_a'))}"
-                    f"aresample={TAXA},aformat=channel_layouts=stereo,afade=t=out:st=0:d={peca['cauda']:.3f},"
+        filtros += (f";[1:a]{NO_TEMPO},atrim=duration={peca['cauda']:.3f},{_ganho(peca.get('ganho_a'))}"
+                    f"aformat=channel_layouts=stereo,afade=t=out:st=0:d={peca['cauda']:.3f},"
                     "apad[sa]")  # fmt: skip
     else:
         entradas += ["-f", "lavfi", "-t", f"{peca['dur'] + 1:.3f}", "-i", f"anullsrc=r={TAXA}:cl=stereo"]
@@ -379,7 +439,7 @@ def _comando_do_fim(peca: dict, base: Path, ctx: dict, n: int, amostras: int) ->
         filtros += (f";[2:v]setpts=PTS-STARTPTS,{_escala(L, A, fps)},tpad=stop_mode=clone:stop_duration=1,settb=AVTB[vo];"
                     f"[quadro][vo]xfade=transition=fade:duration={j:.3f}:offset={cartao:.3f},format=yuv420p[v]")
         if peca["tem_audio"]:
-            filtros += (f";[2:a]{_ganho(peca.get('ganho_b'))}aresample={TAXA},aformat=channel_layouts=stereo,"
+            filtros += (f";[2:a]{NO_TEMPO},{_ganho(peca.get('ganho_b'))}aformat=channel_layouts=stereo,"
                         f"afade=t=in:st=0:d={j:.3f},adelay={int(round(cartao * 1000))}:all=1,apad[so];"
                         f"[sa][so]amix=inputs=2:duration=first:normalize=0,{_audio_final(amostras, False, True)}[a]")
         else:
@@ -405,7 +465,7 @@ def nivelar(ffmpeg: str, pecas: list, temp: Path):
         for i, video, a, b in ([(p["id"], p["video"], p["a"], p["b"])] if p["tipo"] == "trecho" else
                                [(p["id_a"], p["video_a"], p["a"], p["a"] + p["j"]),
                                 (p["id_b"], p["video_b"], p["b"], p["b"] + p["j"])] if p["tipo"] == "emenda" else
-                               [(p["id_a"], p["video_a"], p["a"], p["a"] + p["j"])]
+                               [(p["id_a"], p["video_a"], p["a"], p["a"] + p["livre"])]
                                + ([("outro", p["outro"], 0.0, p["dur"])] if p["tem_audio"] else [])
                                if p["tipo"] == "final" else
                                [("outro", p["outro"], 0.0, p["dur"] - p["cartao"])]
@@ -491,9 +551,8 @@ def _mixar(ffmpeg, bases, pecas, inicios, roteiro, sinais, cfg, perfil, serie, t
                                *mix.config_final(cfg))  # fmt: skip
     finally:
         cru.unlink(missing_ok=True)
-    if not medida["ok"]:
-        avisos.append(f"O volume final ficou em {medida['i']} LUFS (pico {medida['tp']} dBTP), fora do padrão do "
-                      "YouTube (-14 LUFS): confira o som.")  # fmt: skip
+    if aviso := mix.aviso_do_volume(medida):
+        avisos.append(aviso)
     if tocou:
         mix.registrar_usadas(serie, plano["janelas"])
     return som, medida, plano["janelas"] if tocou else []
@@ -547,7 +606,7 @@ def _contexto(pasta: Path, cod: str | None) -> dict:
     perfil = perfil_serie.carregar(str(projeto.get("perfil") or projeto.get("serie") or ""))
     if projeto.get("top10") is not None:
         perfil = {**perfil, "top10": bool(projeto["top10"])}
-    fontes = {f["ep"]: {**f, "zonas": zn.guardadas(f["pasta"])} for f in fontes_da_serie(pasta)}
+    fontes = {f["ep"]: {**f, "zonas": zn.da_fonte(f["pasta"])} for f in fontes_da_serie(pasta)}
     na_ordem = set(roteiro["ordem"])
     usados = sorted({m["ep"] for m in roteiro["candidatos"] if m["id"] in na_ordem})
     faltam = [str(fontes[ep]["video"]) if ep in fontes else f"episódio {ep}" for ep in usados
@@ -655,14 +714,14 @@ def _um_video(v: dict, c: dict) -> tuple:
     from videos_longos.pedido_edicao import metadados_capitulos
 
     roteiro, avisos, fps = v["roteiro"], [], c["fps"]
-    pecas = planejar(roteiro, c["fontes"], c["ident"], c["cfg"], c["sinais"], v["cartelas"], c["outro"])
+    pecas = planejar(roteiro, c["fontes"], c["ident"], c["cfg"], c["sinais"], v["cartelas"], c["outro"], fps)
     nivelar(c["ffmpeg"], pecas, c["temp"])
     inicios = tempos_das_pecas(pecas, fps)
     efeitos = imagem_melhores.enfeitar(pecas, inicios, roteiro, c["cfg"], c["conf"], c["perfil"], c["cameras"],
                                        c["textos"])  # fmt: skip
     extra = {"l": c["largura"], "a": c["altura"], "fps": str(fps), "cod": c["cod"], "ident": c["ident"],
              "som": [str(c["som"][0]), c["som"][1]] if c["som"] else None}  # fmt: skip
-    bases = [c["temp"] / chave(p, {**extra, **_selo_da_peca(p, c)}) for p in pecas]
+    bases = [c["temp"] / chave(p, {**extra, **_selo_da_peca(p, c), "arquivos": _arquivos_da_peca(p)}) for p in pecas]
     _renderizar(pecas, bases, c, v["rotulo"])
     duracao = inicios[-1]
     caps = capitulos_finais(pecas, inicios, roteiro)
