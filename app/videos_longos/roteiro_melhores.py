@@ -18,6 +18,7 @@ from pathlib import Path
 from autoedit import momentos_v2
 from autoedit import zonas as zn
 from nucleo.comum import carregar_config, gravar_json, ler_json, tempo_txt
+from videos_longos import dois_sinais
 
 VERSAO = 1
 ARQUIVO = "roteiro.json"
@@ -231,14 +232,15 @@ def sobre_os_marcados(candidatos: list) -> str:
             "forte que existe: só deixe um deles de fora se ele repetir outro que já entrou.\n\n")  # fmt: skip
 
 
-def _linha_candidato(m: dict) -> str:
+def _linha_candidato(m: dict, som: str = "") -> str:
     return (f"{m['id']} | EP {m['ep']} | {_dur(m):.0f} s | nota {m['nota']:g} | {m.get('tipo') or '-'} | "
             f"{m.get('clima') or '-'} | {m.get('titulo') or '-'} | progresso: {'sim' if m.get('progresso') else 'não'}"
-            f" | {m.get('por_que') or ''}" + (MARCADO if m.get("marcado") else ""))  # fmt: skip
+            f" | som: {som or '-'} | {m.get('por_que') or ''}" + (MARCADO if m.get("marcado") else ""))  # fmt: skip
 
 
 def pedido(candidatos: list, titulos_ep: dict, duracao: dict, perfil: dict, serie: str, conf: dict,
-           partes: list) -> str:  # fmt: skip
+           partes: list, sons=None) -> str:  # fmt: skip
+    """sons = o que o detector ouviu em cada momento (dois_sinais.Sons)."""
     regras = momentos_v2.secoes_do_manual("B1", "B2", "B6", "B7", "B9")
     eps = "\n".join(f"- EP {ep}: {t}" for ep, t in sorted(titulos_ep.items()))
     efeitos = (f"camera no máximo 1 a cada {conf['camera_min']:g} min, zoom 1 a cada {conf['zoom_min']:g} min, "
@@ -264,8 +266,8 @@ def pedido(candidatos: list, titulos_ep: dict, duracao: dict, perfil: dict, seri
         f"momento de nota 8 ou mais. Momento leve (progresso: não E nota abaixo de {LEVE_NOTA:g}): no máximo 1 a cada "
         f"{LEVE_A_CADA} do bloco (bloco curto: 1). Piada forte não é leve.\n"
         f"- abertura: {conf['abertura']} (direto = sem trailer, sem intro: começa no 1º momento).\n"
-        f"- efeitos ({', '.join(EFEITOS)}; tempo relativo ao começo do momento): {efeitos}.\n"
-        f"- musica: motivo um de {', '.join(MOTIVOS_MUSICA)}; clima um de {', '.join(momentos_v2.CLIMAS)}; "
+        f"- efeitos ({', '.join(EFEITOS)}; tempo relativo ao começo do momento): {efeitos}.\n" + dois_sinais.REGRA
+        + f"- musica: motivo um de {', '.join(MOTIVOS_MUSICA)}; clima um de {', '.join(momentos_v2.CLIMAS)}; "
         "id_ou_cartela = um id ou \"cartela:<ep>\"; tempos relativos (s).\n"
         + ("- top10: as 10 melhores posições (1 = a melhor), ids da ordem.\n" if conf["top10"] else
            "- top10: deixe a lista vazia (desligado nesta série).\n")
@@ -273,8 +275,8 @@ def pedido(candidatos: list, titulos_ep: dict, duracao: dict, perfil: dict, seri
         "- thumbs: 3 ideias nos momentos de maior reação. shorts: os momentos que viram Short sozinhos.\n\n"
         "Episódios:\n" + eps + "\n\n"
         + sobre_os_marcados(candidatos) +
-        "Candidatos (id | episódio | duração | nota | tipo | clima | título | progresso | por quê):\n"
-        + "\n".join(_linha_candidato(m) for m in candidatos)
+        "Candidatos (id | episódio | duração | nota | tipo | clima | título | progresso | som | por quê):\n"
+        + "\n".join(_linha_candidato(m, sons.do_momento(m) if sons else "") for m in candidatos)
         + "\n\nResponda SÓ com um JSON válido neste formato:\n" + FORMATO
     )  # fmt: skip
 
@@ -428,8 +430,9 @@ def _validar_listas(dados: dict, na_ordem: set, n_blocos: int, conf: dict) -> li
 # --------------------------------------------------------------------------- sem o Claude
 
 
-def _efeitos_do_studio(ordem: list, por_id: dict, conf: dict) -> list:
-    """Camera em destaque nas reacoes fortes e zoom leve nas outras, dentro dos tetos, espalhados pelo video."""
+def _efeitos_do_studio(ordem: list, por_id: dict, conf: dict, sons=None) -> list:
+    """Camera em destaque nas reacoes fortes e zoom leve nas outras, dentro dos tetos, espalhados pelo video. sons = so
+    onde o som confirma a reacao (dois_sinais.Sons); sem eles nao da para saber: nenhum."""
     out, t, ultimo = [], 0.0, {}
     total = sum(_dur(por_id[i]) for i in ordem) / 60
     sobra = {"camera": max(1, math.floor(total / conf["camera_min"])), "zoom": max(1, math.floor(total / conf["zoom_min"]))}
@@ -437,7 +440,8 @@ def _efeitos_do_studio(ordem: list, por_id: dict, conf: dict) -> list:
         m = por_id[i]
         rel = max(0.0, float(m.get("pico", m["inicio"])) - m["inicio"])
         tipo = "camera" if m.get("reacao_forte") else "zoom"
-        if sobra[tipo] and t + rel - ultimo.get(tipo, -1e9) >= conf[f"{tipo}_min"] * 60:
+        cabe = sobra[tipo] and t + rel - ultimo.get(tipo, -1e9) >= conf[f"{tipo}_min"] * 60
+        if cabe and sons and sons.confirma(m, m["inicio"] + rel):
             out.append({"id": i, "tipo": tipo, "tempo": round(rel, 1)})
             ultimo[tipo] = t + rel
             sobra[tipo] -= 1
@@ -456,7 +460,8 @@ def _sem_leves_demais(bloco: list) -> list:
     return [m["id"] for k, m in enumerate(bloco) if k == 0 or not leve(m) or m["id"] in ficam]
 
 
-def pelo_studio(candidatos: list, alvo: float, titulos_ep: dict, perfil: dict, serie: str, conf: dict) -> dict:
+def pelo_studio(candidatos: list, alvo: float, titulos_ep: dict, perfil: dict, serie: str, conf: dict,
+                sons=None) -> dict:  # fmt: skip
     """Roteiro simples com as mesmas regras: as notas mais altas ate o alvo; um bloco por episodio abrindo com o
     primeiro momento forte dele; o resto em ordem cronologica; termina no melhor momento do ultimo bloco."""
     from videos_longos import perfil_serie
@@ -499,7 +504,7 @@ def pelo_studio(candidatos: list, alvo: float, titulos_ep: dict, perfil: dict, s
         "partes": [],
         "blocos": blocos,
         "climax": [m["id"] for m in melhor],
-        "efeitos": _efeitos_do_studio(ordem, {m["id"]: m for m in escolhidos}, conf),
+        "efeitos": _efeitos_do_studio(ordem, {m["id"]: m for m in escolhidos}, conf, sons),
         "musica": [{"id_ou_cartela": f"cartela:{b['ep']}", "inicio_rel": 0, "fim_rel": 8, "clima": b["clima_musica"],
                     "motivo": "cartela"} for b in blocos],  # fmt: skip
         "top10": [{"posicao": k, "id": m["id"]} for k, m in enumerate(por_nota[:10], 1)] if conf["top10"] else [],
@@ -577,9 +582,9 @@ def montar(pasta: Path, episodios: list, perfil: dict, serie: str, pedir=None, c
     if conf["abertura"] == "trailer":
         avisos.append("A abertura com trailer está ligada: as diretrizes do canal dizem que vídeo longo não tem "
                       "gancho.")  # fmt: skip
-    fonte, roteiro = "claude", None
+    fonte, roteiro, sons = "claude", None, dois_sinais.Sons(episodios)
     if pedir is not None or claude_local.disponivel():
-        texto = pedido(candidatos, titulos_ep, duracao, perfil, serie, conf, partes)
+        texto = pedido(candidatos, titulos_ep, duracao, perfil, serie, conf, partes, sons)
         validar = validador(candidatos, duracao["alvo"], conf)
         try:
             if pedir:
@@ -593,10 +598,12 @@ def montar(pasta: Path, episodios: list, perfil: dict, serie: str, pedir=None, c
             avisos.append(f"O Claude não conseguiu montar o roteiro ({e}); o Studio montou um mais simples.")
     if roteiro is None:
         fonte = "studio"
-        roteiro = pelo_studio(candidatos, duracao["alvo"], titulos_ep, perfil, serie, conf)
+        roteiro = pelo_studio(candidatos, duracao["alvo"], titulos_ep, perfil, serie, conf, sons)
         if not claude_local.disponivel() and pedir is None:
             avisos.append("Sem o Claude Code: o Studio montou o roteiro sozinho (mais simples).")
     por_id = {m["id"]: m for m in candidatos}
+    roteiro["efeitos"], sairam = dois_sinais.conferir(roteiro.get("efeitos"), por_id, sons)
+    avisos += dois_sinais.aviso(sairam)
     linha = linha_do_tempo(roteiro["ordem"], por_id, conf)
     blocos = roteiro.get("blocos") or []
     titulos_cap = [str((c or {}).get("titulo") or "") for c in roteiro.get("capitulos") or []]
