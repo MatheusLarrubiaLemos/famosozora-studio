@@ -10,6 +10,7 @@ import pytest
 from nucleo.comum import CANAL_URL, gravar_json
 from publicacao import claude_pc, fila, pacote, rascunhos, relacionado
 from publicacao.horario import BRASILIA, iso
+from videos_longos import serie_melhores  # noqa: F401 (guarda a pasta dos projetos ao abrir: tem que ser antes da troca)
 
 HOJE = datetime(2026, 12, 22, 15, 0, tzinfo=BRASILIA)
 LONGO = "https://youtu.be/longo000001"

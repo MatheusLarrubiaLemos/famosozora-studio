@@ -1073,6 +1073,7 @@ def modo_episodio(ctx: dict):
             "outro": ctx["outro"][0].name if ctx.get("outro") else "",
             "duracao_original": round(dur, 3),
             "capitulos": [{"inicio": round(t, 3), "titulo": a, "titulo_en": b} for t, a, b in caps],
+            "mapa": episodios_mod.mapa_do_video(plano),
             **_dados_do_intervalo(ctx),
         },
     )

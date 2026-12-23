@@ -118,23 +118,28 @@ class Contexto:
         self.longos = self._ler_longos()
 
     def _ler_longos(self) -> dict:
-        """{codigo: {"titulo", "horario", "no_ar"}} dos videos longos que o Studio agendou."""
+        """{codigo: {"titulo", "horario", "no_ar", "projeto", "id" (do episodio ou do video da serie)}} dos videos longos
+        que o Studio agendou."""
         longos = {}
         for pasta in self.pastas.values():
             projeto = ler_json(pasta / "projeto.json", {}) or {}
             if not isinstance(projeto, dict):
                 continue
             pub = projeto.get("episodios_publicados")
-            videos = list(pub.values()) if isinstance(pub, dict) else []
-            for v in [*videos, projeto.get("episodio_publicado")]:
+            videos = list(pub.items()) if isinstance(pub, dict) else []
+            for ident, v in [*videos, ("", projeto.get("episodio_publicado"))]:
                 codigo = codigo_do_video(v.get("link")) if isinstance(v, dict) else ""
-                if codigo:
-                    longos[codigo] = {"titulo": "", "horario": str(v.get("horario") or ""), "no_ar": False}
+                if codigo and not (longos.get(codigo) or {}).get("id"):
+                    longos[codigo] = {"titulo": "", "horario": str(v.get("horario") or ""), "no_ar": False,
+                                      "projeto": pasta.name, "id": str(ident)}  # fmt: skip
         for i in self.itens:  # a fila tambem sabe o titulo e se voce marcou como publicado
             codigo = codigo_do_video(i.get("link")) if i.get("tipo") == "longo" else ""
             if codigo:
+                antes, ep = longos.get(codigo) or {}, i.get("episodio")
                 longos[codigo] = {"titulo": str(i.get("titulo") or ""), "horario": str(i.get("horario") or ""),
-                                  "no_ar": i.get("status") == "publicado"}  # fmt: skip
+                                  "no_ar": i.get("status") == "publicado",
+                                  "projeto": str(i.get("projeto") or antes.get("projeto") or ""),
+                                  "id": antes.get("id") or str((ep if isinstance(ep, dict) else {}).get("id") or "")}  # fmt: skip
         return longos
 
     def _link_do_longo(self, short: dict) -> str:

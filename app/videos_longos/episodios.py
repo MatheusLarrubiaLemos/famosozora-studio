@@ -252,6 +252,20 @@ def tempo_final(plano: dict):
     return final
 
 
+def mapa_do_video(plano: dict) -> list:
+    """Cada trecho do episodio pronto: [onde comeca no video, quanto dura nele, onde comeca na live, velocidade], em
+    segundos. Vai no episodio.json: depois de publicado, diz o que estava passando em cada ponto do grafico de retencao,
+    mesmo que a edicao do projeto mude (canal/retencao.py). O que a costura pos no meio fica nos buracos entre eles."""
+    fps, vel, inseridos = plano["fps"], plano.get("velocidades") or {}, plano.get("inseridos") or {}
+    out, quadro = [], Fraction(0)
+    for k, (q, n) in enumerate(plano["trechos"]):
+        v = Fraction(vel.get(k, 1)).limit_denominator(100)
+        quadro += inseridos.get(k, 0)
+        out.append([round(float(quadro / fps), 3), round(float(n / v / fps), 3), round(float(q / fps), 3), float(v)])
+        quadro += n / v
+    return out
+
+
 def duracoes_finais(plano: dict, lista: list) -> list:
     """Duracao de cada episodio depois dos cortes (sem o outro), pelo plano da live INTEIRA."""
     final = tempo_final(plano)

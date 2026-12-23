@@ -735,12 +735,15 @@ def _um_video(v: dict, c: dict) -> tuple:
     linhas = mixagem_longo.mapa(pecas, inicios)
     legendas, mais = imagem_melhores.gravar_legendas(saida, mixagem_longo.palavras_no_video(linhas, c["textos"]),
                                                      str(c["perfil"].get("jogo") or c["serie"]), c["cfg"])  # fmt: skip
-    momentos = []
+    momentos, por_id = [], {m["id"]: m for m in roteiro["candidatos"]}
     for t0, t1, i, ep, *_ in linhas:
         if momentos and momentos[-1]["id"] == i:
             momentos[-1]["fim_video"] = round(t1, 2)
-        else:
-            momentos.append({"id": i, "ep": ep, "inicio_video": round(t0, 2), "fim_video": round(t1, 2)})
+        else:  # titulo, tipo e trecho vao junto: o roteiro pode mudar depois de publicado (canal/partes.py)
+            m = por_id.get(i) or {}
+            momentos.append({"id": i, "ep": ep, "inicio_video": round(t0, 2), "fim_video": round(t1, 2),
+                             "titulo": str(m.get("titulo") or ""), "tipo": str(m.get("tipo") or ""),
+                             "trecho": [m.get("inicio"), m.get("fim")]})  # fmt: skip
     return {
         "id": v["id"], "rotulo": v["rotulo"], "arquivo": str(saida), "titulo": v["titulo"], "titulo_en": v["titulo_en"],
         "descricao": v["descricao"], "descricao_en": v["descricao_en"], "duracao": round(duracao, 2),
