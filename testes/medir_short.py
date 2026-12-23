@@ -228,7 +228,7 @@ def instalar(base: Path, app: Path, config: dict | None = None) -> dict:
     (dados / "configuracoes").mkdir(parents=True, exist_ok=True)
     (dados / "ajustes.json").write_text(json.dumps({"pasta_trabalho": str(base / "trabalho")}), encoding="utf-8")
     padrao = {"dispositivo": "cpu", "codificar_na_gpu": False, "layout": "camera", "camera_area": CAMERA,
-              "retranscrever_cortes": "false", "musica": "", "qualidade_crf": 23}  # fmt: skip
+              "retranscrever_cortes": "false", "cor_por_falante": False, "musica": "", "qualidade_crf": 23}  # fmt: skip
     (dados / "configuracoes" / "config.json").write_text(json.dumps({**padrao, **(config or {})}), encoding="utf-8")
     env = dict(os.environ, LOCALAPPDATA=str(base / "localappdata"), PYTHONIOENCODING="utf-8")
     return {"codigo": codigo, "env": env, "dados": dados}

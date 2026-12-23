@@ -116,10 +116,25 @@ def _crop_area(area, src_w: int, src_h: int) -> str:
     return f"crop={pw}:{ph}:{px}:{py}"
 
 
+def _encher(larg: int, alt: int, s: str, inteiro=False) -> str:
+    """Filtro que faz a imagem encher larg x alt, cortando o que sobra dos lados. inteiro = nada e cortado: ela aparece toda,
+    com a propria imagem desfocada atras."""
+    cheio = f"scale={larg}:{alt}:force_original_aspect_ratio=increase,crop={larg}:{alt}"
+    if not inteiro:
+        return cheio
+    return (
+        f"split=2[ta{s}][tb{s}];[ta{s}]{cheio},boxblur=20:2,eq=brightness=-0.10[tf{s}];"
+        f"[tb{s}]scale={larg}:{alt}:force_original_aspect_ratio=decrease:force_divisible_by=2[tj{s}];"
+        f"[tf{s}][tj{s}]overlay=(W-w)/2:(H-h)/2"
+    )
+
+
 def filtro_layout(
     cfg: dict, src_w: int, src_h: int, larg: int = 1080, alt: int = 1920, entrada: str = "0:v", sufixo: str = ""
 ) -> str:
-    """Monta o filtro de video 9:16 (sem o rotulo de saida)."""
+    """Monta o filtro de video 9:16 (sem o rotulo de saida).
+    So o render dos Shorts usa (1.22.0): layout "jogo" = so o pedaco "gameplay_area", na tela inteira; "jogo_inteiro" =
+    esse pedaco aparece todo, sem cortar os lados, com ele mesmo desfocado atras."""
     s = sufixo
     layout = cfg.get("layout", "desfocado")
     if layout == "camera" and cfg.get("camera_area"):
@@ -130,9 +145,12 @@ def filtro_layout(
         return (
             f"[{entrada}]split=2[c{s}][g{s}];"
             f"[c{s}]{cam},scale={larg}:{hc}:force_original_aspect_ratio=increase,crop={larg}:{hc},setsar=1[cam{s}];"
-            f"[g{s}]{jogo}scale={larg}:{hj}:force_original_aspect_ratio=increase,crop={larg}:{hj},setsar=1[jogo{s}];"
+            f"[g{s}]{jogo}{_encher(larg, hj, s, cfg.get('jogo_inteiro'))},setsar=1[jogo{s}];"
             f"[cam{s}][jogo{s}]vstack=inputs=2"
         )
+    if layout == "jogo" and cfg.get("gameplay_area"):
+        jogo = _crop_area(cfg["gameplay_area"], src_w, src_h)
+        return f"[{entrada}]{jogo},{_encher(larg, alt, s, cfg.get('jogo_inteiro'))}"
     if layout == "recorte":
         return f"[{entrada}]scale=-2:{alt},crop={larg}:{alt}"
     return (

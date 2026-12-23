@@ -101,6 +101,8 @@ def preparar_ferramentas(proj: dict) -> dict:
     ffmpeg = achar_programa("ffmpeg")
     src_w, src_h = dimensoes_video(video)
     dur_video = duracao_video(video)
+    # a camera e o jogo marcados neste projeto valem mais que os do canal (cada processo cuida de um projeto so)
+    CFG["camera_area"], CFG["gameplay_area"] = plano_visual.areas(pasta, CFG)
     if CFG["layout"] == "camera" and not CFG.get("camera_area"):
         print("[AVISO] layout 'camera' escolhido, mas a camera ainda nao foi marcada.")
         print("        Use 'Marcar camera' no Studio. Usando o fundo desfocado por enquanto.\n")
@@ -230,12 +232,16 @@ def renderizar_corte(proj: dict, ferr: dict, c: dict, m: dict, blocos, t_final, 
     pasta, video = proj["pasta"], proj["video"]
     arq_ass = pasta / f"temp_legenda_{m['n']:02d}.ass"  # um por Short: da para gerar dois ao mesmo tempo
     ed, plano = ed or edicao_short.vazia(), m.get("plano")
+    quadros = camera = None
     if plano:
+        camera, jogo = plano_visual.areas(pasta, CFG)
+        quadros = plano_visual.enquadrar(m, ferr["src_w"], ferr["src_h"], CFG, camera, jogo)
         print(f"   montagem: {plano_visual.resumo(m)}")
     arq_ass.write_text(
         montar_ass(blocos, c.get("texto_gancho", ""), m["titulo"], m["total"], t_final,
                    quem=quem_fala(pasta, m["n"], m["ini"], m["fim"]), mostrar_nome=ed["mostrar_nome_falante"],
-                   texto_tela=plano["texto_tela"] if plano and plano["texto_tela"]["ligado"] else None),
+                   texto_tela=plano["texto_tela"] if plano and plano["texto_tela"]["ligado"] else None,
+                   camera=plano_visual.camera_em_cima(m, quadros) if plano else None),
         encoding="utf-8",
     )  # fmt: skip
     audio = audio_short.para_mixagem(ed, m["total"])
@@ -276,6 +282,8 @@ def renderizar_corte(proj: dict, ferr: dict, c: dict, m: dict, blocos, t_final, 
             velocidade=m.get("velocidade", 1.0),
             fusao=m["D"] if plano else None,
             fim_seco=float(CFG.get("shorts_fade_seco", 0.12)) if plano and not m["final"] else 0.0,
+            quadros=quadros,
+            camera=camera,
         )
         return subprocess.run(cmd, cwd=str(pasta))
 

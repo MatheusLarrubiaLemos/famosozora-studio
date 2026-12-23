@@ -14,6 +14,7 @@ from pathlib import Path
 
 from nucleo import efeitos_video
 from nucleo.comum import carregar_config, ler_json, ler_tempo, nome_seguro
+from nucleo.video import ALT, LARG
 from shorts import duracao as tamanho
 from shorts import edicao
 from shorts.cortes import ler_cortes
@@ -21,6 +22,9 @@ from shorts.cortes import ler_cortes
 VERSAO = 1
 ANTES_DA_VIRADA = 0.2  # o gancho acaba pelo menos isso antes da virada
 TRECHO_MINIMO = 1.5  # nenhum enquadramento fica menos que isso na tela
+ANTES_DO_FOCO = 3.0  # o recorte vai para o que importa este tempo antes da virada (se do meio da tela nao der para ver)
+ZOOM_DA_AREA = 2.5  # o quanto o recorte se aproxima de um mapa ou menu pequeno
+ZOOM_DO_DESVIO = 1.8  # e de um lado sem a camera, para ela nao aparecer duas vezes
 TEXTO_PALAVRAS, TEXTO_LETRAS = (3, 7), 60
 REACOES = ("risada", "grito", "susto", "comemoracao", "choro")
 SINAIS = {"som": "o som", "fala": "a fala", "tela": "a tela", "marcador": "a sua marca"}
@@ -36,16 +40,16 @@ def sinais_do_projeto(pasta: Path, segmentos: list | None = None, cfg: dict | No
     pasta = Path(pasta)
     arquivos = [pasta / "projeto.json", pasta / "transcricao.json", *sorted((pasta / "analise").glob("*.json"))]
     como_estava = [(a.name, a.stat().st_mtime_ns, a.stat().st_size) for a in arquivos if a.exists()]
+    camera, jogo = areas(pasta, cfg)  # (nao fica guardado: o dono pode marcar a camera com o Studio aberto)
     guardado = _GUARDADOS.get(str(pasta))
     if guardado and guardado[0] == como_estava and segmentos is None:
-        return guardado[1]
+        return {**guardado[1], "camera": camera, "jogo": jogo}
     projeto = ler_json(pasta / "projeto.json", {}) or {}
     video = Path(str(projeto.get("video") or ""))
     if segmentos is None:
         segmentos = (ler_json(pasta / "transcricao.json", {}) or {}).get("segmentos") or []
     palavras = sorted((float(w["i"]), float(w["f"]), str(w["p"])) for s in segmentos for w in s.get("palavras") or [])
-    camera, jogo = _areas(pasta, cfg)
-    sinais = {"palavras": palavras, "eventos": [], "marcadores": [], "olhares": {}, "camera": camera, "jogo": jogo}
+    sinais = {"palavras": palavras, "eventos": [], "marcadores": [], "olhares": {}}
     try:
         from autoedit import eventos
 
@@ -64,10 +68,10 @@ def sinais_do_projeto(pasta: Path, segmentos: list | None = None, cfg: dict | No
     if len(_GUARDADOS) > 1:
         _GUARDADOS.pop(next(iter(_GUARDADOS)))
     _GUARDADOS[str(pasta)] = (como_estava, sinais)
-    return sinais
+    return {**sinais, "camera": camera, "jogo": jogo}
 
 
-def _areas(pasta: Path | None, cfg: dict | None) -> tuple:
+def areas(pasta: Path | None, cfg: dict | None) -> tuple:
     """(camera, jogo) marcadas para este projeto (ou as do canal), so se forem quatro numeros."""
     from autoedit.base import areas_do_projeto
 
@@ -316,6 +320,7 @@ def montar(corte: dict, m: dict, sinais: dict, cfg: dict) -> dict:
     gritos = [[round(float(e["inicio"]), 2), round(min(float(e["fim"]), float(e["inicio"]) + 4), 2)]
               for e in eventos if e["tipo"] == "grito" and e["fim"] > ini and e["inicio"] < fim]  # fmt: skip
     reacao_em = _hora_da_reacao(m, virada, eventos, palavras)
+    foco_em = borda_de_palavra(max(ini, virada - ANTES_DO_FOCO), palavras) if foco and virada is not None else ini
     area_em = None
     if area and virada is not None:  # o mapa ou o menu fica perto na hora em que ele importa
         ate = borda_de_palavra(min(fim, virada + 1.5), palavras)
@@ -330,6 +335,7 @@ def montar(corte: dict, m: dict, sinais: dict, cfg: dict) -> dict:
                        "dura": _duracao_do_texto(cfg)},
         "enquadramento": _enquadramento(corte, camera, foco, area, cfg),
         "foco": foco,
+        "foco_em": foco_em,
         "area": area,
         "area_em": area_em,
         "reacao_em": reacao_em,
@@ -344,6 +350,139 @@ def _duracao_do_texto(cfg: dict) -> float:
         return max(1.0, min(10.0, float(cfg.get("shorts_texto_tela_s", 2.6))))
     except (TypeError, ValueError):
         return 2.6
+
+
+# ------------------------------------------------------------------ o enquadramento com numeros (sem ffmpeg)
+def _janela(foco, regiao: list, prop: float, camera) -> list:
+    """O pedaco [x, y, w, h] da tela original que aparece: o maior que cabe na regiao do jogo. Fica no meio e anda so o
+    necessario para o foco nao ficar na beirada (entre 25% e 75% dele). Se pegar a camera (que ja aparece em cima), vai para
+    um lado sem ela, se der para fazer isso sem aproximar demais."""
+
+    def no_eixo(comeco, livre, tam, alvo):
+        x = comeco + (livre - tam) / 2
+        if alvo is not None:
+            x = min(max(x, alvo - 0.75 * tam), alvo - 0.25 * tam)
+        return min(max(x, comeco), comeco + livre - tam)
+
+    def dentro(r):
+        h = min(r[3], r[2] / prop)
+        fx, fy = foco or (None, None)
+        return [no_eixo(r[0], r[2], h * prop, fx), no_eixo(r[1], r[3], h, fy), h * prop, h]
+
+    cheia = dentro(regiao)
+    if not camera or _parte_da_camera(cheia, camera) < 0.02:
+        return cheia
+    (x, y, w, h), (cx, cy, cw, ch) = regiao, camera
+    opcoes = []
+    for lado in (
+        [x, y, cx - x, h],
+        [cx + cw, y, x + w - cx - cw, h],
+        [x, cy + ch, w, y + h - cy - ch],
+        [x, y, w, cy - y],
+    ):
+        if lado[2] < 0.1 or lado[3] < 0.1:
+            continue
+        j = dentro(lado)
+        ve = not foco or all(j[k] + 0.1 * j[k + 2] <= foco[k] <= j[k] + 0.9 * j[k + 2] for k in (0, 1))
+        zoom = cheia[3] / j[3]
+        if ve and zoom <= ZOOM_DO_DESVIO:
+            longe = abs(j[0] + j[2] / 2 - cheia[0] - cheia[2] / 2) + abs(j[1] + j[3] / 2 - cheia[1] - cheia[3] / 2)
+            opcoes.append((round(zoom, 2), longe, j))
+    return min(opcoes)[2] if opcoes else cheia
+
+
+def _parte_da_camera(janela: list, camera: list) -> float:
+    """Quanto da camera (0 a 1) aparece nessa janela."""
+    larg = min(janela[0] + janela[2], camera[0] + camera[2]) - max(janela[0], camera[0])
+    alto = min(janela[1] + janela[3], camera[1] + camera[3]) - max(janela[1], camera[1])
+    return max(0.0, larg) * max(0.0, alto) / (camera[2] * camera[3])
+
+
+def _janela_da_area(area: list, regiao: list, prop: float) -> tuple | None:
+    """(janela, inteira) para um mapa, menu ou placar ficar legivel: a area com uma folga em volta. inteira = ela e larga
+    demais para o formato: aparece toda, com o fundo desfocado. None = ela e quase a tela toda (o foco serve melhor)."""
+    if area[2] > 0.8:
+        return None
+    w, h, maior = area[2] * 1.16, area[3] * 1.16, min(regiao[3], regiao[2] / prop)
+    meio = (area[0] + area[2] / 2, area[1] + area[3] / 2)
+    alto = max(h, w / prop, maior / ZOOM_DA_AREA)
+    inteira = alto > maior * 1.02
+    if not inteira:
+        h = min(alto, maior)
+        w = h * prop
+    w, h = min(w, regiao[2]), min(h, regiao[3])
+    x = min(max(meio[0] - w / 2, regiao[0]), regiao[0] + regiao[2] - w)
+    y = min(max(meio[1] - h / 2, regiao[1]), regiao[1] + regiao[3] - h)
+    return [x, y, w, h], inteira
+
+
+def enquadrar(m: dict, src_w: int, src_h: int, cfg: dict, camera=None, jogo=None) -> dict:
+    """O que aparece em cada momento do Short: {"corte": [trechos], "abertura": trecho ou None}. trecho = {"a", "b" (segundos
+    desde o comeco do corte no video original; o ultimo vai ate o fim do final), "jeito" ("reacao" = camera em cima; "jogo";
+    "desfocado"), "janela" [x, y, w, h] do jogo, "inteira"}. A troca e em corte seco, entre duas palavras (os tempos do
+    plano ja sao assim)."""
+    p, ini, dur = m["plano"], m["ini"], m["fim"] - m["ini"]
+    fim, jeito = dur + m["final"], p["enquadramento"]["jeito"]
+    if jeito == "desfocado":
+        um = {"a": 0.0, "b": fim, "jeito": jeito, "janela": None, "inteira": False}
+        return {"corte": [um], "abertura": um if m["abertura"] else None}
+    regiao = jogo or [0.0, 0.0, 1.0, 1.0]
+    alto = {"jogo": ALT, "reacao": ALT - int(cfg.get("altura_camera", 600)) // 2 * 2}
+    prop = {k: LARG / v * src_h / src_w for k, v in alto.items()}
+    foco = p["foco"]
+    if foco and camera and _parte_da_camera([foco[0] - 0.001, foco[1] - 0.001, 0.002, 0.002], camera) > 0:
+        foco = None  # o Claude apontou para o rosto, que ja aparece em cima
+    para_o_rosto = p["reacao_em"] if jeito == "jogo" and camera else None
+    foco_em, area_em = p.get("foco_em", ini), p["area_em"] if p["area"] else None
+    if foco:
+        x, y, w, h = _janela(foco, regiao, prop["reacao" if jeito == "reacao" else "jogo"], camera)
+        if x + 0.12 * w <= 0.5 <= x + 0.88 * w and y + 0.12 * h <= 0.5 <= y + 0.88 * h:
+            foco_em = ini  # o meio da tela (onde o jogador mira) aparece junto: um recorte so
+    if area_em and para_o_rosto is not None:
+        area_em = [area_em[0], min(area_em[1], para_o_rosto)]
+
+    def estado(t: float) -> tuple:
+        como = "reacao" if jeito == "reacao" or (para_o_rosto is not None and t >= para_o_rosto) else "jogo"
+        if area_em and area_em[0] <= t < area_em[1]:
+            perto = _janela_da_area(p["area"], regiao, prop[como])
+            if perto:
+                return como, perto[0], perto[1]
+        return como, _janela(foco if foco and t >= foco_em else None, regiao, prop[como], camera), False
+
+    marcas = [t - ini for t in (foco_em if foco else None, *(area_em or ()), para_o_rosto) if t is not None]
+    pontos = sorted({0.0, *(round(t, 3) for t in marcas if 0 < t < dur)})
+    lista = [[a, b, estado(ini + a)] for a, b in zip(pontos, [*pontos[1:], fim])]
+    k = 0
+    while k < len(lista) and len(lista) > 1:  # curto demais para o olho: o vizinho ocupa o lugar
+        if lista[k][1] - lista[k][0] >= TRECHO_MINIMO and (k == 0 or lista[k][2] != lista[k - 1][2]):
+            k += 1
+            continue
+        if k + 1 < len(lista) and lista[k][1] - lista[k][0] < TRECHO_MINIMO:
+            lista[k + 1][0] = lista[k][0]
+        else:
+            lista[max(0, k - 1)][1] = lista[k][1]
+        del lista[k]
+        k = 0
+
+    def trecho(a, b, e):
+        return {"a": a, "b": b, "jeito": e[0], "janela": [round(v, 4) for v in e[1]], "inteira": e[2]}
+
+    abertura = trecho(0.0, m["abertura"][1], estado(m["abertura"][0] + m["abertura"][1] / 2)) if m["abertura"] else None
+    return {"corte": [trecho(*x) for x in lista], "abertura": abertura}
+
+
+def camera_em_cima(m: dict, quadros: dict) -> list:
+    """[(inicio, fim)] no tempo do Short em que a camera esta em cima: a legenda fica em outro lugar."""
+    from shorts.audio_short import no_corte
+
+    abertura, D = m["abertura"], m["D"]
+    antes = abertura[1] - D if abertura else 0.0
+    out = [(0.0, antes + D / 2)] if abertura and quadros["abertura"]["jeito"] == "reacao" else []
+    for q in quadros["corte"]:
+        if q["jeito"] == "reacao":
+            fim = m["total"] + 1 if q is quadros["corte"][-1] else antes + no_corte(q["b"], m)
+            out.append((antes + (no_corte(q["a"], m) if q["a"] else D / 2 if abertura else 0.0), fim))
+    return out
 
 
 # ------------------------------------------------------------------ o que o dono mudou
@@ -383,7 +522,7 @@ def _plano_do_corte(c: dict, m: dict, pasta: Path, cfg: dict, sinais: dict | Non
             return None
         do_trecho = edicao.ler_plano(pasta, n, m["ini"], m["fim"])
         if do_trecho:  # a camera pode ter sido marcada (ou o layout trocado) depois: isso vale a de agora
-            quadro = _enquadramento(c, _areas(pasta, cfg)[0], do_trecho.get("foco"), do_trecho.get("area"), cfg)
+            quadro = _enquadramento(c, areas(pasta, cfg)[0], do_trecho.get("foco"), do_trecho.get("area"), cfg)
             return {**do_trecho, "enquadramento": quadro}
     base = montar(c, {**m, "projeto": Path(pasta).name}, sinais or sinais_do_projeto(pasta, cfg=cfg), cfg)
     antes = (guardado or {}).get("final") or {}
@@ -411,7 +550,7 @@ def medir(c: dict, n: int, dur_video: float, pasta: Path | None, cfg: dict, sina
         m["plano_base"] = _plano_do_corte(c, m, Path(pasta), cfg, sinais)
     if m["plano_base"]:
         meu = edicao.ler_meu_plano(pasta, n, ini, fim)
-        m["plano"] = aplicar(m["plano_base"], meu, bool(_areas(pasta, cfg)[0]))
+        m["plano"] = aplicar(m["plano_base"], meu, bool(areas(pasta, cfg)[0]))
         ab = m["plano"]["abertura"] if (m["plano"]["abertura"] or {}).get("ligada") else None
         abertura, D = ((ab["inicio"], ab["fim"] - ab["inicio"]), ab["fusao"]) if ab else (None, 0.0)
         final = tamanho.duracao_do_final(cfg, m["plano"]["final"]["usado"])
@@ -493,7 +632,7 @@ def ler(pasta: Path, n: int, cfg: dict | None = None) -> dict | None:
     avisos = []
     if p["texto_tela"]["ligado"] and not p["texto_tela"]["texto"]:
         avisos.append("Este corte não tem o texto curto do começo: escreva um de 3 a 7 palavras, se quiser.")
-    if not _areas(pasta, cfg)[0]:
+    if not areas(pasta, cfg)[0]:
         avisos.append("A câmera ainda não foi marcada: os Shorts saem só com o jogo.")
     if m["total_final"] > tamanho.duracao_maxima(cfg) + 0.5:
         avisos.append(f"Mesmo acelerado, o Short fica com {m['total_final']:.0f} s: encurte o corte.")
@@ -541,7 +680,7 @@ def mudar(pasta: Path, n: int, mudancas: dict, cfg: dict | None = None) -> dict:
         elif chave == "enquadramento":
             if valor not in ("reacao", "jogo", ""):
                 raise ValueError("Escolha câmera e jogo, só o jogo ou deixe o Studio decidir.")
-            if valor == "reacao" and not _areas(pasta, cfg)[0]:
+            if valor == "reacao" and not areas(pasta, cfg)[0]:
                 raise ValueError("Marque a câmera primeiro (Marcar câmera): sem ela, só dá para mostrar o jogo.")
             _guardar(meu, "enquadramento", valor, "")
         elif chave == "abertura":

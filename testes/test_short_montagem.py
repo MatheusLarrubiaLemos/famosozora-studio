@@ -400,3 +400,185 @@ def test_short_novo_comeca_cheio_e_fica_com_som_e_imagem_do_mesmo_tamanho(tmp_pa
     zero, meio = ms.quadro(novo, 0.0, 270, 480), ms.quadro(novo, 0.5, 270, 480)
     assert np.abs(zero[:140] - meio[:140]).mean() < 6  # a camera esta inteira desde o quadro 0
     assert ms.camera_aparece(zero, 0, 140) > 0.4
+
+
+# ------------------------------------------------------------------ parte C: enquadramento por corte, foco e area
+CHEIA = [0.0, 0.0, 1.0, 1.0]
+PROP_REACAO, PROP_JOGO = 1080 / 1320 * 9 / 16, 9 / 16 * 9 / 16
+
+
+def _enquadrar(pv, m, cfg=None, camera=tuple(ms.CAMERA), jogo=None):
+    return pv.enquadrar(m, 1280, 720, cfg or _cfg(), list(camera) if camera else None, jogo)
+
+
+def _confere_a_linha(m, quadros):
+    lista = quadros["corte"]
+    assert lista[0]["a"] == 0 and lista[-1]["b"] == pytest.approx(m["fim"] - m["ini"] + m["final"])
+    assert all(x["b"] == y["a"] for x, y in zip(lista, lista[1:])) and len(lista) <= 4
+    assert len(lista) == 1 or all(q["b"] - q["a"] >= 1.5 for q in lista)
+    for q in lista[1:]:  # nenhuma troca no meio de uma palavra
+        assert not any(w["i"] + 0.01 < m["ini"] + q["a"] < w["f"] - 0.01 for w in ms.palavras()), q
+
+
+def test_recorte_anda_so_o_necessario_e_foge_da_camera(pv):
+    def centro(j):
+        return j[0] + j[2] / 2
+
+    parada = pv._janela(None, CHEIA, PROP_REACAO, ms.CAMERA)
+    assert centro(parada) == pytest.approx(0.5) and parada[3] == 1.0
+    assert pv._janela([0.55, 0.5], CHEIA, PROP_REACAO, ms.CAMERA) == parada  # ja esta a vista: nem mexe
+    perto = pv._janela([0.65, 0.5], CHEIA, PROP_REACAO, None)
+    assert perto[0] + 0.75 * perto[2] == pytest.approx(0.65)
+    longe = pv._janela([0.98, 0.9], CHEIA, PROP_REACAO, None)
+    assert longe[0] + longe[2] == pytest.approx(1.0)  # nao passa da beirada da tela
+    # o foco embaixo da camera: aproxima um pouco e desce, para a camera nao aparecer de novo no meio do jogo
+    baixo = pv._janela([0.8, 0.62], CHEIA, PROP_REACAO, ms.CAMERA)
+    assert baixo[1] >= ms.CAMERA[3] - 0.001 and baixo[0] < 0.8 < baixo[0] + baixo[2] and 1.2 < 1 / baixo[3] < 1.8
+    # do lado da camera: nao da para fugir sem perder o que importa; mostrar vale mais
+    assert pv._janela([0.8, 0.27], CHEIA, PROP_REACAO, [0.72, 0.1, 0.28, 0.6])[3] == 1.0
+
+
+def test_area_pequena_fica_perto_e_larga_aparece_inteira(pv):
+    janela, inteira = pv._janela_da_area(ms.MAPA, CHEIA, PROP_REACAO)
+    x, y, w, h = janela
+    assert not inteira and x <= ms.MAPA[0] and x + w >= ms.MAPA[0] + ms.MAPA[2] and y <= ms.MAPA[1]
+    assert w / h == pytest.approx(PROP_REACAO) and ms.MAPA[2] / w > 0.8  # o mapa ocupa quase a largura toda
+    pequena = pv._janela_da_area([0.45, 0.45, 0.05, 0.05], CHEIA, PROP_REACAO)[0]
+    assert pequena[3] == pytest.approx(1 / 2.5)  # nao aproxima ate virar borrao
+    placar, inteira = pv._janela_da_area([0.2, 0.05, 0.6, 0.15], CHEIA, PROP_REACAO)
+    assert inteira and placar[0] <= 0.2 and placar[0] + placar[2] >= 0.8
+    assert pv._janela_da_area([0.02, 0.02, 0.95, 0.95], CHEIA, PROP_REACAO) is None  # a tela toda: vale o foco
+
+
+def test_reacao_mostra_o_meio_e_vai_para_o_foco_antes_da_virada(pv, tmp_path):
+    m = _medir(pv, _projeto(tmp_path, {**ms.CORTE, "titulo": "Um", "enquadramento": "reacao"}))
+    quadros = _enquadrar(pv, m)
+    _confere_a_linha(m, quadros)
+    antes, depois = quadros["corte"]
+    assert antes["jeito"] == depois["jeito"] == "reacao" and antes["janela"][3] == 1.0
+    assert 15.5 <= 8 + depois["a"] <= 17.05 and depois["janela"][0] < 0.8 < depois["janela"][0] + depois["janela"][2]
+    assert quadros["abertura"]["janela"] == depois["janela"]  # o gancho (17 a 19,4) ja mostra o que importa
+    # foco que se ve junto com o meio da tela: um recorte so, sem troca nenhuma
+    m["plano"]["foco"] = [0.62, 0.5]
+    assert len(_enquadrar(pv, m)["corte"]) == 1
+
+
+def test_jogo_em_tela_cheia_corta_para_o_rosto_na_reacao(pv, tmp_path):
+    from shorts import legendas
+
+    m = _medir(pv, _projeto(tmp_path, {**ms.CORTE, "titulo": "Um", "enquadramento": "jogo"}))
+    quadros = _enquadrar(pv, m)
+    _confere_a_linha(m, quadros)
+    assert [q["jeito"] for q in quadros["corte"]] == ["jogo", "jogo", "reacao"]
+    assert 20.0 <= 8 + quadros["corte"][-1]["a"] <= 21.6  # a virada aparece antes, e o rosto fica ate o fim
+    assert quadros["corte"][0]["janela"][2] == pytest.approx(PROP_JOGO, abs=0.001)
+    # a legenda sabe quando a camera esta em cima (tempo do Short: depois do gancho de 2,4 s, com 0,2 s de fusao)
+    ((ini, fim),) = pv.camera_em_cima(m, quadros)
+    assert ini == pytest.approx(2.2 + quadros["corte"][-1]["a"]) and fim > m["total"]
+    # uma altura so no Short inteiro (legenda que pula de lugar cansa): a que serve quando a camera aparece
+    pe = {str(c): _estilo(legendas.montar_ass([(0.0, _fala("um dois"), 1.0)], "", "t", m["total"], None, camera=c),
+                          "Legenda")["pe"] for c in ([(ini, fim)], [(0.0, fim)], [])}  # fmt: skip
+    assert pe[str([(ini, fim)])] == pe[str([(0.0, fim)])] > pe["[]"]
+
+
+def test_mapa_fica_perto_so_quando_importa(pv, tmp_path):
+    corte = {**ms.CORTE, "titulo": "Um", "enquadramento": "reacao", "foco": None, "area": ms.MAPA, "abertura": None}
+    m = _medir(pv, _projeto(tmp_path, corte))
+    quadros = _enquadrar(pv, m)
+    _confere_a_linha(m, quadros)
+    antes, perto, depois = quadros["corte"]
+    assert antes["janela"] == depois["janela"] and perto["janela"][3] < 0.6
+    assert 8 + perto["a"] <= 17 and 20.5 <= 8 + perto["b"] <= 22
+
+
+def test_sem_camera_e_com_o_layout_do_dono(pv, tmp_path):
+    corte = {**ms.CORTE, "titulo": "Um", "enquadramento": "reacao"}
+    pasta = _projeto(tmp_path, corte, {**corte, "foco": None})
+    sem = _cfg(camera_area=None)
+    m = _medir(pv, pasta, cfg=sem)  # sem camera marcada, mas com foco: o jogo em tela cheia, sem cortar para o rosto
+    quadros = _enquadrar(pv, m, sem, camera=None)
+    assert m["plano"]["enquadramento"]["usado"] == "jogo" and {q["jeito"] for q in quadros["corte"]} == {"jogo"}
+    m = _medir(pv, pasta, 2, sem)  # sem camera e sem foco: como sempre foi
+    assert [q["jeito"] for q in _enquadrar(pv, m, sem, camera=None)["corte"]] == ["desfocado"]
+    assert "marcada" in pv.ler(pasta, 2, sem)["avisos"][-1]
+    # quem escolheu outro layout nas configuracoes continua com ele, ate mudar este Short
+    m = _medir(pv, pasta, cfg=_cfg(layout="desfocado"))
+    assert m["plano"]["enquadramento"]["jeito"] == "desfocado"
+    lido = pv.mudar(pasta, 1, {"enquadramento": "reacao"}, _cfg(layout="desfocado"))
+    assert lido["enquadramento"] == {"valor": "reacao", "usado": "reacao", "por_que": "você escolheu"}
+    assert pv.mudar(pasta, 1, {"enquadramento": ""}, _cfg(layout="desfocado"))["mudou"] is False
+
+
+def test_camera_marcada_depois_vale_no_short_refeito(pv, tmp_path):
+    """O Short saiu sem a camera; o dono marcou e mandou refazer so ele: o plano guardado nao prende o layout antigo."""
+    from shorts import edicao
+
+    pasta = _projeto(tmp_path, {**ms.CORTE, "titulo": "Um", "enquadramento": "reacao"})
+    m = _medir(pv, pasta, cfg=_cfg(camera_area=None))
+    edicao.salvar_sugestao(pasta, 1, edicao.vazia(8.0, 26.0), m["plano_base"])
+    (pasta / "prontos" / "01 - Um.mp4").write_bytes(b"x")
+    assert _medir(pv, pasta, cfg=_cfg(camera_area=None))["plano"]["enquadramento"]["usado"] == "jogo"
+    assert _medir(pv, pasta)["plano"]["enquadramento"]["usado"] == "reacao"
+
+
+def test_layout_antigo_sai_igual_e_a_troca_e_contada_em_quadros():
+    from nucleo.video import filtro_layout
+    from shorts import montagem
+
+    cfg = {"layout": "camera", "camera_area": [0.75, 0, 0.25, 0.25], "altura_camera": 600, "gameplay_area": None}
+    assert filtro_layout(cfg, 1920, 1080, entrada="0:v", sufixo="M") == (
+        "[0:v]split=2[cM][gM];[cM]crop=480:270:1440:0,scale=1080:600:force_original_aspect_ratio=increase,"
+        "crop=1080:600,setsar=1[camM];[gM]scale=1080:1320:force_original_aspect_ratio=increase,crop=1080:1320,"
+        "setsar=1[jogoM];[camM][jogoM]vstack=inputs=2"
+    )
+    trechos = [{"a": 0.0, "b": 9.02, "jeito": "jogo", "janela": [0.3, 0, 0.316, 1], "inteira": False},
+               {"a": 9.02, "b": 21.5, "jeito": "reacao", "janela": [0.5, 0.2, 0.3, 0.7], "inteira": True}]  # fmt: skip
+    cmd = montagem.montar_comando("ffmpeg", "v.mp4", 1280, 720, 8, 18, None, 3.5, None, 21.5, "s.mp4", fps="30000/1001",
+                                  quadros={"corte": trechos, "abertura": None}, camera=ms.CAMERA)  # fmt: skip
+    grafo = cmd[cmd.index("-filter_complex") + 1]
+    assert "trim=start_frame=0:end_frame=270," in grafo and "trim=start_frame=270,setpts" in grafo
+    assert "concat=n=2:v=1:a=0" in grafo and "setpts=N*1001/30000/TB" in grafo
+    assert "atrim=0:21.500" in grafo and grafo.count("boxblur=20:2") == 1  # o som nao passa pela troca
+
+
+@pytest.fixture(scope="module")
+def shorts_prontos(tmp_path_factory):
+    """Os quatro Shorts da amostra renderizados uma vez so, com o projeto e as medidas de cada um."""
+    base = tmp_path_factory.mktemp("prontos")
+    amb = ms.instalar(base, RAIZ / "app", {"shorts_final": "seco"})
+    video = ms.video_de_amostra(base / "amostra.mp4")
+    pasta = ms.projeto(base / "trabalho" / "shorts" / "amostra", video, ms.cortes_de_amostra())
+    saida, _ = ms.gerar(amb, pasta)
+    prontos = sorted((pasta / "prontos").glob("*.mp4"))
+    assert len(prontos) == 4, saida
+    return {"pasta": pasta, "amb": amb, "saida": saida, "prontos": prontos}
+
+
+@pytest.mark.lento
+@pytest.mark.parametrize("n", [1, 2, 3])
+def test_o_pedaco_certo_da_tela_aparece_no_video_pronto(pv, shorts_prontos, n):
+    """Le nas cores do Short de onde veio cada pedaco e compara com o plano: antes e depois de cada troca."""
+    cfg = _cfg(shorts_final="seco")
+    m = _medir(pv, shorts_prontos["pasta"], n, cfg)
+    quadros, short = _enquadrar(pv, m, cfg), shorts_prontos["prontos"][n - 1]
+    antes = m["abertura"][1] - m["D"] if m["abertura"] else 0.0
+    for q in quadros["corte"]:
+        for t in (q["a"] + 0.1, q["b"] - 0.3):  # logo depois da troca e logo antes da seguinte
+            if not (m["D"] < t < 18) or abs(8 + t - ms.VIRADA) < 0.1:
+                continue
+            imagem = ms.quadro(short, antes + t)
+            topo = 600 if q["jeito"] == "reacao" else 0
+            x0, y0, x1, y1 = ms.janela_do_jogo(imagem, topo, 1920)
+            x, y, w, h = q["janela"]
+            assert (x0, y0, x1, y1) == pytest.approx((x, y, x + w, y + h), abs=0.02), (n, t)
+            assert (ms.camera_aparece(imagem, 0, 600) > 0.4) == (q["jeito"] == "reacao")
+            assert ms.camera_aparece(imagem, topo, 1920) < 0.01  # a camera nunca aparece duas vezes
+    if n < 3:  # o estouro (vermelho) esta inteiro na tela logo depois da virada
+        depois = ms.quadro(short, antes + 12.4)
+        vermelho = (depois[:, :, 0] > 200) & (depois[:, :, 1] < 60) & (depois[:, :, 2] < 60)
+        assert vermelho.sum() > 40000 and not vermelho[:, :20].any() and not vermelho[:, -20:].any()
+    else:  # o mapa ocupa quase a largura toda, com as linhas finas separadas
+        mapa = ms.quadro(short, 11.0)[1100:1400]
+        claro = (mapa.min(axis=2) > 200).any(axis=0)
+        assert np.ptp(np.nonzero(claro)[0]) > 850
+    assert abs(ms.medir(short)["sincronia"][0]) <= 34

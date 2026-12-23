@@ -4,6 +4,7 @@
 # Tudo roda no processador (filtros de audio do ffmpeg): nao precisa de placa de video.
 import math
 import subprocess
+from fractions import Fraction
 
 from nucleo import codificador
 from nucleo.comum import config_compartilhada
@@ -81,30 +82,56 @@ def _filtros_internos(entrada_v: str, entrada_a: str, pecas: list, fps) -> list:
     return f
 
 
-def _filtros_video_e_audio(src_w, src_h, ini_abertura, ini_corte, abertura, dur, final, fps, internos=None, fusao=None):
+def _enquadrar(trechos, camera, src_w, src_h, entrada, sufixo, fps) -> str:
+    """A imagem 9:16 de um pedaco do video (o corte ou o gancho), sem o rotulo de saida. trechos = os enquadramentos no
+    tempo (plano_visual.enquadrar), trocados em corte seco; vazio = o layout das configuracoes, do comeco ao fim.
+    As trocas sao contadas em quadros e o som nem passa por aqui: nada sai do lugar."""
+    if not trechos:
+        return filtro_layout(CFG, src_w, src_h, LARG, ALT, entrada, sufixo) + f",setsar=1,format=yuv420p,fps={fps}"
+    taxa = Fraction(str(fps))
+    normal = f",setsar=1,format=yuv420p,setpts=N*{taxa.denominator}/{taxa.numerator}/TB,fps={fps}"
+
+    def layout(q, de_onde, s):
+        jeito = {"reacao": "camera"}.get(q["jeito"], q["jeito"])
+        cfg = {**CFG, "layout": jeito, "camera_area": camera, "gameplay_area": q["janela"], "jogo_inteiro": q["inteira"]}
+        return filtro_layout(cfg, src_w, src_h, LARG, ALT, de_onde, s)
+
+    f = f"[{entrada}]fps=fps={fps}:start_time=0"
+    if len(trechos) == 1:
+        return f"{f}[q{sufixo}];" + layout(trechos[0], f"q{sufixo}", sufixo) + normal
+    nomes = [f"{sufixo}{k}" for k in range(len(trechos))]
+    f += f",split={len(nomes)}" + "".join(f"[q{n}]" for n in nomes)
+    for q, n in zip(trechos, nomes):
+        fim = "" if q is trechos[-1] else f":end_frame={round(q['b'] * taxa)}"
+        f += f";[q{n}]trim=start_frame={round(q['a'] * taxa)}{fim},setpts=PTS-STARTPTS[t{n}];"
+        f += layout(q, f"t{n}", n) + f",setsar=1,format=yuv420p[r{n}]"
+    return f + ";" + "".join(f"[r{n}]" for n in nomes) + f"concat=n={len(nomes)}:v=1:a=0" + normal
+
+
+def _filtros_video_e_audio(src_w, src_h, ini_abertura, ini_corte, abertura, dur, final, fps, internos=None, fusao=None,
+                           quadros=None, camera=None):  # fmt: skip
     """Enquadramento 9:16 e audio do corte e da abertura, e a transicao entre os dois.
     internos = [(a, b)] relativos ao inicio do corte que saem (editor do Short); dur ja vem sem eles.
     fusao = segundos da mistura entre a abertura e o corte (None = a do config).
+    quadros = o enquadramento no tempo (plano_visual.enquadrar); sem ele, o layout das configuracoes.
     Devolve (filtros, T): T = instante em que o corte termina e comeca o final."""
     f = []
+    quadros = quadros or {}
+    do_corte = _enquadrar(quadros.get("corte"), camera, src_w, src_h, f"{ini_corte}:v", "M", fps)
     dm = dur + final
     D = (duracao_transicao() if fusao is None else fusao) if abertura else 0.0
     tipo = str(CFG.get("transicao", "fade")).lower()
     tipo = "fade" if tipo in ("", "suave", "auto") else tipo
     if internos:
         bruto = dm + sum(b - a for a, b in internos)
-        f.append(filtro_layout(CFG, src_w, src_h, LARG, ALT, f"{ini_corte}:v", "M")
-                 + f",setsar=1,format=yuv420p,fps={fps},setpts=PTS-STARTPTS[brutoM_v]")  # fmt: skip
+        f.append(do_corte + ",setpts=PTS-STARTPTS[brutoM_v]")
         f.append(f"[{ini_corte}:a:0]{som_no_tempo(48000)},aformat=sample_fmts=fltp:channel_layouts=stereo,apad,"
                  f"atrim=0:{bruto:.3f},asetpts=PTS-STARTPTS[brutoM_a]")  # fmt: skip
         f += _filtros_internos("[brutoM_v]", "[brutoM_a]", pecas_mantidas(internos, bruto), fps)
         f.append(f"[int_v]trim=duration={dm:.3f},setpts=PTS-STARTPTS,settb=AVTB[segM_v]")
         f.append(f"[int_a]apad,atrim=0:{dm:.3f},asetpts=PTS-STARTPTS[segM_a]")
     else:
-        f.append(
-            filtro_layout(CFG, src_w, src_h, LARG, ALT, f"{ini_corte}:v", "M")
-            + f",setsar=1,format=yuv420p,fps={fps},trim=duration={dm:.3f},setpts=PTS-STARTPTS,settb=AVTB[segM_v]"
-        )
+        f.append(do_corte + f",trim=duration={dm:.3f},setpts=PTS-STARTPTS,settb=AVTB[segM_v]")
         f.append(
             f"[{ini_corte}:a:0]{som_no_tempo(48000)},aformat=sample_fmts=fltp:channel_layouts=stereo,apad,"
             f"atrim=0:{dm:.3f},asetpts=PTS-STARTPTS[segM_a]"
@@ -114,11 +141,9 @@ def _filtros_video_e_audio(src_w, src_h, ini_abertura, ini_corte, abertura, dur,
         f.append("[segM_a]anull[ac]")
         return f, dur
     a_ini, a_dur = abertura
-    f.append(
-        filtro_layout(CFG, src_w, src_h, LARG, ALT, f"{ini_abertura}:v", "A")
-        + f",setsar=1,format=yuv420p,fps={fps},trim=duration={a_dur:.3f},setpts=PTS-STARTPTS,"
-        f"settb=AVTB[segA_v]"
-    )
+    do_gancho = [quadros["abertura"]] if quadros.get("abertura") else None
+    f.append(_enquadrar(do_gancho, camera, src_w, src_h, f"{ini_abertura}:v", "A", fps)
+             + f",trim=duration={a_dur:.3f},setpts=PTS-STARTPTS,settb=AVTB[segA_v]")  # fmt: skip
     f.append(
         f"[{ini_abertura}:a:0]{som_no_tempo(48000)},aformat=sample_fmts=fltp:channel_layouts=stereo,apad,"
         f"atrim=0:{a_dur:.3f},asetpts=PTS-STARTPTS[segA_a]"
@@ -293,6 +318,8 @@ def montar_comando(
     velocidade=1.0,
     fusao=None,
     fim_seco=0.0,
+    quadros=None,
+    camera=None,
 ):
     """Comando completo do ffmpeg para um Short: entradas, filtros (imagem, audio, censura, final,
     legenda, musica e efeitos) e a saida.
@@ -301,7 +328,8 @@ def montar_comando(
     velocidade > 1 = o Short pronto (ja com legenda, musica e efeitos) e acelerado para caber no tamanho maximo
     (shorts/duracao.py): tudo anda junto, entao legenda e som continuam no lugar.
     fusao = segundos da mistura entre a abertura e o corte (None = a do config). fim_seco = o Short acaba junto com o corte:
-    o som todo abaixa nestes ultimos segundos (0,12), so para nao dar estalo."""
+    o som todo abaixa nestes ultimos segundos (0,12), so para nao dar estalo. quadros = o que aparece em cada momento
+    (plano_visual.enquadrar), com a camera [x, y, w, h] do projeto."""
     if audio is None:
         audio = {"faixas": [{"arquivo": musica, "inicio": 0.0, "dur": None}] if musica else [], "volume": None}
     cmd = [ffmpeg, "-hide_banner", "-loglevel", "error", "-stats", "-y"]
@@ -330,7 +358,8 @@ def montar_comando(
             efeitos.append({**e, "entrada": entradas})
             entradas += 1
 
-    f, T = _filtros_video_e_audio(src_w, src_h, ini_abertura, ini_corte, abertura, dur, final, fps, internos, fusao)
+    f, T = _filtros_video_e_audio(src_w, src_h, ini_abertura, ini_corte, abertura, dur, final, fps, internos, fusao,
+                                  quadros, camera)  # fmt: skip
     censura, voz_base = _filtros_censura(calar, bip, T + final)
     final_legenda, voz = _filtros_final_e_legenda(final, T, voz_base, legenda)
     f += censura + final_legenda + _filtros_audio_final(voz, faixas, audio.get("volume"), efeitos, total, T)
