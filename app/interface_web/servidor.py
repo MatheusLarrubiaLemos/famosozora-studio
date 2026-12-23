@@ -25,6 +25,7 @@ DESLIGAR_SEM_SINAL = 25  # segundos sem nenhum pedido da tela (depois do primeir
 NOME_OK = re.compile(r"^folha_\d{3}\.png$")
 
 _estado = {"ultimo_pedido": None}
+_protegidos = {}  # {"qual", "faixas"}: a ultima conta de protegidos()
 
 
 # ------------------------------------------------------------------ projetos
@@ -79,24 +80,18 @@ def listar_projetos() -> list:
     return out
 
 
-def protegidos(dados: dict) -> list:
-    """[(a, b)] que sugestao automatica nao corta: a introducao e o que o Claude mandou manter.
-    Nos melhores momentos (1.20.0): nada."""
-    if dados.get("versao_edicao") in tr.VERSOES_SEM_PROTEGIDOS:
-        return []
-    out = []
-    intro = dados.get("introducao")
-    if isinstance(intro, dict):
-        try:
-            out.append((ler_tempo(intro["inicio"]), ler_tempo(intro["fim"])))
-        except (KeyError, TypeError, ValueError):
-            pass
-    for m in dados.get("manter") or []:
-        try:
-            out.append((ler_tempo(m["inicio"]), ler_tempo(m["fim"])))
-        except (KeyError, TypeError, ValueError):
-            continue
-    return out
+def protegidos(dados: dict, pasta: Path) -> list:
+    """[(a, b)] que sugestao automatica nao corta: a introducao e o que o Claude mandou manter, com as pontas na pausa, como na
+    geracao. A tela pede a conta a cada mudanca: a ultima resposta fica guardada (a transcricao de 9 h demora para abrir)."""
+    from videos_longos.pedido_edicao import carregar_palavras, protegidos_da_edicao
+
+    arq = pasta / "transcricao.json"
+    qual = json.dumps([str(pasta), arq.stat().st_mtime_ns if arq.exists() else 0,
+                       *(dados.get(k) for k in ("versao_edicao", "introducao", "manter"))])  # fmt: skip
+    if _protegidos.get("qual") != qual:
+        em_volta = protegidos_da_edicao(dados)
+        _protegidos.update(qual=qual, faixas=em_volta and protegidos_da_edicao(dados, carregar_palavras(pasta)))
+    return _protegidos["faixas"]
 
 
 def resolver(trechos_crus: list, duracao: float, prot: list, do_claude: list = ()) -> dict:
@@ -125,7 +120,7 @@ def dados_editor(pasta: Path) -> dict:
     duracao = _duracao(pasta)
     som = ler_json(analise / "som.json", {}) or {}
     mini = ler_json(analise / "miniaturas" / "miniaturas.json", {}) or {}
-    prot = protegidos(dados)
+    prot = protegidos(dados, pasta)
     capitulos = []
     for c in dados.get("capitulos") or []:
         try:
@@ -158,7 +153,7 @@ def versoes(pasta: Path) -> list:
     dados = ler_edicao_longo(pasta)
     out = []
     for chave, (sugestoes, dur) in vs.todas(
-        pasta, _duracao(pasta), protegidos(dados), do_claude=saem_pelo_claude(dados)
+        pasta, _duracao(pasta), protegidos(dados, pasta), do_claude=saem_pelo_claude(dados)
     ).items():
         out.append({"chave": chave, "nome": vs.NOMES[chave], "duracao_final": dur, "sugestoes": sugestoes})
     return out
@@ -202,7 +197,7 @@ def salvar(pasta: Path, trechos: list, marcadores: list, versao: str | None) -> 
         dados["versao_edicao"] = versao
         gravar_edicao(arq, dados)
     registrar(f"interface nova: edição salva em {pasta.name} ({len(lista)} trechos)")
-    return resolver(lista, duracao, protegidos(atual), saem_pelo_claude(atual))
+    return resolver(lista, duracao, protegidos(atual, pasta), saem_pelo_claude(atual))
 
 
 # ------------------------------------------------------------------ servidor
@@ -395,7 +390,8 @@ class Pedido(BaseHTTPRequestHandler):
                 from editor.arquivos import ler_edicao_longo, saem_pelo_claude
 
                 atual = ler_edicao_longo(pasta)
-                return self._json(resolver(corpo.get("trechos") or [], _duracao(pasta), protegidos(atual), saem_pelo_claude(atual)))
+                prot, saem = protegidos(atual, pasta), saem_pelo_claude(atual)
+                return self._json(resolver(corpo.get("trechos") or [], _duracao(pasta), prot, saem))
             if url.path == "/api/salvar":
                 return self._json(salvar(pasta, corpo.get("trechos") or [], corpo.get("marcadores") or [],
                                          corpo.get("versao")))  # fmt: skip

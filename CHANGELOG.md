@@ -48,8 +48,9 @@ manter a história.
 - **Todos os cortes do Claude**, cada um com a sua chave, e a chave das pausas daquele vídeo.
 - **Cartões, recapitulação e efeitos:** veja, mude o texto, desligue. **Desfazer** volta a última mudança, e a edição de antes da
   revisão fica guardada em `edicao.antes_da_revisao.json`.
-- **Avisos** com o botão que resolve: o desfecho ficou e a explicação dele saiu; uma conversa que parece boa vai sair; o que o título
-  promete demora mais de 30 segundos; quem não viu o episódio anterior não vai entender; o episódio 1 precisa funcionar sozinho.
+- **Avisos** com o botão que resolve: o desfecho ficou e a explicação dele saiu; uma conversa que parece boa vai sair; a introdução
+  saiu; o que o título promete demora mais de 30 segundos; quem não viu o episódio anterior não vai entender; o episódio 1 precisa
+  funcionar sozinho.
 - Quem gera pelo Studio de antes ou pela automação vê a lista das conversas que saem no começo da geração.
 
 ### O Claude entende o papel de cada trecho
@@ -60,6 +61,7 @@ manter a história.
   conversa sem você ver.
 - **Silêncio protegido:** cena do jogo, chefe chegando, terror, furtividade, quebra-cabeça sendo resolvido e os segundos antes de um
   susto não são cortados como tempo morto.
+- **A introdução fica.** O Claude pode aparar um pedaço dela, mas não tirar mais da metade. Só você tira.
 
 ### Os pedaços se ligam
 - **Cartão curto** onde o vídeo pula tempo ou lugar (“20 minutos procurando a chave depois...”), no máximo 1 a cada 3,5 minutos.
@@ -83,6 +85,10 @@ manter a história.
 - A **prévia de 10 minutos** de uma live separada em episódios faz o episódio que você está vendo. Antes fazia sempre o primeiro.
 - A edição que entra por **Colar edicao.json** ou pela automação passa pelas mesmas regras, e o Studio conta o que ajustou.
 - Mudou um corte e gerou de novo? Só o pedaço que mudou é refeito. Os pedaços prontos ficam guardados por 3 dias, se houver espaço.
+- **Trecho acelerado:** a imagem ficava 2 quadros atrasada em relação ao som até o fim do trecho. Agora fica na hora certa.
+- **Palavra partida no fim da introdução:** um corte que começava dentro dela era encurtado até o segundo cheio, no meio da fala. Agora
+  vai até a pausa.
+- **Corte começando quase 1 segundo antes:** acontecia com 1 em cada 229 tempos ao guardar a edição (12,997 virava 12).
 - Os avisos do canto não tapam mais os botões de baixo das janelas.
 
 ## [1.22.0] - em andamento

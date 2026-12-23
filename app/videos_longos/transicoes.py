@@ -74,7 +74,8 @@ def cor_ass(cor: str, opacidade: float = 1.0) -> str:
 
 
 def esc_ass(texto: str) -> str:
-    return str(texto or "").replace("\\", "\\\\").replace("{", "(").replace("}", ")").replace("\n", " ")
+    """O texto como ele e, sem comando do .ass: "\\N" quebrava a linha no meio do cartao e chaves mudam o estilo."""
+    return str(texto or "").replace("\\", "/").replace("{", "(").replace("}", ")").replace("\n", " ")
 
 
 def _cabecalho(largura: int, altura: int, estilos: list) -> list:

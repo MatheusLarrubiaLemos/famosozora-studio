@@ -29,7 +29,8 @@ class NaoDa(RuntimeError):
 
 def contexto(pasta: Path, k: int | None = None, cfg: dict | None = None) -> dict:
     """O plano do episodio k (1 = o primeiro) como a geracao vai fazer, com a costura, sem gerar nada."""
-    from videos_longos import episodios, pausas
+    from videos_longos import episodios, pausas, pecas_episodio
+    from videos_longos import outro as outro_mod
     from videos_longos import pedido_edicao as pe
 
     pasta, cfg = Path(pasta), cfg if cfg is not None else carregar_config()
@@ -57,11 +58,17 @@ def contexto(pasta: Path, k: int | None = None, cfg: dict | None = None) -> dict
         plano = pe.restringir(plano, (ini, fim))
     if not plano["trechos"]:
         raise NaoDa(f"O episódio ficou vazio: tudo entre {tempo_txt(ini)} e {tempo_txt(fim)} da live foi cortado.")
-    recap = recapitulacao.obter(pasta, um, cfg, k, lista if k else None, so_guardada=True, avisar=lambda *a: None)
-    m = costura.material(pasta, video, um, cfg, recap)
+    _, tem_outro, texto_outro, certo = outro_mod.situacao(dados.get("incluir_outro", True) is not False)
+    if tem_outro:  # o outro entra no fim em velocidade normal, e nada fica por cima da transicao (igual a geracao)
+        plano = costura.fim_normal(plano)
+    faltou = []
+    recap = recapitulacao.obter(pasta, um, cfg, k, lista if k else None, so_guardada=True, avisar=faltou.append, plano=plano,
+                                palavras=palavras)  # fmt: skip
+    m = costura.material(pasta, video, um, cfg, recap, pecas_episodio.transicao_do_outro(cfg) if tem_outro else 0.0)
     return {"pasta": pasta, "cfg": cfg, "dados": um, "live": dados, "plano": costura.costurar(plano, m), "k": k,
             "episodios": lista, "inicio": ini, "fim": fim, "leitura": m["leitura"], "palavras": m["palavras"],
-            "duracao": float(dur), "falta_medir": falta_medir}  # fmt: skip
+            "duracao": float(dur), "falta_medir": falta_medir, "sem_recapitulacao": " ".join(faltou).replace("[AVISO] ", ""),
+            "sem_outro": "" if certo else texto_outro.replace("⚠", "").strip()}  # fmt: skip
 
 
 def o_que_sai(ctx: dict) -> list:
@@ -157,21 +164,22 @@ def _efeitos(ctx: dict) -> list:
 def _recapitulacao(ctx: dict) -> dict:
     """Como esta a recapitulacao deste episodio: se entra, por que ajuda, de qual anterior e as falas ja escolhidas."""
     pasta, um, k, lista = ctx["pasta"], ctx["dados"], ctx["k"], ctx["episodios"]
-    entra, por_que = recapitulacao.precisa(um, ctx["leitura"], ctx["cfg"], k, (ctx["inicio"], ctx["fim"]))
+    entra, por_que = recapitulacao.precisa(um, ctx["leitura"], ctx["cfg"], k, (ctx["inicio"], ctx["fim"]), ctx["plano"],
+                                           ctx["palavras"])  # fmt: skip
     quer, escolhido = costura.escolha_da_recapitulacao(um)
     ant = recapitulacao.anterior(pasta, um, k, lista if k else None)
-    fora = recapitulacao.por_que_fora(um, ctx["leitura"], ctx["cfg"], k) if por_que and not entra else ""
+    fora = recapitulacao.por_que_fora(um, ctx["leitura"], ctx["cfg"], k, ctx["plano"]) if por_que and not entra else ""
+    no_video = ctx["plano"].get("recap") or {}
     d = {"entra": entra, "fora": fora, "escolha": quer, "por_que": por_que, "anterior": None, "escolhido": escolhido,
-         "montada": False,
-         "clipes": [], "aviso": "", "da_mesma_live": bool(k and k > 1),
-         "no_video": bool((ctx["plano"].get("recap") or {}).get("clipes"))}  # fmt: skip
+         "montada": False, "clipes": [], "aviso": ctx["sem_recapitulacao"], "da_mesma_live": bool(k and k > 1),
+         "no_video": bool(no_video.get("clipes")), "na_abertura": no_video.get("antes_de") == 0}  # fmt: skip
     if not ant:
         return d
     d["anterior"] = {"nome": ant["nome"], "titulo": ant["titulo"]}
     pronta = recapitulacao.guardadas(pasta).get(str(um.get("episodio_id") or ""))
     if pronta and recapitulacao.vale(pronta, ant, por_que):
         video = str((ler_json(ant["pasta"] / "projeto.json", {}) or {}).get("video") or "")
-        d.update(montada=True, aviso=pronta["aviso"], clipes=[
+        d.update(montada=True, aviso=str(pronta.get("aviso") or "") or d["aviso"], clipes=[
             {"inicio": c["a"], "fim": c["b"], "frase": c["frase"], "por_que": c.get("por_que", ""), "video": video}
             for c in pronta["clipes"]])  # fmt: skip
     return d
@@ -194,7 +202,13 @@ def _avisos(ctx: dict, saem: list, conversas: list, so_momentos: bool) -> list:
         if c["papel"] == "conversa" and (c["interesse"] or 0) >= VALE_A_PENA:
             out.append({"texto": f"Uma conversa que parece boa vai sair: “{c['resumo']}”.",
                         "botao": {"texto": "Manter a conversa", "inicio": c["inicio"], "fim": c["fim"]}})  # fmt: skip
-    out += [{"texto": a} for a in plano.get("avisos") or []]
+    for a in plano.get("avisos") or []:
+        out.append({"texto": a})
+        if a == costura.AVISO_INTRO:
+            i = costura.introducao_de(ctx["dados"], leitura)
+            out[-1]["botao"] = {"texto": "Devolver a introdução", "inicio": float(i["inicio"]), "fim": float(i["fim"])}
+    if ctx["sem_outro"]:
+        out.append({"texto": ctx["sem_outro"]})
     if ctx["falta_medir"]:
         out.append({"texto": "O tempo final ainda pode aumentar um pouco: na hora de gerar, o Studio mede o som do jogo e não "
                              "corta as pausas que têm ação."})  # fmt: skip
@@ -296,14 +310,14 @@ def manter(dados: dict, a: float, b: float, palavras: list, duracao: float):
     dados["cortes"], dados["trechos"] = papeis._em_texto(cortes), sorted(trechos, key=lambda t: (t["inicio"], t["fim"]))
 
 
-def _continua(dados: dict, a: float, b: float, duracao: float) -> float:
+def _continua(dados: dict, a: float, b: float, duracao: float, palavras: list) -> float:
     """Quantos segundos de [a, b) ainda ficam no episodio."""
     from videos_longos.pedido_edicao import trechos_resolvidos
 
     saem = [
         (c["inicio"], c["fim"]) for c in papeis._em_segundos(dados.get("cortes")) if c.get("ativo", True) is not False
     ]
-    saem += [(x, y) for x, y, acao, _ in trechos_resolvidos(dados, duracao) if acao == "cortar"]
+    saem += [(x, y) for x, y, acao, _ in trechos_resolvidos(dados, duracao, palavras) if acao == "cortar"]
     return papeis.Tirados(saem).ficam(a, b)
 
 
@@ -329,7 +343,7 @@ def tirar(dados: dict, a: float, b: float, palavras: list, duracao: float, motiv
             {**t, "inicio": round(x, 3), "fim": round(y, 3), "acao": "cortar", "revisado": True},
         ]
     dados["cortes"], dados["trechos"] = papeis._em_texto(cortes), sorted(trechos, key=lambda t: (t["inicio"], t["fim"]))
-    if _continua(dados, a, b, duracao) > SOBRA:
+    if _continua(dados, a, b, duracao, palavras) > SOBRA:
         novo = {"inicio": a, "fim": b, "motivo": motivo or "papo que você tirou"}
         dados["cortes"] = papeis._em_texto([*papeis._em_segundos(dados["cortes"]), novo])
 

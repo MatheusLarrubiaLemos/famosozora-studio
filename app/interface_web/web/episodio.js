@@ -66,8 +66,8 @@ Object.assign(Janelas.prototype, {
         const estado = d.montando ? "O Claude está escolhendo as falas. Isso leva um ou dois minutos."
           : !r.entra ? (r.fora || "Pela leitura do Claude, dá para entender este episódio sem ver o anterior.")
             : !r.anterior ? "Não sei qual é o episódio anterior. Escolha ele aqui embaixo, ou o vídeo sai sem a recapitulação."
-              : r.montada ? (r.clipes.length ? (r.no_video ? `${plural(r.clipes.length, "fala", "falas")}, ${r.segundos} segundos, logo depois da introdução.` : "Ela não coube neste episódio: não achei um lugar para ela depois da introdução.") : r.aviso)
-                : "Ainda não foi montada: o Claude escolhe as falas na hora de gerar.";
+              : r.no_video ? `${plural(r.clipes.length, "fala", "falas")}, ${r.segundos} segundos, ${r.na_abertura ? "na abertura" : "logo depois da introdução"}.`
+                : r.aviso || "Ainda não foi montada: o Claude escolhe as falas na hora de gerar.";
         return `${titulo("Recapitulação do episódio anterior")}<div class="epi-recap"><div class="epi-recap-topo"><div>
               ${r.por_que ? `<p>Quem não viu o anterior precisa saber: ${esc(r.por_que)}</p>` : ""}${estado ? `<p class="sub">${esc(estado)}</p>` : ""}</div>${chave(r.entra, "data-recapitulacao", "Pôr a recapitulação")}</div>
             ${r.clipes.map((c, k) => `<div class="epi-item ${ativo(c)}" data-tocar="clipes:${k}"><span class="epi-hora mono">${esc(c.tempo)}</span><span class="epi-textos"><strong>“${esc(c.frase)}”</strong>${c.por_que ? `<small>${esc(c.por_que)}</small>` : ""}</span></div>`).join("")}

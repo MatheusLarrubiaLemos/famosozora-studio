@@ -12,6 +12,7 @@ from nucleo.video import som_no_tempo
 
 TRANSICAO = 0.6  # segundos de transicao entre o fim do episodio e o outro
 SEM_JANELA = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+_medidos = {}  # arquivo -> (tamanho e data, o que o info_outro achou): a tela pergunta a cada clique
 
 
 def achar_outro():
@@ -38,6 +39,18 @@ def _ffprobe(video: Path, *args) -> str:
 
 def info_outro(video: Path) -> dict | None:
     """{duracao, largura, altura, fps, tem_audio} do outro, ou None se o arquivo nao abrir."""
+    from autoedit.base import assinatura
+
+    marca, guardado = assinatura(video), _medidos.get(str(video))
+    if not guardado or guardado[0] != marca:
+        info = _medir_outro(video)
+        if info is None:  # pode ser so o arquivo ainda sendo copiado: a proxima vez olha de novo
+            return None
+        _medidos[str(video)] = guardado = (marca, info)
+    return dict(guardado[1])
+
+
+def _medir_outro(video: Path) -> dict | None:
     dur = _ffprobe(video, "-show_entries", "format=duration", "-of", "default=nw=1:nk=1")
     dims = _ffprobe(video, "-select_streams", "v:0", "-show_entries", "stream=width,height,r_frame_rate",
                     "-of", "csv=p=0")  # fmt: skip

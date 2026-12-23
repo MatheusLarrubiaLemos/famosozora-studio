@@ -288,6 +288,48 @@ def test_promessa_ruim_nao_barra_a_edicao():
         assert not erros and out["promessa"] == ""
 
 
+# ------------------------------------------------------------------ introducao, cartao e arquivo estragado
+
+
+def test_corte_do_claude_nao_leva_a_introducao_inteira(tmp_path):
+    """Regra do canal: o video longo mantem a introducao. Aparar um pedaco dela (um problema de som) pode."""
+    from autoedit import papeis
+    from nucleo.comum import ler_tempo
+
+    d = leitura(bloco("b1", 0, 60, "contexto"), bloco("b2", 60, 600), introducao={"inicio": 10.0, "fim": 40.0})
+    palavras = [(t + 0.1, t + 0.7, "fala") for t in range(8, 60)]
+    _projeto(tmp_path, d, palavras)
+
+    def editado(*cortes):
+        dados = {"cortes": [{"inicio": a, "fim": b, "motivo": "x"} for a, b in cortes], "introducao": None, "trechos": []}
+        frases = papeis.conferir_edicao(tmp_path, dados)
+        return [(ler_tempo(c["inicio"]), ler_tempo(c["fim"])) for c in dados["cortes"] if c.get("ativo", True)], frases
+
+    cortes, frases = editado((0, 55))
+    assert len(cortes) == 2 and cortes[0][1] <= 10.1 and cortes[1][0] >= 40 and "introdução fica" in " ".join(frases)
+    assert not any(a + 0.02 < x < b - 0.02 for a, b, _ in palavras for c in cortes for x in c)  # e nao parte palavra
+    cortes, frases = editado((20, 30), (300, 320))  # so um pedaco dela: fica como o Claude pediu
+    assert cortes == [(20, 30), (300, 320)] and "introdução" not in " ".join(frases)
+
+
+def test_cartao_nunca_acaba_no_meio_de_uma_palavra():
+    from autoedit.classificar_fala import _cartao
+
+    assert _cartao(" organizando os baús da casa e a plantação. ") == "organizando os baús da casa e a plantação"
+    longo = _cartao("procurando a chave do castelo da rainha que estava no fundo do lago congelado")
+    assert longo == "procurando a chave do castelo da rainha que estava" and len(longo) <= 50
+
+
+@pytest.mark.parametrize("texto", ["", "[]", "[1, 2]", "null", "{", '"oi"', '{"blocos": 3}', '{"efeitos": "x"}'])
+def test_leitura_estragada_vale_como_live_nao_lida(tmp_path, texto):
+    from autoedit import papeis
+
+    (tmp_path / "analise").mkdir()
+    (tmp_path / "analise" / "fala.json").write_text(texto, encoding="utf-8")
+    d = papeis.ler(tmp_path)
+    assert d["blocos"] == [] and d["efeitos"] == [] and d["introducao"] is None
+
+
 # ------------------------------------------------------------------ live de 9 horas
 
 

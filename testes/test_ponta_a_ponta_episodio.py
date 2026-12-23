@@ -254,16 +254,34 @@ def test_cada_palavra_toca_inteira_e_na_hora_certa(gerado):
     assert not ruins, f"{len(ruins)} de {len(esperadas)}: {ruins[:8]}"
 
 
+def _canto(video):
+    """O canto com a hora de cada quadro."""
+    cru = subprocess.run(["ffmpeg", "-v", "error", "-i", str(video), "-vf", "crop=100:32:0:0,format=gray", "-f",
+                          "rawvideo", "-"], capture_output=True, check=True).stdout  # fmt: skip
+    return np.frombuffer(cru, np.uint8).reshape(-1, 32, 100).astype(np.int16)
+
+
+def test_trecho_acelerado_mostra_o_quadro_certo(gerado, tmp_path):
+    """Acelerar com setpts deixava a imagem 2 quadros atrasada em relacao ao som ate o fim do trecho."""
+    from videos_longos import editar_episodio as ed
+
+    video, fps, base = gerado["ctx"]["video"], gerado["ctx"]["fps"], tmp_path / "parte"
+    live, parte = _canto(gerado["live"]), (600, 300, 0.0, 0.0, 2.0, False, False, {"textos": [[0.0, 1.0, "contexto", "oi"]]})
+    for com_texto in (False, True):
+        if com_texto:
+            assert ed.render_costurado("ffmpeg", video, parte, fps, base, "x264", None, gerado["ctx"]["cena"]) == 0
+        else:
+            assert ed.render_parte("ffmpeg", video, 600, 300, fps, base, "x264", vel=2.0) == 0
+        saiu = _canto(base.with_suffix(".mp4"))
+        longe = [int(np.argmin([np.abs(saiu[q] - live[600 + 2 * q + s]).mean() for s in range(-5, 6)])) - 5
+                 for q in range(40, 140, 5)]  # fmt: skip
+        assert len(saiu) == 150 and max(abs(x) for x in longe) <= 1, longe  # 1 quadro da live = meio quadro do video, em 2x
+
+
 def test_a_imagem_de_cada_quadro_e_a_que_o_plano_diz(gerado):
     """Compara o canto com a hora: o quadro do video tem que ser mais parecido com o da live naquele instante do que com os
     vizinhos (1 ou 2 quadros antes ou depois)."""
-
-    def canto(video):
-        cru = subprocess.run(["ffmpeg", "-v", "error", "-i", str(video), "-vf", "crop=100:32:0:0,format=gray", "-f",
-                              "rawvideo", "-"], capture_output=True, check=True).stdout  # fmt: skip
-        return np.frombuffer(cru, np.uint8).reshape(-1, 32, 100).astype(np.int16)
-
-    saiu, live, fora, vistos = canto(gerado["video"]), canto(gerado["live"]), [], 0
+    saiu, live, fora, vistos = _canto(gerado["video"]), _canto(gerado["live"]), [], 0
     for a, b, p in _linha_do_tempo(gerado):
         extra = p[7] if len(p) > 7 else {}
         if extra.get("tipo") or extra.get("fx") or extra.get("textos"):
@@ -319,3 +337,11 @@ def test_gerar_de_novo_so_refaz_o_que_mudou(gerado):
     _gravar(gerado["pasta"] / "edicao.json", edicao)
     # refaz o cartao (o texto novo pode deixar ele mais curto), no maximo os dois vizinhos dele, e o pedaco do outro
     assert total - 4 <= aproveitados(gerado["gerar"]()) <= total - 2
+    # outro arquivo com o mesmo nome no lugar do outro: so o fim e refeito (antes valia o pedaco guardado, com o outro velho)
+    outro = gerado["ctx"]["outro"][0]
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"color=c=0x40c040:s=320x180:r={FPS}:d=3", "-c:v",
+                    "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", str(outro)], check=True)  # fmt: skip
+    assert aproveitados(gerado["gerar"]()) == total - 1
+    fim = subprocess.run(["ffmpeg", "-v", "error", "-sseof", "-1", "-i", str(gerado["video"]), "-frames:v", "1", "-vf",
+                          "scale=1:1,format=rgb24", "-f", "rawvideo", "-"], capture_output=True, check=True).stdout  # fmt: skip
+    assert fim[1] > 150 > max(fim[0], fim[2]), list(fim)  # verde

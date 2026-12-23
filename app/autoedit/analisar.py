@@ -256,7 +256,7 @@ def _etapas_longo(pasta, video, dur, pa, cfg, camera, jogo, evento, parar, aviso
         registrar("análise: não consegui calcular as zonas proibidas", e)
         avisos.append(f"Não consegui marcar as zonas proibidas (intro, despedida...): {e}")
     versao = str(cfg.get("autoedit_versao_padrao") or versoes.PADRAO)
-    intro = fala.get("introducao")
+    intro = papeis.na_pausa(fala.get("introducao"), linha.palavras)
     protegidos = [(intro["inicio"], intro["fim"])] if intro else []
     sugestoes = versoes.sugestoes(pasta, versao, dur, protegidos) if versao in versoes.NOMES else None
     if sugestoes is None:
@@ -268,7 +268,7 @@ def _etapas_longo(pasta, video, dur, pa, cfg, camera, jogo, evento, parar, aviso
                                       "predefinicao": {"nome": regras["nome"], "versao": regras["versao"]}})  # fmt: skip
     banco_momentos.guardar_projeto(pasta)  # o banco de momentos do ano (nunca da erro)
     print(f"[{n}/{n}] Decidindo os cortes  100.0%", flush=True)
-    return {"sugestoes": sugestoes, "introducao": fala.get("introducao"), "avisos": avisos, "tempos": tempos}
+    return {"sugestoes": sugestoes, "introducao": intro, "avisos": avisos, "tempos": tempos}
 
 
 def analisar_janela(pasta: Path, inicio: float, fim: float, cancelar=None) -> dict:

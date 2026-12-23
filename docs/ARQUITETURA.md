@@ -211,12 +211,20 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   (`l`, `j`, `escuro`, `recap`), `cartoes`, `recap`, `efeitos`, `contadores`, `musica`, `inseridos {k: quadros}` (capítulos e
   `episodios.tempo_final` contam com eles) e `avisos`. Desligada (`episodio_costura`), o plano volta como veio. As escolhas do dono
   ficam em `edicao.json["costura"]` (`cartoes`, `efeitos_fora`, `anterior`, `recapitulacao` por id do episódio) e valem para a
-  emenda a até 3 s do tempo que ele viu. Quem desenha é o `pecas_episodio.py`: pedaço = tupla de 8 campos, o último é um dicionário
-  (`som`, `fx`, `cartao`, `recap`...); `proteger_palavras` encolhe cada fade para caber no silêncio que existe ali.
-  `retomar.guardar_prontos` guarda os pedaços por `assinatura`, por `episodio_guardar_pedacos_dias`.
+  emenda a até 3 s do tempo que ele viu (uma escolha, uma emenda). Quem desenha é o `pecas_episodio.py`: pedaço = tupla de 8 campos, o
+  último é um dicionário (`som`, `fx`, `cartao`, `recap`...); `proteger_palavras` encolhe cada fade para caber no silêncio que existe
+  ali. `retomar.guardar_prontos` guarda os pedaços por `assinatura` (o arquivo do outro e a qualidade entram nela), por
+  `episodio_guardar_pedacos_dias`. Com outro, o último pedaço é dele, em velocidade normal (`costura.fim_normal`) e sem efeito nem
+  contador: `material(..., outro=transição)` já tira do plano o que cairia ali, para a tela não prometer o que não sai.
+- **Introdução do episódio** (1.23.0): marcada em segundos cheios pelo Claude, vai para a pausa mais perto (`papeis.na_pausa`,
+  `pedido_edicao.protegidos_da_edicao(dados, palavras)`). `papeis.introducao_fica` devolve a introdução se os cortes do Claude levam mais
+  da metade; se ela saiu mesmo assim, `costura.introducao_ficou` = False vira aviso na revisão, com o botão de devolver.
 - **Recapitulação** (1.23.0, `videos_longos/recapitulacao.py`): processo próprio; o Claude escolhe 3 ou 4 falas do que ficou no
   episódio anterior (`o_que_ficou`: sem contar as pausas que o Studio tirou), a frase é conferida na transcrição e vira clipe com
-  respiro (`clipe`). Guardada em `analise\recapitulacao.json`, por episódio, com uma chave (anterior, data da edição dele, motivo).
+  respiro (`clipe`). Guardada em `analise\recapitulacao.json`, por episódio, com uma chave: o anterior, o vídeo dele, um resumo do que
+  ficou nele (`_o_que_corta`: título e cartão não contam) e o motivo. Antes de perguntar ao Claude, `obter` confere o lugar dela no
+  episódio (`costura.lugar_da_recapitulacao`) e o vídeo do anterior (`problema_do_video`: sumiu, não abre, sem som, outra duração).
+  Nada dela impede o episódio de sair: vira aviso.
 - **Tela "Revisar o episódio"** (1.23.0): contas em `videos_longos/revisao_episodio.py` (`contexto`, `mostrar`, `mudar`: o MESMO plano
   da geração, e um teste de ponta a ponta confere), ações `episodio_revisar/mudar/desfazer/recapitular` em `interface_web/episodio.py`
   (também na ponte), tela em `web/episodio.{js,css}`. "Manter" só muda cortes que existem e "Tirar" cria um corte em `cortes`: pôr um

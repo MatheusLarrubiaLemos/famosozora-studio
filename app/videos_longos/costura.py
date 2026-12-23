@@ -28,11 +28,15 @@ PERTO_DO_CAPITULO = 3.0
 CARTAO_MIN, CARTAO_MAX = 1.6, 3.0
 LUGAR_MIN = 45.0  # mudou de lugar no jogo: cartao so se sairam pelo menos estes segundos
 DO_DONO = 3.0  # a escolha do dono vale para a emenda a ate isso do tempo que ele viu
+ADIANTA_MAX = 1.0  # reacao colada no corte: o efeito comeca antes dela para caber, no maximo isto (mais que isso, sem efeito)
 CAMERA_SEG = 3.0
 CONTADOR_SEG = 2.5
 MONTAGEM_MUSICA = 8.0  # montagem mais curta que isso fica sem musica
 INTRO_MAX = 45.0
 RECAP_MAX = 30.0
+RESTO_MIN = 3.0  # entre a recapitulacao e o proximo corte: menos que isso de jogo e so um pisco, e ela vai para depois dele
+FINAL_SEG = 8.0  # com outro, o fim do episodio e um pedaco so dele (pequeno: trocar o outro nao refaz 5 minutos)
+AVISO_INTRO = "A introdução saiu do episódio. No canal, o vídeo longo mantém a introdução."
 RE_NUMERO = re.compile(r"(?:#|\bep(?:is[oó]dio)?\.?\s*|\bparte\s*)(\d{1,3})\b", re.IGNORECASE)
 RE_SALTO = re.compile(r"^(\d+\s+(?:minutos?|horas?)|\d+h\d{2})\s*", re.IGNORECASE)
 
@@ -105,8 +109,10 @@ def numero_na_serie(projeto: dict, titulo: str = "", nome: str = "") -> int | No
     return None
 
 
-def material(pasta: Path, video: Path, dados: dict, cfg: dict | None = None, recap: dict | None = None) -> dict:
-    """Le do projeto tudo o que a costura usa (nada e calculado de novo: so o que a analise ja guardou)."""
+def material(pasta: Path, video: Path, dados: dict, cfg: dict | None = None, recap: dict | None = None,
+             outro: float = 0.0) -> dict:  # fmt: skip
+    """Le do projeto tudo o que a costura usa (nada e calculado de novo: so o que a analise ja guardou). outro = segundos da
+    transicao para o outro do canal (0 = o episodio sai sem outro)."""
     from autoedit import eventos, marcador, papeis
     from autoedit.base import areas_do_projeto
     from videos_longos.imagem_melhores import palavras_com_texto
@@ -120,7 +126,7 @@ def material(pasta: Path, video: Path, dados: dict, cfg: dict | None = None, rec
         print(f"[AVISO] não consegui ler as suas marcas ({e}).")
     achados = eventos.guardados(pasta) or {}
     return {"dados": dados, "cfg": cfg, "leitura": papeis.ler(pasta), "palavras": palavras_com_texto(pasta),
-            "eventos": achados.get("eventos") or [], "marcadores": sorted(marcas), "recap": recap,
+            "eventos": achados.get("eventos") or [], "marcadores": sorted(marcas), "recap": recap, "outro": outro,
             "camera": areas_do_projeto(pasta, cfg)[0],
             "numero": numero_na_serie(projeto, dados.get("titulo"), pasta.name)}  # fmt: skip
 
@@ -233,17 +239,32 @@ def texto_do_cartao(j: dict, leitura: dict, salto: float) -> str:
     return ""
 
 
+def _cartoes_do_dono(emendas: list, minhas: list) -> dict:
+    """{k: a escolha do dono para a emenda k}: cada escolha vale so para a emenda mais perto dela (a ate DO_DONO segundos)."""
+    tempos, out = [j["b"] for j in emendas], {}
+    for c in minhas:
+        t = float(c.get("tempo", -1e9))
+        i = bisect_left(tempos, t)
+        perto = min((x for x in (i - 1, i) if 0 <= x < len(tempos)), key=lambda x: abs(tempos[x] - t), default=None)
+        if perto is None or abs(tempos[perto] - t) > DO_DONO:
+            continue
+        k, longe = emendas[perto]["k"], abs(tempos[perto] - t)
+        if k not in out or longe < out[k][0]:
+            out[k] = (longe, c)
+    return {k: c for k, (_, c) in out.items()}
+
+
 def escolher_cartoes(plano: dict, leitura: dict, escolhas: dict, conf: dict) -> list:
     """Todos os lugares que podem ter um cartao, em ordem: [{"k", "tempo", "de", "tirado", "texto", "ativo", "origem",
-    "motivo"}]. Sem escolha do dono: os maiores saltos primeiro, com pelo menos "cada" segundos entre dois cartoes."""
+    "motivo"}]. Sem escolha do dono: os maiores saltos primeiro, com pelo menos "cada" segundos entre dois cartoes, e nenhum
+    colado na recapitulacao (o que o dono escreveu ali entra depois dela)."""
     from videos_longos.episodios import tempo_final
 
-    final, minhas = tempo_final(plano), [c for c in escolhas.get("cartoes") or [] if isinstance(c, dict)]
-    lista, usados = [], []
-    for j in juncoes(plano):
-        meu = min(minhas, key=lambda c: abs(float(c.get("tempo", -1e9)) - j["b"]), default=None)
-        meu = meu if meu is not None and abs(float(meu.get("tempo", -1e9)) - j["b"]) <= DO_DONO else None
-        texto = texto_do_cartao(j, leitura, conf["salto"])
+    final, emendas, lista, usados = tempo_final(plano), juncoes(plano), [], []
+    minhas = _cartoes_do_dono(emendas, [c for c in escolhas.get("cartoes") or [] if isinstance(c, dict)])
+    na_recap = (plano.get("recap") or {}).get("antes_de")
+    for j in emendas:
+        meu, texto = minhas.get(j["k"]), texto_do_cartao(j, leitura, conf["salto"])
         if not texto and not (meu and meu.get("ativo", True) and str(meu.get("texto") or "").strip()):
             continue
         item = {"k": j["k"], "tempo": round(j["b"], 3), "de": round(j["a"], 3), "tirado": round(j["tirado"], 1),
@@ -257,6 +278,9 @@ def escolher_cartoes(plano: dict, leitura: dict, escolhas: dict, conf: dict) -> 
         lista.append(item)
     if conf["cartoes"]:
         for item in sorted((x for x in lista if x["origem"] == "auto"), key=lambda x: -x["tirado"]):
+            if item["k"] == na_recap:
+                item["motivo"] = "a recapitulação entra aqui"
+                continue
             if any(abs(item["no_video"] - u) < conf["cada"] for u in usados):
                 item["motivo"] = "muito perto de outro cartão"
                 continue
@@ -314,7 +338,7 @@ def _abrir_lugar(plano: dict, t: float, palavras: list) -> tuple:
     if k < 0:
         return plano, 0
     a, n = trechos[k]
-    if q >= a + n - fps or k in (plano.get("velocidades") or {}):  # a introducao acaba junto com o trecho
+    if q >= a + n - RESTO_MIN * fps or k in (plano.get("velocidades") or {}):  # a introducao acaba junto com o trecho
         return plano, k + 1
     if q <= a + fps:
         return plano, k
@@ -323,20 +347,43 @@ def _abrir_lugar(plano: dict, t: float, palavras: list) -> tuple:
             "velocidades": {x + (x > k): v for x, v in (plano.get("velocidades") or {}).items()}}, k + 1  # fmt: skip
 
 
+def introducao_de(dados: dict, leitura: dict) -> dict | None:
+    return dados.get("introducao") or leitura.get("introducao") or None
+
+
+def introducao_ficou(plano: dict, dados: dict, leitura: dict) -> bool | None:
+    """A introducao continua neste episodio? None = a live nao tem introducao marcada, ou ela e de outro episodio."""
+    from autoedit import papeis
+
+    intro, fps = introducao_de(dados, leitura), plano["fps"]
+    if not intro or not plano["trechos"]:
+        return None
+    a, b = float(intro["inicio"]), float(intro["fim"])
+    de, ate = plano.get("intervalo") or (0.0, 1e9)
+    if b <= a or not de <= (a + b) / 2 < ate:
+        return None
+    dentro = sum(max(0.0, min(b, float((q + n) / fps)) - max(a, float(q / fps))) for q, n in plano["trechos"])
+    return dentro >= papeis.INTRO_FICOU * (b - a)
+
+
+def lugar_da_recapitulacao(plano: dict, dados: dict, leitura: dict, palavras: list) -> tuple | None:
+    """(plano, k do trecho que vem depois dela): logo depois da introducao. None = a introducao nao ficou no episodio, ou nao
+    sobrou jogo depois dela. Na abertura a recapitulacao viraria um trailer, e video longo do canal nao tem trailer."""
+    if not introducao_ficou(plano, dados, leitura):
+        return None
+    plano, k = _abrir_lugar(plano, float(introducao_de(dados, leitura)["fim"]), palavras)
+    return (plano, k) if 0 < k < len(plano["trechos"]) else None
+
+
 def _recapitulacao(plano: dict, m: dict, conf: dict) -> tuple:
-    """(plano, recap ou None). So entra depois da introducao: na abertura ela viraria um trailer, e video longo do canal
-    nao tem trailer. A nao ser que o dono peca."""
+    """(plano, recap ou None). Sem lugar depois da introducao, so se o dono pedir (e ai ela abre o video)."""
     clipes, pediu = (m.get("recap") or {}).get("clipes") or [], escolha_da_recapitulacao(m["dados"])[0]
     if not clipes or pediu is False or not (conf["recap"] or pediu):
         return plano, None
-    intro = m["dados"].get("introducao") or m["leitura"].get("introducao")
-    a0, fim = plano["trechos"][0][0] / plano["fps"], sum(plano["trechos"][-1]) / plano["fps"]
-    if intro and a0 <= float(intro["fim"]) <= fim:
-        plano, k = _abrir_lugar(plano, float(intro["fim"]), m["palavras"])
-    elif pediu:
-        k = 0
-    else:
+    lugar = lugar_da_recapitulacao(plano, m["dados"], m["leitura"], m["palavras"])
+    if not lugar and not pediu:
         return plano, None
+    plano, k = lugar or (plano, 0)
     usados, total = [], 0.0
     for c in clipes:
         dur = float(c["b"]) - float(c["a"])
@@ -385,7 +432,9 @@ def _efeitos(plano: dict, m: dict, conf: dict, escolhas: dict) -> list:
     camera, ultima, out = m.get("camera"), -1e9, []
     pequena = camera and float(camera[2]) * float(camera[3]) <= efeitos_video.CAMERA_GRANDE
     for e in aceitos:
-        t, (a, b, _k) = e["tempo"], _trecho_de(plano, inicios, e["tempo"])
+        t, (a, b, k) = e["tempo"], _trecho_de(plano, inicios, e["tempo"])
+        if k in (plano.get("velocidades") or {}):  # em trecho acelerado o efeito nao funciona
+            continue
         forte = any(x.get("forca", 0) >= 0.7 for x in na_janela(m["eventos"], t - 1.5, t + 2.5, REACOES))
         no_rosto = cat["efeitos"][e["tipo"]].get("foco") == "rosto"
         if no_rosto and forte and pequena and e["tempo_video"] - ultima >= conf["camera"] and b - a >= CAMERA_SEG + 0.5:
@@ -396,6 +445,8 @@ def _efeitos(plano: dict, m: dict, conf: dict, escolhas: dict) -> list:
         if not fx or b - a < fx["b"] + 0.2:
             continue
         ini = max(a, min(t - 0.2, b - fx["b"]))
+        if t - 0.2 - ini > ADIANTA_MAX:
+            continue
         som = sons.get(round(t, 3))
         out.append({"a": round(ini, 3), "b": round(ini + fx["b"], 3), "fx": fx, "tipo": e["tipo"], "tempo": t,
                     "prova": e.get("prova", ""), "som": {**som, "tempo": t} if som else None})  # fmt: skip
@@ -431,7 +482,48 @@ def contadores(plano: dict, leitura: dict) -> list:
     return out
 
 
+# --------------------------------------------------------------------------- o fim, quando tem outro
+
+
+def fim_normal(plano: dict) -> dict:
+    """O ultimo trecho em velocidade normal: e nele que o outro entra (a transicao nao funciona em trecho acelerado)."""
+    velocidades, ultimo = plano.get("velocidades") or {}, len(plano["trechos"]) - 1
+    if ultimo not in velocidades:
+        return plano
+    n = plano["trechos"][ultimo][1]
+    mais = n - n / float(velocidades[ultimo])
+    return {**plano, "velocidades": {k: v for k, v in velocidades.items() if k != ultimo},
+            "dur_final": plano["dur_final"] + mais / float(plano["fps"])}  # fmt: skip
+
+
+def _antes_do_outro(plano: dict, transicao: float) -> dict:
+    """O pedaco em que o outro entra nao leva efeito nem texto. O que acaba antes da transicao fica (pecas_episodio poe o
+    pedaco do outro depois dele); o que cairia em cima dela sai do plano, para a tela nao prometer o que nao vai sair."""
+    if not transicao:
+        return plano
+    q, n = plano["trechos"][-1]
+    inicio, fim = float(q / plano["fps"]), float((q + n) / plano["fps"])
+    ate = fim - max(1.0, 2 * transicao)
+    efeitos = [e for e in plano["efeitos"] if e["a"] < inicio or e["b"] <= ate]
+    tentativas = []
+    for c in plano["contadores"]:
+        no_fim = c["a"] >= inicio and c["b"] > ate
+        if not no_fim or ate - c["a"] >= 1.0:  # encurtado para menos de 1 s, ninguem le
+            tentativas.append({**c, "b": round(ate, 3)} if no_fim else c)
+    emendas, ultima = plano["emendas"], len(plano["trechos"]) - 1
+    vazio = not any(x["a"] >= inicio for x in efeitos + tentativas)
+    if vazio and fim - inicio < FINAL_SEG + 1 and (emendas.get(ultima) or {}).get("tipo") == "l":
+        emendas = {k: e for k, e in emendas.items() if k != ultima}  # o pedaco do outro nao mistura o som da cena de antes
+    return {**plano, "efeitos": efeitos, "contadores": tentativas, "emendas": emendas}
+
+
 # --------------------------------------------------------------------------- avisos do comeco e da serie
+
+
+def _frase(texto: str) -> str:
+    """O texto do Claude com ponto no fim (ele vai no meio de um aviso)."""
+    texto = str(texto or "").strip()
+    return texto if not texto or texto[-1] in ".!?…" else texto + "."
 
 
 def avisos_do_comeco(plano: dict, m: dict, conf: dict, recap) -> list:
@@ -447,8 +539,10 @@ def avisos_do_comeco(plano: dict, m: dict, conf: dict, recap) -> list:
         t = float(ler_tempo(t))
         return original_para_editado(t, plano) if a0 - 1 <= t <= fim else None
 
-    intro = dados.get("introducao") or leitura.get("introducao")
-    if intro and a0 <= float(intro["fim"]) <= fim:
+    intro, ficou = introducao_de(dados, leitura), introducao_ficou(plano, dados, leitura)
+    if ficou is False:
+        out.append(AVISO_INTRO)
+    elif ficou and a0 <= float(intro["fim"]) <= fim:
         dura = no_video(intro["fim"]) - (no_video(intro["inicio"]) or 0.0)
         if dura > INTRO_MAX:
             out.append(f"A introdução ficou com {dura:.0f} segundos. Até {INTRO_MAX:.0f} prende mais: quem chega quer ver "
@@ -461,7 +555,7 @@ def avisos_do_comeco(plano: dict, m: dict, conf: dict, recap) -> list:
                    "título.")  # fmt: skip
     if (dados.get("episodio_n") or 1) > 1:  # do segundo em diante da mesma live: o anterior e outro (recapitulacao.depende)
         return out
-    depende = str(leitura.get("depende_do_anterior") or "").strip()
+    depende = _frase(leitura.get("depende_do_anterior"))
     if m.get("numero") == 1:
         if depende:
             out.append(
@@ -501,6 +595,16 @@ def _musica(plano: dict, conf: dict) -> list:
     return sorted(out, key=lambda x: x["inicio"])
 
 
+def _acertar_as_horas(plano: dict):
+    """"no_video" de cada lugar de cartao contando a recapitulacao e os cartoes de antes (na escolha eles ainda nao existiam)."""
+    from videos_longos.episodios import tempo_final
+
+    final, fps, recap = tempo_final(plano), plano["fps"], plano["recap"] or {}
+    for c in plano["lugares_de_cartao"]:
+        depois_da_recap = float(recap["quadros"] / fps) if recap.get("antes_de") == c["k"] else 0.0
+        c["no_video"] = round(final(c["tempo"]) + depois_da_recap, 1)
+
+
 def costurar(plano: dict, m: dict) -> dict:
     """O plano com tudo o que liga os pedacos. m = material(). Costura desligada: o plano como estava."""
     from autoedit.trechos import VERSOES_SEM_PROTEGIDOS
@@ -521,7 +625,7 @@ def costurar(plano: dict, m: dict) -> dict:
     lista = [] if so_momentos else escolher_cartoes(plano, leitura, escolhas, conf)
     cartoes = {}
     for c in lista:
-        if c["ativo"] and not (recap and recap["antes_de"] == c["k"]):
+        if c["ativo"]:
             seg = segundos_do_cartao(c["texto"])
             cartoes[c["k"]] = {"texto": c["texto"], "seg": seg, "tempo": c["tempo"],
                                "quadros": max(1, int(round(Fraction(seg).limit_denominator(1000) * plano["fps"])))}  # fmt: skip
@@ -536,9 +640,11 @@ def costurar(plano: dict, m: dict) -> dict:
         plano["secas"].discard(recap["antes_de"])
     plano["efeitos"] = _efeitos(plano, m, conf, escolhas)
     plano["contadores"] = [] if so_momentos else contadores(plano, leitura)
+    plano = _antes_do_outro(plano, float(m.get("outro") or 0))
     plano["inseridos"] = {k: c["quadros"] for k, c in cartoes.items()}
     if recap:
         plano["inseridos"][recap["antes_de"]] = plano["inseridos"].get(recap["antes_de"], 0) + recap["quadros"]
+    _acertar_as_horas(plano)
     plano["dur_final"] = plano["dur_final"] + float(sum(plano["inseridos"].values()) / plano["fps"])
     plano["musica"] = _musica(plano, conf)
     plano["avisos"] = [] if so_momentos else avisos_do_comeco(plano, m, conf, recap)

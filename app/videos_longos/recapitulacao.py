@@ -11,7 +11,16 @@ from bisect import bisect_left, bisect_right
 from pathlib import Path
 
 from autoedit.trechos import prioridade
-from nucleo.comum import carregar_config, gravar_json, ler_json, pausar_e_sair, rodar, tempo_txt
+from nucleo.comum import (
+    carregar_config,
+    gravar_json,
+    ler_json,
+    ler_tempo,
+    nome_de_pasta,
+    pausar_e_sair,
+    rodar,
+    tempo_txt,
+)
 from videos_longos import costura
 
 VERSAO = 1
@@ -26,6 +35,8 @@ GANHO_MAX = 8.0  # quanto um clipe sobe ou desce (dB) para ficar no volume da li
 LETRAS = 60_000  # do episodio anterior que cabem no pedido
 PERTO = 40.0  # a hora que o Claude da vem da linha da transcricao: a frase pode estar um pouco antes ou depois
 PRIORIDADE = {"desfecho": 3, "progresso": 2, "preparacao": 2, "contexto": 2, "conversa": 0, "tempo_morto": -1}
+MESMO_VIDEO = 3.0  # o video do anterior ainda e o que foi transcrito se a duracao dele mudou menos que isso
+_medidos = {}  # video -> (tamanho e data, duracao, tem som?): um ffprobe por arquivo, nao um por clique na tela
 
 
 # --------------------------------------------------------------------------- quem e o episodio anterior
@@ -54,6 +65,8 @@ def anterior(pasta: Path, dados: dict, k: int | None = None, episodios: list | N
         return {"pasta": pasta, "nome": pasta.name, "titulo": ep.get("titulo") or f"episódio {k - 1} desta live",
                 "episodio": k - 1, "intervalo": (float(ep["inicio"]), float(ep["fim"]))}  # fmt: skip
     escolhido = costura.escolha_da_recapitulacao(dados)[1]
+    if escolhido and not nome_de_pasta(escolhido):
+        return None
     outra = pasta.parent / escolhido if escolhido else _da_serie(pasta, dados)
     if not outra or outra == pasta or not (outra / "projeto.json").exists():
         return None
@@ -183,8 +196,6 @@ def _sem_colchetes(frase) -> str:
 
 def conferir(dados, mat, trechos: list) -> tuple:
     """(os pedacos certos, com a "faixa" de cada clipe; os erros, na lingua do Claude)."""
-    from nucleo.comum import ler_tempo
-
     if not isinstance(dados, dict) or not isinstance(dados.get("clipes"), list):
         return [], ['a resposta precisa ser {"clipes": [...]} (a lista pode ser vazia)']
     erros = [] if len(dados["clipes"]) <= CLIPES[1] + 1 else [f"são no máximo {CLIPES[1]} pedaços"]
@@ -296,7 +307,7 @@ def guardadas(pasta: Path) -> dict:
     dados = ler_json(Path(pasta) / "analise" / ARQUIVO, None)
     if not isinstance(dados, dict) or dados.get("versao") != VERSAO or not isinstance(dados.get("episodios"), dict):
         return {}
-    return dados["episodios"]
+    return {k: v for k, v in dados["episodios"].items() if isinstance(v, dict) and isinstance(v.get("clipes"), list)}
 
 
 def _guardar(pasta: Path, qual: str, um: dict):
@@ -304,10 +315,46 @@ def _guardar(pasta: Path, qual: str, um: dict):
     gravar_json(Path(pasta) / "analise" / ARQUIVO, {"versao": VERSAO, "episodios": {**guardadas(pasta), qual: um}})
 
 
+def _o_que_corta(ant: dict) -> str:
+    """Um resumo curto do que decide o que ficou no episodio passado. Cartao, efeito, titulo e os cortes do episodio de hoje
+    nao mudam as falas: numa live separada em varios (o anterior e hoje estao no mesmo edicao.json), qualquer clique na revisao
+    jogava fora as que o dono ja tinha aprovado."""
+    import hashlib
+    import json
+
+    from videos_longos.pedido_edicao import para_interno
+
+    dados = ler_json(ant["pasta"] / "edicao.json", None)
+    dados = _sem_as_pausas(para_interno(dados)) if isinstance(dados, dict) else {}
+    de, ate = ant["intervalo"] or (0.0, 1e9)
+
+    def faixas(itens, valem=lambda x: True) -> list:
+        out = []
+        for x in itens or []:
+            try:
+                a, b = max(de, float(ler_tempo(x["inicio"]))), min(ate, float(ler_tempo(x["fim"])))
+            except (KeyError, TypeError, ValueError):
+                continue
+            if b > a and valem(x):
+                out.append([round(a, 2), round(b, 2)])
+        return sorted(out)
+
+    partes = [faixas(dados.get("cortes"), lambda c: c.get("ativo", True) is not False),
+              *(faixas(dados.get("trechos"), lambda t, acao=acao: t.get("acao") == acao) for acao in ("cortar", "manter")),
+              faixas(dados.get("manter")), faixas([dados.get("introducao")]), dados.get("versao_edicao"),
+              None if ant["intervalo"] else [str(e.get("inicio")) for e in dados.get("episodios") or []]]  # fmt: skip
+    return hashlib.sha1(json.dumps(partes).encode()).hexdigest()[:12]
+
+
+def _video(ant: dict) -> Path:
+    return Path(str((ler_json(ant["pasta"] / "projeto.json", {}) or {}).get("video") or ""))
+
+
 def _chave(ant: dict, por_que: str) -> list:
-    """Mudou isto, pergunta de novo: qual e o anterior, a edicao dele ou o que e preciso lembrar."""
-    arq = ant["pasta"] / "edicao.json"
-    return [ant["nome"], ant["episodio"] or 0, int(arq.stat().st_mtime) if arq.exists() else 0, por_que]
+    """Mudou isto, pergunta de novo: qual e o anterior, o video dele, o que ficou nele ou o que e preciso lembrar."""
+    from autoedit.base import assinatura
+
+    return [ant["nome"], ant["episodio"] or 0, _o_que_corta(ant), list(assinatura(_video(ant)).values()), por_que]
 
 
 def vale(guardada: dict, ant: dict, por_que: str) -> bool:
@@ -315,20 +362,73 @@ def vale(guardada: dict, ant: dict, por_que: str) -> bool:
     return guardada.get("chave") == _chave(ant, por_que)
 
 
-def precisa(dados: dict, leitura: dict, cfg: dict, k: int | None = None, intervalo: tuple = (0.0, 1e9)) -> tuple:
+def _medir(video: Path) -> tuple | None:
+    """(duracao, tem som?) do video. None = o Studio esta sem o ffprobe (quem chama nao para por isso)."""
+    import json
+
+    from autoedit.base import assinatura
+    from nucleo import video as nucleo_video
+    from videos_longos import outro
+
+    marca = list(assinatura(video).values())
+    if _medidos.get(str(video), [None])[0] != marca:
+        try:
+            nucleo_video.achar_programa("ffprobe")
+        except SystemExit:
+            return None
+        texto = outro._ffprobe(video, "-show_entries", "format=duration:stream=codec_type", "-of", "json")
+        try:
+            dados = json.loads(texto or "{}")
+            duracao = float(dados["format"]["duration"])
+            som = any(s.get("codec_type") == "audio" for s in dados.get("streams") or [])
+        except (KeyError, TypeError, ValueError):
+            duracao, som = 0.0, False
+        _medidos[str(video)] = (marca, duracao, som)
+    return _medidos[str(video)][1:]
+
+
+def problema_do_video(ant: dict) -> str:
+    """Por que o video do episodio anterior nao serve ("" = serve). Trocado por outro com o mesmo nome, as falas escolhidas
+    pela transcricao antiga mostrariam a cena errada; sem som ou estragado, o episodio de hoje nem sairia."""
+    video = _video(ant)
+    if not video.is_file():
+        return f"O vídeo de “{ant['nome']}” não está mais no computador"
+    medida = _medir(video)
+    if medida is None:
+        return ""
+    duracao, som = medida
+    if duracao <= 0:
+        return f"O vídeo de “{ant['nome']}” não abre (o arquivo parece estragado)"
+    if not som:
+        return f"O vídeo de “{ant['nome']}” está sem som"
+    try:
+        era = float((ler_json(ant["pasta"] / "projeto.json", {}) or {}).get("duracao") or 0)
+    except (TypeError, ValueError):
+        era = 0.0
+    if era and abs(era - duracao) > MESMO_VIDEO:
+        return (f"O vídeo de “{ant['nome']}” não é mais o que foi transcrito (tinha {tempo_txt(era)} e agora tem "
+                f"{tempo_txt(duracao)})")  # fmt: skip
+    return ""
+
+
+def precisa(dados: dict, leitura: dict, cfg: dict, k: int | None = None, intervalo: tuple = (0.0, 1e9),
+            plano: dict | None = None, palavras=()) -> tuple:  # fmt: skip
     """(a recapitulacao vai entrar?, por que ela ajuda). Sozinha, so no comeco da live, com introducao (senao ela viraria
-    um trailer na abertura) e quando o episodio depende do anterior. O dono pode pedir ou desligar."""
+    um trailer na abertura) e quando o episodio depende do anterior. O dono pode pedir ou desligar. plano = o do episodio:
+    confere se a introducao ficou nele e se sobra jogo depois dela."""
     from autoedit.trechos import VERSOES_SEM_PROTEGIDOS
 
     conf, (quer, _) = costura.config(cfg), costura.escolha_da_recapitulacao(dados)
     por_que = depende(leitura, *intervalo, k)
     if quer is False or not conf["ligada"] or dados.get("versao_edicao") in VERSOES_SEM_PROTEGIDOS:
         return False, por_que
-    sozinha = conf["recap"] and por_que and (not k or k == 1) and (dados.get("introducao") or leitura.get("introducao"))
+    sozinha = conf["recap"] and por_que and (not k or k == 1) and costura.introducao_de(dados, leitura)
+    if sozinha and not quer and plano:
+        sozinha = costura.lugar_da_recapitulacao(plano, dados, leitura, palavras)
     return bool(quer or sozinha), por_que
 
 
-def por_que_fora(dados: dict, leitura: dict, cfg: dict, k: int | None = None) -> str:
+def por_que_fora(dados: dict, leitura: dict, cfg: dict, k: int | None = None, plano: dict | None = None) -> str:
     """Por que ela nao entra num episodio que depende do anterior (para o dono decidir se liga)."""
     conf, (quer, _) = costura.config(cfg), costura.escolha_da_recapitulacao(dados)
     if not conf["ligada"]:
@@ -339,28 +439,45 @@ def por_que_fora(dados: dict, leitura: dict, cfg: dict, k: int | None = None) ->
         return "Os episódios da mesma live saem sem ela. Ligue se quiser lembrar o anterior."
     if not conf["recap"]:
         return "Está desligada no config.json (episodio_recapitulacao). Dá para ligar só neste episódio."
-    if not (dados.get("introducao") or leitura.get("introducao")):
+    if not costura.introducao_de(dados, leitura):
         return "Esta live não tem introdução marcada, e sem ela a recapitulação viraria um trailer na abertura."
-    return ""
+    if plano and costura.introducao_ficou(plano, dados, leitura) is False:
+        return "A introdução não ficou no episódio, e sem ela a recapitulação viraria um trailer na abertura."
+    return "Ela entra logo depois da introdução, e não sobrou jogo depois dela neste episódio." if plano else ""
 
 
 def obter(pasta: Path, dados: dict, cfg: dict | None = None, k: int | None = None, episodios: list | None = None,
-          pedir=None, so_guardada: bool = False, de_novo: bool = False, avisar=print) -> dict | None:  # fmt: skip
+          pedir=None, so_guardada: bool = False, de_novo: bool = False, avisar=print, plano: dict | None = None,
+          palavras=()) -> dict | None:  # fmt: skip
     """{"clipes": [{"a", "b", "video", "arquivo", "ganho", "frase"}]} para a costura, ou None (com aviso, se ela faz
-    falta). k = o numero do episodio, numa live separada. so_guardada = nao pergunta nada (previa de uma emenda)."""
+    falta). k = o numero do episodio, numa live separada. so_guardada = nao pergunta nada (a tela e a previa de uma emenda).
+    plano e palavras = os do episodio: sem lugar para ela, nem pergunta. Nada daqui impede o episodio de sair."""
+    pasta, cfg = Path(pasta), cfg if cfg is not None else carregar_config()
+    try:
+        return _obter(pasta, dados, cfg, k, episodios, pedir, so_guardada, de_novo, avisar, plano, palavras)
+    except (AttributeError, IndexError, KeyError, TypeError, ValueError) as erro:  # um arquivo do anterior estragado
+        avisar(f"[AVISO] Não deu para ler o episódio anterior ({type(erro).__name__}: {erro}): o episódio sai sem "
+               "recapitulação.")  # fmt: skip
+        return None
+
+
+def _obter(pasta, dados, cfg, k, episodios, pedir, so_guardada, de_novo, avisar, plano, palavras) -> dict | None:
     from autoedit import papeis
     from autoedit.base import assinatura
 
-    pasta, cfg = Path(pasta), cfg if cfg is not None else carregar_config()
     leitura, ep = papeis.ler(pasta), (episodios[k - 1] if k and episodios else None)
     intervalo = (float(ep["inicio"]), float(ep["fim"])) if ep else (0.0, 1e9)
-    entra, por_que = precisa(dados, leitura, cfg, k, intervalo)
+    entra, por_que = precisa(dados, leitura, cfg, k, intervalo, plano, palavras)
     if not entra:
         return None
     ant = anterior(pasta, dados, k, episodios)
     if ant is None:
         avisar("[AVISO] Não sei qual é o episódio anterior: o vídeo sai sem recapitulação. Dá para escolher em “Revisar o "
                "episódio”.")  # fmt: skip
+        return None
+    problema = problema_do_video(ant)
+    if problema:
+        avisar(f"[AVISO] {problema}: o episódio sai sem recapitulação.")
         return None
     qual, chave = str(ep["id"]) if ep and len(episodios) > 1 else "", _chave(ant, por_que)
     pronta = guardadas(pasta).get(qual)
@@ -375,10 +492,7 @@ def obter(pasta: Path, dados: dict, cfg: dict | None = None, k: int | None = Non
     if not pronta["clipes"]:
         avisar(f"[AVISO] {pronta['aviso']}")
         return None
-    video = Path(str((ler_json(ant["pasta"] / "projeto.json", {}) or {}).get("video") or ""))
-    if not video.is_file():
-        avisar(f"[AVISO] O vídeo de “{ant['nome']}” não está mais no computador: o episódio sai sem recapitulação.")
-        return None
+    video = _video(ant)
     arquivo = assinatura(video)
     return {"clipes": [{**c, "video": str(video), "arquivo": arquivo} for c in pronta["clipes"]]}
 

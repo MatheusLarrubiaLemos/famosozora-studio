@@ -288,12 +288,9 @@ def migrar_arquivo(pasta: Path) -> bool:
 # ================================================================== leitura e validacao
 def fmt_tempo(seg: float) -> str:
     """HH:MM:SS, com decimal so se precisar (aceito pelo ler_tempo)."""
-    seg = max(0.0, float(seg))
-    base = tempo_txt(seg)
+    seg = round(max(0.0, float(seg)), 2)  # arredonda ANTES de separar: 12,997 virava "00:00:12", quase 1 s para tras
     resto = round(seg - int(seg), 2)
-    if resto >= 0.01 and resto < 1:
-        base += f"{resto:.2f}"[1:]
-    return base
+    return tempo_txt(seg) + (f"{resto:.2f}"[1:] if resto >= 0.01 else "")
 
 
 def extrair_json(texto: str):
@@ -616,7 +613,7 @@ def montar_plano(dados: dict, duracao: float, fps: Fraction, palavras=None, cfg=
         a, b = max(0, _q(c["ini_aj"], fps)), min(total_q, _q(c["fim_aj"], fps))
         if b > a:
             sai.append((a, b, "claude"))
-    resolvidos = trechos_resolvidos(_melhores_nas_fronteiras(dados, palavras, duracao), duracao)
+    resolvidos = trechos_resolvidos(_melhores_nas_fronteiras(dados, palavras, duracao), duracao, palavras)
     for a, b, acao_t, _ in resolvidos:
         if acao_t == "cortar":
             qa, qb = max(0, _q(a, fps)), min(total_q, _q(b, fps))
@@ -753,9 +750,10 @@ def regras_da_edicao(dados: dict) -> dict:
     return predefinicoes.da((dados.get("predefinicao") or {}).get("tipo") or dados.get("tipo") or "longo")
 
 
-def protegidos_da_edicao(dados: dict) -> list:
+def protegidos_da_edicao(dados: dict, palavras=None) -> list:
     """[(a, b)] que sugestao automatica nao corta: a introducao do episodio e o que o Claude mandou manter.
-    Nos melhores momentos (1.20.0): nada."""
+    Nos melhores momentos (1.20.0): nada. palavras = as pontas vao para uma pausa da fala: o Claude responde em segundos
+    cheios, e um corte aparado ali comecava no meio de uma palavra."""
     from autoedit.trechos import VERSOES_SEM_PROTEGIDOS
 
     if dados.get("versao_edicao") in VERSOES_SEM_PROTEGIDOS:
@@ -769,15 +767,20 @@ def protegidos_da_edicao(dados: dict) -> list:
                 out.append((a, b))
         except (KeyError, TypeError, ValueError):
             pass
-    return out
+    if not out or not palavras:
+        return out
+    from autoedit import bordas
+
+    pausas_da_fala = bordas.Pausas([w[:2] for w in palavras])
+    return [bordas.ajustar(a, b, pausas_da_fala) for a, b in out]
 
 
-def trechos_resolvidos(dados: dict, duracao: float) -> list:
+def trechos_resolvidos(dados: dict, duracao: float, palavras=None) -> list:
     """[(a, b, acao, velocidade)] do que sai ou acelera pelos trechos do Auto-Edit / editor."""
     from autoedit import trechos as tr
 
     lista = tr.normalizar(dados.get("trechos"), duracao)
-    return tr.resolver(lista, duracao, protegidos_da_edicao(dados)) if lista else []
+    return tr.resolver(lista, duracao, protegidos_da_edicao(dados, palavras)) if lista else []
 
 
 def _aplicar_autoedit(trechos: list, emendas: list, resolvidos: list, fps: Fraction, regras: dict) -> tuple:

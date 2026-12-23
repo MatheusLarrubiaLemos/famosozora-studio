@@ -20,7 +20,6 @@ from videos_longos import costura, imagem_melhores, transicoes
 
 VERSAO = 1  # mudou o jeito de montar um pedaco com "extra": os prontos com extra sao refeitos
 TAXA = 48000
-FINAL_SEG = 8.0  # o ultimo pedaco (com o outro) e pequeno: trocar o outro nao refaz 5 minutos
 RECAP_TEXTO = "No episódio anterior"
 RECAP_COR = 0.8  # um pouco menos de cor: da para ver que e lembranca
 
@@ -59,17 +58,16 @@ def _por_cima(plano: dict) -> dict:
 
 def _dividir(q: int, n: int, janelas: list, fps, maximo: float, final: float) -> list:
     """O trecho em pedacos [(quadro, quantos, janela ou None)]: cada janela de efeito sozinha, o resto na grade fixa e, no
-    ultimo trecho, o fim separado (ali entra o outro, sem efeito nenhum)."""
+    ultimo trecho (final > 0), o fim separado: ali entra o outro, sem efeito nenhum. Efeito perto do fim: o pedaco do outro
+    comeca depois dele (a costura ja tirou do plano os que cairiam em cima da transicao)."""
     fim, um_s = q + n, int(round(fps))
-    rabo = int(round(final * fps))
-    if rabo and n <= rabo + um_s:
-        return [(q, n, None)]
-    ate, out, pos = fim - rabo, [], q
+    ate, out, pos = fim, [], q
+    if final:
+        ate = fim - int(round(final * fps))
+        ate = max([q if ate - q < um_s else ate, *(j["qb"] for j in janelas)])
     faixas = []
     for j in janelas:
         qa, qb = j["qa"], j["qb"]
-        if qb > ate:  # em cima do outro
-            continue
         qa = pos if qa - pos < um_s else qa  # nunca sobra uma fatia de poucos quadros
         qb = ate if ate - qb < um_s else qb
         if qa > pos:
@@ -88,8 +86,8 @@ def _dividir(q: int, n: int, janelas: list, fps, maximo: float, final: float) ->
                     a = ponto
                 ponto += grade
         out.append((a, b - a, j))
-    if rabo:
-        out.append((ate, rabo, None))
+    if final:
+        out.append((ate, fim - ate, None))
     return out
 
 
@@ -143,13 +141,10 @@ def partes(plano: dict, fade: float, maximo: float, final: float = 0.0) -> list:
     emendas, secas = plano.get("emendas") or {}, plano.get("secas") or set()
     cartoes, velocidades = plano.get("cartoes") or {}, plano.get("velocidades") or {}
     por_cima, total, out = _por_cima(plano), len(trechos), []
-    curtinho = final and trechos and trechos[-1][1] <= (final + 1) * fps
-    if curtinho and (emendas.get(total - 1) or {}).get("tipo") == "l":  # o pedaco do outro nao mistura outro som
-        emendas = {k: e for k, e in emendas.items() if k != total - 1}
 
-    def escurece(k: int, dur: float) -> float:
-        """Quanto a imagem escurece deste lado da emenda k (a que fica antes do trecho k)."""
-        if recap and recap["antes_de"] == k:
+    def escurece(k: int, dur: float, entrando: bool) -> float:
+        """Quanto a imagem escurece na emenda k (a que fica antes do trecho k), no lado de quem entra ou de quem sai."""
+        if recap and recap["antes_de"] == k and not (entrando and k in cartoes):  # recapitulacao, cartao e so entao a cena
             seg = costura.ESCURO
         elif not 0 < k < total or k in cartoes or k in secas and k not in emendas:
             return 0.0
@@ -182,7 +177,7 @@ def partes(plano: dict, fade: float, maximo: float, final: float = 0.0) -> list:
                 extra["depois"] = [round(float(trechos[k + 1][0] / fps) - sai["seg"], 6), sai["seg"]]
             if j:
                 extra.update(_no_pedaco(j, a, m, vel, fps))
-            p = (a, m, escurece(k, dur) if primeiro else 0.0, escurece(k + 1, dur) if derradeiro else 0.0, vel,
+            p = (a, m, escurece(k, dur, True) if primeiro else 0.0, escurece(k + 1, dur, False) if derradeiro else 0.0, vel,
                  colado_ini if primeiro else True, colado_fim if derradeiro else True)  # fmt: skip
             out.append((*p, extra) if extra else p)
     return out
@@ -242,7 +237,9 @@ def resolver_sons(plano: dict, volume: list, ident: dict) -> tuple:
 def ass_cartao(texto: str, dur: float, L: int, A: int, ident: dict) -> str:
     """O cartao: o tempo do salto grande, na cor de destaque; embaixo, o que se fez. Lugar novo: uma linha so."""
     tempo, resto = costura.destaque(texto)
-    tam, margem = max(22, int(A * 0.075)), int(L * 0.1)
+    maior = max((len(p) for p in texto.split()), default=1)
+    # palavra enorme sem espaco nao quebra a linha: a letra diminui ate ela caber
+    tam, margem = max(22, int(min(A * 0.075, L * 0.8 / (0.7 * maior)))), int(L * 0.1)
     branco, preto = transicoes.cor_ass(ident["cor_texto"]), transicoes.cor_ass(ident["cor_contorno"])
     estilo = (f"Style: Cartao,{ident['fonte']},{tam},{branco},{branco},{preto},&H80000000,-1,0,0,0,100,100,0,0,1,"
               f"{max(2, tam // 14)},2,5,{margem},{margem},0,1")  # fmt: skip
@@ -286,7 +283,7 @@ def _imagem(parte: tuple, fps, base: Path, cena: dict, dur: float) -> tuple:
         cadeia = [_escala(L, A, fps, True), f"eq=saturation={RECAP_COR}", *texto, *fades, "format=yuv420p"]
         return ["-ss", f"{extra['de']:.6f}", "-t", f"{dur + 1:.3f}"], f"[0:v:0]{','.join(cadeia)}[v]", []
     entrada = ["-ss", f"{float(q / fps):.6f}", "-t", f"{float(n / fps) + 1:.3f}"]
-    rapido = [f"setpts=PTS/{vel:.4f}"] if vel != 1.0 else []
+    rapido = [f"setpts=PTS/{vel:.4f}", f"fps={fps}"] if vel != 1.0 else []  # sem o fps a imagem atrasa 2 quadros
     if not extra.get("fx") and not extra.get("textos"):
         return entrada, "", rapido + fades
     meio = imagem_melhores.filtros("v0", "v1", extra.get("fx") or [], L, A, fps)
@@ -375,13 +372,24 @@ def comando(ffmpeg, video, parte: tuple, fps, base: Path, args_video: list, cena
 # --------------------------------------------------------------------------- do projeto para a costura (editar_episodio.py)
 
 
+def transicao_do_outro(cfg: dict) -> float:
+    """Segundos da transicao para o outro ("outro_transicao" no config.json)."""
+    from videos_longos.outro import TRANSICAO
+
+    try:
+        return max(0.05, float(cfg.get("outro_transicao", TRANSICAO)))
+    except (TypeError, ValueError):
+        return TRANSICAO
+
+
 def preparar(ctx: dict, cfg: dict, recap: dict | None = None) -> dict:
     """O ctx do editar_episodio.py com o plano costurado e a "cena" (tamanho do video, identidade do canal, lado do selo).
     Costura desligada no config.json: o ctx como veio."""
     from autoedit import momentos_v2
     from nucleo.video import dimensoes_video
 
-    m = costura.material(ctx["pasta"], ctx["video"], ctx["dados"], cfg, recap)
+    m = costura.material(ctx["pasta"], ctx["video"], ctx["dados"], cfg, recap,
+                         transicao_do_outro(cfg) if ctx.get("outro") else 0.0)  # fmt: skip
     plano = costura.costurar(ctx["plano"], m)
     if plano is ctx["plano"]:
         return ctx

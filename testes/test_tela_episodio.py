@@ -178,6 +178,76 @@ def test_desfecho_sem_a_explicacao_avisa_e_o_botao_devolve(live):
     assert not any("o que explica isso" in a["texto"] for a in d["avisos"]) and not partidas(live)
 
 
+def test_introducao_que_saiu_avisa_e_o_botao_devolve(live):
+    """O Claude cortou o comeco inteiro: a introducao saia sem ninguem avisar, e a recapitulacao prometida nao entrava."""
+    from autoedit.classificar_fala import VERSAO
+
+    (live / "analise" / "fala.json").write_text(
+        json.dumps({**LEITURA, "versao": VERSAO, "depende_do_anterior": "o barco afundou"}), encoding="utf-8"
+    )
+    editar(live, remover=[corte(0, 90, "começo parado")])
+    d = ver(live)
+    (aviso,) = [a for a in d["avisos"] if "introdução saiu" in a["texto"]]
+    assert aviso["botao"]["texto"] == "Devolver a introdução"
+    r = d["recapitulacao"]
+    assert not r["entra"] and "introdução não ficou" in r["fora"]
+    d = mudar(live, "manter", inicio=aviso["botao"]["inicio"], fim=aviso["botao"]["fim"])
+    assert not any("introdução saiu" in a["texto"] for a in d["avisos"]) and d["recapitulacao"]["entra"]
+    assert not partidas(live) and [c["ligado"] for c in d["cortes"]] == [True, False, True]
+
+
+@pytest.mark.parametrize("origem", ["auto", "manual"])
+def test_a_ponta_da_introducao_nao_parte_palavra(live, origem):
+    """O Claude marca a introducao em segundos cheios: o corte automatico aparado ali comecava no meio de uma palavra."""
+    editar(live, introducao={"inicio": 40, "fim": 44}, trechos=[trecho(42, 95, motivo="sem_jogo", origem=origem)])
+    ponta = [w for w in _palavras(live) if w[0] + 0.04 < 44 < w[1] - 0.04]
+    assert ponta and not partidas(live)  # 44 s cai no meio de uma palavra
+    # o editor de video mostra a mesma ponta que a geracao usa (e so le a transcricao outra vez se ela mudar)
+    from interface_web import servidor
+
+    faixas = servidor.protegidos(ler(live), live)
+    assert faixas[0][1] != 44 and servidor.protegidos(ler(live), live) is faixas
+    sai = [t for t in servidor.dados_editor(live)["resultado"] if t["acao"] == "cortar"]
+    assert sai[0]["inicio"] == pytest.approx(faixas[0][1], abs=0.05)
+
+
+def _palavras(pasta):
+    from videos_longos.pedido_edicao import carregar_palavras
+
+    return carregar_palavras(pasta)
+
+
+def test_com_outro_a_tela_mostra_a_duracao_que_vai_sair(live, monkeypatch):
+    """O outro entra no fim em velocidade normal: com o ultimo trecho acelerado a tela mostrava o episodio mais curto."""
+    from videos_longos import outro
+
+    editar(live, trechos=[trecho(880, 1200, "acelerar", "sem_acao", velocidade=2.0)])
+    monkeypatch.setattr(outro, "situacao", lambda incluir=True: (None, None, "Sem outro neste vídeo (desligado).", True))
+    sem = ver(live)
+    info = {"duracao": 5.0, "largura": 1920, "altura": 1080, "fps": Fraction(30), "tem_audio": True}
+    monkeypatch.setattr(outro, "situacao", lambda incluir=True: (PASTA_SHORTS / "outro.mp4", info, "Outro: outro.mp4", True))
+    com = ver(live)
+    assert com["duracao"] - sem["duracao"] == pytest.approx(160, abs=0.2) and sem["avisos"] == []
+    vazia = "⚠ A pasta outro está vazia: o episódio vai sem outro. Coloque o seu outro.mp4 lá."
+    monkeypatch.setattr(outro, "situacao", lambda incluir=True: (None, None, vazia, False))
+    assert any(a["texto"].startswith("A pasta outro está vazia") for a in ver(live)["avisos"])
+
+
+@pytest.mark.parametrize("arquivo", ["edicao.json", "analise/fala.json", "analise/recapitulacao.json", "analise/eventos.json",
+                                     "analise/analise.json", "transcricao.json", "projeto.json"])  # fmt: skip
+@pytest.mark.parametrize("texto", ["", "{", "\0\0\0\0", "null", "[]", '{"versao": 3}'])
+def test_arquivo_estragado_vira_frase_ou_e_ignorado(live, arquivo, texto):
+    """O PC desligou no meio de uma gravacao: a tela diz o que houve (ou segue sem aquele arquivo), nunca um erro cru."""
+    from videos_longos import revisao_episodio as rev
+
+    editar(live, remover=[corte(155, 200, "história")])
+    (live / arquivo).write_text(texto, encoding="utf-8")
+    try:
+        assert ver(live)["duracao"] > 0
+    except rev.NaoDa as e:
+        assert str(e)
+
+
 def test_versao_so_com_os_melhores_nao_lista_conversa(live):
     editar(
         live,

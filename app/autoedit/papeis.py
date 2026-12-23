@@ -26,11 +26,14 @@ FALA_MINIMA = 3.0  # menos fala que isso num corte nao e "conversa"
 FOLGA_DA_FALA = 0.3  # antes da primeira palavra e depois da ultima de uma conversa que sai
 CORTE_QUE_SOBRA = 2.0  # pedaco de corte menor que isso, depois de aparado, nao vale a pena
 CONVERSA_NO_CORTE = 10.0  # um corte do Claude com menos conversa que isso dentro sai inteiro
+INTRO_FICOU = 0.5  # a introducao "ficou" no episodio se sobrou pelo menos esta parte dela
 
 
 def ler(pasta: Path) -> dict:
     """A leitura do Claude, sempre com todos os campos (vazios se a live nao foi analisada ou foi antes da 1.23.0)."""
-    dados = ler_json(Path(pasta) / "analise" / "fala.json", {}) or {}
+    dados = ler_json(Path(pasta) / "analise" / "fala.json", {})
+    if not isinstance(dados, dict) or not all(isinstance(dados.get(k) or v, type(v)) for k, v in VAZIO.items() if v is not None):
+        return dict(VAZIO)  # arquivo estragado: vale como uma live ainda nao lida
     return {**VAZIO, **{k: v for k, v in dados.items() if v is not None or k in ("introducao", "objetivo_em")}}
 
 
@@ -210,6 +213,19 @@ def o_que_devolver(saem, leitura: dict, palavras=()) -> tuple:
     return guardar, frases
 
 
+def na_pausa(introducao: dict | None, palavras) -> dict | None:
+    """A introducao com as pontas numa pausa da fala: o Claude responde em segundos cheios, e a ponta caia no meio de uma
+    palavra."""
+    from autoedit import bordas
+
+    if not introducao:
+        return None
+    a, b = bordas.ajustar(
+        float(introducao["inicio"]), float(introducao["fim"]), bordas.Pausas([w[:2] for w in palavras])
+    )
+    return {**introducao, "inicio": round(a, 3), "fim": round(b, 3)}
+
+
 def aparar(cortes: list, guardar: list) -> list:
     """Os cortes ([{"inicio", "fim", ...}], em segundos) sem os pedacos a guardar: o corte e encurtado ou dividido, e o
     resto dele continua saindo."""
@@ -254,7 +270,8 @@ def aplicar_na_edicao(dados: dict, leitura: dict, palavras, duracao: float) -> l
         return []
     lista, cortes = tr.normalizar(dados.get("trechos"), duracao), _em_segundos(dados.get("cortes"))
     saem = [(c["inicio"], c["fim"]) for c in cortes if c.get("ativo", True)]
-    saem += [(a, b) for a, b, acao, _ in tr.resolver(lista, duracao, protegidos_da_edicao(dados)) if acao == "cortar"]
+    protegidos = protegidos_da_edicao(dados, palavras)
+    saem += [(a, b) for a, b, acao, _ in tr.resolver(lista, duracao, protegidos) if acao == "cortar"]
     guardar, frases = o_que_devolver(saem, leitura, palavras)
     if not guardar:
         return []
@@ -265,6 +282,19 @@ def aplicar_na_edicao(dados: dict, leitura: dict, palavras, duracao: float) -> l
 
 def _automatico(t: dict) -> bool:
     return t["origem"] == "auto" and not t["revisado"] and t["acao"] == "cortar"
+
+
+def introducao_fica(cortes: list, introducao: dict | None) -> tuple:
+    """Os cortes do Claude nao tiram a introducao (regra do canal: o video longo mantem a introducao). Aparar um pedaco dela
+    pode: um problema de som, uma espera. Quem tira ela inteira e so o dono, na revisao. (cortes, [frases])."""
+    if not introducao:
+        return cortes, []
+    a, b = float(introducao["inicio"]), float(introducao["fim"])
+    ligados = [c for c in cortes if c.get("ativo", True) and c["inicio"] < b and c["fim"] > a]
+    if Tirados([(c["inicio"], c["fim"]) for c in ligados]).ficam(a, b) >= INTRO_FICOU * (b - a):
+        return cortes, []
+    novos = [y for c in cortes for y in (aparar([c], [(a, b)]) if c in ligados else [c])]
+    return novos, ["A introdução fica no episódio: um corte passava por cima dela."]
 
 
 def conversa_vira_sugestao(cortes: list, leitura: dict) -> tuple:
@@ -298,13 +328,16 @@ def conferir_edicao(pasta: Path, dados: dict) -> list:
     leitura = ler(pasta)
     if not leitura["blocos"]:
         return []
-    cortes, frases = conversa_vira_sugestao(_em_segundos(dados.get("cortes")), leitura)
+    palavras = carregar_palavras(pasta)
+    intro = na_pausa(dados.get("introducao") or leitura.get("introducao"), palavras)
+    cortes, voltou = introducao_fica(_em_segundos(dados.get("cortes")), intro)
+    cortes, frases = conversa_vira_sugestao(cortes, leitura)
     dados["cortes"] = _em_texto(cortes)
     try:
         duracao = info_video(pasta)[1]
     except Exception:  # sem o video original no lugar: os cortes ja dizem ate onde a live vai
         duracao = max([b["fim"] for b in leitura["blocos"]] + [c["fim"] for c in cortes])
-    return frases + aplicar_na_edicao(dados, leitura, carregar_palavras(pasta), duracao)
+    return voltou + frases + aplicar_na_edicao(dados, leitura, palavras, duracao)
 
 
 # --------------------------------------------------------------------------- conversas que vao sair

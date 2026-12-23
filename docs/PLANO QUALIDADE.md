@@ -195,7 +195,7 @@ Dividida em três partes: **escolha** (`shorts/candidatos.py`, `avaliar.py`, `ju
   separa bom de ruim melhor que a nota antiga.
 
 ### Fase 4 · Episódio com cara de programa de TV (1.23.0) 🟨
-Tirar o tempo morto e manter a história. Pronto no código, falta a revisão feita para quebrar:
+Tirar o tempo morto e manter a história. Pronto no código e revisado por um ajudante que tentou quebrar (13 defeitos, consertados):
 1. 🟦 Papel de cada trecho e a regra dura: desfecho não entra sem a preparação dele (`autoedit/papeis.py`).
 2. 🟦 Conversa não é silêncio: fica por padrão. Antes de gerar, a tela **Revisar o episódio** mostra "conversas que vão sair" com o
    total de minutos (`videos_longos/revisao_episodio.py`, `interface_web/episodio.py`).
@@ -206,6 +206,11 @@ Tirar o tempo morto e manter a história. Pronto no código, falta a revisão fe
 6. 🟦 Aviso se a promessa do título passa de 30 s, se a introdução é comprida e se o episódio 1 não se explica sozinho.
 7. 🟦 Poucos efeitos, com dois sinais de acordo. Vale também para a série e a retrospectiva (`dois_sinais.py`).
 8. 🟦 Continua de onde parou e refaz só o pedaço que mudou.
+
+**Revisão feita para quebrar:** 38 episódios gerados de verdade com lives inventadas (4.547 palavras) e 458 edições sorteadas, comparando
+o que a tela promete com o que o vídeo tem. Em 28 a tela prometia o que não saía (duração, efeito ou contador nos últimos segundos,
+cartão junto da recapitulação). Também: outro trocado que não entrava, vídeo do episódio anterior trocado, recapitulação refeita à toa,
+introdução que saía sem aviso, imagem 2 quadros atrasada no trecho acelerado. Cada um tem teste.
 
 **Falta o dono:** gerar 10 minutos de uma live de verdade do jeito antigo e do novo (Configurações > Qualidade) e dizer qual prefere;
 abrir "Revisar o episódio" numa live com amigos e ver se a lista de conversas faz sentido.
@@ -283,6 +288,7 @@ e explicam, sem prometer que o YouTube vai aprovar.
 | D40 | Na série, efeito precisa do som (ou da marca do dono); sem análise do som, nenhum efeito | "na dúvida, nenhum": o Claude só lê a transcrição e não sabe se a reação foi grande |
 | D41 | Os números do YouTube são guardados como ele dá. Comparar com a mediana, apontar quedas e aprender com elas é "conta do Studio": aparece com esse nome e só depois de o dono escolher (`canal_contas`) | a política da API proíbe criar "métricas derivadas" sem permissão do YouTube ([regra](https://developers.google.com/youtube/terms/derived-metrics-policy)); o dono vê os números do próprio canal no próprio PC, mas quem decide se aceita o risco é ele. Dá para pedir a permissão pelo formulário de auditoria da API |
 | D42 | O guia do Google Cloud manda escolher o público **Pessoal**, e deixa o Externo como reserva | o Pessoal não vence em 7 dias nem mostra a tela de "app não verificado"; no Externo, desde outubro de 2026 há relatos do botão "Publicar app" apagado. O passo a passo não foi aberto daqui (o site do Google não abre neste ambiente): os nomes vieram da ajuda do Google e de relatos |
+| D43 | O Claude pode aparar a introdução do episódio, mas não tirar mais da metade. O dono tira o que quiser | regra do canal: o vídeo longo mantém a introdução. Proteger ela inteira traria de volta corte justo (espera, problema de som) |
 
 ---
 
@@ -376,8 +382,8 @@ seção 7 e no `CHANGELOG.md`). Ela termina no commit **`b09306b`**: os commits 
 da Fase 2). A escolha com nota, a janela dos trechos, a ordem de publicação, o painel dos efeitos e os sons do Studio já estão aqui.
 Depois: bateria lenta inteira, revisão feita para quebrar e o "sim" do dono para os textos das diretrizes (seção 2).
 
-**Para a 1.23.0** (Fase 4, episódio com cara de programa de TV): o código está pronto e já está nesta branch. Falta a revisão feita para
-quebrar, o "sim" do dono para a frase da conversa nas diretrizes (seção 2) e o antes e depois de 10 minutos com uma live de verdade.
+**Para a 1.23.0** (Fase 4, episódio com cara de programa de TV): o código está pronto, revisado e nesta branch. Faltam o "sim" do dono para a
+frase da conversa nas diretrizes (seção 2) e o antes e depois de 10 minutos com uma live de verdade.
 
 **Em andamento, para a 1.24.0** (Fase 5): a parte de ler os números está pronta (itens 1 a 4). Seguem o aprendizado, o envio pela API, os
 títulos, a descrição, as thumbs, o pacote da live e o chat. **Depois:** Fases 6 e 7.

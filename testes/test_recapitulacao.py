@@ -41,7 +41,7 @@ def _serie(pasta, nome, numero):
 def lives(tmp_path, monkeypatch):
     """O episodio 3 (ontem) e o 4 (hoje) da mesma serie; o de ontem cortou de 180 a 250 s."""
     from nucleo import video as nucleo_video
-    from videos_longos import mixagem_longo, pedido_edicao
+    from videos_longos import mixagem_longo, pedido_edicao, recapitulacao
 
     feitas = []
     for nome, frases, numero in (("Ponte ep 3", ONTEM, 3), ("Ponte ep 4", HOJE, 4)):
@@ -60,6 +60,7 @@ def lives(tmp_path, monkeypatch):
     monkeypatch.setattr(pedido_edicao, "duracao_video", lambda v: 500.0)
     monkeypatch.setattr(pedido_edicao, "fps_video", lambda v: "30")
     monkeypatch.setattr(nucleo_video, "achar_programa", lambda nome: nome)
+    monkeypatch.setattr(recapitulacao, "_medir", lambda video: (500.0, True))
     # o de ontem foi gravado 5 dB mais baixo que o de hoje
     monkeypatch.setattr(mixagem_longo, "ganho_do_clipe", lambda ff, video, a, b: 6.0 if "ep 3" in str(video) else 1.0)
     yield ontem, hoje
@@ -124,11 +125,12 @@ def test_falas_inteiras_do_que_ficou_no_volume_de_hoje(lives):
     )
     # guardada: a segunda vez nao pergunta (o pedir quebraria)
     assert _obter(hoje, Claude())[0] == r
-    # mudou a edicao de ontem: pergunta de novo; a previa de uma emenda nunca pergunta
-    import os
-
-    os.utime(ontem / "edicao.json", (1, 1))
-    assert _obter(hoje, Claude(), so_guardada=True)[0] is None
+    # titulo, cartao e capitulo de ontem nao mudam as falas; mudou o que ficou no video de ontem: pergunta de novo
+    cortes = [{"inicio": "00:03:00", "fim": "00:04:10", "motivo": "nada"}]
+    _edicao(ontem, titulo="OUTRO TITULO", remover=cortes, costura={"cartoes": [{"tempo": 250, "texto": "oi"}]})
+    assert _obter(hoje, Claude())[0] == r
+    _edicao(ontem, remover=[*cortes, {"inicio": "00:07:00", "fim": "00:07:30", "motivo": "mais um"}])
+    assert _obter(hoje, Claude(), so_guardada=True)[0] is None  # a tela e a previa de uma emenda nunca perguntam
     assert _obter(hoje, Claude(CERTO[:1]))[0]["clipes"][0]["a"] == a["a"]
 
 
@@ -187,6 +189,91 @@ def test_live_separada_em_episodios_lembra_o_de_antes(lives):
     )
 
 
+def test_mexer_no_episodio_de_hoje_nao_joga_fora_as_falas_aprovadas(lives):
+    """Live separada em dois: o anterior e o de hoje estao no mesmo edicao.json, e ligar um cartao ou tirar uma conversa do
+    episodio 2 fazia o Claude escolher outras falas (o dono tinha ouvido e aprovado as primeiras)."""
+    from videos_longos import costura
+
+    ontem, _ = lives
+    partes = {"episodios": [{"id": "e1", "inicio": 0, "titulo": "Um"}, {"id": "e2", "inicio": 260, "titulo": "Dois"}]}
+    fora = [{"inicio": "00:03:00", "fim": "00:04:10.33", "motivo": "nada"}]
+    _edicao(ontem, **partes, remover=fora)
+    escolha = costura.com_recapitulacao({"episodio_id": "e2"}, True)
+    r, _ = _obter(ontem, Claude(CERTO[:1]), k=2, dados=escolha)
+    cartao = {"cartoes": [{"tempo": 310, "texto": "Voltei", "ativo": True}], "recapitulacao": {"e2": True}}
+    hoje = [{"inicio": "00:05:20", "fim": "00:05:40", "motivo": "do episodio 2"}]
+    _edicao(ontem, **partes, remover=fora + hoje, costura=cartao)
+    assert _obter(ontem, Claude(), k=2, dados=escolha)[0] == r
+    # um corte que passa da divisa: o que ele faz do lado de hoje nao conta
+    _edicao(ontem, **partes, remover=[*fora, {"inicio": "00:04:15", "fim": "00:04:50", "motivo": "na divisa"}])
+    assert _obter(ontem, Claude(), k=2, dados=escolha, so_guardada=True)[0] is None  # tirou 5 s do episodio 1
+    r, _ = _obter(ontem, Claude(CERTO[:1]), k=2, dados=escolha)
+    _edicao(ontem, **partes, remover=[*fora, {"inicio": "00:04:15", "fim": "00:05:30", "motivo": "na divisa"}])
+    assert _obter(ontem, Claude(), k=2, dados=escolha)[0] == r
+
+
+@pytest.mark.parametrize("medida, frase", [
+    ((3.0, True), "não é mais o que foi transcrito"), ((500.0, False), "está sem som"), ((0.0, False), "não abre"),
+])  # fmt: skip
+def test_video_do_anterior_trocado_nao_mostra_a_cena_errada(lives, monkeypatch, medida, frase):
+    """Trocado por outro com o mesmo nome, sem som ou estragado: antes a recapitulacao mostrava outra cena, ou o episodio
+    nem saia. Agora ela fica de fora, com o motivo, e nem gasta um pedido ao Claude."""
+    from videos_longos import recapitulacao
+
+    _, hoje = lives
+    pronta, _ = _obter(hoje, Claude(CERTO))
+    monkeypatch.setattr(recapitulacao, "_medir", lambda video: medida)
+    r, avisos = _obter(hoje, Claude())
+    assert r is None and frase in avisos and "sai sem recapitulação" in avisos
+    for quase in ((502.0, True), None):  # recodificado (uns quadros a mais) ou Studio sem o ffprobe: vale
+        monkeypatch.setattr(recapitulacao, "_medir", lambda video, quase=quase: quase)
+        assert _obter(hoje, Claude())[0] == pronta
+
+
+def test_outro_arquivo_no_lugar_do_anterior_pergunta_de_novo(lives):
+    from pathlib import Path
+
+    ontem, hoje = lives
+    assert _obter(hoje, Claude(CERTO))[0]
+    Path(json.loads((ontem / "projeto.json").read_text(encoding="utf-8"))["video"]).write_bytes(b"outra gravacao inteira")
+    assert _obter(hoje, Claude(), so_guardada=True)[0] is None
+
+
+def test_sem_lugar_no_episodio_nem_pergunta_ao_claude(lives):
+    """A introducao saiu do episodio: a recapitulacao nao entraria, e mesmo assim gastava um pedido."""
+    from testes.test_costura import plano_de
+
+    from videos_longos.recapitulacao import por_que_fora
+
+    _, hoje = lives
+    leitura = {"introducao": {"inicio": 5.0, "fim": 9.0}, "depende_do_anterior": "a ponte caiu"}
+    assert _obter(hoje, Claude(), plano=plano_de((60, 400)))[0] is None
+    assert "introdução não ficou" in por_que_fora({}, leitura, {}, plano=plano_de((60, 400)))
+    assert _obter(hoje, Claude(), plano=plano_de((0, 9.5)))[0] is None  # nao sobrou jogo depois dela
+    assert "não sobrou jogo" in por_que_fora({}, leitura, {}, plano=plano_de((0, 9.5)))
+    assert _obter(hoje, Claude(CERTO), plano=plano_de((0, 400)))[0]
+
+
+@pytest.mark.parametrize("texto", ["", "[]", "null", "{", '{"versao": 1}', '{"versao": 1, "episodios": {"": [1]}}',
+                                   '{"versao": 1, "episodios": {"": {"chave": []}}}'])  # fmt: skip
+def test_recapitulacao_guardada_estragada_e_como_nao_ter(lives, texto):
+    from videos_longos.recapitulacao import guardadas
+
+    _, hoje = lives
+    (hoje / "analise" / "recapitulacao.json").write_text(texto, encoding="utf-8")
+    assert guardadas(hoje) == {} and _obter(hoje, Claude(CERTO))[0]
+
+
+@pytest.mark.parametrize("arquivo", ["edicao.json", "projeto.json", "transcricao.json", "analise/fala.json"])
+@pytest.mark.parametrize("texto", ["", "{", "[]", "null", "[1]", '{"cortes": 3}', '{"episodios": 3}'])
+def test_arquivo_estragado_do_anterior_nao_impede_o_episodio(lives, arquivo, texto):
+    ontem, hoje = lives
+    (ontem / "analise").mkdir(exist_ok=True)
+    (ontem / arquivo).write_text(texto, encoding="utf-8")
+    r, avisos = _obter(hoje, Claude(CERTO))
+    assert r or "[AVISO]" in avisos
+
+
 def test_qual_e_o_anterior(lives, tmp_path):
     from videos_longos.recapitulacao import anterior
 
@@ -197,7 +284,8 @@ def test_qual_e_o_anterior(lives, tmp_path):
     try:
         assert anterior(hoje, {"costura": {"anterior": "Outra live"}})["pasta"] == outro
         assert anterior(outro, {}) is None  # sem serie: o Studio nao adivinha
-        assert anterior(hoje, {"costura": {"anterior": "nao existe"}}) is None
+        for ruim in ("nao existe", "../fora", "..", "C:\\fora"):  # nome de pasta, nunca um caminho
+            assert anterior(hoje, {"costura": {"anterior": ruim}}) is None
     finally:
         import shutil
 

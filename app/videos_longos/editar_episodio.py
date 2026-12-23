@@ -37,9 +37,9 @@ from autoedit import banco_momentos
 from nucleo import codificador, comum
 from nucleo.comum import carregar_config, gravar_json, mover_para_antigos, nome_seguro, pausar_e_sair, rodar, tempo_txt
 from nucleo.video import SEM_JANELA, achar_programa, dimensoes_video, nvenc_funciona, som_no_tempo
+from videos_longos import costura, pausas, pecas_episodio, recapitulacao, retomar
 from videos_longos import episodios as episodios_mod
 from videos_longos import outro as outro_mod
-from videos_longos import pausas, pecas_episodio, recapitulacao, retomar
 from videos_longos.pedido_edicao import (
     autoedit_ativo,
     capitulos_editados,
@@ -208,7 +208,7 @@ def render_parte(ffmpeg, video, q_ini, n_quadros, fps, base: Path, cod, prog=Non
     dur = float(n_saida / fps)
     amostras = int(round(n_saida / fps * TAXA_AUDIO))
     fade_a = FADE_AUDIO if fade_audio is None else max(0.005, float(fade_audio))
-    vf = [f"setpts=PTS/{vel:.4f}"] if vel != 1.0 else []
+    vf = [f"setpts=PTS/{vel:.4f}", f"fps={fps}"] if vel != 1.0 else []  # sem o fps a imagem atrasa 2 quadros
     if fade_in > 0:
         vf.append(f"fade=t=in:st=0:d={fade_in:.3f}")
     if fade_out > 0:
@@ -564,7 +564,7 @@ def partes_do_episodio(ctx: dict, limite: float | None = None) -> list:
         partes = partes_do_plano(plano, limite)
     else:
         fade = max(0.0, float(CFG.get("episodio_fade_emenda", 0.2) or 0))
-        final = pecas_episodio.FINAL_SEG if ctx.get("outro") and not limite else 0.0
+        final = costura.FINAL_SEG if ctx.get("outro") and not limite else 0.0
         partes = pecas_episodio.partes(plano, fade, pedaco_maximo(), final)
         partes = pecas_episodio.limitar(partes, limite, plano["fps"]) if limite else partes
     return pecas_episodio.proteger_palavras(partes, plano["fps"], carregar_palavras(ctx["pasta"]))
@@ -574,11 +574,12 @@ def com_costura(ctx: dict, perguntar: bool = True) -> dict:
     """1.23.0: o ctx com o plano costurado (cartoes, som que atravessa a emenda, recapitulacao, efeitos). Se algo der errado, avisa
     e o episodio sai com as emendas simples de sempre. perguntar = pode pedir ao Claude a recapitulacao que faltar."""
     if ctx.get("outro"):
-        ctx = {**ctx, "plano": _fim_normal(ctx["plano"])}
+        ctx = {**ctx, "plano": costura.fim_normal(ctx["plano"])}
     recap, k = None, ctx.get("episodio")
     try:
         recap = recapitulacao.obter(ctx["pasta"], ctx["dados"], CFG, k, ctx["episodios"] if k else None,
-                                    so_guardada=not perguntar)  # fmt: skip
+                                    so_guardada=not perguntar, plano=ctx["plano"],
+                                    palavras=carregar_palavras(ctx["pasta"]))  # fmt: skip
     except Exception as e:  # noqa: BLE001 - a lembranca do anterior nunca pode impedir o episodio de sair
         print(f"[AVISO] Não consegui montar a recapitulação ({type(e).__name__}: {e}). O episódio sai sem ela.")
     try:
@@ -588,17 +589,6 @@ def com_costura(ctx: dict, perguntar: bool = True) -> dict:
     for a in ctx["plano"].get("avisos") or []:
         print(f"[AVISO] {a}")
     return ctx
-
-
-def _fim_normal(plano: dict) -> dict:
-    """O ultimo trecho em velocidade normal: e nele que o outro entra (a transicao nao funciona em trecho acelerado)."""
-    velocidades, ultimo = plano.get("velocidades") or {}, len(plano["trechos"]) - 1
-    if ultimo not in velocidades:
-        return plano
-    n = plano["trechos"][ultimo][1]
-    mais = n - n / float(velocidades[ultimo])
-    return {**plano, "velocidades": {k: v for k, v in velocidades.items() if k != ultimo},
-            "dur_final": plano["dur_final"] + mais / float(plano["fps"])}  # fmt: skip
 
 
 def _acertar_o_fim(ctx: dict, partes: list) -> int:
@@ -829,6 +819,14 @@ def modo_emenda(ctx: dict, numero: int):
     comum.PAUSAR = False  # deu certo: fecha a janela sozinha
 
 
+def _parte_do_outro(parte: tuple) -> tuple:
+    """O ultimo pedaco, que termina no outro: sem fade para preto, em velocidade normal, e o som aparece no tempo que ja tinha
+    (num trecho final curto, a primeira palavra pode estar colada no corte)."""
+    q, n, fin, _, _, cont_ini, _ = _parte(parte)
+    som = _extra(parte).get("som")
+    return (q, n, fin, 0.0, 1.0, cont_ini, False, *([{"som": som}] if som else []))
+
+
 def renderizar_partes(ctx: dict, limite: float | None):
     """Mostra o resumo e renderiza os trechos do episodio (ou so os primeiros 'limite' segundos).
     Retorna (bases, progresso)."""
@@ -836,8 +834,7 @@ def renderizar_partes(ctx: dict, limite: float | None):
     partes = partes_do_episodio(ctx, limite)
     outro, parado = None if limite else ctx.get("outro"), 0
     if outro and partes:  # o ultimo trecho termina no outro (com a transicao), sem fade para preto
-        q, n, fin, _, _, cont_ini, _ = _parte(partes[-1])
-        partes[-1] = (q, n, fin, 0.0, 1.0, cont_ini, False)  # com o outro: velocidade normal
+        partes[-1] = _parte_do_outro(partes[-1])
         parado = _acertar_o_fim(ctx, partes)
     total = sum(_parte(p)[1] / _parte(p)[4] for p in partes) / float(fps) + (ctx["dur_outro"] if outro else 0)
     print("=" * 64)
@@ -886,9 +883,12 @@ def _assinatura_plano(partes, ctx: dict, parado: int = 0) -> dict:
         extra = [json.loads(json.dumps(_extra(p)))] if _extra(p) else []  # igual ao que volta do arquivo
         return [int(q), int(n), round(fin, 3), round(fout, 3), round(vel, 3), bool(ini), bool(fim), *extra]
 
+    outro = ""
+    if ctx.get("outro"):  # trocou o arquivo por outro de mesmo nome (ou a transicao): o fim e refeito
+        outro = [str(ctx["outro"][0]), assinatura(ctx["outro"][0]), pecas_episodio.transicao_do_outro(CFG)]
     out = {"partes": [uma(p) for p in partes],
-           "video": assinatura(ctx["video"]), "codificador": ctx["cod"], "fade_audio": ctx["plano"].get("fade_audio"),
-           "outro": str(ctx["outro"][0]) if ctx.get("outro") else ""}  # fmt: skip
+           "video": assinatura(ctx["video"]), "codificador": ctx["cod"], "qualidade": [str(x) for x in args_video(ctx["cod"])],
+           "fade_audio": ctx["plano"].get("fade_audio"), "outro": outro}  # fmt: skip
     if ctx.get("cena"):
         out["cena"] = json.loads(json.dumps(pecas_episodio.assinatura_da_cena(ctx["cena"])))
     return {**out, "parado": parado} if parado else out
@@ -911,7 +911,7 @@ def _aproveitar_pedacos(temp: Path, partes, ctx: dict) -> set:
     novo = _assinatura_plano(partes, ctx)
     if not isinstance(antigo, dict) or not antigo.get("partes"):
         return set()
-    if any(antigo.get(c) != novo[c] for c in ("video", "codificador", "fade_audio")):
+    if any(antigo.get(c) != novo[c] for c in ("video", "codificador", "qualidade", "fade_audio")):
         return set()
     feitas = comum.ler_json(temp / "feitas.json", []) or []
     velhas = antigo["partes"]

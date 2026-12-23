@@ -146,7 +146,7 @@ def _validar_blocos(brutos, tem_parte_antes: bool, erros: list):
             erros.append(f"{nome}: papel precisa ser um de {', '.join(PAPEIS)}")
         if not str(b.get("resumo") or "").strip():
             erros.append(f"{nome}: falta o resumo")
-        if len(str(b.get("cartao") or "")) > CARTAO_MAX + 10:
+        if len(str(b.get("cartao") or "").strip()) > CARTAO_MAX + 10:
             erros.append(f"{nome}: cartao passa de {CARTAO_MAX} letras")
         try:
             if not 0 <= float(b.get("interesse", 5)) <= 10:
@@ -212,6 +212,12 @@ def validador(parte: int = 1):
 # --------------------------------------------------------------------------- juntar as partes
 
 
+def _cartao(texto) -> str:
+    """O texto do cartao, inteiro. Um pouco maior que o pedido cabe na tela; passou muito, acaba no fim de uma palavra."""
+    texto = " ".join(str(texto or "").split()).rstrip(".")
+    return texto if len(texto) <= CARTAO_MAX + 10 else texto[: CARTAO_MAX + 11].rpartition(" ")[0]
+
+
 def _bloco(b: dict, parte: int, anteriores: list) -> dict:
     """Um bloco limpo, com os tempos em segundos e o id unico na live inteira ("p2_b7")."""
     ini, fim = ler_tempo(b["inicio"]), ler_tempo(b["fim"])
@@ -225,7 +231,7 @@ def _bloco(b: dict, parte: int, anteriores: list) -> dict:
             deps.append(d)
     return {"id": f"p{parte}_{b['id']}", "inicio": round(ini, 3), "fim": round(fim, 3), "papel": b["papel"],
             "resumo": str(b.get("resumo") or "").strip(), "lugar": str(b.get("lugar") or "").strip(),
-            "cartao": str(b.get("cartao") or "").strip().rstrip(".")[:CARTAO_MAX], "depende_de": deps,
+            "cartao": _cartao(b.get("cartao")), "depende_de": deps,
             "interesse": round(float(b.get("interesse", 5)), 1)}  # fmt: skip
 
 

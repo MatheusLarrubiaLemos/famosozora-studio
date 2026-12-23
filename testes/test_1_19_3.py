@@ -135,7 +135,7 @@ def _analise_falsa(monkeypatch, tmp_path, barreira_234=None, barreira_567=None):
     monkeypatch.setattr(sinais_audio, "medir", etapa_falsa("som", {"som": 1}, barreira_234))
     monkeypatch.setattr(sinais_video, "medir", etapa_falsa("imagem", {"imagem": 1}, barreira_234))
     monkeypatch.setattr(proxy, "gerar_miniaturas", etapa_falsa("miniaturas", {}, barreira_234))
-    monkeypatch.setattr(decidir_cortes, "Linha", lambda *a: type("L", (), {"sem_certeza": None})())
+    monkeypatch.setattr(decidir_cortes, "Linha", lambda *a: type("L", (), {"sem_certeza": None, "palavras": []})())
     monkeypatch.setattr(classificar_cenas, "classificar", etapa_falsa("cenas", {"cenas": []}, barreira_567))
     monkeypatch.setattr(classificar_fala, "classificar",
                         etapa_falsa("fala", {"papo_fora": [], "introducao": None}, barreira_567))  # fmt: skip

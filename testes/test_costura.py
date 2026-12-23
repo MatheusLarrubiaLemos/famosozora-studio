@@ -57,6 +57,19 @@ def test_quanto_tempo_se_diz():
     assert 1.6 <= segundos_do_cartao("oi") < segundos_do_cartao("20 minutos procurando a chave depois...") <= 3.0
 
 
+def test_tempo_escrito_no_edicao_volta_igual():
+    """12,997 virava "00:00:12" (1 em cada 229 tempos voltava quase 1 s antes): o corte comecava no lugar errado."""
+    from nucleo.comum import ler_tempo
+    from videos_longos.pedido_edicao import fmt_tempo
+
+    assert [fmt_tempo(t) for t in (12.997, 59.996, 3599.9971, 12.3, 0, 61)] == [
+        "00:00:13", "00:01:00", "01:00:00", "00:00:12.30", "00:00:00", "00:01:01"]  # fmt: skip
+    rnd = random.Random(3)
+    for _ in range(20000):
+        t = round(rnd.uniform(0, 40000), 3)
+        assert abs(ler_tempo(fmt_tempo(t)) - t) <= 0.0051
+
+
 # ------------------------------------------------------------------ cartoes
 
 
@@ -99,6 +112,37 @@ def test_a_escolha_do_dono_vale_mais():
     dados = {"costura": {"cartoes": [{"tempo": 100, "texto": "Voltamos", "ativo": True}]}}
     r = costurar(plano_de((0, 90), (100, 200)), material(d, dados=dados), episodio_cartoes=False)
     assert r["cartoes"][1]["texto"] == "Voltamos"
+
+
+def test_cada_escolha_do_dono_vale_para_uma_emenda_so():
+    """Duas emendas a menos de 3 s uma da outra: o cartao escrito numa delas aparecia nas duas."""
+    p, d = plano_de((0, 100), (300, 301.5), (302, 400)), leitura(bloco("b1", 0, 2000))
+    dados = {"costura": {"cartoes": [{"tempo": 302.0, "texto": "Voltei", "ativo": True}]}}
+    r = costurar(p, material(d, dados=dados), episodio_cartoes=False)
+    assert {k: c["texto"] for k, c in r["cartoes"].items()} == {2: "Voltei"}
+
+
+def test_a_hora_do_cartao_conta_o_que_entrou_antes():
+    """A tela mostra a que horas o cartao aparece no video pronto: contam a recapitulacao e os cartoes de antes."""
+    m = material(leitura(bloco("b1", 0, 5000)), dados={"introducao": {"inicio": 0, "fim": 30.0}}, recap=_clipes((10, 20)))
+    r = costurar(plano_de((0, 100), (1300, 1400), (3000, 3100)), m, episodio_cartao_cada_min=0)
+    primeiro, segundo = r["lugares_de_cartao"]
+    assert primeiro["ativo"] and primeiro["no_video"] == pytest.approx(110, abs=0.06)
+    assert segundo["no_video"] == pytest.approx(210 + r["cartoes"][primeiro["k"]]["seg"], abs=0.06)
+
+
+def test_texto_do_cartao_cabe_e_nao_vira_comando():
+    from videos_longos.pecas_episodio import ass_cartao
+    from videos_longos.transicoes import esc_ass, identidade
+
+    assert esc_ass(r"casa\Nova {\b1}") == "casa/Nova (/b1)"  # a barra quebrava a linha e as chaves mudavam o estilo
+
+    def letra(texto):
+        return int(ass_cartao(texto, 2.0, 1920, 1080, identidade()).split("Style: Cartao,")[1].split(",")[1])
+
+    assert letra("Vila dos Kweebec") == 81 and letra("20 minutos procurando a chave depois...") == 81
+    enorme = "A" + "h" * 60  # palavra que nao quebra em linhas: a letra diminui ate ela caber na largura
+    assert 22 <= letra(enorme) <= 1920 * 0.8 / (0.7 * len(enorme)) + 1
 
 
 # ------------------------------------------------------------------ som que atravessa a emenda
@@ -173,6 +217,46 @@ def test_recapitulacao_entra_depois_da_introducao():
     assert r["musica"][0]["fim"] - r["musica"][0]["inicio"] == pytest.approx(24.5)
 
 
+def test_recapitulacao_nao_deixa_um_pisco_de_jogo():
+    """O Claude cortou logo depois da introducao: sobrava 1 s de live entre ela e a recapitulacao, e o cartao daquele corte
+    aparecia ligado na tela e nunca no video."""
+    d = leitura(bloco("b1", 0, 30), bloco("b2", 30, 230, "tempo_morto", cartao="arrumando o som"), bloco("b3", 230, 900))
+    m = material(d, [(5, 29.5), (30.4, 31.5), (240, 260)], dados={"introducao": {"inicio": 0, "fim": 30.0}},
+                 recap=_clipes((10, 18)))  # fmt: skip
+    r = costurar(plano_de((0, 31.6), (230, 500)), m)
+    assert r["recap"]["antes_de"] == 1 and len(r["trechos"]) == 2  # entra no proprio corte, sem picar a live
+    (lugar,) = r["lugares_de_cartao"]
+    assert r["cartoes"] == {} and not lugar["ativo"] and "recapitulação entra aqui" in lugar["motivo"]
+    # o cartao que o dono escreveu ali entra depois dela, e a cena que vem depois do cartao nao comeca escura
+    m["dados"]["costura"] = {"cartoes": [{"tempo": 230, "texto": "Pulei o conserto do som", "ativo": True}]}
+    r = costurar(plano_de((0, 31.6), (230, 500)), m)
+    assert [_que(p) for p in _pedacos(r)] == ["cena", "recap", "cartao", "cena"] and _pedacos(r)[-1][2] == 0.0
+    assert r["dur_final"] == pytest.approx(31.6 + 8 + r["cartoes"][1]["seg"] + 270, abs=0.1)
+    assert r["lugares_de_cartao"][0]["no_video"] == pytest.approx(31.6 + 8, abs=0.1)
+
+
+@pytest.mark.parametrize("ficam", [((60, 300),), ((0, 5), (22, 300)), ((0, 31),)])
+def test_sem_a_introducao_ou_sem_jogo_depois_dela_a_recapitulacao_nao_entra(ficam):
+    m = material(dados={"introducao": {"inicio": 0, "fim": 30.0}}, recap=_clipes((10, 18)))
+    r = costurar(plano_de(*ficam), m)
+    assert r["recap"] is None and r["inseridos"] == {}
+    saiu = any("introdução saiu" in a for a in r["avisos"])
+    assert saiu == (ficam[0] != (0, 31))  # tirar a introducao vira aviso (no canal ela fica)
+    # a introducao de outro episodio da mesma live nao conta como tirada deste
+    outro = {**plano_de((300, 500)), "intervalo": (290.0, 500.0)}
+    assert not any("introdução saiu" in a for a in costurar(outro, m)["avisos"])
+
+
+def _pedacos(plano, final=0.0):
+    from videos_longos.pecas_episodio import partes
+
+    return partes(plano, 0.2, 0, final)
+
+
+def _que(pedaco):
+    return (pedaco[7] if len(pedaco) > 7 else {}).get("tipo") or "cena"
+
+
 def test_sem_introducao_nao_vira_trailer():
     m = material(recap=_clipes((10, 18)))
     assert costurar(plano_de((0, 300)), m)["recap"] is None  # abrir com ela seria um gancho, e video longo nao tem
@@ -225,6 +309,69 @@ def test_camera_em_destaque_uma_vez_a_cada_3_minutos():
     assert tempos and all(b - a >= 175 for a, b in zip(tempos, tempos[1:]))
 
 
+def test_efeito_colado_no_corte_nao_aparece_antes_da_hora():
+    """A risada em 99,7 pede 2 s de efeito. Ele pode comecar um pouco antes dela para caber no trecho, nunca muito antes."""
+    d = leitura(bloco("b1", 0, 900), efeitos=[{"tempo": 99.7, "tipo": "risada", "prova": "que isso mano"}])
+    palavras = [(99.2, 99.4, "que"), (99.4, 99.6, "isso"), (99.6, 99.9, "mano")]
+    m = {**material(d), "palavras": palavras, "eventos": [_reacao(99.6, "risada")]}
+    achados = {fim: [e["a"] for e in costurar(plano_de((0, fim)), m)["efeitos"]] for fim in (103, 100.7, 100)}
+    assert achados == {103: [99.5], 100.7: [98.7], 100: []}
+    assert costurar(plano_de((0, 103), velocidades={0: 1.7}), m)["efeitos"] == []  # em trecho acelerado ele nao aparece
+
+
+# ------------------------------------------------------------------ o fim do episodio, com o outro
+
+
+@pytest.mark.parametrize("semente", range(40))
+def test_com_outro_tudo_o_que_o_plano_promete_aparece(semente, monkeypatch):
+    """Os ultimos 8 s viravam um pedaco so do outro, sem efeito nem contador, e a tela continuava prometendo os dois.
+    Agora: o que esta no plano esta em algum pedaco, o pedaco do outro nao tem nada por cima e nenhum quadro se perde."""
+    from videos_longos import costura
+
+    rnd, ficam, t = random.Random(semente), [], 5.0
+    for _ in range(rnd.randint(1, 4)):
+        b = t + rnd.choice([1.5, 4, 8.5, 9.5, 14, 40]) + rnd.random()
+        ficam.append((round(t, 3), round(b, 3)))
+        t = b + rnd.choice([0.5, 20, 300])
+    fim, contam = ficam[-1][1], []
+    tempos = sorted(fim - x for x in rnd.sample([0.4, 1.4, 2.5, 4, 6, 8, 11, 20], 3))
+    pedidos = [{"tempo": t, "tipo": "susto", "prova": "ai meu deus"} for t in tempos]
+    palavras = [w for t in tempos for w in ((t + 0.1, t + 0.2, "ai"), (t + 0.2, t + 0.3, "meu"), (t + 0.3, t + 0.4, "deus"))]
+    for a, b in ficam:
+        x = round(a + rnd.random() * (b - a - 0.5), 3)
+        contam.append({"a": x, "b": round(min(b, x + 2.5), 3), "texto": "tentativa", "grupo": 0})
+    monkeypatch.setattr(costura, "contadores", lambda plano, leitura: list(contam))
+    m = {**material(leitura(bloco("b1", 0, 9000), efeitos=pedidos)), "palavras": palavras, "outro": 0.6,
+         "eventos": [_reacao(t) for t in tempos]}  # fmt: skip
+    velocidades = {len(ficam) - 1: 1.7} if semente % 3 == 0 else None
+    r = costurar(costura.fim_normal(plano_de(*ficam, velocidades=velocidades)), m)
+    assert not r["velocidades"] and r["dur_final"] >= sum(b - a for a, b in ficam) - 0.1  # o outro entra em velocidade normal
+    lista = _pedacos(r, costura.FINAL_SEG)
+    cenas = [(p, p[7] if len(p) > 7 else {}) for p in lista if _que(p) == "cena"]
+    assert sum(len(e.get("fx") or []) for _, e in cenas) == len(r["efeitos"])
+    assert sum(len(e.get("textos") or []) for _, e in cenas) == len(r["contadores"])
+    ultimo, por_cima = cenas[-1]
+    assert not por_cima.get("fx") and not por_cima.get("textos") and not por_cima.get("antes")
+    q, n = r["trechos"][-1]
+    assert ultimo[0] + ultimo[1] == q + n and ultimo[1] >= min(n, 30)
+    vistos = []  # os pedacos, juntos de novo, sao exatamente os trechos
+    for p, _ in cenas:
+        if vistos and p[5] and sum(vistos[-1]) == p[0]:
+            vistos[-1] = (vistos[-1][0], vistos[-1][1] + p[1])
+        else:
+            vistos.append((p[0], p[1]))
+    assert vistos == r["trechos"]
+
+
+def test_o_pedaco_do_outro_guarda_o_som_da_primeira_palavra():
+    """Trecho final curto: a primeira palavra esta colada no corte, e o fade de 0,2 s do som comia o comeco dela."""
+    from videos_longos.editar_episodio import _parte_do_outro
+
+    assert _parte_do_outro((900, 200, 0.2, 0.2, 1.7, False, False, {"som": [0.02, 0.0], "fx": [1]})) == (
+        900, 200, 0.2, 0.0, 1.0, False, False, {"som": [0.02, 0.0]})  # fmt: skip
+    assert _parte_do_outro((900, 200, 0.0, 0.2, 1.0, True, False)) == (900, 200, 0.0, 0.0, 1.0, True, False)
+
+
 def test_contador_das_tentativas():
     vezes = [[100, 200], [220, 320], [340, 440], [460, 560], [580, 680]]
     d = leitura(bloco("b1", 0, 900), tentativas=[{"o_que": "o chefe", "vezes": vezes, "deu_certo": 5}])
@@ -248,6 +395,8 @@ def test_avisos_dos_primeiros_30_segundos():
     d.update(objetivo_em=None, depende_do_anterior="A espada quebrou no fim do episódio passado.")
     assert "episódio 1" in " ".join(costurar(plano_de((0, 900)), material(d, numero=1))["avisos"])
     assert "sem recapitulação" in " ".join(costurar(plano_de((0, 900)), material(d, numero=5))["avisos"])
+    d["depende_do_anterior"] = "ele perdeu a chave"  # o Claude nem sempre poe o ponto, e as duas frases grudavam
+    assert "ele perdeu a chave. O vídeo está" in " ".join(costurar(plano_de((0, 900)), material(d, numero=5))["avisos"])
 
 
 # ------------------------------------------------------------------ o conjunto
