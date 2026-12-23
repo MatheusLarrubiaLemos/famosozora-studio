@@ -8,6 +8,12 @@
 # 1 = um de cada vez): cada um e independente, e um ffmpeg sozinho nao usa o PC inteiro.
 # O video original so e LIDO.
 #
+# 1.23.0 (Fase 4): antes de renderizar, o plano passa pela COSTURA (videos_longos/costura.py): cartoes curtos onde pulou
+# tempo ou lugar, som que atravessa a emenda, recapitulacao do episodio anterior, contador das tentativas e efeitos nas
+# grandes reacoes. Os pedacos com algo dela sao montados pelo videos_longos/pecas_episodio.py; "episodio_costura": false no
+# config.json volta ao jeito de antes. Os pedacos prontos ficam guardados alguns dias em episodio\_temp: mudou um cartao ou
+# um corte, so o pedaco dele e refeito (videos_longos/retomar.py limpa depois).
+#
 # Live separada em varios episodios ("episodios" no edicao.json, videos_longos/episodios.py): cada episodio vira
 # episodio\epK\ (mp4 + episodio.json + textos_episodio.txt), um de cada vez, cada um com o outro no fim e os
 # temporarios proprios em episodio\_temp\epK\. Com um episodio so, tudo fica em episodio\ como sempre.
@@ -16,6 +22,7 @@
 #      editar_episodio.py <pasta do projeto> --episodio K    -> so o episodio K (1 = o primeiro; "2,3" = varios)
 #      editar_episodio.py <pasta do projeto> --previa [seg]  -> so os primeiros ~10 min + estimativa
 #      editar_episodio.py <pasta do projeto> --emenda N      -> 5 s antes + 5 s depois do corte N
+import json
 import os
 import shutil
 import subprocess
@@ -32,7 +39,7 @@ from nucleo.comum import carregar_config, gravar_json, mover_para_antigos, nome_
 from nucleo.video import achar_programa, dimensoes_video, nvenc_funciona, som_no_tempo
 from videos_longos import episodios as episodios_mod
 from videos_longos import outro as outro_mod
-from videos_longos import pausas
+from videos_longos import pausas, pecas_episodio, retomar
 from videos_longos.pedido_edicao import (
     autoedit_ativo,
     capitulos_editados,
@@ -163,10 +170,11 @@ def partes_simultaneas() -> int:
         return 2
 
 
-def rodar_ffmpeg(cmd, prog: Progresso | None):
-    """Roda o ffmpeg lendo o -progress para mostrar o tempo que falta."""
+def rodar_ffmpeg(cmd, prog: Progresso | None, pasta: Path | None = None):
+    """Roda o ffmpeg (dentro da pasta, se pedir) lendo o -progress para mostrar o tempo que falta."""
     p = subprocess.Popen(
         cmd + ["-progress", "pipe:1", "-nostats"],
+        cwd=str(pasta) if pasta else None,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
@@ -261,21 +269,31 @@ def render_parte(ffmpeg, video, q_ini, n_quadros, fps, base: Path, cod, prog=Non
 
 
 def render_ultima_com_outro(ffmpeg, video, q_ini, n_quadros, fps, base: Path, cod, outro, prog=None, fade_in=0.0,
-                            continua=False):  # fmt: skip
+                            continua=False, parado=0):  # fmt: skip
     """O ultimo trecho do episodio ja com o outro no fim (xfade + acrossfade)."""
     arq, info = outro
     largura, altura = dimensoes_video(video)
     cmd, _, _ = outro_mod.comando_com_outro(ffmpeg, video, float(q_ini / fps), n_quadros, fps, arq, info, largura,
                                             altura, args_video(cod), base, TAXA_AUDIO, fade_in,
                                             float(CFG.get("outro_transicao", outro_mod.TRANSICAO)),
-                                            continua)  # fmt: skip
+                                            continua, parado)  # fmt: skip
     return rodar_ffmpeg(cmd, prog)
+
+
+def render_costurado(ffmpeg, video, parte, fps, base: Path, cod, prog, cena: dict):
+    """Um pedaco com algo da costura: som que atravessa a emenda, efeito, contador, cartao ou clipe do episodio anterior."""
+    texto = pecas_episodio.legenda(parte, fps, cena)
+    if texto:
+        base.with_suffix(".ass").write_text(texto, encoding="utf-8")
+    cmd = pecas_episodio.comando(ffmpeg, video, parte, fps, base, args_video(cod), cena)
+    return rodar_ffmpeg(cmd, prog, base.parent)
 
 
 def _parte(p) -> tuple:
     """(q, n, fade_in, fade_out, velocidade, continua_ini, continua_fim): as partes antigas tinham menos campos
-    (sem velocidade = 1.0; sem os 'continua' = False, ou seja, cada parte e um trecho inteiro)."""
-    p = tuple(p)
+    (sem velocidade = 1.0; sem os 'continua' = False, ou seja, cada parte e um trecho inteiro). O oitavo campo (o "extra" da
+    costura) fica de fora: quem precisa dele usa _extra."""
+    p = tuple(p)[:7]
     if len(p) == 4:
         p += (1.0,)
     if len(p) == 5:
@@ -283,8 +301,13 @@ def _parte(p) -> tuple:
     return p
 
 
+def _extra(p) -> dict:
+    """O que a costura pos neste pedaco (videos_longos/pecas_episodio.py), ou {}."""
+    return p[7] if len(p) > 7 else {}
+
+
 def render_lista(ffmpeg, video, partes, fps, temp: Path, cod, prog: Progresso, outro=None, fade_audio=None,
-                 retomar=False):  # fmt: skip
+                 retomar=False, cena=None, parado=0):  # fmt: skip
     """partes = [(q_ini, n_quadros, fade_in, fade_out[, velocidade])]. outro = (arquivo, info) ou None: entra no
     ultimo trecho. Renderiza ate partes_simultaneas() trechos ao mesmo tempo. retomar=True: os trechos ja prontos
     de uma vez anterior (o app fechou no meio) nao sao refeitos. Retorna a lista de bases (na ordem) ou None."""
@@ -310,8 +333,11 @@ def render_lista(ffmpeg, video, partes, fps, temp: Path, cod, prog: Progresso, o
 
         def render(codificador):
             if outro and k == total:
+                mais = (parado,) if parado else ()
                 return render_ultima_com_outro(ffmpeg, video, q, n, fps, base, codificador, outro, andamento, fin,
-                                               cont_ini)  # fmt: skip
+                                               cont_ini, *mais)  # fmt: skip
+            if _extra(partes[k - 1]):
+                return render_costurado(ffmpeg, video, partes[k - 1], fps, base, codificador, andamento, cena)
             if vel == 1.0 and fade_audio is None and not cont_ini and not cont_fim:  # trecho inteiro e simples
                 return render_parte(ffmpeg, video, q, n, fps, base, codificador, andamento, fin, fout)
             return render_parte(ffmpeg, video, q, n, fps, base, codificador, andamento, fin, fout, vel, fade_audio,
@@ -366,9 +392,10 @@ def entrada_do_som(bases, temp: Path) -> list:
     return ["-f", "concat", "-safe", "0", "-i", str(_lista(bases, ".wav", temp / "lista_audio.txt"))]
 
 
-def som_no_volume_final(ffmpeg, bases, temp: Path) -> Path | None:
+def som_no_volume_final(ffmpeg, bases, temp: Path, trilha: Path | None = None) -> Path | None:
     """"episodio_normalizar" (1.20.0): o som do episodio em -14 LUFS (o padrao do YouTube), com um ganho so, sem
-    achatar. Se algo der errado, None: o episodio sai com o som como estava (e avisa)."""
+    achatar. trilha = a musica da recapitulacao e da montagem (som cru do tamanho do video). Se algo der errado, None: o
+    episodio sai com o som como estava (e avisa)."""
     from videos_longos import mixagem_longo as mix
 
     cfg = carregar_config()
@@ -377,7 +404,7 @@ def som_no_volume_final(ffmpeg, bases, temp: Path) -> Path | None:
     print("Acertando o volume final (padrão do YouTube)...")
     destino = temp / "som_final.m4a"
     try:
-        m = mix.finalizar(ffmpeg, entrada_do_som(bases, temp), None, destino, *mix.config_final(cfg))
+        m = mix.finalizar(ffmpeg, entrada_do_som(bases, temp), trilha, destino, *mix.config_final(cfg))
     except (RuntimeError, OSError) as e:
         print(f"[AVISO] não consegui acertar o volume ({e}); o som vai como estava.")
         return None
@@ -462,6 +489,53 @@ def partes_do_plano(plano, limite: float | None = None):
             resta -= usa
         partes = cortadas
     return dividir_em_pedacos([tuple(p) for p in partes], fps, pedaco_maximo())
+
+
+def partes_do_episodio(ctx: dict, limite: float | None = None) -> list:
+    """Os pedacos do episodio (ou so dos primeiros 'limite' s): os da costura (pecas_episodio.py), ou os de sempre."""
+    plano = ctx["plano"]
+    if not ctx.get("cena"):
+        return partes_do_plano(plano, limite)
+    fade = max(0.0, float(CFG.get("episodio_fade_emenda", 0.2) or 0))
+    final = pecas_episodio.FINAL_SEG if ctx.get("outro") and not limite else 0.0
+    partes = pecas_episodio.partes(plano, fade, pedaco_maximo(), final)
+    return pecas_episodio.limitar(partes, limite, plano["fps"]) if limite else partes
+
+
+def com_costura(ctx: dict) -> dict:
+    """1.23.0: o ctx com o plano costurado (cartoes, som que atravessa a emenda, recapitulacao, efeitos). Se algo der errado, avisa
+    e o episodio sai com as emendas simples de sempre."""
+    if ctx.get("outro"):
+        ctx = {**ctx, "plano": _fim_normal(ctx["plano"])}
+    try:
+        ctx = pecas_episodio.preparar(ctx, CFG)
+    except Exception as e:  # noqa: BLE001 - a costura nunca pode impedir o episodio de sair
+        print(f"[AVISO] Não consegui costurar o episódio ({type(e).__name__}: {e}). Ele sai com as emendas simples.")
+    for a in ctx["plano"].get("avisos") or []:
+        print(f"[AVISO] {a}")
+    return ctx
+
+
+def _fim_normal(plano: dict) -> dict:
+    """O ultimo trecho em velocidade normal: e nele que o outro entra (a transicao nao funciona em trecho acelerado)."""
+    velocidades, ultimo = plano.get("velocidades") or {}, len(plano["trechos"]) - 1
+    if ultimo not in velocidades:
+        return plano
+    n = plano["trechos"][ultimo][1]
+    mais = n - n / float(velocidades[ultimo])
+    return {**plano, "velocidades": {k: v for k, v in velocidades.items() if k != ultimo},
+            "dur_final": plano["dur_final"] + mais / float(plano["fps"])}  # fmt: skip
+
+
+def _acertar_o_fim(ctx: dict, partes: list) -> int:
+    """Quantos quadros o ultimo fica parado para a ultima palavra nao sumir embaixo do outro. Corrige ctx["dur_outro"]
+    (quanto o outro acrescenta ao video) pelo tamanho de verdade do ultimo pedaco."""
+    info, transicao = ctx["outro"][1], float(CFG.get("outro_transicao", outro_mod.TRANSICAO))
+    n = partes[-1][1]
+    parado = pecas_episodio.parados(ctx["plano"], carregar_palavras(ctx["pasta"]), n, info["duracao"], transicao)
+    _, mais = outro_mod.juncao(n + parado, ctx["fps"], info["duracao"], transicao)
+    ctx["dur_outro"] = float((parado + mais) / ctx["fps"])
+    return parado
 
 
 def pedaco_maximo() -> float:
@@ -633,8 +707,17 @@ def do_episodio(ctx: dict, k: int) -> dict:
             "temp": episodios_mod.pasta_temp(ctx["pasta"], k, total)}  # fmt: skip
 
 
+def _do_corte(ctx: dict, corte: dict) -> dict:
+    """O ctx do episodio onde o corte esta (live separada em varios); senao, o ctx como veio."""
+    meio = (corte["ini_aj"] + corte["fim_aj"]) / 2
+    for k, ep in enumerate(ctx["episodios"], 1):
+        if len(ctx["episodios"]) > 1 and ep["inicio"] <= meio < ep["fim"]:
+            return {**do_episodio(ctx, k), "outro": None}
+    return ctx
+
+
 def modo_emenda(ctx: dict, numero: int):
-    """Clipe de ~10 s: 5 s antes do corte + 5 s depois, ja emendados. Abre no player."""
+    """Clipe de ~10 s: 5 s antes do corte + 5 s depois, ja emendados (com o cartao e o som da costura). Abre no player."""
     video, dur, fps, temp = ctx["video"], ctx["dur"], ctx["fps"], ctx["temp"]
     cortes = ctx["plano"]["cortes"]
     if not 1 <= numero <= len(cortes):
@@ -656,8 +739,13 @@ def modo_emenda(ctx: dict, numero: int):
     )
     limpar_temp(temp)
     temp.mkdir(parents=True, exist_ok=True)
+    costurado = com_costura(_do_corte(ctx, c)) if c["ativo"] else ctx
+    um = pecas_episodio.so_a_emenda(costurado["plano"], (c["ini_aj"] + c["fim_aj"]) / 2) if costurado.get("cena") else None
+    if um:
+        partes = partes_do_episodio({**costurado, "plano": um, "outro": None})
     prog = Progresso(sum(p[1] for p in partes) / float(fps), "")
-    bases = render_lista(ctx["ffmpeg"], video, partes, fps, temp, ctx["cod"], prog)
+    bases = render_lista(ctx["ffmpeg"], video, partes, fps, temp, ctx["cod"], prog,
+                         fade_audio=ctx["plano"].get("fade_audio") if um else None, cena=costurado.get("cena"))  # fmt: skip
     saida = temp / f"emenda_{numero:02d}_{datetime.now():%H%M%S}.mp4"
     if bases is None or juntar(ctx["ffmpeg"], bases, temp, saida) != 0:
         print("[ERRO] não consegui gerar a emenda.")
@@ -671,11 +759,12 @@ def renderizar_partes(ctx: dict, limite: float | None):
     """Mostra o resumo e renderiza os trechos do episodio (ou so os primeiros 'limite' segundos).
     Retorna (bases, progresso)."""
     video, dur, fps, plano, temp = ctx["video"], ctx["dur"], ctx["fps"], ctx["plano"], ctx["temp"]
-    partes = partes_do_plano(plano, limite)
-    outro = None if limite else ctx.get("outro")
+    partes = partes_do_episodio(ctx, limite)
+    outro, parado = None if limite else ctx.get("outro"), 0
     if outro and partes:  # o ultimo trecho termina no outro (com a transicao), sem fade para preto
         q, n, fin, _, _, cont_ini, _ = _parte(partes[-1])
         partes[-1] = (q, n, fin, 0.0, 1.0, cont_ini, False)  # com o outro: velocidade normal
+        parado = _acertar_o_fim(ctx, partes)
     total = sum(_parte(p)[1] / _parte(p)[4] for p in partes) / float(fps) + (ctx["dur_outro"] if outro else 0)
     print("=" * 64)
     print(f" Vídeo:      {video.name}  ({fps} fps)")
@@ -684,6 +773,8 @@ def renderizar_partes(ctx: dict, limite: float | None):
     print(f" Cortes:     {ativos} de {len(plano['cortes'])} marcados (sem gancho: começa do começo)")
     if plano.get("autoedit", {}).get("n"):
         print(f" Auto-Edit:  {plano['autoedit']['n']} corte(s), {tempo_txt(plano['autoedit']['segundos'])} a menos")
+    if ctx.get("cena"):
+        print(f" Costura:    {pecas_episodio.resumo(plano) or 'nada a ligar neste episódio'}")
     print(" Outro:      " + (f"{ctx['outro'][0].name} ({ctx['dur_outro']:.1f} s)" if outro else "não"))
     print(f" Codificando no: {ctx['nome_cod']}")
     if limite:
@@ -693,7 +784,7 @@ def renderizar_partes(ctx: dict, limite: float | None):
 
     # episodio inteiro: se o app fechou no meio com ESTE mesmo plano, continua de onde parou; com um plano
     # diferente (mudou um corte ou a divisa do episodio), os pedacos que nao mudaram sao aproveitados
-    retomar = limite is None and _mesmo_plano(temp, partes, ctx)
+    retomar = limite is None and _mesmo_plano(temp, partes, ctx, parado)
     if not retomar:
         aproveitados = _aproveitar_pedacos(temp, partes, ctx) if limite is None else set()
         if aproveitados:
@@ -702,34 +793,45 @@ def renderizar_partes(ctx: dict, limite: float | None):
             limpar_temp(temp)
     temp.mkdir(parents=True, exist_ok=True)
     if limite is None:
-        gravar_json(temp / "plano.json", _assinatura_plano(partes, ctx))
+        gravar_json(temp / "plano.json", _assinatura_plano(partes, ctx, parado))
     prog = Progresso(total, "")
     bases = render_lista(ctx["ffmpeg"], video, partes, fps, temp, ctx["cod"], prog, outro,
-                         plano.get("fade_audio"), retomar=limite is None)  # fmt: skip
+                         plano.get("fade_audio"), retomar=limite is None, cena=ctx.get("cena"), parado=parado)  # fmt: skip
     if bases is None:
         print("[ERRO] a renderização falhou. Os temporários ficaram em", temp)
         pausar_e_sair(1)
     return bases, prog
 
 
-def _assinatura_plano(partes, ctx: dict) -> dict:
+def _assinatura_plano(partes, ctx: dict, parado: int = 0) -> dict:
     """O que define o resultado de cada trecho: se nada mudou, os trechos prontos servem."""
     from autoedit.base import assinatura
 
-    return {"partes": [[int(p[0]), int(p[1]), round(p[2], 3), round(p[3], 3), round(p[4], 3), bool(p[5]), bool(p[6])]
-                       for p in map(_parte, partes)],
-            "video": assinatura(ctx["video"]), "codificador": ctx["cod"], "fade_audio": ctx["plano"].get("fade_audio"),
-            "outro": str(ctx["outro"][0]) if ctx.get("outro") else ""}  # fmt: skip
+    def uma(p) -> list:
+        q, n, fin, fout, vel, ini, fim = _parte(p)
+        extra = [json.loads(json.dumps(_extra(p)))] if _extra(p) else []  # igual ao que volta do arquivo
+        return [int(q), int(n), round(fin, 3), round(fout, 3), round(vel, 3), bool(ini), bool(fim), *extra]
+
+    out = {"partes": [uma(p) for p in partes],
+           "video": assinatura(ctx["video"]), "codificador": ctx["cod"], "fade_audio": ctx["plano"].get("fade_audio"),
+           "outro": str(ctx["outro"][0]) if ctx.get("outro") else ""}  # fmt: skip
+    if ctx.get("cena"):
+        out["cena"] = json.loads(json.dumps(pecas_episodio.assinatura_da_cena(ctx["cena"])))
+    return {**out, "parado": parado} if parado else out
 
 
-def _mesmo_plano(temp: Path, partes, ctx: dict) -> bool:
-    return (temp / "plano.json").exists() and comum.ler_json(temp / "plano.json") == _assinatura_plano(partes, ctx)
+def _mesmo_plano(temp: Path, partes, ctx: dict, parado: int = 0) -> bool:
+    guardado = comum.ler_json(temp / "plano.json", None)
+    if not isinstance(guardado, dict):
+        return False
+    guardado.pop("pronto", None)  # o episodio ja tinha saido: os pedacos continuam valendo
+    return guardado == _assinatura_plano(partes, ctx, parado)
 
 
 def _aproveitar_pedacos(temp: Path, partes, ctx: dict) -> set:
     """O plano mudou desde a ultima vez (o app fechou no meio e depois mudou um corte ou a divisa do episodio): os
-    pedacos prontos que continuam IGUAIS (mesmo comeco, tamanho, transicoes e velocidade; mesmo video, codificador e
-    som) ganham o numero novo e nao sao refeitos. O ultimo pedaco com o outro nunca e aproveitado. Devolve os numeros
+    pedacos prontos que continuam IGUAIS (mesmo comeco, tamanho, transicoes, velocidade e costura; mesmo video, codificador
+    e som) ganham o numero novo e nao sao refeitos. O ultimo pedaco com o outro nunca e aproveitado. Devolve os numeros
     (1 = o primeiro) dos pedacos aproveitados; o resto do temporario vai embora (feitas.json ja fica certo)."""
     antigo = comum.ler_json(temp / "plano.json", None)
     novo = _assinatura_plano(partes, ctx)
@@ -739,18 +841,25 @@ def _aproveitar_pedacos(temp: Path, partes, ctx: dict) -> set:
         return set()
     feitas = comum.ler_json(temp / "feitas.json", []) or []
     velhas = antigo["partes"]
+    mesma_cena = antigo.get("cena") == novo.get("cena")
+
+    def chave(p) -> str:
+        return json.dumps(p, sort_keys=True)
+
     prontas = {}
     for k in feitas:
         k = int(k)
         if not 1 <= k <= len(velhas) or (antigo.get("outro") and k == len(velhas)):
             continue
+        if len(velhas[k - 1]) > 7 and not mesma_cena:  # mudou a fonte, a cor ou o lado dos textos
+            continue
         base = temp / f"parte_{k:04d}"
         if base.with_suffix(".mp4").exists() and base.with_suffix(".wav").exists():
-            prontas[tuple(velhas[k - 1])] = base
+            prontas[chave(velhas[k - 1])] = base
     ultimo_com_outro = len(novo["partes"]) if ctx.get("outro") else 0
     pares = []
     for k, p in enumerate(novo["partes"], 1):
-        base = prontas.pop(tuple(p), None)
+        base = prontas.pop(chave(p), None)
         if base is not None and k != ultimo_com_outro:
             pares.append((base, k))
     if not pares:
@@ -772,13 +881,35 @@ def _aproveitar_pedacos(temp: Path, partes, ctx: dict) -> set:
     return set(feitas_novas)
 
 
+def som_do_episodio(ctx: dict, bases, limite: float | None = None) -> Path | None:
+    """O som final do episodio: a musica da recapitulacao e da montagem (se tiver) e o volume do YouTube."""
+    if not carregar_config().get("episodio_normalizar", True):
+        return None
+    plano, temp, trilha = ctx["plano"], ctx["temp"], None
+    if limite:  # a previa para no meio: so as musicas que cabem nela
+        plano = {**plano, "musica": [x for x in plano.get("musica") or [] if x["fim"] <= limite]}
+    try:
+        trilha, avisos = pecas_episodio.trilha(ctx["ffmpeg"], plano, entrada_do_som(bases, temp),
+                                               carregar_palavras(ctx["pasta"]), CFG, ctx["pasta"].name,
+                                               temp / "trilha.pcm")  # fmt: skip
+        for a in avisos:
+            print(f"[AVISO] {a}")
+    except Exception as e:  # noqa: BLE001 - sem a musica o episodio sai do mesmo jeito
+        print(f"[AVISO] Não consegui pôr a música ({type(e).__name__}: {e}). O episódio sai sem ela.")
+    som = som_no_volume_final(ctx["ffmpeg"], bases, temp, trilha)
+    if trilha:
+        Path(trilha).unlink(missing_ok=True)  # som cru: pesa
+    return som
+
+
 def modo_previa(ctx: dict, limite: float):
-    """Renderiza so o comeco do episodio e estima o tempo do episodio inteiro."""
+    """Renderiza so o comeco do episodio (com a costura, a musica e o volume do episodio) e estima o tempo dele inteiro."""
+    ctx = com_costura(ctx)
     bases, prog = renderizar_partes(ctx, limite)
     vel = prog.velocidade()
     plano, temp = ctx["plano"], ctx["temp"]
     saida = temp / "previa_10min.mp4"
-    if juntar(ctx["ffmpeg"], bases, temp, saida) != 0:
+    if juntar(ctx["ffmpeg"], bases, temp, saida, som=som_do_episodio(ctx, bases, limite)) != 0:
         print("[ERRO] não consegui juntar a prévia.")
         pausar_e_sair(1)
     decorrido = time.time() - prog.inicio
@@ -802,6 +933,7 @@ def modo_episodio(ctx: dict):
         print(f" EPISÓDIO {k} DE {len(ctx['episodios'])}: {tempo_txt(ep['inicio'])} → {tempo_txt(ep['fim'])} da live"
               + (f"  ·  {ep['titulo']}" if ep.get("titulo") else ""))  # fmt: skip
         print("#" * 64)
+    ctx = com_costura(ctx)
     bases, prog = renderizar_partes(ctx, None)
     vel = prog.velocidade()
     pasta, dados, plano, pasta_ep, dur = ctx["pasta"], ctx["dados"], ctx["plano"], ctx["pasta_ep"], ctx["dur"]
@@ -813,7 +945,7 @@ def modo_episodio(ctx: dict):
     nome = (nome_seguro(titulo, 90) if titulo else f"{pasta.name} - episodio") + ".mp4"
     meta = metadados_capitulos(caps, dur_total, titulo) if caps else None
     temp_saida = pasta_ep / "_gerando_episodio.mp4"
-    som = som_no_volume_final(ctx["ffmpeg"], bases, ctx["temp"])
+    som = som_do_episodio(ctx, bases)
     if juntar(ctx["ffmpeg"], bases, ctx["temp"], temp_saida, meta, som=som) != 0 or not temp_saida.exists():
         print("[ERRO] não consegui juntar o episódio. Os temporários ficaram em", ctx["temp"])
         pausar_e_sair(1)
@@ -839,13 +971,14 @@ def modo_episodio(ctx: dict):
         },
     )
     banco_momentos.guardar_projeto(pasta)  # em que episodio cada momento foi usado (nunca da erro)
-    if k:  # os outros episodios podem estar pela metade: so o temporario deste sai
+    guardou = retomar.guardar_prontos(ctx["temp"], CFG)  # mudou um corte ou um cartao: so o pedaco dele e refeito
+    if not guardou and k:  # os outros episodios podem estar pela metade: so o temporario deste sai
         limpar_temp(ctx["temp"])
         try:
             ctx["temp_raiz"].rmdir()  # so se ficou vazio
         except OSError:
             pass
-    else:
+    elif not guardou:
         limpar_tudo(ctx["temp_raiz"])
     decorrido = time.time() - prog.inicio
     print("\n" + "=" * 64)
@@ -856,6 +989,8 @@ def modo_episodio(ctx: dict):
         + (f", com o outro {ctx['outro'][0].name}" if ctx.get("outro") else "")
     )
     print(" Textos:    textos_episodio.txt (título, descrição, capítulos, inglês, miniatura)")
+    if guardou:
+        print(" Mudou alguma coisa na edição? Gere de novo: só o pedaço que mudou é refeito.")
     for a in avisos_caps:
         print(f" [AVISO] {a}")
     print("=" * 64)

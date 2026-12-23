@@ -340,7 +340,8 @@ def _efeitos(plano: dict, m: dict, conf: dict, escolhas: dict) -> list:
             pedidos.append({**e, "tempo_video": final(e["tempo"])})
     cat = efeitos_video.catalogo()
     aceitos, _ = efeitos_video.aprovar(
-        pedidos, {"eventos": m["eventos"], "palavras": m["palavras"], "marcadores": m["marcadores"]}, cat)
+        pedidos, {"eventos": m["eventos"], "palavras": m["palavras"], "marcadores": m["marcadores"]}, cat
+    )
     sons = {round(s["tempo"], 3): s for s in efeitos_video.sons_dos_efeitos(aceitos, m["palavras"], cat)}
     camera, ultima, out = m.get("camera"), -1e9, []
     pequena = camera and float(camera[2]) * float(camera[3]) <= efeitos_video.CAMERA_GRANDE
@@ -422,7 +423,9 @@ def avisos_do_comeco(plano: dict, m: dict, conf: dict, recap) -> list:
     depende = str(leitura.get("depende_do_anterior") or "").strip()
     if m.get("numero") == 1:
         if depende:
-            out.append(f"Este é o episódio 1 e precisa funcionar para quem nunca viu o canal, mas depende disto: {depende}")
+            out.append(
+                f"Este é o episódio 1 e precisa funcionar para quem nunca viu o canal, mas depende disto: {depende}"
+            )
         if objetivo is None or objetivo > 60:
             out.append("Este é o episódio 1 e o objetivo não é dito no primeiro minuto: quem chega agora não sabe do que se "
                        "trata.")  # fmt: skip
@@ -465,7 +468,9 @@ def costurar(plano: dict, m: dict) -> dict:
     if not conf["ligada"] or not plano["trechos"]:
         return plano
     escolhas = dados.get("costura") if isinstance(dados.get("costura"), dict) else {}
-    so_momentos = dados.get("versao_edicao") in VERSOES_SEM_PROTEGIDOS  # melhores momentos: sem cartao e sem recapitulacao
+    so_momentos = (
+        dados.get("versao_edicao") in VERSOES_SEM_PROTEGIDOS
+    )  # melhores momentos: sem cartao e sem recapitulacao
     base, falas = plano["trechos"], Falas(m["palavras"])
     recap = None
     if not so_momentos:
@@ -480,7 +485,9 @@ def costurar(plano: dict, m: dict) -> dict:
             cartoes[c["k"]] = {"texto": c["texto"], "seg": seg, "tempo": c["tempo"],
                                "quadros": max(1, int(round(Fraction(seg).limit_denominator(1000) * plano["fps"])))}  # fmt: skip
     plano["secas"] -= set(cartoes)
-    capitulos = sorted(float(ler_tempo(c["inicio"])) for c in dados.get("capitulos") or [] if c.get("inicio") is not None)
+    capitulos = sorted(
+        float(ler_tempo(c["inicio"])) for c in dados.get("capitulos") or [] if c.get("inicio") is not None
+    )
     plano["cartoes"], plano["lugares_de_cartao"] = cartoes, lista
     plano["emendas"] = _emendas(plano, leitura, falas, capitulos[1:], conf, cartoes)
     if recap and 0 < recap["antes_de"] < len(plano["trechos"]):
