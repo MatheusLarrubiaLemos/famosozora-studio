@@ -30,6 +30,7 @@ def test_catalogo_tem_tudo_que_cada_efeito_precisa(cat):
 
 
 def test_o_que_o_dono_mudou_vale_e_numero_errado_nao_estraga(tmp_path, monkeypatch):
+    fabrica = ev.catalogo()
     monkeypatch.setattr(ev, "PASTA_CONFIG", tmp_path)
     ev.salvar({"efeitos": {"raiva": {"zoom": 1.4, "ligado": False}}})
     ev.salvar({"geral": {"short_efeitos": 1}, "efeitos": {"raiva": {"dura": 2}, "nao_existe": {"zoom": 2}}})
@@ -39,10 +40,16 @@ def test_o_que_o_dono_mudou_vale_e_numero_errado_nao_estraga(tmp_path, monkeypat
     assert cat["geral"]["short_efeitos"] == 1 and "nao_existe" not in cat["efeitos"]
     (tmp_path / ev.ARQUIVO).write_text(json.dumps({"efeitos": {"susto": {"zoom": 90, "dura": "x", "modo": "voa"}}}))
     cat = ev.catalogo()
-    assert cat["efeitos"]["susto"]["zoom"] == 2.0 and "dura" not in cat["efeitos"]["susto"]
-    assert cat["efeitos"]["susto"]["modo"] == "soco"
-    (tmp_path / ev.ARQUIVO).write_text("{quebrado")
-    assert ev.catalogo()["efeitos"]["susto"]["zoom"] == 1.35
+    assert cat["efeitos"]["susto"]["zoom"] == 2.0
+    assert {k: cat["efeitos"]["susto"][k] for k in ("dura", "modo")} == {k: fabrica["efeitos"]["susto"][k] for k in ("dura", "modo")}
+    # o arquivo todo errado: vale o que vem com o Studio, e o catalogo continua servindo para montar um efeito
+    for estranho in ("{quebrado", "[1, 2]", '{"efeitos": [1], "geral": "x"}', '{"efeitos": {"zoom": [1]}}',
+                     '{"geral": {"entrada": "x", "sinais_minimos": null, "short_sons": "dois"}}'):  # fmt: skip
+        (tmp_path / ev.ARQUIVO).write_text(estranho)
+        assert ev.catalogo() == fabrica, estranho
+    (tmp_path / ev.ARQUIVO).write_text(json.dumps({"efeitos": {"zoom": {"dura": 0.01, "saida": 9}}}))
+    f = ev.montar("zoom", 1.0, ev.catalogo(), 9.0)
+    assert round(f["b"] - f["a"], 3) == ev.DURA_MIN and f["sai"] == 0.1  # o mais curto que ainda da para ver
 
 
 # ------------------------------------------------------------------ quando pode entrar
@@ -170,6 +177,27 @@ def test_zoom_nao_treme_e_mira_onde_foi_pedido(tmp_path):
     assert np.abs(pos[:15] - [1503.4, 291.7]).max() < 1 and np.abs(pos[45:] - [1503.4, 291.7]).max() < 1
     esperado = [(1503.4 - (1920 - 1280)) * 1.5, 291.7 * 1.5]  # encostado no canto direito de cima
     assert np.abs(pos[15:45] - esperado).max() < 1.5
+
+
+def test_so_o_zoom_leve_volta_macio(cat):
+    """O zoom forte sai em corte seco (e o que da o impacto); o leve que sumia de uma vez parecia um erro."""
+    macios = {t for t in cat["efeitos"] if "sai" in (ev.montar(t, 1.0, cat, 9.0) or {})}
+    assert macios == {"zoom", "risada"}
+    assert "sai" not in ev.montar("zoom", 1.0, cat, 3.0)  # acaba junto com a cena: o corte ja esconde a volta
+
+
+@pytest.mark.lento
+def test_a_volta_do_zoom_leve_nao_da_tranco(tmp_path, cat):
+    import medir_zoom as mz
+
+    img = tmp_path / "ponto.pgm"
+    mz.imagem_com_ponto(img, 1503.4, 291.7)
+    for tipo in ("zoom", "risada"):
+        f = ev.montar(tipo, 0.4, cat, 9.0)
+        pulo, longe = mz.tranco_da_saida(f, img)
+        assert longe > 30 and pulo < longe / 4, (tipo, pulo, longe)
+        pulo, longe = mz.tranco_da_saida({k: v for k, v in f.items() if k != "sai"}, img)
+        assert pulo > longe * 0.9, (tipo, pulo, longe)  # sem a volta macia, some tudo num quadro so
 
 
 @pytest.mark.lento

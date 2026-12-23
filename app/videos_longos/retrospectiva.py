@@ -396,6 +396,7 @@ def analisar(pasta: Path, pedir=None, pedir_roteiro=None, cancelar=None) -> dict
     print("O Claude montando o roteiro  |  total 96.0%", flush=True)
     _resultado(pasta, {**base, "etapa": "montando o roteiro", "pct": 96, "episodios": episodios, "avisos": avisos})
     roteiro = rr.montar(pasta, prontas, perfil, projeto, pedir=pedir_roteiro, cancelar=cancelar)
+    rm.anotar_analise(pasta, avisos, {f["ep"]: f["titulo_ep"] for f, x in zip(lista, r["fontes"]) if x.get("modo") == "erro"})
     avisos += roteiro.get("avisos") or []
     base["duracao_calculada"] = roteiro.get("duracao_video")
     base["roteiro"] = {"fonte": roteiro.get("fonte"), "duracao": (roteiro.get("duracao") or {}).get("texto"),

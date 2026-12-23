@@ -1,6 +1,7 @@
 # O que acontece quando algo foge do comum na serie e na retrospectiva (revisao adversaria da 1.21.0): dois jogos com o
-# mesmo comeco de nome, jogo com nome em japones, video trocado por outro com o mesmo nome, video sem som e "analisar de
-# novo" por cima do que o dono ja tinha revisado.
+# mesmo comeco de nome, jogo com nome em japones, video trocado por outro com o mesmo nome, dois episodios com o mesmo
+# numero, episodio que ficou de fora, video sem som, musica o tempo todo e "analisar de novo" por cima do que o dono ja
+# tinha revisado.
 import shutil
 import subprocess
 from pathlib import Path
@@ -145,6 +146,68 @@ def test_roteiro_revisado_volta_com_o_desfazer(tmp_path):
     assert rev.desfazer(tmp_path, volta)["titulo"] == "T1"  # e as mudancas de antes continuam na pilha
 
 
+# ------------------------------------------------------------------ dois com o mesmo numero, e o que ficou de fora
+def test_dois_episodios_com_o_mesmo_numero(tmp_path, monkeypatch):
+    """Eram tratados como um so: metade dos momentos sumia, ou a cena saia com o som do outro video."""
+    from interface_web import automacao
+    from interface_web import serie as tela
+    from interface_web.acoes import Aviso
+    from videos_longos import serie_melhores as sm
+
+    pasta = tmp_path / "Playlist"
+    pasta.mkdir()
+    for nome in ("01 - a.mp4", "02 - b.mp4", "02 - b parte 2.mp4", "03 - c.mp4"):
+        (pasta / nome).write_bytes(b"x")
+    aviso = sm.numeros_repetidos(sm.episodios_da_pasta(pasta))
+    assert "número 2" in aviso and "“02 - b.mp4”" in aviso and "“02 - b parte 2.mp4”" in aviso and "Renomeie" in aviso
+    with pytest.raises(RuntimeError, match="número 2"):
+        sm.criar(pasta, "Numero Repetido", top10=False)
+    assert not sm.pasta_da_serie("Numero Repetido").exists()
+    with pytest.raises(Aviso, match="Playlist: Mais de um vídeo com o número 2"):
+        tela.series_da_pasta(pasta)
+    r = automacao.executar("melhores_momentos_serie", {"pasta": str(pasta), "serie": "Numero Repetido"})
+    assert not r["ok"] and "número 2" in r["aviso"]
+    # video sem numero ganha um que ninguem usa (e nao o de outro episodio)
+    (pasta / "02 - b parte 2.mp4").rename(pasta / "especial.mp4")
+    eps = sm.episodios_da_pasta(pasta)
+    assert not sm.numeros_repetidos(eps) and [e["ep"] for e in eps] == [1, 2, 3, 4]
+    assert next(e for e in eps if e["ep"] == 4)["video"].name == "especial.mp4"
+    so_nomes = tmp_path / "Sem numero"
+    so_nomes.mkdir()
+    for nome in ("b.mp4", "a.mp4", "c.mp4"):
+        (so_nomes / nome).write_bytes(b"x")
+    assert [(e["ep"], e["video"].name) for e in sm.episodios_da_pasta(so_nomes)] == [(1, "a.mp4"), (2, "b.mp4"), (3, "c.mp4")]
+
+
+def test_o_que_ficou_de_fora_aparece_na_revisao(serie_na_tela):
+    """O episodio que a analise nao conseguiu ler so aparecia no registro da tarefa: o video saia sem ele, em silencio."""
+    from interface_web import serie as tela
+    from videos_longos import revisao_serie as rev
+    from videos_longos import roteiro_melhores as rm
+
+    pasta, texto = serie_na_tela, "Todos os episódios entraram na análise"
+    itens = {i["texto"]: i for i in rev.checklist(rm.guardado(pasta), rev.contexto(pasta))}
+    assert texto not in itens  # roteiro de antes: ninguem sabe
+    rm.anotar_analise(pasta, ["O chat não foi lido.", "EP 2 ficou de fora: não achei o vídeo."], {2: "EP 2 (parte)"})
+    d = tela.abrir(pasta.name)
+    assert d["avisos"][0] == "EP 2 ficou de fora: não achei o vídeo." and "O chat não foi lido." in d["avisos"]
+    assert [e["fora"] for e in d["episodios"]] == [False, True, False]
+    item = {i["texto"]: i for i in rev.checklist(rm.guardado(pasta), rev.contexto(pasta))}[texto]
+    assert not item["ok"] and "EP 2 (parte)" in item["detalhe"]
+    rm.anotar_analise(pasta, [], {})  # analisado de novo, agora com todos
+    assert {i["texto"]: i["ok"] for i in rev.checklist(rm.guardado(pasta), rev.contexto(pasta))}[texto]
+    tela.executar("serie_mudar", {"p": pasta.name, "op": "titulo", "valor": "Outro"})
+    assert "analise" in rm.guardado(pasta)  # mexer no roteiro nao apaga o aviso
+
+
+def test_cartela_comprida_fica_tempo_de_ler():
+    from videos_longos import transicoes as tr
+
+    assert tr.segundos_da_cartela("EP 3 · O castelo", 1.2) == 1.2 == tr.segundos_da_cartela("", 1.2)
+    top10 = "TOP 7 · O dia em que a ponte caiu com todo mundo em cima"
+    assert 2.9 <= tr.segundos_da_cartela(top10, 1.2) <= 3.0 == tr.segundos_da_cartela("um " * 40, 1.2)
+
+
 # ================================================================== lentos: com ffmpeg de verdade
 def _ffmpeg(*args):
     prog = shutil.which("ffmpeg")
@@ -212,3 +275,30 @@ def test_quadro_parado_nao_muda_de_cor(tmp_path):
 
     diferenca = np.abs(quadro(video, 1.5) - quadro(base.with_suffix(".mp4"), 0))
     assert diferenca.mean() < 1.0  # com o .png: 5,1
+
+
+@pytest.mark.lento
+def test_musica_o_tempo_todo_e_feita_em_pedacos(tmp_path, monkeypatch):
+    """A janela inteira ia para a memoria (134 MB por minuto): numa hora de video o PC travava. Em pedacos, o som e o mesmo."""
+    import numpy as np
+
+    from shorts import biblioteca
+    from videos_longos import mixagem_longo as mix
+
+    prog = _ffmpeg("-f", "lavfi", "-i", "sine=f=220:d=7:r=48000", "-ac", 2, tmp_path / "musica.wav")
+    monkeypatch.setattr(biblioteca, "caminho", lambda *a: tmp_path / "musica.wav")
+    janelas = [{"inicio": 0.0, "fim": 9.0, "clima": "calmo", "motivo": "cama", "faixa": "calmo/a.mp3"},
+               {"inicio": 9.0, "fim": 20.0, "clima": "tenso", "motivo": "cama", "faixa": "calmo/a.mp3"}]  # fmt: skip
+    trilhas = []
+    for bloco in (60, 0.37):
+        monkeypatch.setattr(mix, "MUSICA_BLOCO", int(bloco * mix.TAXA))
+        destino = tmp_path / f"trilha{bloco}.raw"
+        conf = mix.config_mix({"mm_musica_modo": "cama"}, {})
+        assert mix.gravar_trilha(prog, janelas, [(2.0, 5.0), (12.0, 13.0)], [7.5], conf, 20.0, destino)
+        trilhas.append(np.fromfile(destino, np.int16).astype(int))
+    assert len(trilhas[0]) == len(trilhas[1]) and np.abs(trilhas[0] - trilhas[1]).max() <= 1
+    toca = np.abs(trilhas[0].reshape(-1, 2)[:, 0])
+    por_seg = [int(toca[k * mix.TAXA : (k + 1) * mix.TAXA].max()) for k in range(20)]
+    calada = [k for k, v in enumerate(por_seg) if not v]
+    assert set(calada) <= {5, 6, 7, 8}, por_seg  # so some em volta da piada
+    assert 0 < por_seg[3] < por_seg[10] / 2 and por_seg[18] > 0  # baixinha por baixo da fala, e continua ate o fim

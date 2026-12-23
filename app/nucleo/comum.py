@@ -4,6 +4,7 @@ import json
 import os
 import re
 import sys
+import time
 from pathlib import Path
 
 FERRAMENTAS = Path(__file__).resolve().parent.parent  # pasta do codigo (GitHub: app; instalado: ferramentas)
@@ -439,12 +440,31 @@ def ler_json(arq: Path, padrao=None):
         return padrao
 
 
-def gravar_json(arq: Path, dados):
-    """Grava num arquivo temporario e so depois troca: se o PC desligar no meio, o arquivo antigo fica inteiro."""
+def gravar_json(arq: Path, dados, no_disco: bool = True):
+    """Grava num arquivo temporario e so depois troca: se o PC desligar no meio, o arquivo antigo fica inteiro.
+    no_disco=False: nao espera o disco confirmar (so para o que e gravado sem parar, como o estado da automacao)."""
     arq = Path(arq)
-    tmp = arq.with_name(arq.name + ".gravando")
-    tmp.write_text(json.dumps(dados, ensure_ascii=False, indent=2), encoding="utf-8")
-    os.replace(tmp, arq)
+    tmp = arq.with_name(f"{arq.name}.{os.getpid()}.gravando")  # dois programas do Studio nao escrevem no mesmo
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(json.dumps(dados, ensure_ascii=False, indent=2))
+        if no_disco:
+            f.flush()
+            os.fsync(f.fileno())
+    trocar_arquivo(tmp, arq)
+
+
+def trocar_arquivo(novo: Path, arq: Path, tentativas: int = 10):
+    """Poe "novo" no lugar de "arq". No Windows, quem estiver lendo o arquivo (antivirus, copia para a nuvem, outra parte
+    do Studio) faz a troca falhar por um instante: tenta de novo por uns 2 segundos."""
+    for k in range(1, tentativas + 1):
+        try:
+            os.replace(novo, arq)
+            return
+        except PermissionError:
+            if k == tentativas:
+                Path(novo).unlink(missing_ok=True)
+                raise
+            time.sleep(0.04 * k)
 
 
 # ------------------------------------------------------------------ internet
@@ -465,11 +485,22 @@ def abrir_url(endereco: str, tempo: int = 30, cabecalhos: dict | None = None):
 
 
 # ------------------------------------------------------------------ textos
+# nomes que o Windows guarda para ele: pasta ou arquivo com um destes nao pode ser criado
+NOMES_DO_WINDOWS = {"CON", "PRN", "AUX", "NUL", *(f"{x}{n}" for x in ("COM", "LPT") for n in range(1, 10))}
+
+
 def nome_seguro(texto: str, limite: int = 80) -> str:
     texto = "".join(ch for ch in texto if ord(ch) < 0x2000)  # tira emojis e simbolos
     texto = re.sub(r'[\\/:*?"<>|\r\n\t]', "", texto).strip().rstrip(".")
     texto = re.sub(r"\s+", " ", texto)
-    return texto[:limite].strip() or "sem_nome"
+    texto = texto[:limite].strip().rstrip(". ") or "sem_nome"
+    return f"{texto} -" if texto.split(".")[0].strip().upper() in NOMES_DO_WINDOWS else texto
+
+
+def nome_de_pasta(nome) -> bool:
+    """E so o nome de uma pasta? Nada de barra, "C:", ".." ou vazio: com eles, "o projeto" seria outra pasta do PC."""
+    nome = str(nome or "")
+    return bool(nome.strip(" .")) and not re.search(r"[\\/:\0]", nome)
 
 
 def tempo_txt(seg: float, ms: bool = False) -> str:

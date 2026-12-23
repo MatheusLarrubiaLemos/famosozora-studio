@@ -36,7 +36,7 @@ from pathlib import Path
 from autoedit import banco_momentos
 from nucleo import codificador, comum
 from nucleo.comum import carregar_config, gravar_json, mover_para_antigos, nome_seguro, pausar_e_sair, rodar, tempo_txt
-from nucleo.video import achar_programa, dimensoes_video, nvenc_funciona, som_no_tempo
+from nucleo.video import SEM_JANELA, achar_programa, dimensoes_video, nvenc_funciona, som_no_tempo
 from videos_longos import episodios as episodios_mod
 from videos_longos import outro as outro_mod
 from videos_longos import pausas, pecas_episodio, retomar
@@ -315,9 +315,7 @@ def render_lista(ffmpeg, video, partes, fps, temp: Path, cod, prog: Progresso, o
     bases = [temp / f"parte_{k:04d}" for k in range(1, total + 1)]
     arq_feitas = temp / "feitas.json"
     prontas = set(comum.ler_json(arq_feitas, []) or []) if retomar else set()
-    prontas = {
-        k for k in prontas if bases[k - 1].with_suffix(".mp4").exists() and bases[k - 1].with_suffix(".wav").exists()
-    }
+    prontas = _conferir_prontas(prontas, bases, partes, fps, outro)
     if prontas:
         print(f"Continuando de onde parou: {len(prontas)} de {total} trecho(s) já estavam prontos.")
     feitas = [len(prontas)]
@@ -348,6 +346,8 @@ def render_lista(ffmpeg, video, partes, fps, temp: Path, cod, prog: Progresso, o
             print(f"\n   [AVISO] a placa de vídeo falhou no trecho {k}; tentando no processador...")
             r = render("x264")
         if r == 0:
+            if retomar:
+                esperar_o_disco(base)
             with trava:
                 feitas[0] += 1
                 rotulo = f"[{feitas[0]}/{total}]" + (" + outro" if outro else "")
@@ -377,6 +377,70 @@ def render_lista(ffmpeg, video, partes, fps, temp: Path, cod, prog: Progresso, o
         return None
     print()
     return bases
+
+
+def esperar_o_disco(base: Path):
+    """So segue quando o .mp4 e o .wav do pedaco estao mesmo gravados: numa queda de energia, arquivo que so estava na memoria
+    volta vazio ou zerado, e a marca de "pronto" fazia o video sair com a imagem parada no fim."""
+    for ext in (".mp4", ".wav"):
+        try:
+            with open(base.with_suffix(ext), "r+b") as f:
+                os.fsync(f.fileno())
+        except OSError:
+            pass
+
+
+def _duracoes(arq: Path) -> dict:
+    """{"video": segundos, "audio": segundos} do arquivo ({} se ele nem abre)."""
+    r = subprocess.run([achar_programa("ffprobe"), "-v", "error", "-show_entries", "stream=codec_type,duration", "-of",
+                        "csv=p=0", str(arq)], capture_output=True, text=True, creationflags=SEM_JANELA)  # fmt: skip
+    out = {}
+    for linha in (r.stdout or "").splitlines():
+        tipo, _, dur = linha.partition(",")
+        try:
+            out[tipo] = float(dur)
+        except ValueError:
+            pass
+    return out
+
+
+def pedaco_inteiro(base: Path, segundos: float | None = None) -> bool:
+    """O pedaco guardado de outra vez abre e tem o tamanho certo (imagem e som)? Senao, e refeito. segundos = None: nao se
+    sabe o tamanho (o ultimo, com o outro); ai a imagem e o som tem que ter o mesmo."""
+    mp4, wav = base.with_suffix(".mp4"), base.with_suffix(".wav")
+    if not mp4.exists() or not wav.exists() or not _wav_inteiro(wav):
+        return False
+    imagem, som = _duracoes(mp4).get("video", 0.0), _duracoes(wav).get("audio", 0.0)
+    certo = imagem if segundos is None else segundos
+    return imagem > 0 and abs(imagem - certo) <= 0.1 and abs(som - certo) <= 0.1
+
+
+def _wav_inteiro(wav: Path) -> bool:
+    """O comeco do .wav diz quantos bytes ele tem. Cortado pela metade, ele ainda "tem" a duracao toda (o ffprobe acredita no
+    comeco), mas faltam bytes."""
+    with open(wav, "rb") as f:
+        comeco = f.read(8)
+    return comeco[:4] == b"RIFF" and wav.stat().st_size >= int.from_bytes(comeco[4:], "little") + 8
+
+
+def _conferir_prontas(prontas: set, bases: list, partes: list, fps, outro) -> set:
+    """As que ficaram prontas de uma vez anterior e estao mesmo inteiras no disco."""
+    def boa(k: int) -> bool:
+        _, n, _, _, vel, _, _ = _parte(partes[k - 1])
+        return pedaco_inteiro(bases[k - 1], None if outro and k == len(partes) else float(int(round(n / vel)) / fps))
+
+    lista = sorted(k for k in prontas if 1 <= k <= len(partes))
+    with ThreadPoolExecutor(max_workers=4) as linhas:
+        return {k for k, ok in zip(lista, linhas.map(boa, lista)) if ok}
+
+
+def duracao_errada(arq: Path, segundos: float, folga: float = 0.75) -> str:
+    """"" se a imagem e o som do video pronto tem a duracao planejada; senao, o que esta errado (para o aviso)."""
+    achou = _duracoes(arq)
+    for tipo, nome in (("video", "a imagem"), ("audio", "o som")):
+        if abs(achou.get(tipo, 0.0) - segundos) > folga:
+            return f"{nome} tem {tempo_txt(achou.get(tipo, 0.0))} e era para ter {tempo_txt(segundos)}"
+    return ""
 
 
 def _lista(bases, sufixo: str, arq: Path) -> Path:
@@ -948,6 +1012,11 @@ def modo_episodio(ctx: dict):
     som = som_do_episodio(ctx, bases)
     if juntar(ctx["ffmpeg"], bases, ctx["temp"], temp_saida, meta, som=som) != 0 or not temp_saida.exists():
         print("[ERRO] não consegui juntar o episódio. Os temporários ficaram em", ctx["temp"])
+        pausar_e_sair(1)
+    if errado := duracao_errada(temp_saida, dur_total):
+        (ctx["temp"] / "feitas.json").unlink(missing_ok=True)  # nao da para confiar nos pedacos: a proxima vez refaz
+        temp_saida.unlink(missing_ok=True)
+        print(f"[ERRO] o episódio saiu com o tamanho errado ({errado}). Clique em gerar de novo.")
         pausar_e_sair(1)
     destino = pasta_ep / nome
     if k:  # episodio de live dividida: o que foi gerado antes nesta pasta vai para antigos\ (nada e apagado)

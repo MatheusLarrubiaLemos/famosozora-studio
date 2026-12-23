@@ -624,6 +624,15 @@ def gravar(pasta: Path, dados: dict) -> dict:
     return dados
 
 
+def anotar_analise(pasta: Path, avisos: list, de_fora: dict):
+    """Guarda no roteiro o que a analise teve para contar: a tela da revisao e o checklist mostram. de_fora = {numero:
+    nome} dos episodios (ou lives) que nao entraram. Antes isso so aparecia no registro da tarefa."""
+    rot = guardado(pasta)
+    if rot:
+        gravar_json(Path(pasta) / ARQUIVO, {**rot, "analise": {
+            "avisos": list(avisos), "de_fora": {str(k): v for k, v in de_fora.items()}}})  # fmt: skip
+
+
 def guardado(pasta: Path) -> dict | None:
     dados = ler_json(Path(pasta) / ARQUIVO, None)
     return dados if isinstance(dados, dict) and dados.get("versao") == VERSAO else None

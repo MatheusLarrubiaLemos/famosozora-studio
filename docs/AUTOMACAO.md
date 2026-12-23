@@ -8,8 +8,8 @@
 
 ## Regra de ouro
 
-**Não clique nas telas do Studio.** Tudo o que os botões fazem dá para pedir por arquivo, que é mais rápido e não
-erra. Clicar só se a pessoa pedir algo que não existe aqui (lista de "bloqueadas" no fim).
+**Não clique nas telas do Studio.** Quase tudo o que os botões fazem dá para pedir por arquivo, que é mais rápido e não
+erra. O que não está na tabela "Todas as ações" é a pessoa que faz (lista no fim): não clique por ela sem ela pedir.
 
 ## Como funciona
 
@@ -152,6 +152,8 @@ Para descobrir qual modelo e quantas threads transcrevem mais rápido aqui, sem 
    deixa): diga à pessoa o que pôr em *Configurações → Transcrição* (threads) ou no `config.json` (`modelo_cpu`).
 
 ### Publicar
+- **Só publique o que a pessoa pediu.** Se ela não disse exatamente quais vídeos, mostre a lista (título e horário) e espere o
+  sim dela.
 - `publicar` com `"p"` publica os Shorts prontos (todos, ou só `"numeros": [1, 3]`). Com `"longo": true` publica o
   episódio (`"com_shorts": true` põe os Shorts prontos junto, um por dia, depois do episódio).
 - Sem mais nada, vai com o título, a descrição, as tags e os horários que o Studio sugere (Shorts às 12:00 de
@@ -209,10 +211,12 @@ Para descobrir qual modelo e quantas threads transcrevem mais rápido aqui, sem 
 | `tarefa` | `id` | a tarefa com as últimas linhas que ela escreveu (para entender um erro) |
 | `parar` / `responder` / `dispensar` | `id` (+ `texto` no responder) | para a tarefa / responde a pergunta dela / tira da lista |
 
-**Bloqueadas pela automação** (abrem janela do Windows, apagam coisas ou mudam configuração; a pessoa faz na tela):
-`adicionar_live`, `escolher_videos`, `escolher_pasta`, `retro_pasta`, `escolher_imagem`, `excluir`, `fila_apagar_tudo`,
-`espaco_mandar`, `parar_todas`, `atualizar`, `studio_classico`, `assistir`, `pasta`, `copiar`, `revisao_confirmar`
-(use `publicar_confirmar`) e as de configuração (`config_...`).
+**Só a pessoa faz, na tela.** O que não está na tabela acima a ponte recusa, porque abre janela do Windows, apaga coisas, muda
+configuração ou posta nas redes: `adicionar_live`, `escolher_videos`, `escolher_pasta`, `retro_pasta`, `escolher_imagem`,
+`excluir`, `fila_apagar_tudo`, `espaco_mandar`, `parar_todas`, `atualizar`, `studio_classico`, `assistir`, `pasta`, `copiar`,
+`revisao_confirmar` (use `publicar_confirmar`), as de configuração (`config_...`) e as do robô do Reels e do TikTok
+(`redes_postar`, `redes_conectar`, `redes_apagar_login`, `redes_ajustes`...). Vídeo que já foi para a rede não volta: quem aperta o
+botão de postar é a pessoa.
 
 ## Se algo der errado
 - Pedido sem resposta depois de 1 minuto: o Studio está fechado (veja `studio_aberto` e `atualizado_em`).

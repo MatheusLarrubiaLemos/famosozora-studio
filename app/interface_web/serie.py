@@ -6,7 +6,7 @@ from datetime import datetime
 from pathlib import Path
 
 from interface_web.acoes import Aviso, copiar, escolher_pasta, rodar_script, tarefas
-from nucleo.comum import PASTA_CANAL, PASTA_SHORTS, gravar_json, tempo_txt
+from nucleo.comum import PASTA_CANAL, PASTA_SHORTS, gravar_json, nome_de_pasta, tempo_txt
 from videos_longos import revisao_serie as rev
 from videos_longos import roteiro_melhores as rm
 from videos_longos import roteiro_retrospectiva as rr
@@ -19,7 +19,7 @@ CAMPOS_PERFIL = ("jogo", "genero", "musica_modo", "clima_musica", "duracao_alvo_
 
 def _pasta(nome: str) -> Path:
     pasta = PASTA_SHORTS / nome
-    if not nome or "/" in nome or "\\" in nome or nome in (".", "..") or not sm.e_serie(pasta):
+    if not nome_de_pasta(nome) or not sm.e_serie(pasta):
         raise Aviso("Série não encontrada.")
     return pasta
 
@@ -52,6 +52,8 @@ def series_da_pasta(pasta: Path) -> list:
     dentro = [] if sm.episodios_da_pasta(pasta) else sorted(p for p in pasta.iterdir() if p.is_dir())
     for p in [pasta, *dentro]:
         eps = sm.episodios_da_pasta(p)
+        if repetidos := sm.numeros_repetidos(eps):
+            raise Aviso(f"Pasta {p.name}: {repetidos}")
         if eps:
             achadas.append({"pasta": str(p), "serie": p.name, "episodios": len(eps),
                             "tamanho": tamanho_txt(sum(e["video"].stat().st_size for e in eps)),
@@ -142,6 +144,7 @@ def abrir(nome: str, rot: dict | None = None, c: dict | None = None) -> dict:
         total = float(e.get("duracao") or 0) or 1.0
         linhas.append({"ep": ep, "rotulo": (e.get("rotulo") if do_ano else "") or f"EP {ep}",
                        "titulo": e.get("titulo_ep") or "", "duracao": total,
+                       "fora": str(ep) in ((rot.get("analise") or {}).get("de_fora") or {}),
                        "zonas": [[z["inicio"], z["fim"], z.get("tipo") or z.get("motivo") or "proibida"]
                                  for z in e.get("zonas") or []]})  # fmt: skip
     return {"nome": nome, "serie": c["serie"], "titulo": rot.get("titulo") or "", "rodando": _rodando(nome),
@@ -149,7 +152,16 @@ def abrir(nome: str, rot: dict | None = None, c: dict | None = None) -> dict:
             "resumo": rev.resumo(rot), "momentos": [linha(por_id[i]) for i in rot["ordem"] if i in por_id],
             "reservas": [linha(m) for m in reservas], "blocos": blocos, "episodios": linhas,
             "partes": len(rot.get("partes") or []), "efeitos": [e for e in rm.EFEITOS if e != "texto"], "climas": climas(),
-            "desfazer": len(rot.get("desfazer") or []), "avisos": (rot.get("avisos") or [])[:6]}  # fmt: skip
+            "desfazer": len(rot.get("desfazer") or []), "avisos": _avisos(rot)}  # fmt: skip
+
+
+def _avisos(rot: dict) -> list:
+    """O que a pessoa precisa saber antes de revisar: o que ficou de fora primeiro, depois o resto da analise e o roteiro."""
+    analise, do_roteiro = rot.get("analise") or {}, rot.get("avisos") or []
+    todos = [*(a for a in do_roteiro if "Desfazer" in a), *(analise.get("avisos") or []), *do_roteiro]
+    nomes = list((analise.get("de_fora") or {}).values())
+    fora = [a for a in todos if "ficou de fora" in a or any(a.startswith(n) for n in nomes)]
+    return list(dict.fromkeys([*fora, *todos]))[:8]
 
 
 def climas() -> list:

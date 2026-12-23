@@ -11,7 +11,7 @@ import time
 import uuid
 from pathlib import Path
 
-from nucleo.comum import FERRAMENTAS, PASTA_SHORTS, gravar_json, ler_json, nome_seguro
+from nucleo.comum import FERRAMENTAS, PASTA_SHORTS, gravar_json, ler_json, nome_de_pasta, nome_seguro
 from nucleo.progresso import Andamento
 from nucleo.registro import registrar
 
@@ -255,7 +255,7 @@ class Aviso(Exception):
 
 def _pasta(nome: str) -> Path:
     pasta = PASTA_SHORTS / nome
-    if not nome or "/" in nome or "\\" in nome or not pasta.is_dir():
+    if not nome_de_pasta(nome) or not pasta.is_dir():
         raise Aviso("Projeto não encontrado.")
     return pasta
 

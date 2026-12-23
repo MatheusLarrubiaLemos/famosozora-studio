@@ -58,6 +58,15 @@ def tremor(pos: np.ndarray, a: int, b: int) -> dict:
     return pior
 
 
+def tranco_da_saida(f: dict, img: Path) -> tuple:
+    """(o maior pulo de um quadro para o outro enquanto o zoom acaba, a distancia toda que o ponto volta), em pixels."""
+    from nucleo import efeitos_video
+
+    pos, _ = acompanhar(efeitos_video.zoom_perspective(f, FPS), f["b"] + 0.4, img)
+    a, b = round((f["b"] - 0.5) * FPS), round((f["b"] + 0.3) * FPS)
+    return float(np.hypot(*np.diff(pos[a:b], axis=0).T).max()), float(np.hypot(*(pos[a] - pos[b])))
+
+
 def main():
     from nucleo import efeitos_video
 
@@ -79,6 +88,15 @@ def main():
         pos, gasto = acompanhar(filtro, 3.0, img)
         t = tremor(pos, 1, 89)
         print(f"{nome:32} {t['solavanco']:8.2f}px {t['volta']:5.2f}px {gasto:6.1f}s")
+    print(f"\n{'quando o zoom acaba':32} {'maior pulo':>10} {'distancia':>10}")
+    cat = efeitos_video.catalogo()
+    for tipo in ("zoom", "risada", "raiva"):
+        f = efeitos_video.montar(tipo, 0.4, cat, 9.0)
+        for rotulo, g in ((f"{tipo} (hoje)", f), (f"{tipo} sem a volta macia", {k: v for k, v in f.items() if k != "sai"})):
+            if rotulo.endswith("macia") and "sai" not in f:
+                continue
+            pulo, longe = tranco_da_saida(g, img)
+            print(f"{rotulo:32} {pulo:8.1f}px {longe:8.1f}px")
 
 
 if __name__ == "__main__":

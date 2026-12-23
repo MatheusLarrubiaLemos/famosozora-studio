@@ -30,7 +30,8 @@ PASTA_RESULTADOS = PASTA_CANAL / "automacao" / "resultados"  # o andamento para 
 # ------------------------------------------------------------------ a pasta da playlist
 def episodios_da_pasta(pasta: Path) -> list:
     """[{video, ep, titulo}] dos videos da pasta, em ordem de episodio. O "<Nome> (completa).mp4" (feito pelo
-    Juntar partes) fica de fora. O numero e o titulo saem do nome do arquivo ("01 - titulo.mp4")."""
+    Juntar partes) fica de fora. O numero e o titulo saem do nome do arquivo ("01 - titulo.mp4"); video sem numero ganha um
+    que ninguem usa. Dois com o mesmo numero: quem chama confere com numeros_repetidos."""
     from videos_longos.juntar import episodio_do_nome, ordem_natural, titulos_limpos
 
     pasta = Path(pasta)
@@ -41,8 +42,26 @@ def episodios_da_pasta(pasta: Path) -> list:
                     key=ordem_natural)  # fmt: skip
     nomes = [episodio_do_nome(v.stem) for v in videos]
     titulos = titulos_limpos([t for _, t in nomes])
-    out = [{"video": v, "ep": n or k, "titulo": t} for k, (v, (n, _), t) in enumerate(zip(videos, nomes, titulos), 1)]
+    usados, out = {n for n, _ in nomes if n}, []
+    for k, (v, (n, _), t) in enumerate(zip(videos, nomes, titulos), 1):
+        if not n:
+            n = k if k not in usados else max(usados) + 1
+            usados.add(n)
+        out.append({"video": v, "ep": n, "titulo": t})
     return sorted(out, key=lambda e: e["ep"])
+
+
+def numeros_repetidos(eps: list) -> str:
+    """"" ou o aviso de que dois episodios tem o mesmo numero. Eles eram tratados como um so, e um sumia do video."""
+    por_numero = {}
+    for e in eps:
+        por_numero.setdefault(e["ep"], []).append(Path(e["video"]).name)
+    for ep, nomes in sorted(por_numero.items()):
+        if len(nomes) > 1:
+            lista = ", ".join(f"“{n}”" for n in nomes[:-1]) + f" e “{nomes[-1]}”"
+            return (f"Mais de um vídeo com o número {ep}: {lista}. Cada episódio precisa do seu número no começo do nome "
+                    "(01, 02, 03...). Renomeie e tente de novo.")  # fmt: skip
+    return ""
 
 
 def projeto_do_episodio(video: Path) -> Path:
@@ -99,6 +118,8 @@ def criar(pasta_playlist: Path | None, serie: str, perfil: str = "", top10: bool
     if not eps:
         raise RuntimeError(f"Não achei vídeos na pasta {pasta_playlist}." if pasta_playlist else
                            f"Nenhum projeto da série {serie} tem o vídeo no PC.")  # fmt: skip
+    if repetidos := numeros_repetidos(eps):
+        raise RuntimeError(repetidos)
     nome_perfil = str(perfil or "").strip() or serie
     dados_perfil = perfil_serie.criar(nome_perfil)  # perfil de outra serie = reaproveita; novo = copia do padrao
     pasta = pasta_da_serie(serie)
@@ -317,6 +338,8 @@ def analisar(pasta: Path, pedir=None, pedir_roteiro=None) -> dict:
     roteiro = roteiro_melhores.montar(
         pasta, [{"ep": f["ep"], "titulo": f["titulo_ep"], "pasta": f["pasta"], "duracao": r["duracao"],
                  "fim_util": r["fim_util"]} for f, r, _i in prontos], perfil, serie, pedir=pedir_roteiro)  # fmt: skip
+    roteiro_melhores.anotar_analise(pasta, avisos, {i["ep"]: f"EP {i['ep']}" + (f" ({i['titulo']})" if i["titulo"] else "")
+                                                    for i in episodios if i.get("erro")})  # fmt: skip
     avisos += roteiro.get("avisos") or []
     base["duracao_calculada"] = roteiro.get("duracao_video")
     base["roteiro"] = {"fonte": roteiro.get("fonte"), "duracao": (roteiro.get("duracao") or {}).get("texto"),
