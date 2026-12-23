@@ -232,8 +232,9 @@ def avaliar_sugestoes(pasta: Path, nome: str, cfg: dict, categorias: list, diret
 
 def lista(pasta: Path) -> list:
     """Os candidatos da ultima escolha, do melhor para o pior: {"id", "inicio", "fim", "virada", "titulo", "nota100",
-    "pontos", "prova", "motivo", "vetos", "situacao", "por_que_nao", "fontes", "tem_textos", "short" (o numero do Short que
-    esta com este trecho agora, ou None)}. Projeto que nunca passou por esta escolha: []."""
+    "pontos", "prova", "motivo", "vetos", "situacao", "por_que_nao", "juiz": {"mandaria": "sim" | "talvez" | "nao" | "" (nao
+    chegou ao juiz), "por_que"}, "fontes", "tem_textos", "short" (o numero do Short que esta com este trecho agora, ou
+    None)}. Projeto que nunca passou por esta escolha: []."""
     dados = escolha.guardados(pasta)
     if not dados:
         return []
@@ -251,6 +252,7 @@ def lista(pasta: Path) -> list:
             "titulo": (c.get("corte") or {}).get("titulo") or c.get("titulo") or "", "nota100": c.get("nota100"),
             "pontos": c.get("pontos_nota") or {}, "prova": c.get("prova") or "", "motivo": c.get("motivo") or "",
             "vetos": c.get("vetos") or [], "situacao": c.get("situacao") or "", "por_que_nao": c.get("por_que_nao") or "",
+            "juiz": {k: (c.get("juiz") or {}).get(k) or "" for k in ("mandaria", "por_que")},
             "fontes": c.get("fontes") or [], "tem_textos": bool(c.get("corte")), "short": short,
         })  # fmt: skip
     return out

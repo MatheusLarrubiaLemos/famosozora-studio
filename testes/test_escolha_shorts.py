@@ -746,6 +746,8 @@ def test_escolha_inteira_na_live_inventada(tmp_path, monkeypatch):
     assert set(porques) >= {"piada_interna", "desfecho", "crueldade", "explicacao", "menu"}
     assert porques["crueldade"] == "porque sim" and "60 s de explicação" in porques["explicacao"]
     assert porques["menu"] == "nota 40 (o mínimo é 65)"
+    juizes = {c["titulo"]: c["juiz"] for c in na_tela}
+    assert juizes["galinha"] == {"mandaria": "sim", "por_que": "ri"} and juizes["menu"]["mandaria"] == ""  # nem chegou
     # a proxima escolha comeca do zero (as respostas desta nao voltam)
     outro = ClaudeFalso(lances)
     _escolher(p, outro, monkeypatch)
