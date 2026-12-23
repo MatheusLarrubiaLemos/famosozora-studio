@@ -302,6 +302,10 @@ def checklist(rot: dict, c: dict) -> list:
             "…" if len(lista) > 4 else ""
         )
 
+    if "analise" in rot:
+        fora = list((rot["analise"].get("de_fora") or {}).values())
+        item(not fora, "Todas as lives entraram na análise" if do_ano else "Todos os episódios entraram na análise",
+             "ficou de fora: " + rr._lista(fora, 5))  # fmt: skip
     em_zona = []
     for m in ordem:
         zonas = zn.juntar(list((eps.get(m["ep"]) or {}).get("zonas") or []))

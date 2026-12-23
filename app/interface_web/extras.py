@@ -5,7 +5,7 @@
 from pathlib import Path
 
 from interface_web.acoes import Aviso, rodar_script, tarefas
-from nucleo.comum import EXTENSOES_VIDEO, PASTA_SHORTS, ler_json, tempo_txt
+from nucleo.comum import EXTENSOES_VIDEO, PASTA_SHORTS, ler_json, nome_de_pasta, tempo_txt
 from nucleo.progresso import texto_tempo
 
 PASSO = 2.0  # segundos de cada clique no comeco/fim de um clipe da retrospectiva
@@ -74,7 +74,7 @@ def _pasta_retro(nome: str) -> Path:
     from videos_longos import compilacao
 
     pasta = PASTA_SHORTS / nome
-    if not nome or "/" in nome or "\\" in nome or not compilacao.e_compilacao(pasta):
+    if not nome_de_pasta(nome) or not compilacao.e_compilacao(pasta):
         raise Aviso("Retrospectiva não encontrada.")
     return pasta
 

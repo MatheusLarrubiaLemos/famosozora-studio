@@ -18,6 +18,7 @@ from nucleo.comum import PASTA_CANAL, gravar_json, ler_json
 from videos_longos.roteiro_melhores import bloco_da_peca, bloco_de
 
 TAXA = 48000
+MUSICA_BLOCO = 60 * TAXA  # a trilha e feita de minuto em minuto
 SEM_JANELA = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 ARQ_USADAS = PASTA_CANAL / "musicas_usadas.json"
 CLIPE_LUFS = -16.0  # cada momento fica neste volume antes da mistura
@@ -401,19 +402,27 @@ def gravar_trilha(ffmpeg: str, janelas: list, conversa: list, piadas: list, conf
         n = min(int(round((b - a) * TAXA)), len(trilha) - int(a * TAXA))
         if n <= 0:
             continue
-        r = _ffmpeg(ffmpeg, ["-loglevel", "error", "-stream_loop", "-1", "-ss", f"{posicao.get(x['faixa'], 0):.2f}",
-                             "-i", str(arq), "-t", f"{n / TAXA:.4f}", "-vn", "-f", "f32le", "-ar", str(TAXA), "-ac",
-                             "2", "-"])  # fmt: skip
-        som = np.frombuffer(r.stdout[: len(r.stdout) // 8 * 8], dtype=np.float32).reshape(-1, 2)[:n]
-        if r.returncode != 0 or not len(som):
-            continue
         if x["faixa"] not in volumes:
             m = medir(ffmpeg, ["-i", str(arq)])
             volumes[x["faixa"]] = 10 ** ((CLIPE_LUFS - (m["i"] if m else CLIPE_LUFS)) / 20)
-        ganho = curva(pontos_do_volume(a, b, conversa, piadas, conf, fade), a, len(som)) * volumes[x["faixa"]]
-        ini = int(a * TAXA)
-        pedaco = trilha[ini : ini + len(som)].astype(np.float32) + som * ganho[:, None] * 32767
-        trilha[ini : ini + len(som)] = np.clip(pedaco, -32768, 32767).astype(np.int16)
+        pontos, ini, feito = pontos_do_volume(a, b, conversa, piadas, conf, fade), int(a * TAXA), 0
+        # um minuto de cada vez: com a janela inteira na memoria, uma hora de musica pedia uns 8 GB e travava o PC
+        cmd = [ffmpeg, "-hide_banner", "-nostdin", "-loglevel", "error", "-stream_loop", "-1", "-ss",
+               f"{posicao.get(x['faixa'], 0):.2f}", "-i", str(arq), "-t", f"{n / TAXA:.4f}", "-vn", "-f", "f32le", "-ar",
+               str(TAXA), "-ac", "2", "-"]  # fmt: skip
+        with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=SEM_JANELA) as proc:
+            while feito < n:
+                cru = proc.stdout.read(min(n - feito, MUSICA_BLOCO) * 8)
+                som = np.frombuffer(cru[: len(cru) // 8 * 8], dtype=np.float32).reshape(-1, 2)
+                if not len(som):
+                    break
+                ganho = curva(pontos, a + feito / TAXA, len(som)) * volumes[x["faixa"]]
+                onde = slice(ini + feito, ini + feito + len(som))
+                pedaco = trilha[onde].astype(np.float32) + som * ganho[:, None] * 32767
+                trilha[onde] = np.clip(pedaco, -32768, 32767).astype(np.int16)
+                feito += len(som)
+        if not feito:
+            continue
         posicao[x["faixa"]] = posicao.get(x["faixa"], 0) + n / TAXA  # na proxima vez, continua de onde parou
         tocou = True
     trilha.flush()

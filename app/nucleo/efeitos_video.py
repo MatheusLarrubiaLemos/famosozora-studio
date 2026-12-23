@@ -24,9 +24,13 @@ FOCOS = ("rosto", "acao", "centro", "auto")
 PERTO_SOM, PERTO_TELA, PERTO_FALA, PERTO_MARCA = 2.5, 3.0, 4.0, 10.0  # segundos em volta do efeito
 CAMERA_GRANDE = 0.35  # camera maior que isso (parte da tela) e a propria cena: nao fica parada no zoom
 
-_CAMPOS_NUMERO = {"zoom": (1.0, 2.0), "dura": (0.2, 10.0), "tremor": (0.0, 0.05), "tremor_s": (0.0, 1.0),
+DURA_MIN = 0.3  # efeito mais curto que isso nem da para ver: nao entra
+
+_CAMPOS_NUMERO = {"zoom": (1.0, 2.0), "dura": (DURA_MIN, 10.0), "tremor": (0.0, 0.05), "tremor_s": (0.0, 1.0),
                   "cor_forca": (0.0, 1.0), "congela": (0.0, 2.0), "sobe_s": (0.1, 10.0), "entrada": (0.03, 1.0),
-                  "som_db": (-40.0, 0.0), "a_cada_min": (0.0, 60.0)}  # fmt: skip
+                  "saida": (0.0, 1.0), "som_db": (-40.0, 0.0), "a_cada_min": (0.0, 60.0)}  # fmt: skip
+_GERAL_NUMERO = {"sinais_minimos": (1, 3), "entrada": (0.03, 1.0), "som_repete_s": (0.0, 3600.0), "distancia_s": (0.0, 600.0),
+                 "short_efeitos": (0, 10), "short_sons": (0, 10)}  # fmt: skip
 
 
 # --------------------------------------------------------------------------- o catalogo
@@ -40,25 +44,43 @@ def _ler(arq) -> dict:
         return {}
 
 
+def _dicionario(x) -> dict:
+    return x if isinstance(x, dict) else {}
+
+
+def _na_faixa(campos: dict, faixas: dict, fabrica: dict):
+    """Os numeros de "campos" dentro da faixa; o que nao e numero volta ao valor que vem com o Studio."""
+    for campo, (minimo, maximo) in faixas.items():
+        if campo not in campos:
+            continue
+        for valor in (campos[campo], fabrica.get(campo)):
+            try:
+                campos[campo] = min(maximo, max(minimo, float(valor)))
+                break
+            except (TypeError, ValueError):
+                continue
+        else:
+            campos.pop(campo)
+        if campo in campos and isinstance(minimo, int):
+            campos[campo] = int(campos[campo])
+
+
 def catalogo() -> dict:
     """{"geral": {...}, "efeitos": {tipo: {...}}}: o que vem com o Studio + o que o dono mudou neste PC. Valor fora
-    da faixa volta para dentro dela (um numero errado no arquivo nao estraga o video)."""
+    da faixa volta para dentro dela, e texto no lugar de numero volta ao de fabrica (um erro no arquivo nao para o video)."""
     base = _ler(PASTA_PADRAO / ARQUIVO)
-    out = {"geral": dict(base.get("geral") or {}), "efeitos": copy.deepcopy(base.get("efeitos") or {})}
+    fabrica = {"geral": _dicionario(base.get("geral")), "efeitos": _dicionario(base.get("efeitos"))}
+    out = copy.deepcopy(fabrica)
     if PASTA_CONFIG != PASTA_PADRAO:
         mudou = _ler(PASTA_CONFIG / ARQUIVO)
-        out["geral"].update(mudou.get("geral") or {})
-        for tipo, campos in (mudou.get("efeitos") or {}).items():
+        out["geral"].update(_dicionario(mudou.get("geral")))
+        for tipo, campos in _dicionario(mudou.get("efeitos")).items():
             if tipo in out["efeitos"] and isinstance(campos, dict):
                 out["efeitos"][tipo].update(campos)
-    for e in out["efeitos"].values():
-        for campo, (minimo, maximo) in _CAMPOS_NUMERO.items():
-            if campo in e:
-                try:
-                    e[campo] = min(maximo, max(minimo, float(e[campo])))
-                except (TypeError, ValueError):
-                    e.pop(campo)
-        e["modo"] = e.get("modo") if e.get("modo") in MODOS else "soco"
+    _na_faixa(out["geral"], _GERAL_NUMERO, fabrica["geral"])
+    for tipo, e in out["efeitos"].items():
+        _na_faixa(e, _CAMPOS_NUMERO, fabrica["efeitos"][tipo])
+        e["modo"] = e.get("modo") if e.get("modo") in MODOS else fabrica["efeitos"][tipo].get("modo", "soco")
     return out
 
 
@@ -330,7 +352,7 @@ def montar(
     e, geral = cat["efeitos"][tipo], cat["geral"]
     b = a + float(e.get("dura", 1.0))
     a, b = max(0.0, a), b if limite is None else min(b, limite)
-    if b - a < 0.3:
+    if b - a < DURA_MIN:
         return None
     zoom = round(1 + (float(e.get("zoom", 1.0)) - 1) * forca, 4)
     foco = ponto(str(e.get("foco") or "centro"), camera, acao, reacao)
@@ -345,6 +367,8 @@ def montar(
     }
     if e["modo"] == "lento":
         out["sobe"] = round(min(float(e.get("sobe_s", b - a)), b - a), 3)
+    if float(e.get("saida") or 0) and (limite is None or b < limite - 0.1):  # acabou junto com a cena: o corte ja esconde
+        out["sai"] = round(min(float(e["saida"]), (b - a) / 3), 3)
     if e.get("tremor") and e.get("tremor_s"):
         out["tremor"], out["tremor_s"] = round(float(e["tremor"]) * forca, 5), float(e["tremor_s"])
     if e.get("cor") in CORES:
@@ -373,6 +397,8 @@ def zoom_perspective(f: dict, fps) -> str:
         E = f"(st(3,clip({T}/{max(0.05, float(f.get('sobe', 1))):.4f},0,1))*ld(3)*(3-2*ld(3)))"
     else:
         E = f"(1-pow(1-clip({T}/{max(0.01, float(f.get('entra', 0.15))):.4f},0,1),3))"
+    if f.get("sai"):  # volta ao tamanho normal antes de desligar (zoom leve que sumia de uma vez dava um tranco)
+        E += f"*(st(4,clip(({f['b'] - f['a']:.4f}-{T})/{float(f['sai']):.4f},0,1))*ld(4)*(3-2*ld(4)))"
     S, dura = float(f.get("tremor", 0)), float(f.get("tremor_s", 0))
 
     def canto(eixo: str, centro: float, onda: str) -> str:

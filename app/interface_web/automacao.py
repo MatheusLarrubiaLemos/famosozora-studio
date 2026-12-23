@@ -6,15 +6,25 @@
 #   automacao\estado.json                    retrato de tudo (projetos, etapas, tarefas rodando), a cada 3 s
 #   automacao\para_o_claude\                 pedidos prontos (cortes, edicao) para o Claude ler
 #   automacao\LEIA-ME PARA O CLAUDE.md       o manual (gravado de novo toda vez que o Studio abre)
-# As acoes sao as mesmas dos botoes (interface_web/acoes.executar), menos as que abrem janela do Windows ou apagam
-# coisas. Mais as proprias da automacao: juntar uma pasta inteira, gravar os cortes/edicao que o Claude escolheu e
-# publicar sem a janela de revisao. Detalhes em docs/AUTOMACAO.md.
+# As acoes sao as mesmas dos botoes (interface_web/acoes.executar), mas so as da lista PERMITIDAS (a tabela do manual):
+# as que abrem janela do Windows, apagam coisas, mudam configuracao ou postam nas redes ficam com a pessoa. Mais as
+# proprias da automacao: juntar uma pasta inteira, gravar os cortes/edicao que o Claude escolheu e publicar sem a janela
+# de revisao. Detalhes em docs/AUTOMACAO.md.
 import threading
 import time
 from datetime import datetime
 from pathlib import Path
 
-from nucleo.comum import PASTA_APP, PASTA_CANAL, PASTA_SHORTS, PASTA_VIDEOS, gravar_json, ler_json
+from nucleo.comum import (
+    PASTA_APP,
+    PASTA_CANAL,
+    PASTA_SHORTS,
+    PASTA_VIDEOS,
+    gravar_json,
+    ler_json,
+    nome_de_pasta,
+    trocar_arquivo,
+)
 from nucleo.registro import registrar
 
 PASTA = PASTA_CANAL / "automacao"
@@ -31,11 +41,18 @@ ESTADO_A_CADA = 3.0  # segundos entre um estado.json e outro
 ESPERAR_JSON = 10.0  # pedido com JSON quebrado: espera este tanto (pode estar sendo gravado) antes de recusar
 GUARDAR_RESPOSTAS = 200  # respostas mais antigas que isso vao embora (sao so textinhos)
 
-# botoes que abrem janela do Windows, mexem na propria janela ou apagam/mudam configuracoes: pela ponte, nao
-BLOQUEADAS = {"adicionar_live", "escolher_videos", "escolher_imagem", "escolher_pasta", "atualizar",
-              "studio_classico", "assistir", "pasta", "copiar", "excluir", "parar_todas", "fila_apagar_tudo",
-              "espaco_mandar", "revisao_confirmar", "retro_pasta"}  # fmt: skip
-BLOQUEADAS_COMECO = ("config_",)
+# So estas passam pela ponte: e a tabela "Todas as acoes" do docs/AUTOMACAO.md (um teste confere que as duas dizem o
+# mesmo). Botao novo na tela NAO entra sozinho: antes entrava, e a ponte podia postar no Reels e no TikTok e apagar o
+# login do robo sem ninguem confirmar.
+PERMITIDAS = {
+    "estado", "videos_da_pasta", "juntar", "transcrever_videos", "transcrever", "transcrever_longo", "transcrever_tudo",
+    "medir_transcricao", "analisar", "pedido_cortes", "salvar_cortes", "cortes", "gerar", "renderizar", "pedido_edicao",
+    "salvar_edicao", "melhores_momentos_serie", "retrospectiva_do_ano", "serie_abrir", "serie_mudar", "serie_checklist",
+    "serie_pasta", "serie_nova", "serie_analisar", "serie_perfil", "serie_duracoes", "serie_escolher", "serie_retencao",
+    "serie_aprender", "escolher_versao", "gerar_episodio", "previa_episodio", "link", "publicar", "publicar_confirmar",
+    "fila", "relacionados", "relacionado_pedir", "relacionado_alvo", "relacionado_feito", "relacionado_dispensar",
+    "efeitos", "efeito_ver", "sons", "tarefa", "parar", "responder", "dispensar",
+}  # fmt: skip
 
 _vigia = {"linha": None, "parar": None}
 
@@ -103,7 +120,7 @@ def gravar_estado(aberto: bool = True):
     try:
         e = estado() if aberto else {**(ler_json(ESTADO, {}) or {}), "studio_aberto": False,
                                      "atualizado_em": datetime.now().isoformat(timespec="seconds")}  # fmt: skip
-        gravar_json(ESTADO, e)
+        gravar_json(ESTADO, e, no_disco=False)
     except Exception as erro:  # noqa: BLE001 - o estado nao pode derrubar o Studio
         registrar("automação: não consegui gravar o estado.json", erro)
 
@@ -113,7 +130,7 @@ def _projeto(nome: str) -> Path:
     from interface_web.acoes import Aviso
 
     pasta = PASTA_SHORTS / str(nome or "")
-    if not nome or "/" in nome or "\\" in nome or not pasta.is_dir():
+    if not nome_de_pasta(nome) or not pasta.is_dir():
         raise Aviso(f"Projeto não encontrado: {nome!r}. Veja os nomes em estado.json.")
     return pasta
 
@@ -317,6 +334,8 @@ def melhores_momentos_serie(dados: dict) -> dict:
     eps = serie_melhores.episodios_da_pasta(pasta)
     if not eps:
         raise Aviso("Essa pasta não tem vídeos de episódios (01 - título.mp4, 02 - ...).")
+    if repetidos := serie_melhores.numeros_repetidos(eps):
+        raise Aviso(repetidos)
     serie = str(dados.get("serie") or "").strip() or pasta.name
     fazer = str(dados.get("fazer") or "analisar")
     if fazer == "gerar":  # 1.20.0 (Fase 6): o video pelo roteiro ja analisado
@@ -371,7 +390,7 @@ def retrospectiva_do_ano(dados: dict) -> dict:
     fazer = str(dados.get("fazer") or "lives")
     if fazer == "gerar":
         projeto = PASTA_SHORTS / str(dados.get("p") or "")
-        if not dados.get("p") or not retrospectiva.e_retrospectiva(projeto):
+        if not nome_de_pasta(dados.get("p")) or not retrospectiva.e_retrospectiva(projeto):
             raise Aviso('Diga em "p" o nome do projeto da retrospectiva (o "nome" do estado.json).')
         if not roteiro_melhores.guardado(projeto):
             raise Aviso("A análise desta retrospectiva ainda não terminou (veja a tarefa ou o arquivo de resultado).")
@@ -454,7 +473,7 @@ def _gravar_para_o_claude(nome_arquivo: str, texto: str) -> str:
     arq = PARA_O_CLAUDE / nome_arquivo
     tmp = arq.with_name(arq.name + ".gravando")
     tmp.write_text(texto, encoding="utf-8")
-    tmp.replace(arq)
+    trocar_arquivo(tmp, arq)
     return relativo(arq)
 
 
@@ -464,9 +483,10 @@ def executar(acao: str, dados: dict) -> dict:
 
     p = str(dados.get("p") or "")
     try:
-        if acao in BLOQUEADAS or acao.startswith(BLOQUEADAS_COMECO):
-            raise acoes.Aviso(f"A ação \"{acao}\" não funciona pela automação (abre janela, apaga coisas ou muda "
-                              "configuração). Peça para a pessoa fazer na tela.")  # fmt: skip
+        if acao not in PERMITIDAS:
+            raise acoes.Aviso(f"A ação \"{acao}\" não funciona pela automação. As que funcionam estão na tabela do manual "
+                              f"({LEIA_ME.name}). O resto (abrir janela, apagar, mudar configuração, postar nas redes) a "
+                              "pessoa faz na tela.")  # fmt: skip
         proprias = {
             "estado": lambda: {"estado": estado()},
             "tarefa": lambda: {"tarefa": acoes.detalhes(str(dados.get("id") or ""))},

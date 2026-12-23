@@ -1,5 +1,5 @@
 {
-  "_leia": "Catalogo unico de efeitos do Studio (Shorts, episodio, serie e retrospectiva). Os numeros sao um ponto de partida: ajuste assistindo. ligado = false desliga o efeito. zoom 1.25 = 25% maior. a_cada_min = no maximo 1 a cada tantos minutos do video longo. som = categoria da pasta efeitos (vazio = sem som). camera_fixa = no zoom do jogo a camera fica parada (nao corta o rosto).",
+  "_leia": "Catalogo unico de efeitos do Studio (Shorts, episodio, serie e retrospectiva). Os numeros sao um ponto de partida: ajuste assistindo. ligado = false desliga o efeito. zoom 1.25 = 25% maior. saida = segundos para voltar ao tamanho normal (sem ela, volta de uma vez, que e o certo nos zooms fortes). a_cada_min = no maximo 1 a cada tantos minutos do video longo. som = categoria da pasta efeitos (vazio = sem som). camera_fixa = no zoom do jogo a camera fica parada (nao corta o rosto).",
   "versao": 1,
   "geral": {
     "sinais_minimos": 2,
@@ -58,7 +58,7 @@
       "combina": ["silencio", "risada"], "nao_usar": "a piada já se explica"
     },
     "risada": {
-      "ligado": true, "nome": "Risada", "foco": "rosto", "modo": "soco", "zoom": 1.12, "dura": 2.0,
+      "ligado": true, "nome": "Risada", "foco": "rosto", "modo": "soco", "zoom": 1.12, "dura": 2.0, "saida": 0.25,
       "som": "", "som_db": 0, "musica": "abaixa", "a_cada_min": 3,
       "combina": ["risada"], "nao_usar": ""
     },
@@ -74,6 +74,7 @@
     },
     "zoom": {
       "ligado": true, "nome": "Zoom leve", "foco": "auto", "modo": "soco", "zoom": 1.08, "dura": 2.0, "entrada": 0.27,
+      "saida": 0.27,
       "som": "", "som_db": 0, "musica": "segue", "a_cada_min": 1,
       "combina": ["grito", "risada", "susto", "comemoracao", "silencio_explosao"], "nao_usar": ""
     }

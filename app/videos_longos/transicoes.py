@@ -7,6 +7,7 @@
 # Aqui so se MONTAM os textos (.ass) e os filtros do ffmpeg; quem roda e o videos_longos/render_melhores.py.
 import copy
 import json
+import re
 
 from nucleo.comum import PASTA_PADRAO, carregar_config
 
@@ -138,6 +139,13 @@ def ass_selos(trechos: list, largura: int, altura: int, ident: dict) -> str:
         if texto:
             L.append(f"Dialogue: 0,{_t(a)},{_t(b)},Selo,,0,0,0,,{canto}{texto}")
     return "\n".join(L) + "\n"
+
+
+def segundos_da_cartela(texto: str, base: float) -> float:
+    """O tempo da cartela, com folga para ler: 0,28 s por palavra (ate 3 s). "EP 3 · O castelo" fica no tempo normal; o titulo
+    comprido do Top 10 passava em 1,2 s e ninguem lia."""
+    palavras = len(re.findall(r"\w+", str(texto or "")))
+    return round(max(base, min(3.0, 0.28 * palavras)), 2)
 
 
 def filtro_cartela(largura: int, altura: int, quadros: int, fps, ident: dict, legenda: str) -> str:

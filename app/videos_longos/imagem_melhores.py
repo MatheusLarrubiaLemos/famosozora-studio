@@ -147,14 +147,13 @@ def enfeitar(pecas: list, inicios: list, roteiro: dict, cfg: dict, conf: dict, p
                 cam = cameras.get(p["ep"])
                 if b - a < min(1.5, dura) or (e["tipo"] == "camera" and not cam):
                     continue
-                if any(a < f["b"] and b > f["a"] for f in fx) or not pode(e["tipo"], t0 + a):
-                    continue
                 if e["tipo"] == "camera":
-                    fx.append({"tipo": "camera", "a": round(a, 3), "b": round(b, 3),
-                               "area": [round(float(v), 4) for v in cam]})  # fmt: skip
+                    novo = {"tipo": "camera", "a": round(a, 3), "b": round(b, 3), "area": [round(float(v), 4) for v in cam]}
                 else:
-                    fx.append(efeitos_video.montar("zoom", a, cat, p["dur"], cam, m.get("foco"),
-                                                   bool(m.get("reacao_forte"))))  # fmt: skip
+                    novo = efeitos_video.montar("zoom", a, cat, p["dur"], cam, m.get("foco"), bool(m.get("reacao_forte")))
+                if not novo or any(a < f["b"] and b > f["a"] for f in fx) or not pode(e["tipo"], t0 + a):
+                    continue
+                fx.append(novo)
             if usa["legenda"]:
                 ws = palavras.get(p["ep"]) or []
                 k = bisect_left([w[0] for w in ws], p["a"])
