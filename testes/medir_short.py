@@ -27,7 +27,7 @@ FALAS = [
     (24.3, "meu deus do céu"),
 ]
 GRITO, RISADA = (20.3, 21.4), (22.0, 24.0)
-CORTE = {"inicio": INICIO, "fim": FIM, "virada": VIRADA, "clima": "suspense", "nota": 9, "nota100": 88, "motivo": "teste",
+CORTE = {"inicio": INICIO, "fim": FIM, "virada": VIRADA, "clima": "tenso", "nota": 9, "nota100": 88, "motivo": "teste",
          "prova": "olha o que tem ali", "abertura": {"inicio": 17.0, "fim": 19.4}, "texto_tela": "OLHA O QUE TEM ALI",
          "foco": [0.8, 0.62], "sons": []}  # fmt: skip
 
@@ -141,7 +141,7 @@ def cortes_de_amostra() -> list:
         {**CORTE, "titulo": "So o jogo", "enquadramento": "jogo", "texto_tela": "TEM ALGUÉM NO CANTO"},
         {**CORTE, "titulo": "O mapa", "enquadramento": "reacao", "abertura": None, "area": MAPA, "foco": None,
          "texto_tela": "O MAPA MOSTRA TUDO"},
-        {"inicio": INICIO, "fim": FIM, "titulo": "Corte antigo", "clima": "suspense", "nota": 8,
+        {"inicio": INICIO, "fim": FIM, "titulo": "Corte antigo", "clima": "tenso", "nota": 8,
          "abertura": {"inicio": 16.9, "fim": 20.9}},
     ]  # fmt: skip
 
@@ -224,9 +224,9 @@ def _som_de(video: Path, filtro: str = "anull"):
     return np.frombuffer(bruto.stdout, np.float32)
 
 
-def volume(video: Path, t: float, dura: float) -> float:
-    """Volume medio (dB) de um pedaco do som do Short."""
-    parte = _som_de(video)[int(t * TAXA) : int((t + dura) * TAXA)]
+def volume(video: Path, t: float, dura: float, filtro: str = "anull") -> float:
+    """Volume medio (dB) de um pedaco do som do Short (filtro: so de uma frequencia, por exemplo)."""
+    parte = _som_de(video, filtro)[int(t * TAXA) : int((t + dura) * TAXA)]
     return round(20 * float(np.log10(max(1e-6, float(np.sqrt(np.mean(parte**2)))))), 1)
 
 

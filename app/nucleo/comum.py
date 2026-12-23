@@ -243,6 +243,7 @@ def carregar_config() -> dict:
         "shorts_fade_seco": 0.12,  # o final seco abaixa o som neste tempo (s), para nao dar estalo
         "shorts_efeitos": True,  # zoom, tremor, imagem parada... (Configuracoes > Efeitos), so com dois sinais de acordo
         "shorts_destaque_grito": True,  # a palavra gritada fica maior na legenda enquanto e falada
+        "shorts_normalizar": True,  # som do Short no volume do YouTube (alvo_lufs e teto_tp, os mesmos do video longo)
         # musica
         "musica": "aleatoria",
         # climas que podem usar a pasta "geral" quando a pasta do clima esta vazia (1.11.4). A "geral" que vem com o

@@ -6,6 +6,7 @@
 # O video original so e LIDO.
 import subprocess
 import sys
+import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -39,10 +40,11 @@ from shorts.cortes import (
 )
 from shorts.falantes import Falantes, marcar_palavras
 from shorts.legendas import Retranscritor, aviso_da_posicao, montar_ass, palavras_do_trecho, relativas
-from shorts.montagem import escolher_codificador, julgar_comeco, montar_comando, quadros_do_comeco
+from shorts.montagem import escolher_codificador, julgar_comeco, juntar_som, montar_comando, quadros_do_comeco
 from shorts.pessoas import quem_fala
 from shorts.revisao import editada_do_trecho, salvar_original
 from shorts.textos import salvar_publicacao
+from videos_longos.mixagem_longo import aviso_do_volume
 
 CFG = config_compartilhada()
 
@@ -255,7 +257,7 @@ def renderizar_corte(proj: dict, ferr: dict, c: dict, m: dict, blocos, t_final, 
                    camera=plano_visual.camera_em_cima(m, quadros) if plano else None),
         encoding="utf-8",
     )  # fmt: skip
-    audio = audio_short.para_mixagem(ed, m["total"])
+    audio = {**audio_short.para_mixagem(ed, m["total"]), "pausas": audio_short.pausas_da_musica(m)}
     for aviso in audio["avisos"]:
         print(f"   [AVISO] {aviso}")
     for k, fx in enumerate(audio["faixas"]):
@@ -269,6 +271,8 @@ def renderizar_corte(proj: dict, ferr: dict, c: dict, m: dict, blocos, t_final, 
     modo_audio = str(CFG.get("censura_audio", "nenhum")).lower()
     calar = trechos_para_calar(blocos) if modo_audio in ("silencio", "silêncio", "bip") else None
     temp_saida = destino.parent / f"_gerando_{m['n']:02d}.mp4"
+    pasta_som = tempfile.TemporaryDirectory(prefix="famosozora_som_") if CFG.get("shorts_normalizar", True) else None
+    som = Path(pasta_som.name) / "som.wav" if pasta_som else None
 
     def rodar_ffmpeg(cod):
         cmd = montar_comando(
@@ -297,25 +301,37 @@ def renderizar_corte(proj: dict, ferr: dict, c: dict, m: dict, blocos, t_final, 
             camera=camera,
             paradas=paradas,
             efeitos_da_imagem=efeitos,
+            som=som,
         )
         return subprocess.run(cmd, cwd=str(pasta))
 
+    avisos, medida = [], None
     try:
         r = rodar_ffmpeg(ferr["cod"])
         if r.returncode != 0 and ferr["cod"] != "x264":
             print("   [AVISO] a placa de video falhou nesse corte; tentando no processador...")
             r = rodar_ffmpeg("x264")
+        deu_certo = r.returncode == 0 and temp_saida.exists()
+        if deu_certo and som:
+            junto = temp_saida.with_name(f"_gerando_{m['n']:02d}_som.mp4")
+            medida = juntar_som(ferr["ffmpeg"], temp_saida, som, junto)
+            deu_certo = medida is not None and junto.exists()
+            if deu_certo:
+                junto.replace(temp_saida)
+                avisos += [x for x in [aviso_do_volume(medida) if medida else ""] if x]
     finally:
         arq_ass.unlink(missing_ok=True)
-    if r.returncode == 0 and temp_saida.exists():
-        avisos = julgar_comeco(quadros_do_comeco(ferr["ffmpeg"], temp_saida))
+        if pasta_som:
+            pasta_som.cleanup()
+    if deu_certo:
+        avisos = julgar_comeco(quadros_do_comeco(ferr["ffmpeg"], temp_saida)) + avisos
         for aviso in avisos:
             print(f"   [AVISO] {aviso}")
         temp_saida.replace(destino)
-        edicao_short.anotar_conferencia(pasta, m["n"], {"avisos": avisos})
+        volume = {"lufs": medida["i"], "pico": medida["tp"]} if medida and medida.get("i") is not None else {}
+        edicao_short.anotar_conferencia(pasta, m["n"], {"avisos": avisos, **volume})
         return True
-    if temp_saida.exists():
-        temp_saida.unlink()
+    temp_saida.unlink(missing_ok=True)
     print("   [ERRO] esse corte falhou.")
     return False
 

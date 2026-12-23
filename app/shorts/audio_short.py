@@ -125,6 +125,27 @@ def sons_da_montagem(m: dict) -> list:
     return out
 
 
+# o que cada efeito faz com a musica (campo "musica" do catalogo): (volume que fica, quanto antes, quanto depois, segundos para
+# descer, segundos para voltar). "entra", "tensa" e "piano" pedem outra musica, e o Short tem uma so: ela segue igual
+NA_MUSICA = {"corta": (0.0, 0.0, 0.4, 0.04, 0.6), "para": (0.0, 0.0, 0.3, 0.15, 0.6),
+             "silencio_antes": (0.0, 0.7, 0.2, 0.25, 0.5), "abaixa": (0.35, 0.0, 0.0, 0.25, 0.5)}  # fmt: skip
+
+
+def pausas_da_musica(m: dict) -> list:
+    """Onde a musica para ou abaixa por causa de um efeito: [(inicio, fim, volume que fica, desce, volta)] no tempo do Short.
+    Se sobrarem menos de 2 s de Short depois, ela nem volta."""
+    from nucleo.efeitos_video import catalogo
+
+    out, cat, fim = [], catalogo()["efeitos"], m["total"] - m["final"]
+    for e in (m.get("plano") or {}).get("efeitos") or []:
+        t = tempo_no_short(e["tempo"], m)
+        if e["ligado"] and t is not None and e.get("musica") in NA_MUSICA:
+            fica, antes, depois, desce, volta = NA_MUSICA[e["musica"]]
+            ate = t + max(e["congela"], float((cat.get(e["tipo"]) or {}).get("dura", 1.0))) + depois
+            out.append((max(0.0, t - antes), m["total"] + volta if ate > fim - 2 else ate, fica, desce, volta))
+    return out
+
+
 def sugestao(corte: dict, m: dict, musica: str, semente: str = "", pico: float = PICO_DA_FALA) -> dict:
     """O que sai da geracao para o Short: a musica do clima do corte, os sons dos efeitos da imagem e os sons que o Claude
     sugeriu (efeitos e trocas de musica), ja com os arquivos escolhidos e no tempo do Short.

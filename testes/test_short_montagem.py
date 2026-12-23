@@ -1,5 +1,6 @@
 # O Short bem montado: area segura, texto na tela, abertura, enquadramento, efeitos, final e volume. Os testes rapidos
 # conferem as contas e o .ass; os lentos renderizam com o ffmpeg de verdade e medem o arquivo pronto.
+import json
 import re
 import struct
 import subprocess
@@ -543,9 +544,9 @@ def test_layout_antigo_sai_igual_e_a_troca_e_contada_em_quadros():
 
 @pytest.fixture(scope="module")
 def shorts_prontos(tmp_path_factory):
-    """Os quatro Shorts da amostra renderizados uma vez so, com o projeto e as medidas de cada um."""
+    """Os quatro Shorts da amostra renderizados uma vez so (sem efeitos: um zoom mudaria o pedaco que aparece)."""
     base = tmp_path_factory.mktemp("prontos")
-    amb = ms.instalar(base, RAIZ / "app", {"shorts_final": "seco"})
+    amb = ms.instalar(base, RAIZ / "app", {"shorts_final": "seco", "shorts_efeitos": False})
     video = ms.video_de_amostra(base / "amostra.mp4")
     pasta = ms.projeto(base / "trabalho" / "shorts" / "amostra", video, ms.cortes_de_amostra())
     saida, _ = ms.gerar(amb, pasta)
@@ -558,7 +559,7 @@ def shorts_prontos(tmp_path_factory):
 @pytest.mark.parametrize("n", [1, 2, 3])
 def test_o_pedaco_certo_da_tela_aparece_no_video_pronto(pv, shorts_prontos, n):
     """Le nas cores do Short de onde veio cada pedaco e compara com o plano: antes e depois de cada troca."""
-    cfg = _cfg(shorts_final="seco")
+    cfg = _cfg(shorts_final="seco", shorts_efeitos=False)
     m = _medir(pv, shorts_prontos["pasta"], n, cfg)
     quadros, short = _enquadrar(pv, m, cfg), shorts_prontos["prontos"][n - 1]
     antes = m["abertura"][1] - m["D"] if m["abertura"] else 0.0
@@ -756,7 +757,10 @@ def test_efeito_sem_arquivo_de_som_sai_so_com_a_imagem(pv, tmp_path, monkeypatch
 def test_efeitos_no_video_pronto(tmp_path):
     """Com o ffmpeg: o rosto cresce no pico e volta; no zoom do jogo a camera nao se mexe; na imagem parada tudo para junto
     e, depois dela, a boca que abre e o grito continuam no mesmo instante."""
-    amb = ms.instalar(tmp_path, RAIZ / "app", {"shorts_final": "seco"})
+    amb = ms.instalar(tmp_path, RAIZ / "app", {"shorts_final": "seco", "musica": "aleatoria"})
+    (amb["dados"] / "musicas" / "tenso").mkdir(parents=True)
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=880:sample_rate=48000", "-t", "30",
+                    "-af", "volume=6", str(amb["dados"] / "musicas" / "tenso" / "tom.wav")], check=True)  # fmt: skip
     video = ms.video_de_amostra(tmp_path / "amostra.mp4")
     base = {**ms.CORTE, "enquadramento": "reacao", "abertura": None, "texto_tela": "", "inicio": 16.0}
     pasta = ms.projeto(tmp_path / "trabalho" / "shorts" / "amostra", video, [
@@ -780,5 +784,79 @@ def test_efeitos_no_video_pronto(tmp_path):
     assert m["video"] == pytest.approx(10.9, abs=0.02) and abs(m["video"] - m["som"]) < 0.035
     a, b = ms.quadro(falha, 4.4, 270, 480), ms.quadro(falha, 5.0, 270, 480)
     assert np.abs(a - b).mean() < 1.5 and np.ptp(a, axis=2).mean() < 6  # parada e sem cor
-    assert ms.volume(falha, 4.3, 0.75) < -60 < -40 < ms.volume(falha, 5.4, 0.5)  # o som do video parou junto
+    musica = lambda t, dura: ms.volume(falha, t, dura, "bandpass=f=880:width_type=q:w=12")  # noqa: E731
+    assert ms.volume(falha, 4.5, 0.55) < -55 < -30 < ms.volume(falha, 5.4, 0.5)  # o som do video parou junto
+    assert musica(3.55, 0.4) > -45 and musica(4.5, 0.55) < -60 and musica(7.0, 0.5) > -45  # e a musica: para e volta
     assert abs(ms.quando_abre_a_boca(falha, 4.5) - ms.quando_grita(falha, 4.5)) < 0.05
+
+
+# ------------------------------------------------------------------ parte E: volume final e a musica que para
+def test_musica_para_quando_o_efeito_manda(pv, tmp_path):
+    from shorts import audio_short, montagem
+
+    def pausas(nome, *efeitos, **mais):
+        return audio_short.pausas_da_musica(_com_efeitos(pv, tmp_path / nome, *efeitos, **mais)[0])
+
+    ((a, b, fica, _, _),) = pausas("a", _efeito("raiva", 20.35))
+    assert (a, b, fica) == pytest.approx((12.35, 13.75, 0.0))  # corta no efeito e volta logo depois
+    ((a, b, fica, _, _),) = pausas("b", _efeito("falha", 20.6))
+    assert a == pytest.approx(12.22) and b - a == pytest.approx(1.2) and fica == 0  # a imagem parada e um tico depois
+    ((a, b, fica, _, _),) = pausas("c", _efeito("risada", 22.2, prova="meu deus do céu"), fim=28.0)
+    assert (a, b, fica) == pytest.approx((14.2, 16.2, 0.35))  # na risada ela so abaixa
+    assert pausas("d", _efeito("contexto", 20.05, "tela", "fala")) == []
+    ((_, b, _, _, _),) = pausas("e", _efeito("raiva", 20.35), fim=22.6)
+    assert b > 14.6  # faltando menos de 2 s para acabar, ela nem volta
+    # a conta do ffmpeg, feita aqui: cheia antes, muda no meio, voltando depois
+    conta = "1" + montagem._volume_nas_pausas([(12.35, 13.75, 0.0, 0.04, 0.6)])
+    volume = lambda t: eval(conta, {"min": min, "clip": lambda x, i, s: max(i, min(s, x)), "t": t})  # noqa: E731, S307
+    assert [round(volume(t), 2) for t in (12.0, 12.4, 13.0, 13.7, 14.05, 14.5)] == [1.0, 0.0, 0.0, 0.0, 0.5, 1.0]
+
+
+def test_som_sai_inteiro_para_acertar_o_volume_e_a_imagem_e_so_copiada(tmp_path, monkeypatch):
+    from shorts import montagem
+    from videos_longos import mixagem_longo
+
+    musica = {"faixas": [{"arquivo": "m.mp3", "inicio": 0.0, "dur": 60}], "volume": None}
+    comum = dict(audio=musica, fps="30000/1001", velocidade=1.1)
+    cmd = montagem.montar_comando(
+        "ffmpeg", "v.mp4", 1280, 720, 8, 18, None, 0.0, None, 18, "i.mp4", som="s.wav", **comum
+    )
+    grafo = cmd[cmd.index("-filter_complex") + 1]
+    assert "alimiter" not in grafo and cmd[-1] == "s.wav" and cmd[cmd.index("i.mp4") + 1] == "-map"
+    tempos = [cmd[k + 1] for k, x in enumerate(cmd) if x == "-t"][-2:]
+    assert tempos[0] == tempos[1] == f"{round(18 / 1.1 * 30000 / 1001) * 1001 / 30000:.6f}"  # quadros inteiros
+    assert "alimiter" in montagem.montar_comando("ffmpeg", "v.mp4", 1280, 720, 8, 18, None, 0.0, None, 18, "i.mp4", **comum)[
+        cmd.index("-filter_complex") + 1]  # fmt: skip
+
+    rodou = []
+    monkeypatch.setattr(
+        montagem.subprocess, "run", lambda c, **k: rodou.append(c) or type("R", (), {"returncode": 0})()
+    )
+    monkeypatch.setattr(mixagem_longo, "finalizar", lambda *a: {"i": -14.0, "tp": -1.6, "ok": True, "pedido": a[4:]})
+    medida = montagem.juntar_som("ffmpeg", tmp_path / "i.mp4", tmp_path / "s.wav", tmp_path / "p.mp4")
+    assert medida["pedido"] == (-14.0, -1.5)
+    assert rodou[0][rodou[0].index("-c:v") + 1] == "copy" and rodou[0][rodou[0].index("-c:a") + 1] == "copy"
+
+    def quebra(*a):
+        raise RuntimeError("a mixagem falhou")
+
+    monkeypatch.setattr(mixagem_longo, "finalizar", quebra)  # o Short sai mesmo assim, com o som de antes
+    assert montagem.juntar_som("ffmpeg", tmp_path / "i.mp4", tmp_path / "s.wav", tmp_path / "p.mp4") == {}
+    assert str(tmp_path / "s.wav") in rodou[1] and rodou[1][rodou[1].index("-c:a") + 1] == "aac"
+
+
+@pytest.mark.lento
+def test_volume_do_youtube_sem_achatar_o_grito(shorts_prontos):
+    original = shorts_prontos["pasta"].parents[2] / "amostra.mp4"
+    grito, fala = ms.volume(original, 20.5, 0.8), ms.volume(original, 14.5, 1.6)
+    for n, short in enumerate(shorts_prontos["prontos"], 1):
+        m = ms.medir(short)
+        assert m["lufs"] == pytest.approx(-14, abs=1.0) and m["pico"] <= -1.0, (short.name, m)
+        assert abs(m["video"] - m["som"]) < 0.035
+        antes = {1: 2.2, 2: 2.2, 3: 0.0, 4: 3.55}[n]
+        no_short = ms.volume(short, antes + 12.5, 0.8) - ms.volume(short, antes + 6.5, 1.6)
+        assert no_short == pytest.approx(grito - fala, abs=1.5)  # a distancia entre os dois e a mesma da live
+    conferido = json.loads((shorts_prontos["pasta"] / "edicao_shorts" / "01_sugestao.json").read_text("utf-8"))[
+        "conferido"
+    ]
+    assert conferido["lufs"] == pytest.approx(-14, abs=1.0) and conferido["avisos"] == []

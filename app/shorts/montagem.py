@@ -295,8 +295,18 @@ def _filtros_efeitos(efeitos: list) -> tuple:
     return f, nomes
 
 
-def _filtros_audio_final(voz: str, faixas: list, volume, efeitos: list, total: float, T: float) -> list:
-    """Voz + musica (que abaixa quando alguem fala e sobe no final) + efeitos -> [a]."""
+def _volume_nas_pausas(pausas) -> str:
+    """Conta do volume da musica nos efeitos que mandam ela parar ou abaixar (audio_short.pausas_da_musica)."""
+    return "".join(
+        f"*(1-{1 - fica:.3f}*min(clip((t-{a:.3f})/{desce:.3f},0,1),clip(({b + volta:.3f}-t)/{volta:.3f},0,1)))"
+        for a, b, fica, desce, volta in pausas or []
+    )
+
+
+def _filtros_audio_final(voz: str, faixas: list, volume, efeitos: list, total: float, T: float, pausas=None,
+                         limitar=True) -> list:  # fmt: skip
+    """Voz + musica (que abaixa quando alguem fala, para quando um efeito manda e sobe no final) + efeitos -> [a].
+    limitar=False = o volume ainda vai ser acertado depois (juntar_som): nada de cortar os picos aqui."""
     if not faixas and not efeitos:
         return [voz + "[a]"]
     f = [voz + (",asplit=2[voz][sc]" if faixas else "[voz]")]
@@ -304,8 +314,9 @@ def _filtros_audio_final(voz: str, faixas: list, volume, efeitos: list, total: f
     if faixas:
         vb, vf = volumes_musica(volume)
         f += _filtros_faixas(faixas, total)
+        para = f"volume='1{_volume_nas_pausas(pausas)}':eval=frame," if pausas else ""
         f.append(
-            f"[musbruta]volume='{vb:.3f}+({vf:.3f}-{vb:.3f})*clip((t-{T:.3f})/0.8,0,1)':eval=frame,"
+            f"[musbruta]volume='{vb:.3f}+({vf:.3f}-{vb:.3f})*clip((t-{T:.3f})/0.8,0,1)':eval=frame,{para}"
             f"afade=t=out:st={max(0.0, total - 1.2):.3f}:d=1.2[mus]"
         )
         # ducking: a musica abaixa quando tem fala (mais forte que na 1.3.0, que quase nao abaixava com voz baixa)
@@ -315,7 +326,7 @@ def _filtros_audio_final(voz: str, faixas: list, volume, efeitos: list, total: f
     ef, nomes = _filtros_efeitos(efeitos)
     f += ef
     mix += nomes
-    f.append(f"{misturar(mix, round(total * 48000))},alimiter=limit=0.97[a]")
+    f.append(f"{misturar(mix, round(total * 48000))}{',alimiter=limit=0.97' if limitar else ''}[a]")
     return f
 
 
@@ -345,6 +356,7 @@ def montar_comando(
     camera=None,
     paradas=None,
     efeitos_da_imagem=None,
+    som=None,
 ):
     """Comando completo do ffmpeg para um Short: entradas, filtros (imagem, audio, censura, final,
     legenda, musica e efeitos) e a saida.
@@ -354,7 +366,8 @@ def montar_comando(
     (shorts/duracao.py): tudo anda junto, entao legenda e som continuam no lugar.
     fusao = segundos da mistura entre a abertura e o corte (None = a do config). fim_seco = o Short acaba junto com o corte:
     o som todo abaixa nestes ultimos segundos (0,12), so para nao dar estalo. quadros = o que aparece em cada momento
-    (plano_visual.enquadrar), com a camera [x, y, w, h] do projeto. paradas e efeitos_da_imagem: _filtros_dos_efeitos."""
+    (plano_visual.enquadrar), com a camera [x, y, w, h] do projeto. paradas e efeitos_da_imagem: _filtros_dos_efeitos.
+    som = arquivo .wav: a imagem sai sozinha em saida_tmp e o som inteiro, sem perda, nele (depois: juntar_som)."""
     if audio is None:
         audio = {"faixas": [{"arquivo": musica, "inicio": 0.0, "dur": None}] if musica else [], "volume": None}
     cmd = [ffmpeg, "-hide_banner", "-loglevel", "error", "-stats", "-y"]
@@ -389,7 +402,8 @@ def montar_comando(
     T += sum(segundos for _, segundos in paradas or [])
     censura, voz_base = _filtros_censura(calar, bip, T + final, som_pronto)
     final_legenda, voz = _filtros_final_e_legenda(final, T, voz_base, legenda, video_pronto)
-    f += na_imagem + censura + final_legenda + _filtros_audio_final(voz, faixas, audio.get("volume"), efeitos, total, T)
+    f += na_imagem + censura + final_legenda + _filtros_audio_final(voz, faixas, audio.get("volume"), efeitos, total, T,
+                                                                audio.get("pausas"), not som)  # fmt: skip
 
     saida_v, saida_a, dura = "[v]", "[a]", total
     if fim_seco > 0:
@@ -399,9 +413,32 @@ def montar_comando(
         f.append(f"[v]setpts=PTS/{velocidade:.4f}[vrapido]")
         f.append(f"{saida_a}atempo={velocidade:.4f}[arapido]")  # atempo: acelera sem a voz ficar fina
         saida_v, saida_a, dura = "[vrapido]", "[arapido]", total / velocidade
+    if som:  # as duas trilhas com o mesmo tamanho, em quadros inteiros
+        dura = float(round(dura * Fraction(str(fps))) / Fraction(str(fps)))
+        return cmd + ["-filter_complex", ";".join(f), "-map", saida_v, *args_video(cod), "-an", "-t", f"{dura:.6f}",
+                      str(saida_tmp), "-map", saida_a, "-vn", "-c:a", "pcm_f32le", "-t", f"{dura:.6f}", str(som)]  # fmt: skip
     cmd += ["-filter_complex", ";".join(f), "-map", saida_v, "-map", saida_a, *args_video(cod),
             "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-t", f"{dura:.3f}", str(saida_tmp)]  # fmt: skip
     return cmd
+
+
+# ------------------------------------------------------------------ o volume do Short pronto
+def juntar_som(ffmpeg, imagem, som, saida) -> dict | None:
+    """Acerta o volume do som inteiro (o mesmo padrao do video longo: -14 LUFS, pico de no maximo -1,5 dB) e junta com a
+    imagem, que so e copiada. E UM ganho para o Short todo: o grito continua mais alto que a fala. Devolve a medida
+    {"i", "tp", "ok"}; sem conseguir medir, o som vai como estava ({}). None = nao deu para juntar."""
+    from videos_longos import mixagem_longo as mix
+
+    pronto, medida = som.with_suffix(".m4a"), {}
+    try:
+        medida = mix.finalizar(ffmpeg, ["-i", str(som)], None, pronto, *mix.config_final(CFG))
+    except (RuntimeError, OSError) as e:
+        print(f"   [AVISO] nao consegui acertar o volume ({e}); o som vai como estava.")
+    copiar = ["-c:a", "copy"] if medida else ["-af", "alimiter=limit=0.97", "-c:a", "aac", "-b:a", "192k"]
+    r = subprocess.run([ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-i", str(imagem), "-i",
+                        str(pronto if medida else som), "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", *copiar,
+                        "-movflags", "+faststart", str(saida)], creationflags=SEM_JANELA)  # fmt: skip
+    return medida if r.returncode == 0 else None
 
 
 # ------------------------------------------------------------------ conferir o video pronto
