@@ -184,6 +184,7 @@ def test_quadro_parado_nao_muda_de_cor(tmp_path):
     from fractions import Fraction
 
     import numpy as np
+
     from nucleo.video import achar_programa
     from videos_longos import editar_episodio as ee
     from videos_longos import render_melhores as rm
