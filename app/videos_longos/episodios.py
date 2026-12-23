@@ -288,6 +288,7 @@ def dados_do_episodio(dados: dict, lista: list, k: int) -> dict:
         d.pop("opcoes_titulo", None)  # as opcoes eram da live inteira
     if len(lista) > 1:  # a promessa era a do titulo da live inteira
         d.pop("promessa", None)
+        d["episodio_id"] = ep["id"]  # as escolhas da recapitulacao sao de cada episodio (costura.py)
     if len(lista) > 1:  # o ingles da live inteira nao serve para um pedaco dela: so o do proprio episodio
         for campo in ("titulo_en", "descricao_en"):
             d[campo] = str(ep.get(campo) or "")

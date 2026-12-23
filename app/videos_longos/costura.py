@@ -12,7 +12,8 @@
 #   musica     [{"inicio", "fim", "clima", "motivo"}] no tempo do video final: so na recapitulacao e na montagem
 #   avisos     frases para o dono (introducao comprida, promessa que demora, episodio que depende do anterior...)
 # Quem corta e desenha e o editar_episodio.py com o pecas_episodio.py. As escolhas do dono ficam no edicao.json, em
-# "costura": {"cartoes": [{"tempo", "texto", "ativo"}], "recapitulacao": bool, "efeitos_fora": [tempos], "anterior": ""}.
+# "costura": {"cartoes": [{"tempo", "texto", "ativo"}], "efeitos_fora": [tempos], "anterior": "nome do projeto",
+#   "recapitulacao": {id do episodio ("" = a live inteira): true ou false}}. Sem escolha = o Studio decide.
 import re
 from bisect import bisect_left, bisect_right
 from fractions import Fraction
@@ -58,6 +59,35 @@ def config(cfg: dict | None = None) -> dict:
         "promessa": num("episodio_promessa_s", 30, 5, 600),
         "musica": bool(cfg.get("episodio_musica", True)),
     }
+
+
+# --------------------------------------------------------------------------- as escolhas do dono
+
+
+def escolhas_do_dono(dados: dict) -> dict:
+    return dados["costura"] if isinstance(dados.get("costura"), dict) else {}
+
+
+def escolha_da_recapitulacao(dados: dict) -> tuple:
+    """(quer: True, False ou None = o Studio decide, o projeto anterior que o dono escolheu ou ""). dados = o edicao.json
+    visto por um episodio (episodios.dados_do_episodio poe o "episodio_id" quando a live foi separada em varios)."""
+    e = escolhas_do_dono(dados)
+    quer = e.get("recapitulacao")
+    if isinstance(quer, dict):
+        quer = quer.get(str(dados.get("episodio_id") or ""))
+    return (quer if isinstance(quer, bool) else None), str(e.get("anterior") or "").strip()
+
+
+def com_recapitulacao(dados: dict, quer: bool | None) -> dict:
+    """O edicao.json com a escolha deste episodio (None = volta para o Studio decidir)."""
+    e = escolhas_do_dono(dados)
+    antes = e.get("recapitulacao")
+    todas = dict(antes) if isinstance(antes, dict) else {"": antes} if isinstance(antes, bool) else {}
+    qual = str(dados.get("episodio_id") or "")
+    todas.pop(qual, None)
+    if quer is not None:
+        todas[qual] = bool(quer)
+    return {**dados, "costura": {**e, "recapitulacao": todas}}
 
 
 # --------------------------------------------------------------------------- o que a costura precisa saber
@@ -283,11 +313,10 @@ def _abrir_lugar(plano: dict, t: float, palavras: list) -> tuple:
             "velocidades": {x + (x > k): v for x, v in (plano.get("velocidades") or {}).items()}}, k + 1  # fmt: skip
 
 
-def _recapitulacao(plano: dict, m: dict, conf: dict, escolhas: dict) -> tuple:
+def _recapitulacao(plano: dict, m: dict, conf: dict) -> tuple:
     """(plano, recap ou None). So entra depois da introducao: na abertura ela viraria um trailer, e video longo do canal
     nao tem trailer. A nao ser que o dono peca."""
-    clipes = ((m.get("recap") or {}).get("clipes") or []) if m.get("recap") else []
-    pediu = escolhas.get("recapitulacao")
+    clipes, pediu = (m.get("recap") or {}).get("clipes") or [], escolha_da_recapitulacao(m["dados"])[0]
     if not clipes or pediu is False or not (conf["recap"] or pediu):
         return plano, None
     intro = m["dados"].get("introducao") or m["leitura"].get("introducao")
@@ -467,14 +496,14 @@ def costurar(plano: dict, m: dict) -> dict:
     conf, dados, leitura = config(m["cfg"]), m["dados"], m["leitura"]
     if not conf["ligada"] or not plano["trechos"]:
         return plano
-    escolhas = dados.get("costura") if isinstance(dados.get("costura"), dict) else {}
+    escolhas = escolhas_do_dono(dados)
     so_momentos = (
         dados.get("versao_edicao") in VERSOES_SEM_PROTEGIDOS
     )  # melhores momentos: sem cartao e sem recapitulacao
     base, falas = plano["trechos"], Falas(m["palavras"])
     recap = None
     if not so_momentos:
-        plano, recap = _recapitulacao(plano, m, conf, escolhas)
+        plano, recap = _recapitulacao(plano, m, conf)
     plano = {**plano, "trechos_base": base, "secas": set(plano.get("secas") or set()),
              "velocidades": dict(plano.get("velocidades") or {}), "recap": recap}  # fmt: skip
     lista = [] if so_momentos else escolher_cartoes(plano, leitura, escolhas, conf)

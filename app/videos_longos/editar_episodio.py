@@ -39,7 +39,7 @@ from nucleo.comum import carregar_config, gravar_json, mover_para_antigos, nome_
 from nucleo.video import SEM_JANELA, achar_programa, dimensoes_video, nvenc_funciona, som_no_tempo
 from videos_longos import episodios as episodios_mod
 from videos_longos import outro as outro_mod
-from videos_longos import pausas, pecas_episodio, retomar
+from videos_longos import pausas, pecas_episodio, recapitulacao, retomar
 from videos_longos.pedido_edicao import (
     autoedit_ativo,
     capitulos_editados,
@@ -566,13 +566,19 @@ def partes_do_episodio(ctx: dict, limite: float | None = None) -> list:
     return pecas_episodio.limitar(partes, limite, plano["fps"]) if limite else partes
 
 
-def com_costura(ctx: dict) -> dict:
+def com_costura(ctx: dict, perguntar: bool = True) -> dict:
     """1.23.0: o ctx com o plano costurado (cartoes, som que atravessa a emenda, recapitulacao, efeitos). Se algo der errado, avisa
-    e o episodio sai com as emendas simples de sempre."""
+    e o episodio sai com as emendas simples de sempre. perguntar = pode pedir ao Claude a recapitulacao que faltar."""
     if ctx.get("outro"):
         ctx = {**ctx, "plano": _fim_normal(ctx["plano"])}
+    recap, k = None, ctx.get("episodio")
     try:
-        ctx = pecas_episodio.preparar(ctx, CFG)
+        recap = recapitulacao.obter(ctx["pasta"], ctx["dados"], CFG, k, ctx["episodios"] if k else None,
+                                    so_guardada=not perguntar)  # fmt: skip
+    except Exception as e:  # noqa: BLE001 - a lembranca do anterior nunca pode impedir o episodio de sair
+        print(f"[AVISO] Não consegui montar a recapitulação ({type(e).__name__}: {e}). O episódio sai sem ela.")
+    try:
+        ctx = pecas_episodio.preparar(ctx, CFG, recap)
     except Exception as e:  # noqa: BLE001 - a costura nunca pode impedir o episodio de sair
         print(f"[AVISO] Não consegui costurar o episódio ({type(e).__name__}: {e}). Ele sai com as emendas simples.")
     for a in ctx["plano"].get("avisos") or []:
@@ -803,7 +809,7 @@ def modo_emenda(ctx: dict, numero: int):
     )
     limpar_temp(temp)
     temp.mkdir(parents=True, exist_ok=True)
-    costurado = com_costura(_do_corte(ctx, c)) if c["ativo"] else ctx
+    costurado = com_costura(_do_corte(ctx, c), perguntar=False) if c["ativo"] else ctx
     um = pecas_episodio.so_a_emenda(costurado["plano"], (c["ini_aj"] + c["fim_aj"]) / 2) if costurado.get("cena") else None
     if um:
         partes = partes_do_episodio({**costurado, "plano": um, "outro": None})
