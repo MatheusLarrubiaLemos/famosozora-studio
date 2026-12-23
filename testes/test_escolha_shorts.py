@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from nucleo.comum import ler_tempo
 from shorts import cortes as ct
 
 
@@ -534,3 +535,506 @@ def test_validador_so_e_exigente_na_primeira_vez():
 
     validar = exigente_uma_vez(lambda d: [] if "a" in d else ["faltou a"], lambda d: ["detalhe"])
     assert validar({"a": 1}) == ["detalhe"] and validar({"a": 1}) == [] and validar({}) == ["faltou a"]
+
+
+# ------------------------------------------------------------------ passo 4: os textos
+def _aprovado(mat, **mais):
+    """O lance de _duas_falas (virada aos 30 s), ja com nota."""
+    from shorts import avaliar
+
+    return avaliar.conferir(_candidato(**mais), _resposta(), mat, [])
+
+
+TEXTOS = {"id": "C01", "titulo": "Ele caiu no buraco", "youtube_titulo": "Ele caiu no buraco", "legenda": "[[preparo]] tudo",
+          "youtube_descricao": "Era só atravessar.\n\n▶ Vídeo completo: {link}\n\n#IlhaDoBarro #coop #shorts", "clima":
+          "engracado", "motivo": "a queda", "texto_tela": "era só atravessar a ponte", "tags": ["ilha", ""],
+          "enquadramento": "reacao"}  # fmt: skip
+
+
+def test_corte_pronto_tem_o_formato_do_contrato(tmp_path):
+    from shorts import texto_final
+
+    mat = _duas_falas(tmp_path / "a", [_som("risada", 32.5, 3)])
+    mat.jogo = "Ilha do Barro"
+    olhar = {"visivel": "sim", "celular": "com zoom", "foco": [0.5, 0.4], "area": [0.1, 0.1, 0.5, 0.5]}
+    c = _aprovado(mat, olhar=olhar, origem=ct.DA_SERIE, video_relacionado="longo/x")
+    corte = texto_final.montar_corte(c, TEXTOS, mat, "live", [])
+    assert corte["inicio"] == "00:00:19.95" and corte["virada"] == "00:00:30.50" and corte["fim"] > "00:00:36.00"
+    assert corte["nota100"] == 82 and corte["nota"] == 8.2 and sum(corte["pontos"].values()) == pytest.approx(81.5)
+    assert corte["prova"] == "caiu tudo no buraco" and corte["fontes"] == ["claude"] and corte["clima"] == "engracado"
+    assert corte["foco"] == [0.5, 0.4] and corte["area"] == [0.1, 0.1, 0.5, 0.5] and corte["enquadramento"] == "reacao"
+    assert (
+        corte["texto_tela"] == "era só atravessar a ponte" and corte["tags"] == ["ilha"] and corte["abertura"] is None
+    )
+    assert corte["origem"] == ct.DA_SERIE and corte["video_relacionado"] == "longo/x"
+    assert corte["youtube_descricao"].endswith("▶ Vídeo completo: {link}\n\n#IlhaDoBarro #coop")  # sem o #shorts
+    assert "youtube_titulo_en" not in corte and not any(k.startswith("_") or k == "sugestao" for k in corte)
+    # sem o link e sem hashtag que preste: o Studio completa
+    pobre = texto_final.montar_corte(c, {**TEXTOS, "youtube_descricao": "Caiu. #viral #gaming"}, mat, "live", [])
+    assert pobre["youtube_descricao"] == "Caiu.\n\n▶ Vídeo completo: {link}\n\n#IlhadoBarro"
+    # titulo com o nome da live no fim: sai
+    com_nome = texto_final.montar_corte(c, {**TEXTOS, "youtube_titulo": "Caiu - live ep 4"}, mat, "live ep 4", [])
+    assert com_nome["youtube_titulo"] == "Caiu"
+
+
+@pytest.mark.parametrize("ab, certo", [
+    ((21, 23), (21, 23)), ((21, 21.5), None), ((21, 25), None), ((28.6, 30.6), None), ((29.5, 31.5), None),
+    ((3, 5), None), ((21, 23.55), (21, 23.5)), ("x", None)])  # fmt: skip
+def test_gancho_nunca_chega_na_virada(tmp_path, ab, certo):
+    """De 1 a 2,5 s, dentro do corte, e acaba antes da virada (30,5 s). O que nao serve sai: o corte abre direto."""
+    from shorts import texto_final
+
+    mat = _duas_falas(tmp_path / "a")
+    ab = {"inicio": f"00:00:{ab[0]}", "fim": f"00:00:{ab[1]}"} if isinstance(ab, tuple) else ab
+    corte = texto_final.montar_corte(_aprovado(mat), {**TEXTOS, "abertura": ab}, mat, "live", [])
+    if certo is None:
+        assert corte["abertura"] is None
+    else:
+        a, b = (ler_tempo(corte["abertura"][k]) for k in ("inicio", "fim"))
+        assert a == certo[0] and 1 <= b - a <= 2.5 and b <= certo[1]
+        assert not any(i < b < f - 0.01 for i, f, _ in mat.palavras)  # nao corta palavra no meio
+
+
+def test_texto_da_tela_nao_entrega_o_final(tmp_path):
+    from shorts import texto_final
+
+    c = {"prova": "isso é barro", "virada": 30, "inicio": 20, "fim": 40}
+    for ruim in ("", "barro", "uma frase comprida demais para caber na tela do celular", None):
+        assert texto_final.texto_de_tela(ruim, c) == ""
+    c["prova"] = "o vendedor nasceu dentro do teto"
+    assert texto_final.texto_de_tela("o vendedor preso no teto", c) == ""
+    assert texto_final.texto_de_tela('"ele só tinha uma bala"', c) == "ele só tinha uma bala"
+
+
+def test_sons_e_efeitos_so_onde_podem(tmp_path):
+    from shorts import texto_final
+
+    # 26,95 a 30 s e pausa; 20 a 26,95 s e so fala; a risada vai de 32,5 a 35,5 s
+    mat = _duas_falas(tmp_path / "a", [_som("risada", 32.5, 3)])
+    c = _aprovado(mat)
+    sons = [{"tempo": "00:00:28", "tipo": "efeito", "categoria": "risada"},
+            {"tempo": "00:00:26.5", "tipo": "efeito", "categoria": "risada"},  # em cima da fala: vai para a pausa
+            {"tempo": "00:00:23", "tipo": "efeito", "categoria": "risada"},  # so fala em volta: sai
+            {"tempo": "00:00:28", "tipo": "efeito", "categoria": "nao tem"},
+            {"tempo": "00:00:50", "tipo": "efeito", "categoria": "risada"}]  # fmt: skip
+    efeitos = [{"tipo": "susto", "tempo": "00:00:32", "motivo": "x", "prova": "ninguem disse isso"},  # nada confirma
+               {"tipo": "falha", "tempo": "00:00:32", "motivo": "caiu", "prova": "sem fundo"},  # a fala e a risada
+               {"tipo": "falha", "tempo": "00:00:50", "motivo": "fora do corte"}, {"tipo": "falha"}]  # fmt: skip
+    corte = texto_final.montar_corte(c, {**TEXTOS, "sons": sons, "efeitos_video": efeitos}, mat, "live", ["risada"])
+    tempos = [ler_tempo(s["tempo"]) for s in corte["sons"]]
+    assert tempos == [27.0, 28.0]
+    assert [(e["tipo"], e["tempo"], e["sinais"]) for e in corte["efeitos_video"]] == [
+        ("falha", "00:00:32.0", ["som", "fala"])]  # fmt: skip
+
+
+def test_pedido_dos_textos_tem_as_regras_novas_e_o_validador_e_exigente_uma_vez(tmp_path):
+    from shorts import texto_final
+
+    mat = _duas_falas(tmp_path / "a", [_som("risada", 32.5, 3)])
+    c = _aprovado(mat)
+    pedido = texto_final.pedido_dos_textos("live", [c], mat, ["risada"], "gancho = o melhor momento")
+    assert "===== C01 =====\nCorte: 00:00:20.0 a" in pedido and "de 3 a 7 palavras" in pedido
+    assert "NUNCA mostra a virada" in pedido and "valem as de cima" in pedido and "gancho = o melhor momento" in pedido
+    assert "Categorias disponíveis: risada." in pedido and "Tudo em português" in pedido and "_en" not in pedido
+    mat.cfg = {**CFG, "traducao_ingles": True}
+    assert "youtube_titulo_en" in texto_final.pedido_dos_textos("live", [c], mat, [], "")
+    validar = texto_final.validar_textos([c])
+    ruim = {"textos": [{**TEXTOS, "texto_tela": "caiu", "abertura": {"inicio": 29, "fim": 31}, "legenda": "",
+                        "youtube_descricao": "sem link"}]}  # fmt: skip
+    assert len(validar(ruim)) == 4 and validar(ruim) == []  # a 2a resposta nao perde a escolha por um detalhe
+    for quebrado in ({"textos": []}, {"textos": [{"id": "C01"}]}, {"cortes": []}):
+        assert texto_final.validar_textos([c])(quebrado)
+
+
+# ------------------------------------------------------------------ a escolha inteira
+def _live_com_lances(p, lances, n=240, **mais):
+    from amostra_escolha import falado
+
+    return falado(
+        p, _frases(n), eventos=[_som("risada", x["virada"] + 1, 2) for x in lances if not x["so_lendo"]], **mais
+    )
+
+
+def _lances(*quais, **mais):
+    """Lances nas frases da live de _frases: _lances(10, 30) = viradas nas frases 10 e 30."""
+    from amostra_escolha import lance
+
+    return [
+        lance(5 * k - 14, 5 * k + 4, 5 * k + 1, f"frase numero{k} fala", titulo=f"Lance {k}", **mais) for k in quais
+    ]
+
+
+def _escolher(p, falso, monkeypatch, cfg=CFG, **mais):
+    from nucleo import claude_local
+    from shorts import cortes_com_claude as cc
+
+    monkeypatch.setattr(claude_local, "pedir_json", falso.pedir_json)
+    return cc.gerar_cortes(p, p.name, cfg, [], None, None, **mais)
+
+
+def test_escolha_inteira_na_live_inventada(tmp_path, monkeypatch):
+    """Do material ate o cortes.json: os momentos bons viram Short com a virada dentro, as armadilhas ficam guardadas com
+    o motivo, e a tela consegue mostrar tudo."""
+    from amostra_escolha import ClaudeFalso, lance, ler_live, montar
+
+    from shorts import cortes_com_claude as cc
+
+    live = ler_live("live_a")
+    p = montar(tmp_path / "Ilha do Barro 12", live, "Ilha do Barro")
+    mat, lances = _material(p), []
+    vetos = {"piada_interna": "piada_interna", "desfecho": "desfecho", "crueldade": "crueldade"}
+    for x in live["plantados"]:
+        virada = x["virada"] or x["inicio"] + 15
+        prova = " ".join(w[2] for w in mat.palavras_em(virada, virada + 8)[:6])
+        veto = [{"tipo": vetos[x["nome"]], "por_que": "porque sim"}] if x["nome"] in vetos else []
+        lances.append(lance(x["inicio"], x["fim"], virada, prova, 8 if x["bom"] or veto else 4, vetos=veto,
+                            explicacao_s=60 if x["nome"] == "explicacao" else 3, titulo=x["nome"],
+                            so_lendo=x["nome"] == "galinha", manda="nao" if x["nome"] == "menu" else "sim"))  # fmt: skip
+    falso, andamento = ClaudeFalso(lances), []
+    dados = _escolher(p, falso, monkeypatch, progresso=lambda *a: andamento.append(a))
+    bons = {x["nome"]: x for x in live["plantados"] if x["bom"]}
+    assert {c["titulo"] for c in dados["cortes"]} == set(bons) and dados["versao"] == 4
+    for c in dados["cortes"]:
+        a, v, b = (ler_tempo(c[k]) for k in ("inicio", "virada", "fim"))
+        assert a <= v - 3 and v < b <= a + 65 and v == pytest.approx(bons[c["titulo"]]["virada"], abs=1)
+    assert [a[0] for a in andamento] == sorted(a[0] for a in andamento) and {a[1] for a in andamento} == {6}
+    assert falso.passos() == ["leitura", "nota", "nota", "juiz", "juiz", "textos", "textos"]
+    assert not (p / "cortes.json").exists()  # quem grava e o salvar_cortes
+    cc.salvar_cortes(p, dados)
+    salvo = _ler(p / "cortes.json")
+    assert ct.ja_escolheu(salvo) and all("sugestao" not in c for c in salvo["cortes"])
+    na_tela = cc.lista(p)
+    assert [c["short"] for c in na_tela if c["situacao"] == "aprovado"] == [1, 2, 3, 4, 5, 6]
+    porques = {c["titulo"]: c["por_que_nao"] for c in na_tela if c["situacao"] == "reprovado"}
+    assert set(porques) >= {"piada_interna", "desfecho", "crueldade", "explicacao", "menu"}
+    assert porques["crueldade"] == "porque sim" and "60 s de explicação" in porques["explicacao"]
+    assert porques["menu"] == "nota 40 (o mínimo é 65)"
+    # a proxima escolha comeca do zero (as respostas desta nao voltam)
+    outro = ClaudeFalso(lances)
+    _escolher(p, outro, monkeypatch)
+    assert outro.passos()[0] == "leitura"
+
+
+def test_nada_passou_nao_baixa_a_regua(tmp_path, monkeypatch):
+    from amostra_escolha import ClaudeFalso
+
+    from shorts import cortes_com_claude as cc
+
+    p = _live_com_lances(tmp_path / "live", _lances(20, 60, 100))
+    falso = ClaudeFalso(_lances(20, 60, 100, pontos=6))  # 60 de 100 em tudo: bom, mas abaixo da linha
+    dados = _escolher(p, falso, monkeypatch)
+    assert dados["cortes"] == [] and falso.passos() == ["leitura", "nota"]  # nem juiz nem textos: nao paga
+    cc.salvar_cortes(p, dados)
+    assert ct.ja_escolheu(ct.ler_cortes(p))
+    guardados = cc.lista(p)
+    assert len(guardados) == 3 and {c["por_que_nao"] for c in guardados} == {"nota 60 (o mínimo é 65)"}
+    assert all(c["pontos"]["virada"] == 15 and c["short"] is None and not c["tem_textos"] for c in guardados)
+
+
+def test_juiz_que_nao_mandaria_nenhum_tambem_deixa_vazio(tmp_path, monkeypatch):
+    from amostra_escolha import ClaudeFalso
+
+    from shorts import cortes_com_claude as cc
+
+    p = _live_com_lances(tmp_path / "live", _lances(20, 60))
+    dados = _escolher(p, ClaudeFalso(_lances(20, 60, manda="nao")), monkeypatch)
+    assert dados["cortes"] == [] and all("o juiz não mandaria" in c["por_que_nao"] for c in cc.lista(p))
+
+
+@pytest.mark.parametrize("onde", ["leitura", "nota", "juiz", "textos"])
+def test_caiu_a_internet_e_a_proxima_vez_continua(tmp_path, monkeypatch, onde):
+    from amostra_escolha import ClaudeFalso
+
+    from nucleo.claude_local import ErroClaude
+
+    p, quais = _live_com_lances(tmp_path / "live", _lances(20, 60, 100)), _lances(20, 60, 100)
+    caiu = ClaudeFalso(quais, quebrar=lambda passo, vez: passo == onde)
+    with pytest.raises(ErroClaude, match="internet"):
+        _escolher(p, caiu, monkeypatch)
+    voltou = ClaudeFalso(quais)
+    dados = _escolher(p, voltou, monkeypatch)
+    assert len(dados["cortes"]) == 3
+    tudo = ["leitura", "nota", "juiz", "juiz", "textos"]
+    assert voltou.passos() == tudo[tudo.index(onde) :]  # nada do que ja tinha chegado foi pago de novo
+    # mudou a transcricao: refaz tudo
+    texto = (p / "transcricao_para_claude.txt").read_text(encoding="utf-8")
+    (p / "transcricao_para_claude.txt").write_text(texto.replace("numero3 ", "numero333 "), encoding="utf-8")
+    refaz = ClaudeFalso(quais)
+    _escolher(p, refaz, monkeypatch)
+    assert refaz.passos()[0] == "leitura"
+
+
+def test_cancelar_no_meio_para_sem_gravar(tmp_path, monkeypatch):
+    import threading
+
+    from amostra_escolha import ClaudeFalso
+
+    from nucleo import claude_local
+    from shorts import cortes_com_claude as cc
+
+    p, cancelar = _live_com_lances(tmp_path / "live", _lances(20)), threading.Event()
+    falso = ClaudeFalso(_lances(20))
+    monkeypatch.setattr(claude_local, "pedir_json", falso.pedir_json)
+    with pytest.raises(claude_local.Cancelado):
+        cc.gerar_cortes(p, "live", CFG, [], None, cancelar, lambda k, t, x: cancelar.set() if k == 3 else None)
+    assert falso.passos() == ["leitura"] and not (p / "cortes.json").exists() and cc.lista(p) == []
+    (p / "transcricao_para_claude.txt").unlink()
+    with pytest.raises(claude_local.ErroClaude, match="ainda não foi transcrito"):
+        cc.gerar_cortes(p, "live", CFG, [], None, None)
+
+
+def test_live_longa_vai_em_partes_cada_uma_com_os_seus_pontos(tmp_path, monkeypatch):
+    from amostra_escolha import ClaudeFalso
+
+    quais = _lances(20, 60, 100, 200)
+    p = _live_com_lances(tmp_path / "live", quais)
+    falso = ClaudeFalso(quais)
+    dados = _escolher(p, falso, monkeypatch, {**CFG, "claude_limite_caracteres": 6000})
+    leituras = [t for passo, t in falso.pedidos if passo == "leitura"]
+    assert len(leituras) > 1 and "PARTE 1 de" in leituras[0] and len(dados["cortes"]) == 4
+    pontos = [re.findall(r"^(P\d+) \[", t, re.M) for t in leituras]
+    assert sorted(x for parte in pontos for x in parte) == ["P1", "P2", "P3", "P4"]  # cada ponto numa parte so
+
+
+def test_olhar_a_tela_ajuda_e_a_falta_dele_nao_atrapalha(tmp_path, monkeypatch):
+    import sys
+    from types import SimpleNamespace
+
+    from amostra_escolha import ClaudeFalso, gravar_eventos
+
+    import autoedit
+
+    quais = _lances(20, 60, 100)
+    video = tmp_path / "live.mp4"
+    video.write_bytes(b"x" * 100)
+    p = _live_com_lances(tmp_path / "live", quais, video=video)
+    pedidos, avisos = [], []
+
+    def olhar(video, momentos, pasta, jogo="", cfg=None, pedir=None, cancelar=None, avisar=print, progresso=None):
+        pedidos.extend(momentos)
+        ruim, bom = {"tela": "menu", "celular": "nao", "visivel": "sim"}, {"visivel": "sim", "foco": [0.2, 0.3]}
+        return {"olhares": {m["id"]: ruim if m["inicio"] < 100 else bom for m in momentos}, "aviso": "vi quase tudo"}
+
+    modulo = SimpleNamespace(olhar=olhar)
+    monkeypatch.setitem(sys.modules, "autoedit.olhar_tela", modulo)
+    monkeypatch.setattr(autoedit, "olhar_tela", modulo, raising=False)
+    falso = ClaudeFalso(quais)
+    dados = _escolher(p, falso, monkeypatch, {**CFG, "shorts_olhar_maximo": 2}, avisar=avisos.append)
+    assert len(pedidos) == 2 and set(pedidos[0]) == {"id", "inicio", "pico", "fim", "titulo"}  # olhar custa: so 2
+    assert "NA TELA: tela de menu" in dict(falso.pedidos)["nota"] and "vi quase tudo" in avisos
+    assert {c["titulo"] for c in dados["cortes"]} == {"Lance 60", "Lance 100"}  # o do menu ninguem le no celular
+    assert [c["foco"] for c in dados["cortes"] if c["titulo"] == "Lance 60"] == [[0.2, 0.3]]
+
+    def quebrado(*a, **k):
+        raise RuntimeError("sem ffmpeg")
+
+    modulo.olhar = quebrado
+    gravar_eventos(p, [], video)
+    assert len(_escolher(p, ClaudeFalso(quais), monkeypatch, avisar=avisos.append)["cortes"]) == 3
+    assert any("Não consegui olhar a tela" in str(a) for a in avisos)
+    monkeypatch.setitem(sys.modules, "autoedit.olhar_tela", None)  # como num Studio sem esse modulo
+    monkeypatch.delattr(autoedit, "olhar_tela", raising=False)
+    assert len(_escolher(p, ClaudeFalso(quais), monkeypatch)["cortes"]) == 3
+
+
+# ------------------------------------------------------------------ escolher de novo, sem mudar o numero de ninguem
+def _projeto_em_uso(p):
+    """1 gerado, 2 livre, 3 editado, 4 na fila, 5 excluido por voce, 6 publicado, 7 livre e 8 sugestao da serie."""
+    from amostra_escolha import falado
+
+    from publicacao import fila
+    from publicacao.horario import agora
+
+    falado(p, _frases(240))
+    antigos = [{"inicio": 100 * k, "fim": 100 * k + 20, "titulo": f"antigo {k}", "nota": 8} for k in range(1, 8)]
+    antigos[4]["descartado"] = True
+    _gravar(p / "cortes.json", {"versao": 4, "correcoes": {"velha": "certa"}, "cortes": [*antigos, {
+        **_da_serie(8), "situacao": "avaliar", "inicio": 800, "fim": 825, "video_relacionado": "longo/ep"}]})  # fmt: skip
+    (p / "prontos" / "01 - antigo 1.mp4").write_bytes(b"x")
+    _gravar(p / "edicao_shorts" / "03_edicao.json", {"corte": {}})
+    fila.adicionar([fila.novo_item("short", p.name, p / "a.mp4", "t", agora(), n=4)])
+    _gravar(p / "prontos" / "publicacao.json", {"shorts": [{"n": 6, "arquivo": "x", "postado": {"youtube": True}}]})
+    return antigos
+
+
+def test_escolher_de_novo_nao_muda_o_numero_de_quem_ja_e_short(tmp_path, monkeypatch):
+    from amostra_escolha import ClaudeFalso
+
+    from shorts import cortes_com_claude as cc
+
+    p = tmp_path / "live"
+    antigos = _projeto_em_uso(p)
+    cru = (p / "cortes.json").read_bytes()
+    # novos: 5 trechos livres, um em cima do Short 1, um em cima do excluido (5) e a sugestao da serie (800 s)
+    quais = _lances(10, 50, 70, 90, 150, pontos=8) + _lances(22, 102, pontos=10) + _lances(163, pontos=9)
+    dados = _escolher(p, ClaudeFalso(quais), monkeypatch)
+    cc.salvar_cortes(p, dados)
+    assert (p / "cortes_anterior.json").read_bytes() == cru
+    salvo = _ler(p / "cortes.json")
+    titulos = [c["titulo"] for c in salvo["cortes"]]
+    for n in (1, 3, 4, 5, 6):
+        assert salvo["cortes"][n - 1] == antigos[n - 1]  # o mp4, a edicao e a fila guardam o numero
+    assert titulos[7] == "Lance 163" and "situacao" not in salvo["cortes"][7]  # a sugestao fica no 8
+    assert salvo["cortes"][7]["video_relacionado"] == "longo/ep" and salvo["cortes"][7]["origem"] == ct.DA_SERIE
+    assert sorted([titulos[1], titulos[6], *titulos[8:]]) == sorted(f"Lance {k}" for k in (10, 50, 70, 90, 150))
+    assert len(titulos) == 11 and salvo["correcoes"] == {"velha": "certa", "errada": "certa"}
+    porques = {c["titulo"]: c["por_que_nao"] for c in cc.lista(p)}
+    assert porques["Lance 22"] == "já é o Short 1" and porques["Lance 102"] == "você já excluiu este trecho (Short 5)"
+
+
+def test_escolher_de_novo_com_menos_cortes_segura_os_numeros(tmp_path):
+    from shorts import cortes_com_claude as cc
+
+    p = tmp_path / "live"
+    antigos = _projeto_em_uso(p)
+    cc.salvar_cortes(p, {"cortes": [{"inicio": 10, "fim": 40, "titulo": "novo", "nota": 9}]})
+    salvo = _ler(p / "cortes.json")["cortes"]
+    assert salvo[1]["titulo"] == "novo" and salvo[5] == antigos[5]
+    # sobrou o buraco do 7 antes da sugestao (8), que ninguem avaliou: o corte antigo sai, mas o numero dele fica
+    assert ct.descartado(salvo[6]) and salvo[6]["descartado_motivo"] and ct.esperando(salvo[7]) and len(salvo) == 8
+
+
+def test_projeto_sem_nada_pronto_troca_tudo_como_antes(tmp_path):
+    from amostra_escolha import falado
+
+    from shorts import cortes_com_claude as cc
+
+    p = falado(tmp_path / "live", _frases(240))
+    _gravar(p / "cortes.json", {"versao": 3, "correcoes": {"a": "b"}, "cortes": [
+        {"inicio": 100, "fim": 130, "titulo": "velho", "nota": 5}]})  # fmt: skip
+    cc.salvar_cortes(p, {"cortes": [{"inicio": 105, "fim": 130, "titulo": "novo", "nota": 9}], "correcoes": {}})
+    salvo = _ler(p / "cortes.json")
+    assert [c["titulo"] for c in salvo["cortes"]] == ["novo"] and salvo["correcoes"] == {} and salvo["versao"] == 4
+    assert _ler(p / "cortes_anterior.json")["versao"] == 3
+    # Short que sobrou de uma escolha antiga, com numero depois do fim da lista: o numero dele nao e usado
+    (p / "prontos" / "03 - sobra.mp4").write_bytes(b"x")
+    cc.salvar_cortes(p, {"cortes": [{"inicio": 50 * k, "fim": 50 * k + 20, "titulo": f"n{k}"} for k in (1, 2, 3)]})
+    salvo = _ler(p / "cortes.json")["cortes"]
+    assert [c["titulo"] for c in salvo] == ["n1", "n2", "", "n3"] and ct.escolhidos(salvo, None) == {1, 2, 4}
+
+
+# ------------------------------------------------------------------ so as sugestoes da serie, lista e trocar
+def _sugeridos(p, *trechos):
+    _gravar(p / "analise" / ct.ARQ_SUGERIDOS, {"versao": 1, "sugestoes": [
+        {"id": f"S{k}", "inicio": a, "fim": b, "pico": b - 5, "titulo": f"da serie {k}", "nota": 9, "por_que": "", "clima": "",
+         "origem": ct.DA_SERIE, "video_relacionado": "longo/ep", "situacao": ""} for k, (a, b) in enumerate(trechos, 1)
+    ]})  # fmt: skip
+
+
+def test_avaliar_so_as_sugestoes_da_serie(tmp_path, monkeypatch):
+    """Nao le a live inteira: da a nota so nas sugestoes. A antiga (no cortes.json) fica no numero dela."""
+    from amostra_escolha import ClaudeFalso, falado
+
+    from nucleo import claude_local
+    from shorts import cortes_com_claude as cc
+
+    p = falado(tmp_path / "live", _frases(240))
+    boas, ruim = _lances(20, 60, 100), _lances(140, pontos=3)
+    trechos = {k: (5 * k - 14, 5 * k + 4) for k in (20, 60, 100, 140)}
+    _gravar(p / "cortes.json", {"versao": 4, "correcoes": {}, "cortes": [
+        {"inicio": 900, "fim": 930, "titulo": "do dono", "nota": 7},
+        {**_da_serie(1), "inicio": trechos[140][0], "fim": trechos[140][1], "situacao": "avaliar"},
+        {**_da_serie(2), "inicio": trechos[20][0], "fim": trechos[20][1], "situacao": "avaliar"}]})  # fmt: skip
+    _sugeridos(p, trechos[60], trechos[100])
+    falso = ClaudeFalso(boas + ruim)
+    monkeypatch.setattr(claude_local, "pedir_json", falso.pedir_json)
+    r = cc.avaliar_sugestoes(p, "live", CFG, [], None, None)
+    assert (r["avaliadas"], r["aprovadas"]) == (4, 3) and "leitura" not in falso.passos()
+    salvo = _ler(p / "cortes.json")["cortes"]
+    assert [c["titulo"] for c in salvo[:3]] == ["do dono", "s1", "Lance 20"] and "situacao" not in salvo[2]
+    assert salvo[1]["descartado"] and salvo[1]["descartado_motivo"] == "nota 30 (o mínimo é 65)"
+    assert sorted(c["titulo"] for c in salvo[3:]) == ["Lance 100", "Lance 60"]
+    assert all(c["video_relacionado"] == "longo/ep" for c in salvo[3:]) and salvo[2]["texto_tela"]
+    assert ct.sugestoes_esperando(p, salvo) == 0
+    assert cc.avaliar_sugestoes(p, "live", CFG, [], None, None) == {"avaliadas": 0, "aprovadas": 0, "cortes": []}
+    # a escolha completa depois disso continua numerando os candidatos sem repetir id
+    ids = [c["id"] for c in cc.lista(p)]
+    assert len(ids) == len(set(ids)) == 4
+
+
+def test_sugestoes_reprovadas_nao_fingem_que_a_live_foi_escolhida(tmp_path, monkeypatch):
+    from amostra_escolha import ClaudeFalso, falado
+
+    from nucleo import claude_local
+    from shorts import cortes_com_claude as cc
+    from shorts import lote
+
+    p = falado(tmp_path / "live", _frases(240))
+    _sugeridos(p, (86, 104))
+    monkeypatch.setattr(claude_local, "pedir_json", ClaudeFalso(_lances(20, pontos=3)).pedir_json)
+    assert cc.avaliar_sugestoes(p, "live", CFG, [], None, None)["aprovadas"] == 0
+    assert not (p / "cortes.json").exists() and lote.precisa_cortes(p) and ct.sugestoes_esperando(p, []) == 0
+    assert ct.ler_sugeridos(p)[0]["situacao"] == "reprovado" and "30" in ct.ler_sugeridos(p)[0]["motivo"]
+
+
+def test_trocar_um_short_por_outro_candidato(tmp_path, monkeypatch):
+    from amostra_escolha import ClaudeFalso
+
+    from nucleo import claude_local, limpeza
+    from shorts import cortes_com_claude as cc
+
+    quais = _lances(20, 60) + _lances(100, pontos=6)
+    p = _live_com_lances(tmp_path / "live", quais)
+    falso = ClaudeFalso(quais)
+    cc.salvar_cortes(p, _escolher(p, falso, monkeypatch))
+    (p / "prontos" / "01 - Lance 20.mp4").write_bytes(b"x")
+    lixeira = []
+    monkeypatch.setattr(
+        limpeza, "mandar_para_lixeira", lambda quais: (lixeira.extend(quais), [f.unlink() for f in quais])
+    )
+    por_nome = {c["titulo"]: c for c in cc.lista(p)}
+    reprovado = por_nome["Lance 100"]
+    assert reprovado["situacao"] == "reprovado" and not reprovado["tem_textos"] and por_nome["Lance 20"]["short"] == 1
+
+    def trocar(n, id_):
+        return cc.trocar(p, n, id_, "live", CFG, [], None)
+
+    antes = len(falso.pedidos)
+    assert trocar(1, reprovado["id"]) == 3
+    assert falso.passos()[antes:] == ["textos"]  # so os textos dele
+    salvo = _ler(p / "cortes.json")["cortes"]
+    assert ct.escolhidos(salvo, None) == {2, 3} and salvo[2]["titulo"] == "Lance 100" and salvo[2]["nota100"] == 60
+    assert [f.name for f in lixeira] == ["01 - Lance 20.mp4"] and salvo[1]["titulo"] == "Lance 60"
+    # voltar atras: o candidato ja tem textos, nao pede nada; e o Short que saiu continua guardado
+    assert trocar(3, por_nome["Lance 20"]["id"]) == 4 and len(falso.pedidos) == antes + 1
+    assert next(c for c in cc.lista(p) if c["titulo"] == "Lance 20")["short"] == 4
+    monkeypatch.setattr(ct, "em_uso", lambda pasta, fila_itens=None: {4: "publicado"})
+    for n, id_, erro in ((4, reprovado["id"], "publicado"), (2, por_nome["Lance 20"]["id"], "já é o Short 4"),
+                         (1, reprovado["id"], "não está mais"), (2, "C99", "não existe mais")):  # fmt: skip
+        with pytest.raises(RuntimeError, match=erro):
+            trocar(n, id_)
+    assert falso.pedidos and claude_local.pedir_json == falso.pedir_json
+
+
+def test_projeto_antigo_sem_candidatos_tem_lista_vazia(tmp_path):
+    from shorts import cortes_com_claude as cc
+
+    p = tmp_path / "antigo"
+    _gravar(p / "cortes.json", {"versao": 3, "correcoes": {}, "cortes": [{"inicio": 1, "fim": 30, "titulo": "x"}]})
+    assert cc.lista(p) == [] and cc.lista(tmp_path / "nem existe") == []
+    _gravar(p / "analise" / "shorts_candidatos.json", ["estragado"])
+    assert cc.lista(p) == []
+
+
+# ------------------------------------------------------------------ a resposta unica (copiar e colar, ponte de automacao)
+def test_resposta_unica_no_formato_novo_e_no_antigo():
+    from shorts import cortes_com_claude as cc
+    from shorts.pedido_cortes import FORMATO, texto_pedido
+
+    validar = cc.validador(3600, CFG)
+    antigo = {"inicio": "00:01:00", "fim": "00:01:30", "titulo": "x", "nota": 7}
+    gancho_antigo = {**antigo, "abertura": {"inicio": "00:01:20", "fim": "00:01:25"}}
+    assert validar({"versao": 3, "cortes": [antigo, gancho_antigo]}) == []  # versao 3, sem nenhum campo novo
+    exemplo = json.loads(FORMATO)
+    assert validar(exemplo) == [] and exemplo["versao"] == ct.VERSAO
+    # quem soma e o codigo, mesmo que o Claude some errado
+    corte = {**exemplo["cortes"][0], "nota100": 99, "nota": 9.9}
+    assert cc.juntar([{"cortes": [corte]}])["cortes"][0]["nota100"] == sum(corte["pontos"].values()) == 79
+    assert cc.juntar([{"cortes": [antigo]}])["cortes"][0] == antigo
+    entrega = {**corte, "abertura": {"inicio": "00:12:32", "fim": "00:12:34"}, "texto_tela": "caiu"}
+    erros = validar({"cortes": [entrega]})
+    assert len(erros) == 2 and "entrega o final" in erros[0] and "3 a 7 palavras" in erros[1]
+    pedido = texto_pedido("live", Path("p"), Path("d.md"), {"shorts_nota_minima": 72, "shorts_explicacao_maxima": 12})
+    for regra in ("virada (0 a 25)", "celular (0 a 15)", "Menos de 72", "mais de 12 segundos de explicação", '"texto_tela"',
+                  "NUNCA mostra a virada", "humilha uma pessoa de verdade"):  # fmt: skip
+        assert regra in pedido

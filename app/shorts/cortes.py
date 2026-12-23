@@ -189,12 +189,16 @@ def em_uso(pasta: Path, fila_itens: list | None = None) -> dict:
 
 
 def ja_escolheu(dados) -> bool:
-    """O Claude ja escolheu os cortes deste video? Lista vazia conta (nada passou). Lista so com sugestoes que ainda
-    esperam a nota NAO conta: a etapa "Escolher os cortes" continua pedindo."""
+    """O Claude ja escolheu os cortes deste video? Lista vazia conta (nada passou). Lista so com sugestoes da serie que
+    esperam a nota (ou que ela reprovou) NAO conta, a nao ser que a live inteira ja tenha sido lida ("escolhido"): a
+    etapa "Escolher os cortes" continua pedindo."""
     if not isinstance(dados, dict):
         return False
     cortes = dados.get("cortes")
-    return not isinstance(cortes, list) or not cortes or not all(esperando(c) for c in cortes)
+    if dados.get("escolhido") or not isinstance(cortes, list) or not cortes:
+        return True
+    return not all(esperando(c) or (isinstance(c, dict) and c.get("origem") == DA_SERIE and c.get("descartado_motivo"))
+                   for c in cortes)  # fmt: skip
 
 
 ARQ_SUGERIDOS = "shorts_sugeridos.json"  # em <projeto>\\analise: os Shorts que a serie sugeriu (videos_longos/kit_serie)
