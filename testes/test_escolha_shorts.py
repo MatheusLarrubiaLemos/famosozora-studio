@@ -422,10 +422,12 @@ def test_pedido_da_nota_mostra_as_marcas_e_nao_entrega_quem_achou(tmp_path):
 
     mat = _duas_falas(tmp_path / "a", [_som("risada", 32.5, 3)])
     c = _candidato(
-        por_que="MOTIVO DE QUEM ACHOU", olhar={"o_que": "ele cai num buraco", "tela": "mapa", "celular": "com zoom"}
+        por_que="MOTIVO DE QUEM ACHOU",
+        olhar={"o_que": "ele cai num buraco", "tela": "mapa", "celular": "com zoom", "comeca_bem": False},
     )
     pedido = avaliar.pedido_da_nota([c], mat)
-    assert "[RISADA 3s]" in pedido and "NA TELA: ele cai num buraco; tela de mapa; no celular, só com zoom" in pedido
+    assert "[RISADA 3s]" in pedido and "(00:00:20.0), de 18 segundos\n" in pedido
+    assert "NA TELA: ele cai num buraco; tela de mapa; no celular, só com zoom; no começo não acontece nada" in pedido
     assert "MOTIVO DE QUEM ACHOU" not in pedido and "[00:00:30.0] caiu tudo no buraco" in pedido
     assert "(depois)\n[00:00:45.0] agora outro assunto" in pedido and "de 0 a 10 em cada critério" in pedido
     for criterio in avaliar.PESOS:  # a mesma regua, com ancora alta, media e baixa em cada criterio

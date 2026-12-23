@@ -71,7 +71,7 @@ def pedido_dos_textos(nome: str, aprovados: list, mat: Material, categorias: lis
         "PARA CADA UM\n"
         '- "titulo" e "youtube_titulo" (até 100 caracteres): honesto e chamativo, só sobre o que acontece no corte, com as '
         "palavras de quem conta para um amigo. Não prometa o que não acontece. NÃO coloque o nome do vídeo, da live, do "
-        "episódio nem do canal.\n"
+        "episódio nem do canal. Palavrão forte não entra no título nem no texto da tela (na legenda, fica).\n"
         '- "texto_tela": de 3 a 7 palavras que aparecem nos primeiros 2 a 3 segundos. Dá o contexto ou cria a expectativa '
         'e NÃO conta o que acontece. Ex.: "ele só tinha uma bala".\n'
         '- "youtube_descricao": 1 ou 2 frases próprias deste corte (não repita o título) + "▶ Vídeo completo: {link}" + 2 '

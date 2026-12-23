@@ -66,8 +66,8 @@ def regras(cfg: dict, categorias: list | None = None) -> str:
         "- Título honesto e chamativo, só sobre o que acontece no corte (sem mentir). "
         "NÃO coloque o nome do vídeo, da live, do episódio nem do canal no título (nem no fim, nem depois de "
         '" - ", " | " ou entre parênteses): o título é só a frase do momento.\n'
-        "- Falas naturais, palavrão pode ficar. De 2 a 4 hashtags do jogo ou do assunto (nada de #shorts, #gaming ou "
-        "#viral); o conteúdo é que vende.\n"
+        "- Falas naturais: palavrão fica na fala e na legenda, mas palavrão forte não entra no título nem no texto da tela. "
+        "De 2 a 4 hashtags do jogo ou do assunto (nada de #shorts, #gaming ou #viral); o conteúdo é que vende.\n"
         + ("- Inclua também título e descrição em inglês (youtube_titulo_en, youtube_descricao_en).\n"
            if com_ingles(cfg) else "- Tudo em português (o canal não publica tradução em inglês).\n")
         + "QUANTOS CORTES: gere só os cortes que valem a pena: chamativos e/ou engraçados. "

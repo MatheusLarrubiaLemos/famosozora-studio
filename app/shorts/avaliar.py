@@ -63,6 +63,7 @@ def o_que_se_ve(olhar: dict | None) -> str:
     partes.append({"sim": "dá para ver no celular", "com zoom": "no celular, só com zoom",
                    "nao": "no celular não dá para ver"}.get(olhar.get("celular"), ""))  # fmt: skip
     partes.append({"reage": "o rosto dele reage", "parado": "o rosto dele fica parado"}.get(olhar.get("rosto"), ""))
+    partes.append("no começo não acontece nada na tela" if olhar.get("comeca_bem") is False else "")
     return "; ".join(p for p in partes if p)
 
 
