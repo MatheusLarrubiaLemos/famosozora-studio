@@ -127,7 +127,9 @@ def test_as_marcas_entram_na_escolha_dos_shorts(live):
     from shorts import material
 
     ouvir(live, [(5, 25)])
-    assert material._vozes(SimpleNamespace(video=live[0], pasta=live[1])) == [(10.0, 17.0, "[2 VOZES]")]
+    assert material._vozes(SimpleNamespace(video=live[0], pasta=live[1], eventos=[], fim=60.0, cfg={})) == [
+        (10.0, 17.0, "[2 VOZES]")
+    ]
 
 
 def test_microfone_separado_e_voz_na_outra_faixa(live):
@@ -208,3 +210,19 @@ def test_le_a_faixa_certa_no_segundo_certo(tmp_path):
     assert len(segunda) == 2 * vozes.TAXA and np.abs(segunda[: vozes.TAXA - 200]).max() < 0.01
     assert abs(tom_de(segunda[vozes.TAXA :]) - 900) < 5
     assert len(vozes._som(video, 0, 50, 1)) == 0  # depois do fim
+
+
+def test_so_ouve_em_volta_das_reacoes_mais_fortes_e_ate_o_teto():
+    from shorts.material import janelas_das_vozes
+
+    def e(t, forca, tipo="risada"):
+        return {"tipo": tipo, "inicio": t, "fim": t + 6.0, "forca": forca}
+
+    reacoes = [e(5, 0.9), e(20, 0.8), e(500, 0.5), e(900, 0.95), e(1500, 0.99, "silencio")]
+    assert janelas_das_vozes(reacoes, 910.0, 20) == [
+        (0.0, 38.0),
+        (488.0, 518.0),
+        (888.0, 910.0),
+    ]  # as vizinhas viram uma
+    assert janelas_das_vozes(reacoes, 0, 0.5) == [(888.0, 918.0)]  # meio minuto: so a mais forte
+    assert janelas_das_vozes(reacoes, 0, 0) == [] and janelas_das_vozes([], 100, 20) == []

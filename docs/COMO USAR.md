@@ -674,6 +674,8 @@ Abra em *Configurações → Configurações avançadas (config.json)* (Bloco de
 | `shorts_candidatos_hora` | Trechos por hora de live que recebem nota (mínimo de 12 por live) | `12` |
 | `shorts_vaga_so_claude` | Parte das vagas para o que só o Claude viu, sem som forte | `0.34` |
 | `shorts_olhar_maximo` | Em quantos trechos o Claude olha a tela (`0` = nenhum) | `24` |
+| `olhar_tela` | `false` = o Claude não olha a tela de nenhum trecho | `true` |
+| `vozes_contar` / `vozes_maximo_min` | Procurar gente falando ao mesmo tempo, e em quantos minutos de cada live | `true` / `20` |
 | `shorts_pontos_hora` | Pontos de som e chat por hora que o Claude confere | `30` |
 | `shorts_juntar_sinais_s` | Sinais a menos disso são do mesmo lance (segundos) | `12` |
 | `shorts_pesos_sinais` | Quanto vale cada sinal: `marcador` 10, `momentos` 5, `serie` 5, `risada`, `grito` e `susto` 4, `chat` 2 | (os do lado) |

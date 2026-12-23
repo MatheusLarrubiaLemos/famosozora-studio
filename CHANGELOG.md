@@ -156,6 +156,11 @@ manter a história.
   separados: o Studio **ouve** a live (risadas, gritos, silêncios), o Claude **lê** a conversa com essas marcas e com as que
   você fez durante a live, dá a **nota** de cada trecho, um **juiz** compara os finalistas e só os aprovados ganham título e
   legenda.
+- **O Claude olha a tela dos melhores trechos.** Ele vê 6 quadros de cada um e o momento principal em tamanho grande, e diz se o
+  acontecimento aparece, se dá para ver no celular e onde está a ação, para o zoom mirar no lugar certo. Gasta alguns pedidos a mais
+  da sua assinatura; para desligar, `"olhar_tela": false` no `config.json`.
+- **O Studio percebe quando vocês falam ao mesmo tempo** em volta das risadas e gritos mais fortes, e avisa o Claude. É uma pista: às
+  vezes ele conta gente a menos.
 - A **nota vai de 0 a 100**: virada ou piada (25), quem nunca viu o canal entende (20), prende nos 2 primeiros segundos (20),
   reação de verdade (20) e dá para ver no celular (15). O Claude copia a frase que prova a graça, e o Studio confere se ela
   existe naquele trecho.

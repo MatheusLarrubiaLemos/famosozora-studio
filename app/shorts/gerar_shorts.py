@@ -18,6 +18,7 @@ from nucleo.comum import (
     escolher_pasta,
     ler_correcoes,
     ler_json,
+    ler_tempo,
     pausar_e_sair,
     rodar,
     tempo_txt,
@@ -377,6 +378,36 @@ def ler_so_este():
     return numero
 
 
+def olhar_os_que_faltam(cortes: list, vale, video: Path, pasta: Path, saida: Path):
+    """O corte que nao passou pela escolha com nota (pedido a mao, projeto antigo) nunca foi visto: o Claude olha a tela dele
+    antes de montar. O que ja foi olhado nao gasta pedido. Qualquer problema: o Short sai como antes."""
+    teto = int(CFG.get("shorts_olhar_maximo", 24) or 0)
+    momentos = []
+    for n, c in enumerate(cortes, 1):
+        if n not in vale or (saida / plano_visual.nome_do_arquivo(c, n)).exists():
+            continue
+        try:
+            a, b = ler_tempo(c["inicio"]), ler_tempo(c["fim"])
+            pico = ler_tempo(c["virada"]) if c.get("virada") not in (None, "") else (a + b) / 2
+        except (KeyError, TypeError, ValueError):
+            continue
+        momentos.append({"id": f"short_{a:.1f}_{b:.1f}", "inicio": a, "pico": pico, "fim": b, "titulo": str(c.get("titulo") or "")})
+    if not teto or not momentos:
+        return
+    from autoedit import olhar_tela
+
+    try:
+        ja = olhar_tela.guardados(pasta)
+        faltam = [m for m in momentos if m["id"] not in ja][:teto]
+        if faltam:
+            print(f" O Claude está olhando a tela de {len(faltam)} corte(s)...")
+            aviso = olhar_tela.olhar(video, faltam, pasta, cfg=CFG)["aviso"]
+            if aviso:
+                print(f" [AVISO] {aviso}")
+    except Exception as e:  # noqa: BLE001 (olhar ajuda, mas nunca impede o Short)
+        print(f" [AVISO] Não consegui olhar a tela ({e}). Segui sem.")
+
+
 def main():
     so_este = ler_so_este()
     proj = carregar_projeto(escolher_projeto())
@@ -411,6 +442,8 @@ def main():
     print(f" Saida:  {saida}")
     print("=" * 60 + "\n")
 
+    if not so_este:
+        olhar_os_que_faltam(cortes, vale, video, pasta, saida)
     sinais = plano_visual.sinais_do_projeto(pasta, proj["segmentos"], CFG)
     contagem = {"feitos": 0, "erros": 0}
     pulados = 0

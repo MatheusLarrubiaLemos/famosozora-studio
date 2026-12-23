@@ -159,7 +159,7 @@ As versões são pequenas para dar para lançar aos poucos. Cada uma tem a sua s
 - **Pronta quando:** a série e a retrospectiva saem de ponta a ponta sem intro, despedida ou outro no meio, sem palavra
   cortada, em −14 LUFS e com capítulos válidos; o dono escolheu a duração, assistiu e aprovou.
 
-### Fase 2 · Ouvidos e olhos (detector na 1.21.0, resto na 1.22.0) 🟨
+### Fase 2 · Ouvidos e olhos (detector na 1.21.0, resto na 1.22.0) 🟦
 🟦 **Detector pronto no código e ligado na análise da live** (`autoedit/eventos.py`). **Falta o dono:** marcar 30 a 60 min de uma
 live ouvindo (uma linha por acontecimento, `tempo;tipo`) e rodar `python testes/medir_eventos.py real <pasta do projeto>
 --gabarito marcas.txt`. É isso que decide os limiares. Choro e comemoração ficam desligados até ter com o que medir.
@@ -170,10 +170,10 @@ O que a fase pede e como está:
   hora do relógio. O "Juntar partes" leva as marcas junto;
 - 🟦 passo a passo do OBS com o microfone em faixa separada (`docs/GRAVAR NO OBS.md`) e o detector usando essa faixa;
 - 🟦 codificador da Intel (`nucleo/codificador.py`): só entra depois de medido no PC do dono (botão em Configurações);
-- 🟨 chat da live: a análise existe (`autoedit/chat_da_live.py`); a coleta é da Fase 5;
-- 🟨 várias vozes ao mesmo tempo (`autoedit/vozes.py`) e olhar a tela (`autoedit/olhar_tela.py`: o acontecimento é visível? dá
+- 🟦 chat da live: a análise (`autoedit/chat_da_live.py`) e a coleta (Fase 5, item 8);
+- 🟦 várias vozes ao mesmo tempo (`autoedit/vozes.py`) e olhar a tela (`autoedit/olhar_tela.py`: o acontecimento é visível? dá
   para entender no celular? onde está a ação?);
-- 🟨 usar as marcas do detector, do marcador e do chat: 🟦 série, retrospectiva e versão Melhores momentos (`autoedit/pistas.py`:
+- 🟦 usar as marcas do detector, do marcador e do chat: 🟦 série, retrospectiva e versão Melhores momentos (`autoedit/pistas.py`:
   todo ponto que o dono marcou vira momento); 🟦 Shorts (escolha nova da Fase 3); 🟦 episódio (Fase 4: leitura e efeitos).
 - **Pronta quando:** `eventos.json` sai para uma live de 3 h em poucos minutos, com o acerto medido no kit ouro, e série,
   Shorts e episódio leem dele.
@@ -182,7 +182,8 @@ O que a fase pede e como está:
 🟦 **Prontos no código:** a **escolha** com nota de 0 a 100, a prova, os vetos e o juiz (`shorts/escolha.py` conduz os passos), a
 janela "Ver os trechos e as notas" com "trocar por outro trecho" (`interface_web/escolha.py`), a ordem de publicação (no máximo 2
 seguidos do mesmo jogo, dias vazios, estoque), o painel dos efeitos e os sons do Studio para o dono aprovar.
-🟨 **Em andamento:** a **montagem** (texto na área que o celular mostra, abertura, enquadramento por corte, final) e olhar a tela.
+🟦 Também prontos: a **montagem** (texto na área que o celular mostra, abertura, enquadramento por corte, final) e olhar a tela.
+🟨 **Em andamento:** a revisão feita para quebrar.
 **Falta o dono:** marcar o kit ouro e rodar `python -m shorts.calibrar`, que diz se a nota nova separa bom de ruim melhor que a
 antiga e onde a linha de 65 deve ficar.
 Candidatos de várias fontes, nota de 0 a 100 com a frase da piada como prova, vetos, juiz separado que compara de dois em
@@ -352,6 +353,8 @@ e explicam, sem prometer que o YouTube vai aprovar.
 | Pedidos que o Studio faz ao YouTube | — | 171 pedidos conferidos contra os documentos oficiais da API, nenhum fora do contrato | Google de mentira + documentos de descoberta de 21/12/2026 | uma conta de verdade |
 | Títulos sugeridos (dados inventados, 1 pedido de cada) | (não existia) | vídeo longo: 5 de 5 com prova, em 8 s; live: 5 de 5 com o jogo, em 6 s | pedido de verdade ao Claude | um vídeo real do canal: se os títulos fazem clicar, só os números dizem |
 | Rosto cortado no zoom do jogo | cortado ao meio na beirada | inteiro e parado | folha de quadros dos 12 efeitos, que eu olhei (imagem desenhada, câmera colada e com margem) | câmera recortada, sem fundo: pode aparecer o retângulo em volta |
+| Olhar a tela (imagens inventadas, 12 momentos) | erro médio de 0,4% da tela no foco; 12 de 12 em "aparece?" e 4 de 4 em "dá para ver no celular?"; 20 a 27 s por pedido. Num jogo de verdade o erro deve ser maior |
+| Vozes juntas (gravações públicas misturadas) | de 21,7 s juntas achou 16,3 s; com jogo na mesma altura, 10,2 s; só som de jogo, 0. De 2 a 4 s por minuto ouvido |
 
 ---
 
@@ -394,9 +397,8 @@ seção 7 e no `CHANGELOG.md`). Ela termina no commit **`b09306b`**: os commits 
 1. gerar uma série de verdade nas duas durações e escolher assistindo;
 2. criar a retrospectiva de 2026, conferir data e jogo das lives, revisar, assistir e aprovar.
 
-**Em andamento, para a 1.22.0:** a montagem nova dos Shorts e os controles dela na revisão (Fase 3); olhar a tela e vozes juntas (resto
-da Fase 2). A escolha com nota, a janela dos trechos, a ordem de publicação, o painel dos efeitos e os sons do Studio já estão aqui.
-Depois: bateria lenta inteira, revisão feita para quebrar e o "sim" do dono para os textos das diretrizes (seção 2).
+**Em andamento, para a 1.22.0:** só a revisão feita para quebrar. A montagem, olhar a tela, vozes juntas, a escolha com nota, a janela dos trechos, a ordem de publicação, o painel dos efeitos e os sons do Studio já estão aqui.
+Depois: bateria lenta inteira e o "sim" do dono para os textos das diretrizes (seção 2).
 
 **Para a 1.23.0** (Fase 4, episódio com cara de programa de TV): o código está pronto, revisado e nesta branch. Faltam o "sim" do dono para a
 frase da conversa nas diretrizes (seção 2) e o antes e depois de 10 minutos com uma live de verdade.

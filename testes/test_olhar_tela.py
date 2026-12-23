@@ -384,3 +384,26 @@ def test_o_caminho_inteiro_com_ffmpeg_e_claude_de_mentira(tmp_path):
     assert r == {"olhares": {5: {**BOM, "foco": [0.3, 0.6]}}, "aviso": ""}
     citados = re.findall(r"(?:quadros|auge): (/\S+\.jpg|[A-Z]:\S+\.jpg)", claude.pedidos[0])
     assert len(citados) == 2 and all(Path(c).stat().st_size > 1000 for c in citados)
+
+
+def test_gerar_olha_so_os_cortes_que_ninguem_viu(monkeypatch, tmp_path, capsys):
+    from autoedit import olhar_tela
+    from shorts import gerar_shorts
+
+    cortes = [{"inicio": "0:10", "fim": "0:30", "titulo": "Visto"}, {"inicio": "1:00", "fim": "1:20", "virada": "1:15", "titulo": "Novo"},
+              {"inicio": "2:00", "fim": "2:20", "titulo": "Fora"}, {"inicio": "x", "fim": "2:20", "titulo": "Quebrado"}]  # fmt: skip
+    monkeypatch.setattr(gerar_shorts, "CFG", {"shorts_olhar_maximo": 24})
+    monkeypatch.setattr(olhar_tela, "guardados", lambda pasta: {"short_10.0_30.0": {}})
+    pedidos = []
+
+    def olhar(video, momentos, pasta, cfg=None):
+        pedidos.append(momentos)
+        raise RuntimeError("sem internet")
+
+    monkeypatch.setattr(olhar_tela, "olhar", olhar)
+    gerar_shorts.olhar_os_que_faltam(cortes, {1, 2, 4}, tmp_path / "v.mp4", tmp_path, tmp_path)
+    assert [[(m["id"], m["pico"]) for m in p] for p in pedidos] == [[("short_60.0_80.0", 75.0)]]
+    assert "sem internet" in capsys.readouterr().out  # avisa e segue
+    gerar_shorts.CFG["shorts_olhar_maximo"] = 0
+    gerar_shorts.olhar_os_que_faltam(cortes, {2}, tmp_path / "v.mp4", tmp_path, tmp_path)
+    assert len(pedidos) == 1

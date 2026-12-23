@@ -348,6 +348,13 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   quando `episodio.json` tem `compilacao`; `publicar_longo` não pede os textos do episódio.
 
 ## Auto-Edit e editor de vídeo (desde a 1.9.0)
+- **Olhos** (`autoedit/olhar_tela.py`): duas imagens por momento em `analise\mosaicos\olhar\` (6 quadros; o auge do original e como
+  fica no celular), até 6 momentos por pedido, guardado em `analise\olhares.json` (vale enquanto os tempos mudarem até 0,5 s).
+  `foco` e `area` vão de 0 a 1 na tela inteira. O id dos Shorts é `short_<ini>_<fim>`, o que `plano_visual` procura. Para
+  `efeitos_video`, converter com `para_efeitos`. Quem chama: `shorts/escolha.py` e, para corte que não passou por ela,
+  `gerar_shorts.olhar_os_que_faltam`. Posição em porcentagem: a grade foi testada e errava mais.
+- **Vozes** (`autoedit/vozes.py`): só em volta das reações mais fortes (`material.janelas_das_vozes`, até `vozes_maximo_min`);
+  `analise\vozes.json`, com a força calculada na leitura. As marcas entram por `shorts/material.py`: não copiar para `eventos.json`.
 - `app/autoedit/`: "Analisar a live" (`analisar.py`, processo escondido `python -m autoedit.analisar <pasta>`, progresso
   `[k/n] nome xx%`). Etapas com cache em `<projeto>\analise\` (assinatura = tamanho + data do vídeo): `proxy.py`
   (proxy.mp4 540p + miniaturas PNG), `sinais_audio.py` (som.json: volume 0,1 s em escala de dB, onda base64, VAD do

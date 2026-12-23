@@ -31,6 +31,8 @@ def _palavras_da_fala(fala: dict) -> list:
     passo = (b - a) / max(1, len(ditas))
     return [(a + k * passo, a + (k + 1) * passo, p) for k, p in enumerate(ditas)]
 
+VOZES_EM_VOLTA = 12.0  # segundos ouvidos antes e depois de cada reacao
+
 
 def _falas(pasta: Path) -> list:
     """As falas da transcricao: do transcricao.json ou, se ele faltar, do texto que vai para o Claude."""
@@ -136,7 +138,7 @@ def carregar(pasta: Path, cfg: dict, cancelar=None, avisar=None, progresso=None)
     mat = Material(pasta, cfg)
     dados = _eventos(mat, cancelar, avisar, progresso)
     mat.eventos = sorted((dados or {}).get("eventos") or [], key=lambda e: e["inicio"])
-    a_mais = _tentar("quantas vozes falam junto", lambda: _vozes(mat), avisar)
+    a_mais = _tentar("quantas vozes falam junto", lambda: _vozes(mat, cancelar, avisar), avisar)
     mat.marcas = _tentar("as marcas que você fez na live", lambda: _marcas_do_dono(mat), avisar)
     for m in mat.marcas:
         tipo = "" if m.get("tipo") in (None, "", "marca") else f": {m['tipo']}"
@@ -151,8 +153,13 @@ def carregar(pasta: Path, cfg: dict, cancelar=None, avisar=None, progresso=None)
 
 def _tentar(o_que: str, funcao, avisar) -> list:
     """Um sinal a mais ajuda, mas a falta dele nao pode impedir a escolha."""
+    from autoedit.base import Cancelado as Parado
+    from nucleo.claude_local import Cancelado
+
     try:
         return list(funcao() or [])
+    except (Cancelado, Parado) as e:
+        raise Cancelado() from e
     except Exception as e:  # noqa: BLE001 (arquivo estragado, modulo que ainda nao existe...)
         avisar(f"Não consegui usar {o_que} ({e}). Segui sem.")
         return []
@@ -191,12 +198,36 @@ def _marcas_do_som(dados: dict | None, avisar) -> list:
     return _tentar("as marcas de risada e grito", lambda: eventos.marcas_dos_sons(dados or {}), avisar)
 
 
-def _vozes(mat: Material) -> list:
-    """[2 VOZES] do detector de vozes, se ele existir e ja tiver rodado (autoedit/vozes.py)."""
-    if mat.video is None or not (mat.pasta / "analise" / "vozes.json").exists():
+def janelas_das_vozes(eventos_da_live: list, fim: float, minutos: float) -> list:
+    """[(inicio, fim)] em volta das risadas e gritos mais fortes, sem se sobrepor, ate dar "minutos" de audio (contar vozes
+    custa uns 4 s por minuto: a live inteira nao da)."""
+    from autoedit.eventos import REACOES
+
+    out, soma = [], 0.0
+    for e in sorted((e for e in eventos_da_live if e["tipo"] in REACOES), key=lambda e: -e["forca"]):
+        if soma >= minutos * 60:
+            break
+        a, b = max(0.0, e["inicio"] - VOZES_EM_VOLTA), e["fim"] + VOZES_EM_VOLTA
+        out.append((a, min(b, fim) if fim else b))
+        soma += out[-1][1] - out[-1][0]
+    juntas = []
+    for a, b in sorted(out):
+        if juntas and a <= juntas[-1][1]:
+            juntas[-1] = (juntas[-1][0], max(b, juntas[-1][1]))
+        else:
+            juntas.append((a, b))
+    return juntas
+
+
+def _vozes(mat: Material, cancelar=None, avisar=None) -> list:
+    """[2 VOZES]: onde falam ao mesmo tempo, em volta das reacoes mais fortes (autoedit/vozes.py guarda o que ja ouviu)."""
+    if mat.video is None:
         return []
     from autoedit import vozes
 
+    janelas = janelas_das_vozes(mat.eventos, mat.fim, float(mat.cfg.get("vozes_maximo_min", 20) or 0))
+    if janelas and mat.cfg.get("vozes_contar", True):
+        vozes.ao_mesmo_tempo(mat.video, janelas, mat.pasta, cfg=mat.cfg, cancelar=cancelar, avisar=avisar)
     return [(float(a), float(b), str(texto)) for a, b, texto in vozes.marcas(vozes.guardadas(mat.pasta, mat.video))]
 
 

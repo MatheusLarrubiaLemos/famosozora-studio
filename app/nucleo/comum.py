@@ -371,6 +371,7 @@ def carregar_config() -> dict:
         "olhar_modelo": "",  # modelo do Claude para olhar ("" = o de sempre do Claude Code)
         # quem fala junto (autoedit/vozes.py): so escuta as janelas pedidas
         "vozes_contar": True,  # False = nao procura gente falando ao mesmo tempo
+        "vozes_maximo_min": 20,  # quantos minutos ouvir por live, em volta das reacoes mais fortes (uns 4 s por minuto)
         "vozes_limiar_junto": 0.3,  # certeza minima (0 a 1) para contar duas vozes juntas (menor = acha e erra mais)
         "vozes_limiar_pessoas": 0.95,  # o quanto duas vozes diferem para serem duas pessoas (maior = conta menos gente)
         "vozes_juntas_cheia": 0.25,  # parte da janela com gente falando por cima que ja vale forca 1
