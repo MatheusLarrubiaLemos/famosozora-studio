@@ -219,6 +219,18 @@ def carregar_config() -> dict:
         # tamanho do Short PRONTO (gancho + corte + final), em segundos; passou = acelera ate a velocidade maxima
         "shorts_duracao_maxima": 60,  # 0 = o limite do YouTube (3 minutos)
         "shorts_velocidade_maxima": 1.25,  # 1 = nunca acelera
+        # escolha dos Shorts em passos (shorts/escolha.py): sinais da live -> leitura -> nota de 0 a 100 -> juiz -> textos
+        "shorts_nota_minima": 65,  # abaixo disso nao vira Short (a melhor linha para o seu gosto: shorts/calibrar.py)
+        "shorts_pesos_nota": {"virada": 25, "entende": 20, "prende": 20, "reacao": 20, "celular": 15},
+        "shorts_explicacao_maxima": 15,  # precisa de mais segundos de explicacao que isso antes da graca = fora
+        "shorts_peso_juiz": 10,  # quantos pontos a comparacao dois a dois pode somar ou tirar da nota
+        "shorts_candidatos_hora": 12,  # quantos trechos por hora de live recebem nota (no minimo 12 por live)
+        "shorts_vaga_so_claude": 0.34,  # parte dessas vagas que e so do que o Claude viu e nenhum sinal apontou
+        "shorts_olhar_maximo": 24,  # em quantos trechos o Claude olha a tela (0 = nenhum)
+        "shorts_pontos_hora": 30,  # quantos pontos de risada, grito e chat por hora o Claude recebe para conferir
+        "shorts_juntar_sinais_s": 12,  # sinais a menos disso um do outro sao do mesmo lance
+        # quanto vale cada sinal (o que nao estiver aqui fica com o valor de shorts/candidatos.PESOS)
+        "shorts_pesos_sinais": {"marcador": 10, "momentos": 5, "serie": 5, "risada": 4, "grito": 4, "susto": 4, "chat": 2},
         # musica
         "musica": "aleatoria",
         # climas que podem usar a pasta "geral" quando a pasta do clima esta vazia (1.11.4). A "geral" que vem com o

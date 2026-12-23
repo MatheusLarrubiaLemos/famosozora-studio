@@ -1,0 +1,210 @@
+# Live inventada B: "Turno da Noite" (jogo que nao existe), terror, jogada sozinho, conversando com o chat. Nada aqui
+# aconteceu de verdade. NAO foi usada para ajustar os pedidos: so para conferir no fim. Formato: ver live_a.txt.
+Opa. Alô, alô. Um, dois.
+(4) Tá, agora acho que tá indo. Tava sem som, né, o começo.
+Boa noite pra quem chegou. Hoje eu vou jogar um negócio que vocês pediram, que é o Turno da Noite.
+É um jogo de terror em que você é o vigia de um depósito. Só isso que eu sei.
+(3) Eu não vi vídeo, não vi nada. Tô indo cru.
+Alguém falou que é curto, que dá pra zerar em três horas. Vamos ver.
+(5) Deixa eu só arrumar aqui a cadeira.
+(6) Tá carregando. Tem umas dicas na tela. Economize a bateria da lanterna. Tá bom.
+(7) Pronto. Começou.
+Ó, a gente tá num vestiário. Tem um armário com o meu nome. O personagem chama Valdir.
+Boa noite, Valdir.
+(4) Peguei o crachá. Peguei a lanterna. Peguei um sanduíche.
+Não sei pra que serve o sanduíche, mas a gente leva.
+(6) Vamos andar. O depósito é grande, hein.
+(5) Tem que bater o ponto em cada corredor. Isso aí é realista.
+(9) Primeiro ponto. Batido.
+(4) Tá tudo calmo por enquanto.
+O pessoal tá falando que eu vou me assustar. Gente, eu não me assusto.
+#bom cabide
+É sério, eu não me assusto com jogo, nunca me assustei. Eu sou muito racional, eu sei que é tudo programado.
+Quem se assusta com jogo é gente que não pensa. Você para, respira, olha com calma e abre a porta.
+(3) Ó, abri. Tá vendo? Calmo.
+* (2) <susto 2> <grito 1> AAAH! Sai! Sai daqui! Sai! Socorro!
+(2) É um cabide.
+(1) <risada 4> É um cabide com um casaco. Eu pedi socorro pra um cabide.
+#fim
+(5) Tá, esse aí não valeu, que tava escuro.
+(6) Vamos seguir. Corredor dois.
+(8) Aqui tem umas caixas. Dá pra empurrar as caixas.
+(5) Segundo ponto. Batido.
+O jogo é bem feito. O barulho do ar-condicionado é igualzinho ao do meu antigo trabalho.
+(7) Aqui tem um bilhete. Deixa eu ler. Não fale com o homem do corredor sete.
+Tá bom. Não ia falar mesmo.
+(6) Cinco e meia da manhã no jogo. Não, onze e meia. Eu li errado.
+(8) Corredor três.
+#armadilha menu
+Opa, opa, opa! Subi de nível! Abriu a árvore de habilidade! Olha o tamanho disso!
+Dá pra botar ponto em fôlego, que é mais dez por cento, ou em passo leve, que diminui o ruído em quinze!
+Se eu pegar passo leve três eu libero o assobio, e com o assobio eu libero o mestre das chaves! Que coisa linda!
+Vou botar dois em passo leve e um em bolso extra, que aí são seis espaços! Seis! Eu tava com quatro!
+Confirmar. Confirmar de novo. Pronto. Que build, meu amigo, que build!
+#fim
+(6) Bom, seis espaços, dá pra levar mais sanduíche.
+(7) Achei outro sanduíche, inclusive.
+(5) Boa noite, Ivone. Boa noite, Cauê. Tudo joia?
+O Cauê falou que tá com o fone alto. Tira o fone, Cauê. Depois não vem reclamar.
+(9) Terceiro ponto.
+(6) Ouviu um barulho lá em cima?
+(5) É o telhado.
+(8) Tá. Porta trancada, porta trancada, porta trancada. Só tem porta trancada.
+#bom placa
+(3) Aqui, ó, essa tá destrancada. E tem uma placa. Não abrir.
+Por que que eles põem não abrir numa porta destrancada? Se não é pra abrir, tranca!
+Isso é pegadinha com funcionário novo. Deve ser a sala do café, eles não querem dividir o café.
+Eu vou abrir e vou tomar o café deles. Com licença.
+* (2) <grito 1> Ô! Ô! Ô! Que que é isso, que que é isso!
+(2) Morri. Morri em um segundo.
+<risada 4> Não era o café, gente. Era exatamente o que tava escrito na placa.
+#fim
+(5) Voltei do começo do corredor três. Tá, menos mal.
+(6) Então essa a gente não abre. Anotado.
+(4) Mas agora eu quero saber o que é. Vamos descobrir depois.
+(9) Batendo ponto de novo.
+(7) O Valdir ganha quanto pra fazer isso, será?
+#bom rh
+Sabe o que eu reparei? O monstro do porão, ele tá aqui toda noite. Toda noite. Não falta.
+Chega antes de mim, sai depois de mim, não reclama, não tira férias, e nunca pediu aumento.
+(1) O Valdir faz quatro dias que tá aqui e já comeu três sanduíches e morreu duas vezes no horário de serviço.
+* Se eu fosse o dono do depósito, eu mandava o Valdir embora e registrava o monstro.
+(2) Dava vale-transporte. Dava até o crachá do Valdir.
+#fim
+(6) Enfim. Corredor quatro.
+(8) Aqui é frio. O personagem tá tremendo, ó.
+(5) Deixa eu ver o mapa. A gente tá aqui, o corredor sete é lá no fundo.
+(7) Vou beber uma água.
+(9) Voltei. Alguém mexeu em alguma coisa? Não, né.
+(5) O quarto ponto fica atrás dessa prateleira.
+(6) Aí. Batido.
+#armadilha piada_interna
+Ó, uma maçaneta. <risada 5> Gente, uma maçaneta! <risada 6>
+Vocês lembram, né? Vocês lembram da maçaneta! Ai, eu não posso ver maçaneta que eu lembro daquele dia!
+<risada 5> O Cauê escreveu maçaneta em maiúsculo! Para, Cauê! <risada 4>
+Quem é da casa sabe. Quem é da casa entendeu tudo. Maçaneta, cara.
+#fim
+(5) Ai, ai. Saudade daquela live.
+(6) Continuando. Corredor cinco.
+(7) Tem um rádio aqui. Dá pra ligar.
+(9) Só chiado.
+(5) Será que o rádio atrai o bicho? Vou deixar ligado e sair de perto.
+(8) Não veio ninguém.
+(4) A bateria tá em quarenta por cento. Tô economizando bem.
+(6) Tem um colega aqui! Tem outro vigia!
+#bom colega
+Boa noite, colega! Ele tá andando contra a parede. Ele tá andando contra a parede sem parar.
+Apertar pra conversar. Ele falou, fique atento, esta noite está muito tranquila. Falou isso com a cara enfiada no tijolo.
+Você tá bem, meu amigo? Apertar de novo. Nunca me senti melhor.
+* Ele tá entrando na parede! Ele entrou na parede! <risada 5>
+(1) Só ficou o braço dele com a lanterna! Tchau! Bom serviço!
+O braço continua batendo o ponto, olha! Funcionário do mês!
+#fim
+(6) Deixa ele lá. Ele tá no mundo dele.
+(5) Quinto ponto.
+(8) A música mudou. Não gostei da música.
+(7) Vou andar encostado na parede. Não igual ele, encostado normal.
+(9) Aqui tem uma escada que desce.
+(5) Porão. Lógico que é o porão.
+#armadilha explicacao
+Bom, enquanto desce a escada, deixa eu explicar a história desse estúdio, que é engraçada, mas tem que saber o contexto.
+O primeiro jogo deles se passava num hospital, e o zelador do hospital era tio do Valdir, só que ninguém sabia, porque era num arquivo.
+Aí no segundo jogo, que é de celular e saiu do ar, tinha uma enfermeira que casou com o zelador, mas com outro nome.
+E o sobrenome da enfermeira é o nome da rua desse depósito aqui, que aparece na nota fiscal da primeira caixa.
+Só que a nota fiscal tem data de antes do casamento, então a rua já existia antes dela, que é uma coisa que o pessoal discutiu muito.
+E o roteirista, que é o mesmo que fez a trilha, falou numa entrevista que foi sem querer, que ele pegou o nome no catálogo.
+Então o povo ficou três anos discutindo um nome de catálogo. <risada 3> Três anos, cara. Por causa do catálogo.
+#fim
+(5) É, tem que ter acompanhado.
+(7) Cheguei no porão. Tá alagado.
+(6) Barulho de água com barulho de passo. Meu passo, né. Espero.
+(9) Tem uma chave boiando ali.
+(4) Peguei. Chave do escritório.
+(5) Agora sobe.
+(3) Rápido, rápido, rápido.
+(8) Subi. Deu tudo certo. Não aconteceu nada. Que coisa.
+O jogo tá me deixando nervoso sem fazer nada. Isso é bom.
+(6) Escritório. Abriu.
+(7) Tem computador, tem agenda, tem uma foto de um peixe.
+#armadilha desfecho
+(4) E aqui tem um botão vermelho enorme. Um botão vermelho, gente, desse tamanho, com um vidro em cima.
+Se eu apertar isso aqui, ou eu ganho o jogo ou eu explodo o depósito inteiro! Não tem meio-termo!
+Quem acha que eu aperto? Todo mundo falando aperta. Tá todo mundo falando aperta! Eu vou apertar!
+Lá vai! Preparados? Dedo no botão! Um, dois e...
+Opa, campainha. É o meu lanche. Segura aí, vou deixar no pause, já volto, dois minutinhos.
+#fim
+(12) Voltei. Era engano, o lanche era do vizinho.
+(6) Tá, onde que eu tava? Eu acho que eu vou salvar antes. Deixa o botão pra depois.
+(5) Salvei.
+(7) Vamos bater o sexto ponto primeiro, que falta o seis e o sete.
+(8) Corredor seis é o das empilhadeiras.
+(5) Dá pra dirigir? Não dá pra dirigir. Que pena.
+#armadilha crueldade
+(3) O chat tá falando do Juarez, aquele que faz live de terror também. Vocês viram a cara do Juarez?
+O cara tá inchado do remédio, gente, parece um balão! <risada 5> A cabeça dele não cabe mais na câmera!
+E caiu o cabelo todo do tratamento! Tá igual a um ovo! Um ovo com fone de ouvido! <risada 6>
+E ainda fica pedindo dinheiro pro hospital, com aquela cara de coitado. Quatro pessoas assistindo. Quatro!
+#fim
+(5) Enfim. Cada um com seus problemas.
+(7) Sexto ponto batido.
+(6) Só falta o sete. O bilhete falou pra não falar com o homem do corredor sete.
+(5) A bateria tá em trinta por cento. Tá ótimo.
+(8) Vou andando devagarzinho. Passo leve, né, investi nisso.
+(7) Não tô vendo nada. Não vou ligar a lanterna. Vou guardar.
+#bom bateria
+Gente, eu tô há vinte minutos no escuro pra guardar essa bateria. Eu bati a cabeça em tudo, eu caí na escada, eu morri duas vezes.
+Tudo por causa dessa bateria. Mas agora valeu a pena, porque aqui é o corredor sete e eu tenho a lanterna cheia. Olha a estratégia.
+Vai ser agora. Um, dois, três, ligar a lanterna!
+* (2) Acendeu a luz do depósito inteiro. <risada 3>
+(1) Amanheceu! Amanheceu no jogo! <risada 5> Eu guardei a bateria a noite toda e amanheceu!
+Tá dia claro, tem até passarinho!
+#fim
+(6) Não acredito. Fim do primeiro turno. Nota do turno, D.
+(5) D, cara. Bati quase todos os pontos.
+(7) Vamos pra segunda noite então.
+(9) Tá carregando de novo.
+#armadilha risada_vazia
+(4) Enquanto carrega, deixa eu ver o que me mandaram aqui no celular. <risada 7> Não. Não acredito.
+<risada 6> Olha a cara dele! Olha a cara dele, meu Deus! <risada 5>
+Não dá pra mostrar, gente, não dá pra mostrar. Mas é muito bom. <risada 7>
+Ai, tô chorando. Depois eu mando pra vocês.
+#fim
+(6) Foi. Segunda noite. O armário agora tá amassado.
+(5) Quem amassou meu armário?
+(8) Tem um bilhete novo. Eu sei que você comeu o meu sanduíche.
+Era de alguém, o sanduíche.
+(6) Tá, agora ele tá bravo. Entendi. É esse o jogo.
+(7) Vou andar mais rápido hoje.
+(9) Primeiro ponto. Segundo ponto. Tá rendendo.
+(5) Tem passo atrás de mim. Não é o meu.
+#bom bolo
+(3) Tem passo atrás de mim, é sério. Eu parei e o passo continuou.
+(3) Ele tá respirando. Tá aqui do lado. Não vou olhar. Não vou olhar pra trás.
+(3) Eu acho que ele tá...
+* > Filho, quer bolo?
+<grito 2> AAAAAH! Mãe! Mãe, pelo amor de Deus!
+> É de cenoura.
+(2) <risada 4> Quase que eu morro, mãe!
+> Quer ou não quer?
+(1) Quero.
+#fim
+(5) Obrigado, mãe. Gente, bolo de cenoura.
+(6) O bicho me pegou enquanto eu pegava o prato. Olha lá, morri.
+(7) Valeu a pena. Bolo muito bom.
+(5) Vou de novo, desde o segundo ponto.
+(9) Tá, segundo ponto. Terceiro.
+(8) Corredor quatro tá trancado hoje.
+(6) Tem que dar a volta pelo cinco.
+(5) O colega ainda tá na parede. O braço tá lá.
+(9) Quarto ponto pelo outro lado.
+(8) Aqui tem uma prateleira nova. Tem fita crepe, tem estilete, tem um carimbo.
+(6) Peguei a fita. Não sei pra quê, mas peguei.
+(9) O Cauê perguntou se eu vou jogar o outro que ele indicou. Vou, Cauê, mas não essa semana.
+(7) Essa semana tá corrida. Tenho que levar o carro na revisão, tenho um monte de coisa.
+(10) Corredor cinco de novo. O rádio tá desligado hoje.
+(8) Será que se eu ligar muda alguma coisa? Não mudou.
+(7) Vamos subindo então.
+(7) Bom, deu um checkpoint aqui. Vou parar por hoje, que já tá tarde e tem bolo.
+(4) Amanhã a gente vê o homem do corredor sete.
+E o botão. Vocês não vão esquecer do botão, né.
+(5) Obrigado a quem ficou, obrigado, Ivone, obrigado, Cauê. Boa noite, gente. Tchau.
