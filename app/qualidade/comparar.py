@@ -196,13 +196,13 @@ def preparar_lado(raiz: Path, dados: Path, trabalho: Path, projetos: list, maxim
 
 def limitar_cortes(pasta: Path, maximo: int):
     """Deixa so os cortes de maior nota (os outros ficam marcados como excluidos, na COPIA): os numeros nao mudam."""
-    from shorts.cortes import descartado, ler_cortes, nota_do
+    from shorts.cortes import descartado, esperando, ler_cortes, nota100_do
 
     dados = ler_cortes(pasta)
     if not dados or not isinstance(dados.get("cortes"), list):
         return
-    vivos = [c for c in dados["cortes"] if isinstance(c, dict) and not descartado(c)]
-    for c in sorted(vivos, key=nota_do, reverse=True)[maximo:]:
+    vivos = [c for c in dados["cortes"] if isinstance(c, dict) and not descartado(c) and not esperando(c)]
+    for c in sorted(vivos, key=nota100_do, reverse=True)[maximo:]:
         c["descartado"] = True
     gravar_json(pasta / "cortes.json", dados)
 

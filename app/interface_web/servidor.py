@@ -17,6 +17,7 @@ from urllib.parse import parse_qs, urlparse
 from autoedit import trechos as tr
 from nucleo.comum import PASTA_SHORTS, ler_json, ler_tempo, nome_de_pasta
 from nucleo.registro import registrar
+from shorts.cortes import ja_escolheu, ler_cortes
 from versao import VERSAO
 
 PASTA_WEB = Path(__file__).resolve().parent / "web"
@@ -41,10 +42,11 @@ def _resumo(pasta: Path) -> dict:
     analise = pasta / "analise"
     prontos = pasta / "prontos"
     shorts = len(list(prontos.glob("*.mp4"))) if prontos.exists() else 0
-    cortes = ler_json(pasta / "cortes.json", {}) or {}
+    cortes = ler_cortes(pasta, gravar_migracao=False) or {}
     etapas = {
         "transcrito": (pasta / "transcricao.json").exists(),
-        "cortes": bool(cortes.get("cortes")) or bool(edicao.get("trechos") or edicao.get("remover")),
+        # so sugestoes da serie esperando a nota ainda nao sao cortes escolhidos
+        "cortes": bool(cortes.get("cortes") and ja_escolheu(cortes)) or bool(edicao.get("trechos") or edicao.get("remover")),
         "shorts": shorts > 0,
         "publicado": bool(projeto.get("episodio_publicado")),
     }

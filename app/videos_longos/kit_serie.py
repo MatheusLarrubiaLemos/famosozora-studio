@@ -2,8 +2,9 @@
 #   1. o video completo (ou Parte 1 / Parte 2, se passar de mm_teto_parte); para comparar, tambem a versao curta do
 #      mesmo roteiro (videos_longos/duas_duracoes.py, 1.21.0);
 #   2. o Top 10: os melhores em contagem regressiva, cada um com a cartela "#10 · titulo" (mesma identidade);
-#   3. sugestoes de Shorts: os momentos marcados no roteiro entram no cortes.json do episodio deles (sem mexer nos
-#      cortes que ja existem), com o link do completo na descricao;
+#   3. sugestoes de Shorts: os momentos marcados no roteiro ficam em analise\shorts_sugeridos.json do episodio deles.
+#      O cortes.json nao muda: a sugestao so vira Short depois de passar pela mesma nota dos outros cortes
+#      (shorts/avaliar.py) e de ganhar textos proprios, com o link do completo na descricao;
 #   4. thumbs_sugeridas\: 3 quadros dos momentos de maior reacao.
 # Quem renderiza e o render_melhores.py; quem publica e a fila de sempre (publicacao/).
 from pathlib import Path
@@ -116,48 +117,45 @@ def trecho_do_short(m: dict, maximo: float, palavras: list) -> tuple:
 
 
 def sugerir_shorts(pasta: Path, roteiro: dict, fontes: dict, cfg: dict) -> tuple:
-    """Os momentos de "shorts" entram no cortes.json do projeto de cada episodio, no FIM da lista (o numero dos
-    Shorts que ja existem nao muda). Rodar de novo nao repete. (quantos entraram, [projetos])."""
+    """Guarda os momentos de "shorts" como sugestoes no projeto de cada episodio (analise\\shorts_sugeridos.json), com o
+    que a serie ja sabe de cada um. Nao mexe no cortes.json: quem decide se vira Short e a nota. Momento que ja e corte
+    (ou ja foi sugerido) nao repete. (quantas entraram, [projetos])."""
     from shorts import cortes as ct
     from shorts import duracao as tamanho
     from videos_longos.pedido_edicao import carregar_palavras
 
-    por_id, novos, projetos = _por_id(roteiro), 0, []
+    por_id, novas, projetos = _por_id(roteiro), 0, []
     maximo = float(tamanho.limites_do_corte(cfg)[0])
     for ep in sorted({por_id[s["id"]]["ep"] for s in roteiro.get("shorts") or [] if s.get("id") in por_id}):
         if ep not in fontes:
             continue
         proj = Path(fontes[ep]["pasta"])
-        if (proj / "cortes.json").exists() and ct.ler_cortes(proj) is None:
-            continue  # arquivo com erro de formatacao: nao escreve por cima
-        dados = ct.ler_cortes(proj) or {"versao": ct.VERSAO, "cortes": [], "correcoes": {}}
-        lista = list(dados["cortes"])
-        usados = []
-        for c in lista:
+        guardadas = ct.ler_sugeridos(proj)
+        antes, usados = len(guardadas), []
+        for c in [*((ct.ler_cortes(proj) or {}).get("cortes") or []), *guardadas]:
             try:
                 usados.append((ler_tempo(c["inicio"]), ler_tempo(c["fim"])))
             except (KeyError, TypeError, ValueError):
                 continue
         palavras = carregar_palavras(proj)
-        antes = len(lista)
         for s in roteiro["shorts"]:
             m = por_id.get(s.get("id"))
             if not m or m["ep"] != ep:
                 continue
             a, b = trecho_do_short(m, maximo, palavras)
-            if any(min(b, y) - max(a, x) > 0.5 * min(b - a, y - x) for x, y in usados):
-                continue  # ja tem um corte desse momento
-            titulo = str(m.get("titulo") or f"Episódio {ep}")[:100]
-            lista.append({"inicio": round(a, 2), "fim": round(b, 2), "titulo": titulo, "youtube_titulo": titulo,
-                          "youtube_descricao": f"{titulo}\n\n▶ Vídeo completo: {{link}}\n\n#gaming #shorts", "tags": [],
-                          "clima": m.get("clima") or "", "motivo": m.get("por_que") or "", "nota": m["nota"],
-                          "sons": [], "origem": ORIGEM, "video_relacionado": Path(pasta).name})  # fmt: skip
+            if any(ct.mesmo_trecho(a, b, x, y) for x, y in usados):
+                continue  # ja tem um corte (ou uma sugestao) desse momento
+            guardadas.append({"id": str(m["id"]), "inicio": round(a, 2), "fim": round(b, 2),
+                              "pico": round(float(m.get("pico") or a), 2), "titulo": str(m.get("titulo") or "")[:100],
+                              "clima": m.get("clima") or "", "por_que": m.get("por_que") or "", "nota": m["nota"],
+                              "origem": ORIGEM, "video_relacionado": Path(pasta).name, "situacao": ""})  # fmt: skip
             usados.append((a, b))
-        if len(lista) > antes:
-            gravar_json(proj / "cortes.json", {**dados, "cortes": lista})
-            novos += len(lista) - antes
+        if len(guardadas) > antes:
+            (proj / "analise").mkdir(parents=True, exist_ok=True)
+            gravar_json(proj / "analise" / ct.ARQ_SUGERIDOS, {"versao": 1, "sugestoes": guardadas})
+            novas += len(guardadas) - antes
             projetos.append(proj.name)
-    return novos, projetos
+    return novas, projetos
 
 
 def link_do_completo(projeto_da_serie: str, ep: int | None = None) -> str:

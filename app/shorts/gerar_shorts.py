@@ -29,7 +29,16 @@ from shorts import duracao as tamanho
 from shorts import edicao as edicao_short
 from shorts.censura import aplicar as censurar
 from shorts.censura import trechos_para_calar
-from shorts.cortes import MENSAGEM_ZERO, clima_do, escolhidos, ler_cortes, maximo_de_shorts
+from shorts.cortes import (
+    MENSAGEM_ZERO,
+    clima_do,
+    descartado,
+    escolhidos,
+    esperando,
+    ler_cortes,
+    maximo_de_shorts,
+    nota_do,
+)
 from shorts.falantes import Falantes, marcar_palavras
 from shorts.legendas import Retranscritor, montar_ass, palavras_do_trecho, relativas
 from shorts.montagem import duracao_transicao, escolher_codificador, montar_comando
@@ -300,6 +309,15 @@ def renderizar_corte(proj: dict, ferr: dict, c: dict, m: dict, blocos, t_final, 
     return False
 
 
+def por_que_fica_fora(corte: dict) -> str:
+    """Por que este corte nao vira Short agora, para o registro."""
+    if descartado(corte):
+        return "fora: " + str(corte.get("descartado_motivo") or "voce excluiu")
+    if esperando(corte):
+        return "sugestao da serie, esperando a nota"
+    return f"fora do maximo de Shorts (nota {nota_do(corte):g})"
+
+
 def avisar_tamanho(m: dict):
     """Conta na tela quando o Short foi acelerado para caber, ou quando nem acelerando ele cabe."""
     maxima = tamanho.duracao_maxima(CFG)
@@ -345,8 +363,9 @@ def main():
     print("=" * 60)
     print(f" Video:  {video.name}")
     print(f" Cortes: {len(cortes)}   Layout: {CFG['layout']}")
-    if len(vale) < len(cortes):
-        print(f" Maximo de Shorts: {maximo}. Ficam de fora os {len(cortes) - len(vale)} de nota mais baixa.")
+    acima = sum(1 for n, c in enumerate(cortes, 1) if n not in vale and not descartado(c) and not esperando(c))
+    if acima:
+        print(f" Maximo de Shorts: {maximo}. Ficam de fora os {acima} de nota mais baixa.")
     print(" Codificando na: " + codificador.nome(ferr["cod"]))
     if so_este:
         print(f" Renderizando de novo SO o Short {so_este}")
@@ -369,9 +388,7 @@ def main():
     with ThreadPoolExecutor(max_workers=1) as linha_do_render:
         for n, c in enumerate(cortes, 1):
             if n not in vale:
-                print(
-                    f"[{n}/{len(cortes)}] fora do maximo de Shorts (nota {c.get('nota', '-')}): {c.get('titulo', '')}"
-                )
+                print(f"[{n}/{len(cortes)}] {por_que_fica_fora(c)}: {c.get('titulo', '')}")
                 continue
             try:
                 m = medir_corte(c, n, ferr["dur_video"], pasta)

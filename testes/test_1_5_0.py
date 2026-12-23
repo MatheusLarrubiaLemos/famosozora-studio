@@ -461,6 +461,8 @@ def test_dividir_transcricao_em_partes():
 def test_cortes_do_claude_validar_e_juntar_partes(tmp_path, monkeypatch):
     import json
 
+    from amostra_escolha import ClaudeFalso, lance
+
     from nucleo import claude_local
     from shorts import cortes_com_claude as cc
 
@@ -478,22 +480,18 @@ def test_cortes_do_claude_validar_e_juntar_partes(tmp_path, monkeypatch):
         "VIDEO: x\n\n" + "\n".join(f"[00:0{k}:00-00:0{k}:30] fala {k}" for k in range(8)), encoding="utf-8"
     )
     (tmp_path / "projeto.json").write_text(json.dumps({"duracao": 600}))
-    pedidos = []
-
-    def falso(pedido, validar, cancelar, avisar=None, modelo=""):
-        pedidos.append(pedido)
-        k = int(pedido.split("PARTE ")[1].split(" ")[0])  # (as partes vem ao mesmo tempo: o numero vem do pedido)
-        return {"cortes": [{"inicio": f"00:0{k}:00", "fim": f"00:0{k}:30"}]}
-
-    monkeypatch.setattr(claude_local, "pedir_json", falso)
+    # (desde o cortes.json versao 4 a escolha tem mais passos: o falso sabe responder a todos)
+    falso = ClaudeFalso([lance(60 * k, 60 * k + 30, 60 * k + 5, f"fala {k}") for k in range(8)])
+    monkeypatch.setattr(claude_local, "pedir_json", falso.pedir_json)
     dados = cc.gerar_cortes(tmp_path, "live", {"claude_limite_caracteres": 80}, [], tmp_path / "nao_tem.md",
                             threading.Event())  # fmt: skip
     # (as partes vao ao mesmo tempo: a ordem em que chegam ao Claude pode variar)
-    assert len(pedidos) > 1 and any("PARTE 1 de" in p for p in pedidos) and len(dados["cortes"]) == len(pedidos)
+    pedidos = [texto for passo, texto in falso.pedidos if passo == "leitura"]
+    assert len(pedidos) > 1 and any("PARTE 1 de" in p for p in pedidos) and len(dados["cortes"]) == 8
     (tmp_path / "cortes.json").write_text("{}")
     cc.salvar_cortes(tmp_path, dados)
     assert (tmp_path / "cortes_anterior.json").read_text() == "{}"
-    assert json.loads((tmp_path / "cortes.json").read_text())["versao"] == 3
+    assert json.loads((tmp_path / "cortes.json").read_text())["versao"] == 4
 
 
 def test_edicao_longa_formato_novo_e_migracao(tmp_path):

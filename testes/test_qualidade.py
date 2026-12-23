@@ -118,7 +118,7 @@ def dono(tmp_path, monkeypatch):
     video.parent.mkdir()
     video.write_bytes(b"video original")
     _gravar(live / "projeto.json", {"video": str(video), "duracao": 600})
-    _gravar(live / "cortes.json", {"versao": 3, "correcoes": {}, "cortes": [
+    _gravar(live / "cortes.json", {"versao": 4, "correcoes": {}, "cortes": [
         {"inicio": 60 * k, "fim": 60 * k + 30, "titulo": f"Corte {k}", "nota": nota}
         for k, nota in ((1, 5), (2, 9), (3, 7))]})  # fmt: skip
     _gravar(live / "edicao.json", {"versao": 3, "remover": []})

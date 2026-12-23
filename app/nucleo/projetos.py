@@ -136,12 +136,12 @@ def so_video_longo(info: dict) -> bool:
     """Projeto que nao aparece na aba Shorts: retrospectiva, serie e video baixado (a nao ser que o episodio
     baixado tenha recebido sugestoes de Short dos melhores momentos da serie)."""
     return info.get("tipo") in ("compilacao", "melhores_serie") or (
-        bool(info.get("fonte_baixada")) and not info.get("n_cortes"))  # fmt: skip
+        bool(info.get("fonte_baixada")) and not info.get("n_cortes") and not info.get("n_sugestoes"))  # fmt: skip
 
 
 def _passo_da_fonte_baixada(info: dict):
     """Live antiga baixada do YouTube: so serve de fonte para as retrospectivas (fica fora da aba Shorts)."""
-    if not info.get("n_cortes"):
+    if not info.get("n_cortes") and not info.get("n_sugestoes"):
         info["proximo"] = "pronto"
     if not info["transcrito"]:
         return  # ainda sendo preparada: "Transcrever" continua valendo
@@ -191,9 +191,9 @@ def estado_video(info: dict) -> str:
 def info_projeto(p: Path, maximo=None, ativas: list | None = None, fila_itens: list | None = None) -> dict:
     """Tudo o que a lista mostra de um projeto. ativas = redes_ativas() (quem lista varios passa uma vez so).
     fila_itens = a fila de publicacao (lida uma vez por quem lista varios), para contar os Shorts agendados."""
-    from shorts.cortes import escolhidos, ler_cortes
+    from shorts.cortes import escolhidos, ja_escolheu, ler_cortes, sugestoes_esperando
 
-    cortes = ler_cortes(p, gravar_migracao=False)
+    cortes = ler_cortes(p, gravar_migracao=False, fila_itens=fila_itens)
     lista = cortes["cortes"] if cortes and isinstance(cortes["cortes"], list) else []
     prontos = p / "prontos"
     mp4 = [f for f in prontos.glob("*.mp4") if not f.name.startswith("_")] if prontos.exists() else []
@@ -207,7 +207,8 @@ def info_projeto(p: Path, maximo=None, ativas: list | None = None, fila_itens: l
         "nome": p.name,
         "transcrito": (p / "transcricao.json").exists(),
         "n_cortes": len(escolhidos(lista, maximo)),  # com o teto de Shorts, so os que viram Short
-        "tem_cortes": cortes is not None,
+        "tem_cortes": ja_escolheu(cortes),  # so sugestoes da serie esperando a nota nao contam
+        "n_sugestoes": sugestoes_esperando(p, lista),
         "n_shorts": len(mp4),
         "postados": postados,
         "n_pub": len(shorts_pub),
