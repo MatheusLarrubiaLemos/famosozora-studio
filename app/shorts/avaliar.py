@@ -75,7 +75,8 @@ def bloco(c: dict, mat: Material) -> str:
         f"===== {c['id']} =====\n"
         + (f"NA TELA: {tela}\n" if tela else "")
         + (f"(antes)\n{antes}\n" if antes else "")
-        + f">>> COMEÇA O TRECHO ({hora(a)})\n{mat.trecho(a, b) or '(sem fala)'}\n<<< TERMINA O TRECHO ({hora(b)})\n"
+        + f">>> COMEÇA O TRECHO ({hora(a)}), de {b - a:.0f} segundos\n{mat.trecho(a, b) or '(sem fala)'}\n"
+        + f"<<< TERMINA O TRECHO ({hora(b)})\n"
         + (f"(depois)\n{depois}\n" if depois else "")
     )
 
@@ -99,8 +100,8 @@ def pedido_da_nota(candidatos: list, mat: Material, aviso: str = "") -> str:
         '- "inicio": o segundo em que ele fica mais forte começando. Na situação já andando, de 3 a 10 segundos antes de '
         "ela esquentar, sem aquecimento. Pode ser o mesmo.\n"
         '- "fim": logo depois da reação. Pode ser o mesmo.\n'
-        "- De 15 a 40 segundos costuma bastar. Passou disso? Procure uma frase mais adiante em que dá para começar sem "
-        "perder a graça, e tire o que vem depois da melhor reação.\n"
+        "- De 15 a 40 segundos costuma bastar. Trecho com mais de 40: quase sempre dá para começar numa frase mais "
+        "adiante sem perder a graça, e para tirar o que vem depois da melhor reação.\n"
         '- "virada": o segundo em que a piada, o susto ou o resultado acontece.\n'
         '- "explicacao_s": quantos segundos do corte são só explicação ou preparo, antes de a graça poder acontecer.\n\n'
         "DEPOIS, OS PONTOS, de 0 a 10 em cada critério, para o corte já acertado (use a régua inteira)\n"

@@ -214,7 +214,7 @@ class ClaudeFalso:
     def _nota(self, pedido: str) -> dict:
         out = []
         for id_, a, fala, b in re.findall(
-            r"===== (C\d+) =====.*?>>> COMEÇA O TRECHO \(([\d:.]+)\)\n(.*?)<<< TERMINA O TRECHO \(([\d:.]+)\)",
+            r"===== (C\d+) =====.*?>>> COMEÇA O TRECHO \(([\d:.]+)\)[^\n]*\n(.*?)<<< TERMINA O TRECHO \(([\d:.]+)\)",
             pedido,
             re.S,
         ):
