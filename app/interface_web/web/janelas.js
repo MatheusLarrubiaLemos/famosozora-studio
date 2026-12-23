@@ -192,9 +192,10 @@ class Janelas {
       <section class="rev-video"><div class="rev-tela"><video data-video controls preload="auto"></video></div>
         <div class="rev-video-info sub" data-info></div></section>
       <section class="rev-legenda">
-        <div class="bloco-topo"><h2>Legenda</h2><span class="sub" data-estado></span></div>
+        <div class="bloco-topo"><div class="abas" role="tablist"><button class="aba ativa" role="tab" data-aba="legenda">Legenda</button><button class="aba" role="tab" data-aba="montagem">Montagem</button></div><span class="sub" data-estado></span></div>
+        <div class="rev-montagem escondida" data-montagem></div>
         <div class="rev-linhas" data-linhas></div>
-        <div class="rev-editar">
+        <div class="rev-editar" data-editar>
           <textarea class="campo" rows="2" data-caixa placeholder="Clique numa fala para editar. Enter salva a linha."></textarea>
           <div class="rev-palavras" data-palavras></div>
           <div class="linha rev-tempos"><span class="sub">Início</span><input class="campo curto" data-ini><span class="sub">Fim</span><input class="campo curto" data-fim>
@@ -246,9 +247,47 @@ class Janelas {
       est.n = n; est.desfazer = []; est.mudou = false; est.inicio = r.trecho[0];
       receber(r, 0);
       desenharShorts();
+      if (est.aba === "montagem") abrirMontagem();
       const s = short();
       video.src = s && s.existe ? arq(s.video) : "";
       el.querySelector("[data-info]").textContent = s ? [s.nota != null ? `nota ${s.nota} de ${s.nota_de}` : "", s.clima ? `clima: ${s.clima}` : "", s.motivo ? `por que prende: ${s.motivo}` : ""].filter(Boolean).join(" · ") : "";
+    };
+    // a aba Montagem: cada mudanca e gravada na hora; o Short sai com ela ao renderizar de novo
+    const desenharMontagem = () => {
+      const caixa = el.querySelector("[data-montagem]"), m = est.montagem;
+      if (!m) { caixa.innerHTML = '<span class="girando"></span>'; return; }
+      const d = m.plano;
+      if (!d) { caixa.innerHTML = `<div class="aviso-amarelo">${esc(m.motivo)}</div>`; return; }
+      const chave = (ligado, dados, rotulo) => `<label class="interruptor" title="${esc(rotulo)}"><input type="checkbox" ${ligado ? "checked" : ""} ${dados} aria-label="${esc(rotulo)}"><span class="trilho"><span class="bolinha"></span></span></label>`;
+      const escolha = (campo, valor, opcoes) => `<div class="abas">${opcoes.map(([v, t]) => `<button class="aba ${v === valor ? "ativa" : ""}" data-montar="${campo}" data-valor="${v}" aria-pressed="${v === valor}">${t}</button>`).join("")}</div>`;
+      const usado = { inscreva: "este sai com o INSCREVA-SE", seco: "este acaba seco, logo depois da reação" }[d.final.usado];
+      caixa.innerHTML = `${d.avisos.map((a) => `<div class="aviso-amarelo">${esc(a)}</div>`).join("")}
+        <div class="mont-parte"><h3>Texto do começo</h3><input class="campo" data-montar-texto maxlength="60" value="${esc(d.texto_tela.ligado ? d.texto_tela.texto : "")}" placeholder="3 a 7 palavras. Vazio = sem texto" aria-label="Texto do começo"></div>
+        <div class="mont-parte"><h3>O que aparece</h3>${escolha("enquadramento", d.enquadramento.valor, [["", "O Studio decide"], ["reacao", "Câmera e jogo"], ["jogo", "Só o jogo"]])}<small>${esc(d.enquadramento.por_que)}</small></div>
+        <div class="mont-parte linha-chave"><div><h3>Gancho</h3><small>${esc(d.abertura.tem ? `${String(d.abertura.segundos).replace(".", ",")} s: ${d.abertura.por_que}` : d.abertura.por_que)}</small></div>${d.abertura.tem ? chave(d.abertura.ligada, "data-montar-gancho", "Usar o gancho") : ""}</div>
+        <div class="mont-parte"><h3>Efeitos de vídeo</h3>${d.efeitos.map((x, k) => `<div class="linha-chave"><button class="mont-tempo mono" data-ir="${x.segundo}" title="Ver no vídeo">${tempoTxt(x.segundo, true)}</button><div><strong>${esc(x.nome)}</strong><small>${esc(x.por_que)}</small></div>${chave(x.ligado, `data-montar-efeito="${k}"`, `Usar ${x.nome}`)}</div>`).join("") || "<small>Nenhum neste Short.</small>"}</div>
+        <div class="mont-parte"><h3>Final</h3>${escolha("final", d.final.valor, [["alternar", "Alternar"], ["inscreva", "INSCREVA-SE"], ["seco", "Seco"]])}<small>${esc(usado)}</small></div>
+        <small>O Short fica com ${String(d.duracao).replace(".", ",")} s. As mudanças entram quando você renderizar de novo.</small>`;
+    };
+    const abrirMontagem = async () => {
+      const n = est.n;
+      est.montagem = null; desenharMontagem();
+      const r = await api("montagem_abrir", { p: nome, n });
+      if (r && est.n === n) { est.montagem = r; desenharMontagem(); }
+    };
+    const mudarMontagem = async (mudancas) => {
+      const n = est.n, r = await api("montagem_mudar", { p: nome, n, mudancas });
+      if (est.n !== n) return;
+      if (r) { est.montagem = r; const s = short(); if (s) { s.mudou = s.existe; s.editado = s.editado || r.plano.mudou; } desenharShorts(); }
+      desenharMontagem(); // recusado: volta ao que estava
+    };
+    const mostrarAba = (aba) => {
+      est.aba = aba;
+      el.querySelectorAll("[data-aba]").forEach((b) => { b.classList.toggle("ativa", b.dataset.aba === aba); b.setAttribute("aria-selected", b.dataset.aba === aba); });
+      el.querySelector("[data-montagem]").classList.toggle("escondida", aba !== "montagem");
+      for (const q of ["[data-linhas]", "[data-editar]", "[data-estado]"]) el.querySelector(q).classList.toggle("escondida", aba === "montagem");
+      for (const q of ["desfazer", "original", "salvar"]) el.querySelector(`[data-b="${q}"]`).classList.toggle("escondida", aba === "montagem");
+      if (aba === "montagem") abrirMontagem();
     };
     const mudar = async (op, valor, k = est.k) => {
       const antes = { palavras: est.palavras, censurar: est.censurar, k: est.k };
@@ -291,6 +330,12 @@ class Janelas {
     el.onclick = async (e) => {
       const s = e.target.closest(".rev-short");
       if (s) return abrirShort(Number(s.dataset.n));
+      const aba = e.target.closest("[data-aba]");
+      if (aba) return mostrarAba(aba.dataset.aba);
+      const montar = e.target.closest("[data-montar]");
+      if (montar) return mudarMontagem({ [montar.dataset.montar]: montar.dataset.valor });
+      const ir = e.target.closest("[data-ir]");
+      if (ir) { if (video.src) video.currentTime = Math.max(0, Number(ir.dataset.ir) - 0.5); return; }
       const linha = e.target.closest(".rev-linha");
       if (linha) {
         await aplicarCaixa();
@@ -339,6 +384,12 @@ class Janelas {
     el.querySelector("[data-ini]").onchange = (e) => mudar("inicio", e.target.value);
     el.querySelector("[data-fim]").onchange = (e) => mudar("fim", e.target.value);
     el.querySelector("[data-censura]").onchange = (e) => mudar("censura_lista", e.target.checked);
+    el.querySelector("[data-montagem]").onchange = (e) => {
+      const x = e.target.dataset;
+      if ("montarTexto" in x) mudarMontagem({ texto_tela: e.target.value });
+      else if ("montarGancho" in x) mudarMontagem({ abertura: e.target.checked });
+      else if (x.montarEfeito) mudarMontagem({ efeito: { id: est.montagem.plano.efeitos[Number(x.montarEfeito)].id, ligado: e.target.checked } });
+    };
     // tocando, a fala da vez fica destacada (os tempos da legenda sao da live: o Short comeca no inicio do corte)
     video.ontimeupdate = () => {
       if (!est.linhas.length) return;

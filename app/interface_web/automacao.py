@@ -46,7 +46,8 @@ GUARDAR_RESPOSTAS = 200  # respostas mais antigas que isso vao embora (sao so te
 # login do robo sem ninguem confirmar.
 PERMITIDAS = {
     "estado", "videos_da_pasta", "juntar", "transcrever_videos", "transcrever", "transcrever_longo", "transcrever_tudo",
-    "medir_transcricao", "analisar", "pedido_cortes", "salvar_cortes", "cortes", "gerar", "renderizar", "pedido_edicao",
+    "medir_transcricao", "analisar", "pedido_cortes", "salvar_cortes", "cortes", "gerar", "renderizar", "montagem_abrir",
+    "montagem_mudar", "pedido_edicao",
     "salvar_edicao", "melhores_momentos_serie", "retrospectiva_do_ano", "serie_abrir", "serie_mudar", "serie_checklist",
     "serie_pasta", "serie_nova", "serie_analisar", "serie_perfil", "serie_duracoes", "serie_escolher", "serie_retencao",
     "serie_aprender", "escolher_versao", "gerar_episodio", "previa_episodio", "link", "publicar", "publicar_confirmar",

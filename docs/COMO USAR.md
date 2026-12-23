@@ -185,7 +185,7 @@ Clique em **Revisar os Shorts** (botão claro ou etapa "Revisados" da trilha). �
 - Efeito em **vermelho** = está em cima de uma fala e pode cobrir a voz.
 - **Restaurar sugestão do Claude:** volta a música e os efeitos ao que o Claude sugeriu.
 
-> O que você muda fica em `edicao_shorts\NN_edicao.json`, separado da sugestão do Claude (`NN_sugestao.json`), e as vozes ligadas ficam em `falantes.json`.
+> O que você muda (sons e montagem) fica em `edicao_shorts\NN_edicao.json`, separado da sugestão do Claude (`NN_sugestao.json`), e as vozes ligadas ficam em `falantes.json`.
 
 **Censura (por Short; desligada por padrão).** As diretrizes do canal permitem palavrão, então nada é censurado sozinho.
 - **Botão direito na linha → Censurar palavra ›** e escolha a palavra (✓ = já censurada; clicar de novo tira). Ou botão direito em cima da palavra, na caixa da linha. Ela vira `p***` só neste Short.
@@ -510,13 +510,23 @@ A tela **Liberar espaço** (também em Configurações → Espaço em disco e no
 
 | Parte | O que acontece |
 |---|---|
-| **Abertura** | Começa com a frase mais forte do corte (1 a 5 s), que se mistura suavemente no corte (*fade* de 0,45 s). |
-| **Corte** | O trecho escolhido, com legenda palavra por palavra. A palavra falada fica cheia e um pouco maior, e **cada pessoa tem a sua cor** (cadastro de pessoas). Fala sem dono = FamosoZora, branco. |
-| **Final** | 3,5 s com o vídeo **borrando** aos poucos e o texto **VÍDEO COMPLETO NO CANAL / INSCREVA-SE / youtube.com/famosozora**. |
-| **Música** | Música do **clima do corte**, baixinha. Ela **abaixa sozinha quando alguém fala** e sobe no final. Se for menor que o Short, repete com crossfade. |
-| **Efeitos** | Os efeitos sonoros sugeridos pelo Claude (no máximo 3), cada um no seu tempo e com o seu volume. |
+| **Abertura** | Um gancho curto (1 a 2,5 s) mostra a tensão e **para antes da virada**; depois entra o corte, com uma passagem rápida (0,2 s). Se o gancho entregasse o final ou tivesse que cortar uma palavra, o Short abre direto na ação. |
+| **Texto do começo** | De 3 a 7 palavras, já no primeiro quadro, por 2,6 s: diz do que se trata para quem está passando o feed. |
+| **Corte** | O trecho escolhido, com legenda palavra por palavra. A palavra falada fica cheia, a **gritada aparece maior**, e **cada pessoa tem a sua cor** (cadastro de pessoas). Fala sem dono = FamosoZora, branco. |
+| **O que aparece na tela** | **Câmera e jogo** (câmera em cima, 1080x600; jogo embaixo, 1080x1320) quando a graça está na reação. **Só o jogo**, na tela toda, quando a graça está no que se vê: na hora da reação, ele corta para câmera e jogo. O recorte do jogo vai para onde a coisa acontece, e mapa, placar ou menu pequeno aparece de perto na hora em que importa. |
+| **Efeitos de vídeo** | No máximo 2 por Short, os de *Configurações → Efeitos de vídeo*, e só quando dois sinais concordam (o som e a fala, por exemplo) ou na sua marca. Quando a imagem para, o som do vídeo para junto. |
+| **Final** | Alterna entre dois jeitos, para os números do canal mostrarem qual é melhor: 3,5 s com o vídeo **borrando** aos poucos e o texto **VÍDEO COMPLETO NO CANAL / INSCREVA-SE / youtube.com/famosozora**, ou **seco**, logo depois da reação. Para usar um só: `shorts_final` (seção 11). |
+| **Música** | Música do **clima do corte**, baixinha. Ela **abaixa sozinha quando alguém fala**, abaixa ou para quando o efeito de vídeo pede, e sobe no final. Se for menor que o Short, repete com crossfade. |
+| **Efeitos sonoros** | Os dos efeitos de vídeo e os sugeridos pelo Claude (no máximo 3, somando tudo), cada um no seu tempo e com o seu volume. |
+| **Volume** | O Short sai no volume do YouTube (−14 LUFS). No fim, o Studio confere o vídeo pronto e avisa se o começo saiu preto ou liso, ou se o volume ficou fora do padrão. |
 
-**Formato:** câmera em cima (1080x600) e jogo embaixo (1080x1320). Pra marcar onde fica sua câmera, use *Configurações → Marcar câmera e gameplay*. Se mudar a câmera de lugar no OBS, é só marcar de novo.
+**Todo texto fica na parte da tela que o celular não tapa** com os botões e o nome do canal.
+
+**Câmera:** pra marcar onde ela fica, use *Configurações → Marcar câmera e gameplay*. Se mudar a câmera de lugar no OBS, é só marcar de novo. Sem ela marcada, os Shorts saem só com o jogo.
+
+**Short que já estava pronto antes da 1.22.0** continua como era. Se você refizer só ele, mudam a altura da legenda e o volume. Para ter a montagem nova, refaça todos, ou exclua o Short e gere de novo.
+
+**Para mudar a montagem de um Short:** *Revisar os Shorts → Montagem*. Ali estão o texto do começo, o gancho, o que aparece na tela, cada efeito (com o motivo) e o final. Depois, *Renderizar de novo só este*.
 
 ---
 
@@ -592,20 +602,29 @@ Abra em *Configurações → Configurações avançadas (config.json)* (Bloco de
 
 | Ajuste | O que faz | Padrão |
 |---|---|---|
-| `layout` | `camera`, `desfocado` (vídeo inteiro com fundo borrado) ou `recorte` | `camera` |
+| `layout` | `camera` = o Studio decide em cada corte entre câmera e jogo ou só o jogo; `desfocado` (vídeo inteiro com fundo borrado) ou `recorte` = todos os Shorts assim | `camera` |
 | `palavras_por_legenda` | Quantas palavras aparecem por vez | `3` |
 | `legenda_palavra_maior` | A palavra que está sendo falada fica um pouco maior (além de mais forte) | `false` |
 | `tamanho_legenda` / `borda_legenda` | Tamanho da letra / grossura da borda | `96` / `4` |
-| `posicao_legenda` | Distância da legenda até o pé da tela | `520` |
+| `posicao_legenda` | Distância da legenda até o pé da tela. `520` = o Studio cuida, dentro da área que o celular não tapa. Outro número = vale o seu | `520` |
 | `cor_por_falante` | `true` = o Studio separa as vozes de cada Short, para cada pessoa ter a sua cor (nome e cor vêm do cadastro de pessoas) | `true` |
 | `sensibilidade_falantes` | Aumente se o app separar a mesma pessoa em duas vozes; diminua se juntar pessoas diferentes | `0.9` |
 | `maximo_shorts` | Teto de Shorts por vídeo (`null` = sem limite). Também em *Configurações → Máximo de Shorts por vídeo...* | `null` |
 | `shorts_duracao_maxima` | Tamanho máximo do Short **pronto** (gancho + corte + final), em segundos. O Claude escolhe cortes que cabem; se um passar, o Short é acelerado para caber (`0` = o limite do YouTube, 3 minutos) | `60` |
 | `shorts_velocidade_maxima` | Até quanto o Short pode ser acelerado para caber no tamanho máximo (`1` = nunca acelera) | `1.25` |
-| `usar_abertura` | Liga ou desliga a abertura estilo trailer | `true` |
-| `transicao` / `duracao_transicao` | Como a abertura passa pro corte: `fade`, `fadeblack`, `smoothleft`, `nenhuma` / duração em segundos | `fade` / `0.45` |
-| `mostrar_texto_gancho` / `duracao_gancho` | Texto branco do gancho no começo / quanto tempo fica na tela | `false` / `3.5` |
-| `duracao_final` | Segundos do final com INSCREVA-SE (`0` desliga) | `3.5` |
+| `usar_abertura` | Liga ou desliga o gancho do começo | `true` |
+| `transicao` / `duracao_transicao` | Como o gancho passa para o corte: `fade`, `fadeblack`, `smoothleft`, `nenhuma` / duração em segundos, nos Shorts de antes da 1.22.0 (nos novos: `shorts_fusao_gancho`) | `fade` / `0.45` |
+| `mostrar_texto_gancho` / `duracao_gancho` | Texto branco do gancho, só no Short sem o texto curto do começo / quanto tempo fica na tela | `false` / `3.5` |
+| `duracao_final` | Segundos do final com INSCREVA-SE (`0` = todo Short acaba seco) | `3.5` |
+| `shorts_gancho` | Tamanho mínimo e máximo do gancho, em segundos | `[1.0, 2.5]` |
+| `shorts_fusao_gancho` | Passagem do gancho para o corte, em segundos (`0` = corte seco) | `0.2` |
+| `shorts_texto_tela` / `shorts_texto_tela_s` / `tamanho_texto_tela` | Texto curto do começo: liga ou desliga / segundos na tela / tamanho da letra (diminui sozinha se não couber) | `true` / `2.6` / `88` |
+| `shorts_area_segura` | Onde os textos podem ficar, na tela de 1080x1920: esquerda, topo, direita e fundo | `[110, 290, 930, 1300]` |
+| `shorts_destaque_grito` | A palavra gritada aparece maior na legenda | `true` |
+| `shorts_efeitos` | Efeitos de vídeo nos Shorts (os de *Configurações → Efeitos de vídeo*) | `true` |
+| `shorts_final` | Como o Short acaba: `inscreva` (com o INSCREVA-SE), `seco` (logo depois da reação) ou `alternar` (um de cada jeito) | `alternar` |
+| `shorts_fade_seco` | No final seco, em quantos segundos o som abaixa (só para não dar estalo) | `0.12` |
+| `shorts_normalizar` | Volume do Short no padrão do YouTube (usa `alvo_lufs` e `teto_tp`, os mesmos dos vídeos longos) | `true` |
 | `final_linha_1/2/3` | Textos do final | `VÍDEO COMPLETO NO CANAL` / `INSCREVA-SE` / `youtube.com/famosozora` |
 | `musica` | `aleatoria`, o nome de uma música ou `nenhuma` | `aleatoria` |
 | `musica_geral_serve_para` | Climas que usam a pasta `geral` quando a pasta do clima está vazia (`["todos"]` = qualquer clima). Clima sem música própria e fora dessa lista = Short sem música | `["calmo"]` |
@@ -734,7 +753,8 @@ Abra em *Configurações → Configurações avançadas (config.json)* (Bloco de
       │                          edicao.bak.json = cópia do formato antigo; edicao.anterior.json = antes do editor mexer
       ├─ analise\              ← Auto-Edit: versão leve (proxy.mp4), som, imagem, miniaturas, mosaicos (pode apagar: refaz)
       ├─ legendas\             ← legenda original e revisada de cada Short
-      ├─ edicao_shorts\        ← música e efeitos de cada Short; NN_autoedit.json = cortes de dentro do Short (Ajustar corte)
+      ├─ edicao_shorts\        ← música, efeitos e montagem de cada Short; NN_autoedit.json = cortes de dentro do Short (Ajustar corte);
+      │                          NN_conferido.json = o que o Studio viu no vídeo pronto
       ├─ prontos\              ← Shorts + textos_para_postar.txt
       └─ episodio\             ← episódio editado + textos_episodio.txt
          └─ ep1\, ep2\...      ← só quando a live foi separada em vários episódios (um por pasta)

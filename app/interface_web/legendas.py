@@ -223,11 +223,37 @@ def voltar_ao_original(nome: str, n: int) -> dict:
             "linhas": linhas(pasta, n, palavras, False, original.get("inicio"))}  # fmt: skip
 
 
+# ------------------------------------------------------------------ a montagem do Short (1.22.0)
+def montagem(nome: str, n: int) -> dict:
+    """Como o Short esta montado (texto do comeco, gancho, o que aparece, efeitos, final), para a aba Montagem."""
+    from shorts import plano_visual
+
+    plano = plano_visual.ler(_pasta(nome), n)
+    if plano:
+        return {"plano": plano, "motivo": ""}
+    return {"plano": None, "motivo": "Este Short foi gerado numa versão anterior do Studio. Para poder mudar a montagem, exclua "
+                                     "o Short e gere de novo."}  # fmt: skip
+
+
+def mudar_montagem(nome: str, n: int, mudancas: dict) -> dict:
+    """Uma decisao do dono sobre a montagem. So grava: o Short sai com ela ao renderizar de novo."""
+    from shorts import plano_visual
+
+    try:
+        return {"plano": plano_visual.mudar(_pasta(nome), n, mudancas), "motivo": ""}
+    except ValueError as e:
+        raise Aviso(str(e)) from None
+
+
 def executar(acao: str, dados: dict) -> dict | None:
     p = str(dados.get("p") or "")
     if acao == "shorts_do_projeto":
         return lista_de_shorts(p)
     n = int(dados.get("n") or 0)
+    if acao == "montagem_abrir":
+        return montagem(p, n)
+    if acao == "montagem_mudar":
+        return mudar_montagem(p, n, dados.get("mudancas") or {})
     if acao == "legenda_abrir":
         return abrir_short(p, n)
     if acao == "legenda_mudar":

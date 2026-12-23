@@ -1167,3 +1167,29 @@ def test_volume_do_youtube_sem_achatar_o_grito(shorts_prontos):
 
     conferido = edicao.ler_conferencia(shorts_prontos["pasta"], 1)
     assert conferido["lufs"] == pytest.approx(-14, abs=1.0) and conferido["avisos"] == []
+
+
+# ------------------------------------------------------------------ a aba Montagem (Revisar os Shorts) e a ponte
+def test_aba_montagem_le_muda_e_recusa(monkeypatch, tmp_path):
+    from interface_web import acoes, automacao, legendas
+
+    pasta = _projeto(tmp_path, {**ms.CORTE, "titulo": "O castelo caiu"})
+    monkeypatch.setattr(legendas, "_pasta", lambda nome: pasta)
+    r = legendas.executar("montagem_abrir", {"p": "x", "n": 1})
+    assert r["plano"]["texto_tela"]["texto"] and r["motivo"] == ""
+    r = legendas.executar("montagem_mudar", {"p": "x", "n": 1, "mudancas": {"final": "seco"}})
+    assert r["plano"]["final"] == {"valor": "seco", "usado": "seco"} and r["plano"]["mudou"]
+    with pytest.raises(acoes.Aviso, match="3 a 7 palavras"):
+        legendas.executar("montagem_mudar", {"p": "x", "n": 1, "mudancas": {"texto_tela": "curto"}})
+    assert {"montagem_abrir", "montagem_mudar"} <= automacao.PERMITIDAS
+
+
+def test_aba_montagem_explica_o_short_antigo(monkeypatch, tmp_path):
+    from interface_web import legendas
+
+    pasta = _projeto(tmp_path, {**ms.CORTE, "titulo": "O castelo caiu"})
+    (pasta / "prontos").mkdir(exist_ok=True)
+    (pasta / "prontos" / "01 - O castelo caiu.mp4").write_bytes(b"x")  # gerado antes da 1.22.0: sem plano guardado
+    monkeypatch.setattr(legendas, "_pasta", lambda nome: pasta)
+    r = legendas.executar("montagem_abrir", {"p": "x", "n": 1})
+    assert r["plano"] is None and "gere de novo" in r["motivo"]

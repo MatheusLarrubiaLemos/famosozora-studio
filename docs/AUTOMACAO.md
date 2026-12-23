@@ -132,7 +132,7 @@ isso sozinho: não precisa pedir.
    agendados ou publicados ficam no número deles.
    (Se o PC tiver o Claude Code, prefira a ação `cortes`: o Studio escolhe sozinho, com nota, prova conferida e juiz
    separado. `escolha_ver` mostra todos os trechos avaliados. Pode vir zero: **não insista para preencher o dia**.)
-4. `gerar` e espere. Um Short só de novo: `renderizar` com `"n"`.
+4. `gerar` e espere. Um Short só de novo: `renderizar` com `"n"`. Para mudar a montagem dele antes: `montagem_abrir` e `montagem_mudar`.
 5. Publicar: `publicar` (veja abaixo).
 
 ### Vídeo longo editado pelo Claude (sem o Auto-Edit)
@@ -231,6 +231,8 @@ Para descobrir qual modelo e quantas threads transcrevem mais rápido aqui, sem 
 | `escolha_sugestoes` | `p` | dá a nota nos Shorts sugeridos pelos melhores momentos da série |
 | `gerar` | `p`, `refazer` (opcional) | gera os Shorts |
 | `renderizar` | `p`, `n` | gera de novo só o Short `n` |
+| `montagem_abrir` | `p`, `n` | como o Short `n` está montado: texto do começo, gancho, o que aparece na tela, efeitos e final |
+| `montagem_mudar` | `p`, `n`, `mudancas` | muda a montagem (um ou mais de: `{"texto_tela": "3 a 7 palavras"}`, `{"enquadramento": "reacao" \| "jogo" \| ""}`, `{"abertura": false}`, `{"efeito": {"id", "ligado"}}`, `{"final": "inscreva" \| "seco" \| "alternar"}`). Depois, `renderizar` |
 | `pedido_edicao` / `salvar_edicao` | `p` / `p`, `edicao` | o pedido de edição do longo para você / grava a sua edição |
 | `melhores_momentos_serie` | `pasta`, `serie`, `fazer` (`analisar` ou `gerar`), `perfil`, `top10`, `so`, `mesmo_assim`, `comparar` (opcionais) | melhores momentos de uma série a partir da pasta da playlist (veja acima) |
 | `retrospectiva_do_ano` | `fazer` (`lives`, `criar` ou `gerar`), `ano`, `pastas`, `lives`, `nome`, `duracao_min`, `agradecimento`, `top10`, `p`, `so`, `mesmo_assim` | a retrospectiva do ano (veja acima) |

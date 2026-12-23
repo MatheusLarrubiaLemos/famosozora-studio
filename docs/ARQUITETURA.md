@@ -27,7 +27,7 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   `transcricao_para_claude.txt`, `legenda_video_completo.srt`, `cortes.json` (versão 4; `cortes_anterior.json`;
   cópias da migração `cortes.bak.json` e `cortes.v3.bak.json`), `prontos\` (`NN - título.mp4`, `publicacao.json`, `textos_para_postar.txt`, `antigos\`,
   `_gerando_NN.mp4` temporário), `legendas\NN_original.json` / `NN_editada.json` (com o trecho; as de outro trecho
-  vão para `legendas\antigas`), `edicao_shorts\NN_sugestao.json` / `NN_edicao.json`, `falantes.json` (voz → pessoa
+  vão para `legendas\antigas`), `edicao_shorts\NN_sugestao.json` / `NN_edicao.json` / `NN_conferido.json` (o que o Studio viu no vídeo pronto), `falantes.json` (voz → pessoa
   por Short, com o trecho), `retranscricao_cache.json`, `falantes_cache.json`, `edicao.json` (vídeo longo,
   versão 3), `episodio\` (episódio, `episodio.json`, `textos_episodio.txt`, `_temp\`; live separada em episódios:
   `episodio\epK\` com os mesmos arquivos e `_temp\epK\`), `miniatura.png`.
@@ -106,12 +106,32 @@ Atualize este arquivo quando mudar algo importante na estrutura.
 - `shorts/gerar_shorts.py`: mede o corte, prepara a legenda (`legendas.py`: retranscrição com Whisper mais preciso
   só com placa NVIDIA, conferida com a original; alinha o texto do Claude no tempo das palavras), vozes
   (`falantes.py`, sherpa-onnx), música e efeitos (`audio_short.py`, `biblioteca.py`, edição em `edicao.py`),
-  censura (`censura.py`) e monta o ffmpeg (`montagem.py`: abertura + corte + final borrado com INSCREVA-SE, ducking).
+  censura (`censura.py`) e monta o ffmpeg (`montagem.py`: abertura + corte + final com INSCREVA-SE ou seco, ducking).
   Enquanto um ffmpeg roda, a legenda do próximo já é preparada (um render por vez).
 - **Tamanho (1.11.5)**: o Short PRONTO (gancho + corte + final) tem no máximo `shorts_duracao_maxima` (60 s); o
   pedido e o `validador` usam `shorts/duracao.py`; passou = `medir_corte` põe `velocidade` (até
   `shorts_velocidade_maxima`, 1.25) e `montagem` acelera tudo no fim (`setpts` + `atempo`). `m["total"]` = antes de
   acelerar (legenda/música usam), `m["total_final"]` = o arquivo.
+- **Plano da montagem (1.22.0)**: `shorts/plano_visual.py` decide, sem ffmpeg, como cada Short é montado: gancho (1 a 2,5 s, acaba 0,2 s
+  antes da virada e sem cortar palavra; senão, abre direto), texto do começo, enquadramento, foco, área de perto, efeitos
+  (`efeitos_video.aprovar`, no máximo 2), palavras gritadas e final. `sinais_do_projeto` junta o que o projeto já tem; `montar` = o que o
+  Studio decide (`plano` no `NN_sugestao.json`); `aplicar` põe por cima o que o dono mudou (`meu_plano` no `NN_edicao.json`: só as
+  diferenças, com o trecho); `medir` = os tempos (`medir_corte` é casca dele); `enquadrar` = o que aparece em cada momento;
+  `efeitos_no_short` = os efeitos já no quadro 9:16. O plano é decidido quando o Short é gerado do zero e não muda ao refazer só ele.
+  Short gerado antes da 1.22.0 não tem plano e sai como era.
+- **Telas da montagem**: `plano_visual.ler(pasta, n)` (None = Short sem plano) e `mudar(pasta, n, {...})` (não renderiza; `ValueError` = a
+  frase para o dono). Na tela: aba Montagem de Revisar os Shorts (`legendas.montagem`). Depois de mudar, oferecer refazer: a data do `NN_edicao.json` sozinha não mostra que mudou.
+- **Tempo do Short**: nunca somar na mão. `audio_short.short_do_video` e `video_do_short` usam o `corte` guardado: `{"inicio", "fim",
+  "inicio_no_short", "total", "abertura", "internos": [[a, b]], "congela": [[quando, segundos]]}`, os dois últimos em segundos desde o
+  começo do corte no vídeo original. Quando a montagem muda, `no_tempo_de_agora` leva cada som do dono para o mesmo momento do vídeo; o
+  que ficou sem lugar vai para `fora_do_short` e volta sozinho.
+- **Texto na tela**: todo texto respeita `shorts_area_segura`; a largura é medida no arquivo da fonte (`legendas.largura_do_texto`), quebra em
+  duas linhas e só depois diminui a letra. A legenda desce até y 1180 com a câmera em cima e até 1300 com o jogo na tela toda;
+  `posicao_legenda` diferente de 520 = vale a do dono.
+- **Montagem no ffmpeg**: trocas de enquadramento e imagem parada contadas em quadros inteiros; o som sai inteiro num `.wav` (segunda saída) e
+  `montagem.juntar_som` acerta o volume (`mixagem_longo.finalizar`) e junta, sem codificar a imagem de novo.
+- **Conferência**: `montagem.julgar_comeco` olha o primeiro meio segundo do vídeo pronto; avisos, final usado e volume vão para o
+  `NN_conferido.json`. **Medir**: `testes/medir_short.py` (vídeo inventado, volume, sincronia e quadros).
 - `--so N` renderiza só o Short N (editor). O número do Short = posição do corte no `cortes.json`.
 - **Escolha dos Shorts (1.22.0)**: `cortes_com_claude.gerar_cortes` → `escolha.py`, em passos: `material.py` (fala, sons,
   marcas, chat, série; sem `eventos.json`, roda o detector à parte), `candidatos.py` (sinais viram pontos; o Claude lê com as

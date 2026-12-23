@@ -155,6 +155,38 @@ manter a história.
 - `python -m shorts.calibrar` compara a nota nova com a antiga nos Shorts que você marcou como bons e ruins.
 - O `cortes.json` passou para a versão 4. Projetos antigos são convertidos sozinhos, com cópia.
 
+### O Short bem montado
+- **Começo que prende.** O gancho agora tem de 1 a 2,5 segundos e **para antes da virada**: mostra a tensão sem entregar o
+  final. Se não couber sem cortar uma palavra, o Short abre direto na ação.
+- **Texto curto no começo** (de 3 a 7 palavras), já no primeiro quadro e por 2,6 segundos: quem está passando o feed entende do
+  que se trata antes de ouvir. O texto vem da escolha do corte ou de você; o Studio não inventa.
+- **Cada corte com o enquadramento dele.** Quando a graça está na reação, a câmera fica em cima e o jogo embaixo, como antes.
+  Quando está no que se vê, o jogo ocupa a tela toda e, na hora da reação, corta para o seu rosto. O recorte do jogo vai para
+  onde a coisa acontece (antes ficava sempre no meio), e mapa, placar ou menu pequeno aparece de perto na hora em que importa.
+- **Todo texto fica na parte da tela que o celular não tapa** com os botões e o nome do canal. Antes a legenda descia além
+  dela. Legenda comprida quebra em duas linhas, e palavra enorme diminui a letra em vez de sair da tela.
+- **A palavra gritada aparece maior** na legenda, só enquanto é falada.
+- **Efeitos de vídeo nos Shorts** (zoom no rosto, tremor, imagem parada...): no máximo 2 por Short, e só com dois sinais de
+  acordo (o som e a fala, por exemplo) ou com a sua marca. Quando a imagem para, o som do vídeo para junto, e a música abaixa
+  ou para na hora certa. São os mesmos de **Configurações > Efeitos de vídeo**.
+- **Final alternado.** Um Short acaba com o INSCREVA-SE e outro acaba seco, logo depois da reação, para os números do canal
+  mostrarem qual funciona melhor. Para usar um só: `shorts_final` no `config.json`.
+- **Volume do YouTube** (−14 LUFS). No vídeo de teste, os Shorts saíam uns 8 dB mais baixos que isso.
+- **O Studio confere cada Short pronto** e avisa se o começo saiu preto, liso ou aparecendo aos poucos, ou se o volume ficou
+  fora do padrão.
+- **Os sons que você pôs não saem do lugar.** Ligou ou desligou o gancho ou um efeito, ou cortou um pedaço de dentro do Short?
+  Cada som continua no mesmo momento do vídeo. Se esse momento saiu do Short, o som fica guardado e volta se você desfizer.
+- **Os Shorts que já estavam prontos continuam como eram.** Se você refizer um deles, mudam só a altura da legenda e o volume.
+  Para ter a montagem nova, refaça todos, ou exclua o Short e gere de novo.
+
+- **Você decide a montagem.** Em **Revisar os Shorts**, a aba **Montagem** mostra o texto do começo, o gancho, o que aparece na tela,
+  cada efeito com o motivo e o final. Mude o que quiser e clique em **Renderizar de novo só este**.
+
+### Consertos nos Shorts
+- O som e a imagem do Short acabam exatamente juntos.
+- Depois de cortar um pedaço de dentro do Short, os efeitos sonoros dali em diante saíam atrasados. Consertado.
+- Se o antivírus segura o vídeo por um instante, o Short não falha mais no fim da geração.
+
 ### Shorts de jogos diferentes, um dia após o outro
 - **Publicar todos os Shorts prontos** agora intercala os jogos: no máximo **2 seguidos do mesmo jogo**, contando os que já
   estão agendados, sempre que houver Short pronto de outro jogo. O que já está na fila não muda de dia.
