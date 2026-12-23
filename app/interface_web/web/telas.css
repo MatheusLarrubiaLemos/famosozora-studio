@@ -206,14 +206,15 @@ body:has(#janela:not(.escondida)) .avisos { bottom: 108px; } /* com uma janela a
 .pub-item.escolhido { background: var(--selecao); box-shadow: inset 3px 0 0 var(--destaque); }
 .pub-item.grande-demais small { color: var(--vermelho); }
 .pub-form { overflow-y: auto; padding: 22px 26px; display: flex; flex-direction: column; gap: 10px; }
+.pub-form > * { flex: none; }
 .pub-cabeca { display: flex; gap: 22px; align-items: flex-start; }
 .pub-mini { width: 320px; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #000; flex: none; display: grid; place-items: center; box-shadow: inset 0 0 0 1px var(--borda); }
 .pub-mini.em-pe { width: 170px; aspect-ratio: 9 / 16; }
 .pub-cabeca-campos { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
 .pub-tipo { font-size: 12px; font-weight: 600; letter-spacing: .1em; color: var(--destaque); }
 .pub-thumb { margin-top: 4px; }
-.linha.serie .campo:first-child { flex: 1; min-width: 180px; width: auto; }
-.linha.serie select.campo { width: 130px; }
+.pub-serie .campo:first-child { flex: 1; min-width: 180px; width: auto; }
+.pub-serie select.campo { width: 130px; }
 
 /* revisar os Shorts */
 .janela-corpo > .rev { display: grid; grid-template-columns: 250px minmax(280px, 400px) minmax(0, 1fr); padding: 0; gap: 0; overflow: hidden; }

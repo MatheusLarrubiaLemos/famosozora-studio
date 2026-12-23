@@ -149,6 +149,7 @@ def lista(situacao: dict | None = None) -> list:
     if situacao:
         juntar("números", lambda: _numeros(situacao, agora))
         juntar("nota dos Shorts", _aprendizado)
+        juntar("descrições", _descricoes)
     ordem = {"agora": 0, "logo": 1, "bom": 2}
     return sorted(out, key=lambda i: ordem[i["nivel"]])
 
@@ -160,6 +161,17 @@ def _aprendizado() -> list:
         return []
     return [_item("aprendizado", "logo", "O Studio tem uma sugestão para a nota dos Shorts", "Ela saiu dos números dos seus Shorts. "
                   "Só muda se você aceitar, e dá para desfazer.", "Ver a sugestão", acao="aprendido")]  # fmt: skip
+
+
+def _descricoes() -> list:
+    from canal import corrigir
+
+    n = len(corrigir.propostas())
+    if not n:
+        return []
+    return [_item("descricoes", "logo", f"{n} descrições para arrumar" if n > 1 else "1 descrição para arrumar",
+                  "Erro de português, link do próximo episódio ou frase que fala mal do vídeo. Só muda o que você marcar.",
+                  "Ver a lista", acao="correcoes")]  # fmt: skip
 
 
 def _do_canal() -> list:

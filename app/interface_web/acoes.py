@@ -31,7 +31,9 @@ NOMES = {"nucleo.transcrever": "Transcrever", "shorts.gerar_shorts": "Gerar Shor
          "nucleo.medir_transcricao": "Medir a transcrição", "qualidade.comparar": "Comparar as versões",
          "nucleo.codificador": "Medir a placa Intel", "nucleo.amostra_efeito": "Amostra do efeito",
          "videos_longos.recapitulacao": "Montar a recapitulação",
-         "canal.coletar": "Atualizar os números do canal", "canal.envio": "Enviar para o YouTube"}  # fmt: skip
+         "canal.coletar": "Atualizar os números do canal", "canal.envio": "Enviar para o YouTube",
+         "publicacao.embalagem": "Sugerir título e thumb",
+         "canal.corrigir": "Arrumar as descrições"}  # fmt: skip
 GERUNDIO = {"Transcrever": "Transcrevendo", "Gerar Shorts": "Gerando os Shorts", "Gerar o episódio": "Gerando o episódio",
             "Ativar a placa de vídeo": "Ativando a placa de vídeo", "Juntar vídeos": "Juntando os vídeos",
             "Montar a retrospectiva": "Montando a retrospectiva", "Gerar a retrospectiva": "Gerando a retrospectiva",
@@ -45,6 +47,8 @@ GERUNDIO = {"Transcrever": "Transcrevendo", "Gerar Shorts": "Gerando os Shorts",
             "Montar a recapitulação": "O Claude está escolhendo as falas do episódio anterior",
             "Atualizar os números do canal": "Buscando os números do canal",
             "Enviar para o YouTube": "Enviando para o YouTube", TESTE_DO_ENVIO: "Enviando o vídeo de teste (privado)",
+            "Arrumar as descrições": "Arrumando as descrições no canal",
+            "Sugerir título e thumb": "Fazendo as sugestões de título e thumb",
             "Aprender com os números": "Aprendendo com os números",
             "Ligar o canal": "Esperando você entrar no Google"}  # fmt: skip
 
@@ -608,11 +612,23 @@ def transcrever_videos(videos: list, longo: bool) -> Tarefa:
 
 def executar(acao: str, dados: dict) -> dict:
     """O botao que a tela apertou. Devolve {ok, tarefa?, aviso?, texto?}; Aviso vira {aviso: "..."}."""
-    from interface_web import abertura, canal, efeitos, envio, episodio, escolha, extras, legendas, paginas, qualidade
+    from interface_web import (
+        abertura,
+        canal,
+        efeitos,
+        embalagem,
+        envio,
+        episodio,
+        escolha,
+        extras,
+        legendas,
+        paginas,
+        qualidade,
+    )
 
     p = str(dados.get("p") or "")
     try:
-        telas = (paginas, legendas, extras, abertura, qualidade, efeitos, escolha, episodio, canal, envio)
+        telas = (paginas, legendas, extras, abertura, qualidade, efeitos, escolha, episodio, canal, envio, embalagem)
         for modulo in telas:  # as que tem arquivo proprio
             r = modulo.executar(acao, dados)
             if r is not None:

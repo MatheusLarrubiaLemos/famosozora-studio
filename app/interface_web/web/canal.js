@@ -108,6 +108,7 @@ class TelaCanal {
     if (acao === "publicar_todos") return janelas.publicarDe(api("publicar_todos"));
     if (acao === "relacionados") return janelas.relacionados(this.app.telas.publicacao);
     if (acao === "canal_ligar") return janelas.ligarCanal();
+    if (acao === "correcoes") return janelas.correcoesDoCanal(() => this.carregar());
     if (acao === "contas") return janelas.contasDoCanal();
     if (acao === "aprendido") return janelas.aprendidoDoCanal();
     if (acao === "guia") return api("config_guia", { qual: "canal" });

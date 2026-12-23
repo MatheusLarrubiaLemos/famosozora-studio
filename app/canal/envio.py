@@ -25,7 +25,7 @@ from canal import api, cofre, login, videos
 from canal.api import ErroCanal
 from canal.login import PrecisaEntrar
 from nucleo.comum import CANAL_URL, LINK_DO_LONGO, com_ingles, gravar_json, ler_json, rodar
-from publicacao import fila
+from publicacao import fila, ligacoes
 from publicacao.horario import agora, em_brasilia, texto_horario
 
 # no pacote de cada video: {"id" (na fila), "codigo", "tamanho", "feito": [passos], "marcado": horario, "avisos": {passo: motivo}}
@@ -332,6 +332,7 @@ def por_na_playlist(codigo: str, nome: str, avisar=print):
         conhecidas[_chave_do_nome(nome)] = nova["id"]
         avisar(f"Criei a playlist “{nome}” no canal.")
     qual = conhecidas[_chave_do_nome(nome)]
+    ligacoes.lembrar_playlist(nome, qual)  # o proximo episodio ja sai com o link dela
     dados = {"snippet": {"playlistId": qual, "resourceId": {"kind": "youtube#video", "videoId": codigo}}}
     for falta in (3, 2, 1, 0):  # cada volta confere antes de por: assim nunca entra duas vezes
         try:

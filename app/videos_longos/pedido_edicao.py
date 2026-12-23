@@ -113,7 +113,7 @@ def criterios() -> str:
         "TAMBÉM QUERO\n"
         "- capitulos: tempos do vídeo ORIGINAL (o Studio converte pro episódio editado), o primeiro no começo "
         f"do jogo, no mínimo 3, {caps_idioma}.\n"
-        "- titulo: honesto e chamativo, com o objetivo do episódio. Palavrão pode. Se for série, cite o episódio.\n"
+        "- titulo: honesto e chamativo, com o objetivo do episódio. Palavrão forte não entra no título (na fala, fica). Se for série, cite o episódio.\n"
         f"- descricao (sem os capítulos, o Studio coloca), {textos_en}3 opcoes_titulo, "
         "ideia_miniatura (número do episódio + 2 ou 3 palavras + personagem principal do dia) e poucas tags.\n"
         "- promessa: o tempo (do vídeo ORIGINAL) em que o vídeo começa a mostrar o que o título promete. O título tem que "
@@ -174,7 +174,7 @@ def pedido_resumo(nome: str, capitulos: list, removidos: int) -> str:
         f'Os capítulos do episódio "{nome}" (canal FamosoZora, gameplay) ficaram assim:\n{lista}\n'
         f"({removidos} trechos sem jogo foram removidos.)\n\n"
         "Escreva o título, a descrição e as tags do episódio. Título honesto e chamativo, com o objetivo do "
-        "episódio; palavrão pode; se for série, cite o episódio. Descrição sem os capítulos (o Studio coloca).\n"
+        "episódio; palavrão forte não entra no título (na fala, fica); se for série, cite o episódio. Descrição sem os capítulos (o Studio coloca).\n"
         + _json_textos()
     )
 
@@ -202,7 +202,7 @@ def pedido_textos(nome: str, transcricao: str) -> str:
     return (
         f'Live de gameplay "{nome}" do canal FamosoZora. A transcrição (ou uma amostra dela) está abaixo.\n\n'
         "Escreva o título, a descrição e as tags do episódio editado para o YouTube. Título honesto e chamativo, com "
-        "o objetivo ou o momento marcante do episódio; palavrão pode; se for série, cite o episódio. Descrição curta, "
+        "o objetivo ou o momento marcante do episódio; palavrão forte não entra no título (na fala, fica); se for série, cite o episódio. Descrição curta, "
         "sem capítulos (o Studio coloca) e sem inventar o que não aparece na transcrição.\n"
         + _json_textos()
         + f"\n\nTRANSCRIÇÃO:\n{transcricao}"

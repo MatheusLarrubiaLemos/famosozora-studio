@@ -167,7 +167,7 @@ def pedido(nome: str, duracao: float, dur_final: float, minimo: float, transcric
         '- "inicio" de cada episódio = tempo da LIVE ORIGINAL (HH:MM:SS), em ordem; o primeiro é 00:00:00. '
         'O fim de um é o "inicio" do próximo. Explique cada divisa no "motivo".\n\n'
         "PARA CADA EPISÓDIO\n"
-        "- titulo: honesto e chamativo, com o objetivo ou o momento marcante DAQUELE episódio. Palavrão pode.\n"
+        "- titulo: honesto e chamativo, com o objetivo ou o momento marcante DAQUELE episódio. Palavrão forte não entra no título.\n"
         "- descricao (sem os capítulos, o Studio coloca) e poucas tags.\n"
         "- capitulos: tempos da live original, o primeiro no começo do episódio, no mínimo 3 se o episódio for "
         "longo, cada um com 10 s ou mais de vídeo editado.\n"
@@ -188,7 +188,7 @@ def pedido_textos(nome: str, resumo: str) -> str:
     return (
         f'A live "{nome}" do canal FamosoZora (gameplay) foi separada nestes episódios:\n{resumo}\n\n'
         "Escreva o título, a descrição e as tags de CADA episódio, na mesma ordem. Título honesto e chamativo, com o "
-        "objetivo ou o momento marcante daquele episódio; palavrão pode. Descrição sem os capítulos (o Studio "
+        "objetivo ou o momento marcante daquele episódio; palavrão forte não entra no título. Descrição sem os capítulos (o Studio "
         "coloca).\n"
         'Responda SÓ com um JSON: {"episodios": [{"titulo": "...", "descricao": "...", "tags": ["..."]}]} '
         "com um item por episódio."

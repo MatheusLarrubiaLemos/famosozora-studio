@@ -457,9 +457,12 @@ def publicar_confirmar(id_: str, dados: dict) -> dict:
             base["serie"] = item["serie"]
         mudou = (campos or {}).get(item["id"]) or {}
         completos[item["id"]] = {**base, **(mudou if isinstance(mudou, dict) else {})}
-    r = paginas.confirmar_revisao(id_, completos, so_arquivo=True)
+    r = paginas.confirmar_revisao(id_, completos, so_arquivo=True, assim_mesmo=dados.get("assim_mesmo") is True)
     if r.get("erros"):
         raise Aviso("Não deu para publicar: " + "; ".join(r["erros"]))
+    if r.get("perguntar"):
+        raise Aviso("Não publiquei: " + "; ".join(r["perguntar"]) + ' Mude o título em "campos" (o rascunho continua aberto: '
+                    f'"publicar_confirmar" com "id": "{id_}") ou, se a pessoa disser que é assim mesmo, mande "assim_mesmo": true.')  # fmt: skip
     if direto:
         return {**r, "texto": "O Studio está enviando direto para o YouTube (privado, com a hora marcada no fim). Não envie "
                               "nada pelo navegador. Acompanhe com \"fila\"."}  # fmt: skip

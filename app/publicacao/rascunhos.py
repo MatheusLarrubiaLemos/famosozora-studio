@@ -147,6 +147,7 @@ def _item_longo(pasta: Path, arq: Path, ep_json: dict, dados: dict, horario) -> 
         return "\n\n".join(p for p in partes if p)
 
     item = fila.novo_item("longo", pasta.name, arq, str(dados.get("titulo") or pasta.name)[:100], horario)
+    item["partes"] = {"resumo": str(dados.get("descricao") or "").strip(), "resumo_en": str(dados.get("descricao_en") or "").strip()}
     item.update(descricao=com_capitulos(dados.get("descricao")), tags=_tags(dados.get("tags")),
                 titulo_en=str(dados.get("titulo_en") or ""),
                 descricao_en=com_capitulos(dados.get("descricao_en"), "titulo_en", False) if dados.get("descricao_en") else "",

@@ -55,6 +55,18 @@ mandou embora, em cima dos cortes de cada vídeo.
 - O jeito de sempre, pelo Claude no Chrome, continua como padrão e como reserva.
 - **Conserto:** a lista de publicação não se perde mais se outro programa prender o arquivo dela por um instante.
 
+### Título, thumb e descrição
+- **5 opções de título** na revisão antes de publicar (vídeo longo): cada uma conta um fato do vídeo e mostra a **frase dita nele que
+  prova**. Título sem prova, repetido ou que só grita ("INSANO!!!") não entra na lista.
+- **3 thumbs prontas**, com quadros do próprio vídeo: a câmera grande no momento da reação, até 4 palavras e o número do episódio.
+  Aparecem também **no tamanho do celular**, com aviso quando uma ficou parecida com a de outro vídeo. Quem escolhe é você.
+- **Revisor:** aponta erro de português (com botão Corrigir), descrição que fala mal do próprio vídeo, título que não conta nada e
+  palavrão no título. Palavrão no título e título repetido pedem uma confirmação a mais. Na fala, palavrão continua liberado.
+- **O episódio novo já sai com o link do anterior e o da playlist** na descrição.
+- **Arrumar as descrições dos vídeos antigos** (tela Canal): a lista do que está errado em cada um ("Increvam-se", "Me sigão") e do
+  link do próximo episódio que falta. Só muda o que você marcar, só a descrição, e dá para desfazer por 30 dias.
+- **Consertos na revisão:** a caixa da descrição ficava espremida e os campos da série, empilhados.
+
 ### Ligar o canal
 - **Guia ilustrado** que abre cada página do Google no lugar certo: `LIGAR O CANAL.html` (Canal > Ligar o canal > Abrir o guia).
 - **Só leitura**, a não ser que você dê a permissão de enviar vídeos. A senha é digitada na página do Google. A autorização fica só no seu PC, cifrada pelo Windows, e não aparece na

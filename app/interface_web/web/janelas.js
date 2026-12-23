@@ -100,21 +100,23 @@ class Janelas {
             <label class="rotulo-campo">Título <span class="conta" data-conta></span></label>
             <input class="campo grande" name="titulo" value="${esc(it.titulo)}">
             <div class="erro-linha escondida" data-grande></div>
+            ${short ? "" : `<div class="linha"><button class="botao" data-sugestoes>${icone("ideia")} Sugestões de título e thumb</button></div>`}
             <label class="rotulo-campo">Data e hora (horário de Brasília)</label>
             <div class="linha"><input class="campo medio" name="horario" value="${esc(it.horario)}"><span class="sub" data-dia>${esc(it.quando)}</span></div>
           </div></div>
+        ${achadosDoRevisor(it)}
         <label class="rotulo-campo">Descrição</label>
         <textarea class="campo" name="descricao" rows="${short ? 9 : 7}">${esc(it.descricao)}</textarea>
         <div class="duas-colunas"><div><label class="rotulo-campo">Tags (separadas por vírgula)</label><input class="campo" name="tags" value="${esc(it.tags)}"></div>
           <div><label class="rotulo-campo">Playlist (opcional)</label><input class="campo" name="playlist" value="${esc(it.playlist)}"></div></div>
         ${short ? "" : `<label class="rotulo-campo">Série (opcional: o próximo episódio já vem com o número e o dia certos)</label>
-          <div class="linha serie"><input class="campo" name="serie_nome" list="series-conhecidas" placeholder="Nome" value="${esc(it.serie.nome)}">
+          <div class="linha pub-serie"><input class="campo" name="serie_nome" list="series-conhecidas" placeholder="Nome" value="${esc(it.serie.nome)}">
             <datalist id="series-conhecidas">${estado.rev.series.map((s) => `<option value="${esc(s)}">`).join("")}</datalist>
             <span class="sub">Episódio nº</span><input class="campo curto" name="serie_numero" value="${esc(String(it.serie.episodio))}">
             <span class="sub">Dia fixo</span><select class="campo" name="serie_dia">${estado.rev.dias.map((d) => `<option ${d === it.serie.dia ? "selected" : ""}>${esc(d)}</option>`).join("")}</select>
             <button class="botao" data-serie>Aplicar no título e na data</button></div>`}
         <div class="linha pub-thumb"><span class="sub">${short && !it.pode_thumb ? "Thumb: pelo Claude não dá para trocar a thumb de Short (fica um quadro do vídeo)." : `Thumb: ${esc(it.thumb || (short ? "o YouTube escolhe um quadro" : "um quadro do vídeo (thumb.png)"))}`}</span>
-          ${short && !it.pode_thumb ? "" : '<button class="botao" data-thumb>Escolher thumb…</button>'}</div>
+          ${short && !it.pode_thumb ? "" : '<button class="botao" data-thumb>Escolher thumb…</button>'}</div>${thumbNaRevisao(it)}
         ${it.relacionado ? `<div class="sub">${esc(it.relacionado)}</div>` : ""}
         ${it.avisos.length ? `<div class="aviso-amarelo">${it.avisos.map(esc).join("<br>")}</div>` : ""}`;
       contar();
@@ -141,6 +143,16 @@ class Janelas {
         if (r && r.arquivos && r.arquivos[0]) { guardar(); estado.rev.itens[estado.atual].thumb = r.arquivos[0]; await mandar(); form(); }
         return;
       }
+      if (e.target.closest("[data-sugestoes]")) {
+        if (await mandar()) this.sugestoesDaRevisao(estado.rev.id, estado.rev.itens[estado.atual].id, (rev2) => { guardar(); estado.rev = rev2; estado.campos = {}; desenhar(); });
+        return;
+      }
+      if (e.target.closest("[data-corrigir]")) {
+        if (!(await mandar())) return;
+        const r = await api("embalagem_corrigir", { id: estado.rev.id, item: estado.rev.itens[estado.atual].id });
+        if (r) { estado.rev = r.revisao; desenhar(); }
+        return;
+      }
       if (e.target.closest("[data-cancelar]")) return this.fechar();
       if (e.target.closest("[data-ok]")) return confirmar();
     };
@@ -152,19 +164,25 @@ class Janelas {
         if (r && r.serie && r.serie.episodio) { el.querySelector("[name=serie_numero]").value = r.serie.episodio; el.querySelector("[name=serie_dia]").value = r.serie.dia; }
       }
     };
-    const confirmar = async () => {
+    const confirmar = async (assim_mesmo = false) => {
       if (estado.enviando) return;
       guardar();
       estado.enviando = true;
       const b = el.querySelector("[data-ok]");
       b.disabled = true;
       b.innerHTML = '<span class="girando"></span> Preparando...';
-      const r = await api("revisao_confirmar", { id: estado.rev.id, campos: estado.campos });
+      const r = await api("revisao_confirmar", { id: estado.rev.id, campos: estado.campos, assim_mesmo });
       estado.enviando = false;
       b.disabled = false;
       b.textContent = "Confirmar e publicar";
       if (!r) return;
       if (r.erros) return app.dialogo.mostrar({ titulo: "Antes de publicar, arrume:", lista: r.erros });
+      if (r.perguntar) {
+        const sim = await app.dialogo.confirmar({ titulo: "Publicar assim mesmo?", texto: r.perguntar.join("\n\n"), sim: "Publicar assim mesmo", nao: "Voltar e mudar", perigo: true });
+        if (sim) return confirmar(true);
+        if (await mandar()) desenhar();
+        return;
+      }
       estado.enviado = true;
       this._fecharJa();
       app.mostrarTela("publicacao");

@@ -7,7 +7,9 @@ from pathlib import Path
 
 from interface_web import acoes
 from interface_web.acoes import Aviso, rodar_funcao, rodar_script, tarefas
+from nucleo.comum import gravar_json
 
+CORRIGIR = "canal.corrigir"
 MODULO, LIGAR, APRENDER = "canal.coletar", "Ligar o canal", "Aprender com os números"
 HOJE_VALE_S = 25  # a tela e relida a cada 5 s; a lista de hoje le todos os projetos, entao vale um pouco mais
 GUARDAR_DIAS = 30  # respostas da ponte com dados do YouTube (o prazo e das regras da API)
@@ -329,6 +331,46 @@ def anotar(codigo: str, valor) -> dict:
     return {"regua": regua_do_assistiu(guarda.anotados())}
 
 
+# ------------------------------------------------------------------ arrumar as descricoes dos videos antigos
+def correcoes() -> dict:
+    from canal import corrigir, login
+
+    s, d = login.situacao(), corrigir.ler()
+    return {"itens": corrigir.propostas(), "pode": s["pode_publicar"] and not s["problema"], "rodando": _rodando(modulo=CORRIGIR),
+            "feitas": [{"codigo": c, "titulo": f.get("titulo") or c} for c, f in d["feitas"].items()]}  # fmt: skip
+
+
+def corrigir_videos(fazer: str, dados: dict) -> dict:
+    """fazer: "aplicar" (o Studio muda no canal), "pedir" (o Claude muda no navegador), "dispensar" ou "desfazer"."""
+    from canal import api, corrigir
+    from canal.login import PrecisaEntrar
+
+    codigos = [str(c) for c in dados.get("codigos") or []]
+    if not codigos:
+        raise Aviso("Marque pelo menos um vídeo.")
+    _hoje["em"] = 0.0
+    if fazer == "aplicar":
+        r = correcoes()
+        if not r["pode"]:
+            raise Aviso("Falta a permissão de mudar vídeos (Canal > Conta).")
+        if r["rodando"]:
+            raise Aviso("Já tem uma correção rodando. Espere terminar.")
+        api.pasta_dados().mkdir(parents=True, exist_ok=True)
+        pedido = api.pasta_dados() / "correcoes_pedido.json"
+        gravar_json(pedido, codigos)
+        return {"tarefa": rodar_script(CORRIGIR, str(pedido)).id}
+    try:
+        if fazer == "pedir":
+            r = corrigir.mandar(codigos, copiar=acoes.copiar, so_arquivo=bool(dados.get("so_arquivo")))
+            return {"texto": r["aviso"], "quantos": r["quantos"], "pedido": str(r["pedido"])}
+        if fazer == "desfazer":
+            return {"texto": f"Voltei a descrição de “{corrigir.desfazer(codigos[0])}”."}
+        corrigir.dispensar(codigos)
+        return {"texto": "Tirei da lista."}
+    except (ValueError, RuntimeError, api.ErroCanal, PrecisaEntrar) as e:
+        raise Aviso(str(e)) from None
+
+
 def abrir_no_youtube(codigo: str, segundos) -> dict:
     import re
     import webbrowser
@@ -355,6 +397,8 @@ def executar(acao: str, dados: dict) -> dict | None:
         "canal_anotar": lambda: anotar(codigo, dados.get("assistiu")),
         "canal_abrir": lambda: abrir_no_youtube(codigo, dados.get("t")),
         "canal_aprendido": aprendido,
+        "canal_correcoes": correcoes,
+        "canal_corrigir": lambda: corrigir_videos(str(dados.get("fazer")), dados),
         "canal_final": lambda: escolher_final(str(dados.get("valor") or "")),
         "canal_peso": lambda: mudar_peso(str(dados.get("fazer")), str(dados.get("criterio") or ""), dados.get("lado")),
     }

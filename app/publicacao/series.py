@@ -86,10 +86,12 @@ def sugestao(projeto: dict | None = None) -> dict:
 
 def aplicar(item: dict, serie: dict, referencia: datetime | None = None) -> dict:
     """Poe a serie no rascunho do video longo: numero no titulo, dia fixo no horario e a playlist da serie."""
+    from publicacao import ligacoes
     from publicacao.horario import iso
 
     if not serie or not serie.get("nome"):
         item.pop("serie", None)
+        ligacoes.aplicar(item)
         return item
     numero = max(1, int(serie.get("episodio") or 1))
     dia = serie.get("dia") if isinstance(serie.get("dia"), int) else None
@@ -100,6 +102,7 @@ def aplicar(item: dict, serie: dict, referencia: datetime | None = None) -> dict
         item["horario"] = iso(proximo_dia_fixo(dia, hora, referencia))
     if serie.get("playlist"):
         item["playlist"] = serie["playlist"]
+    ligacoes.aplicar(item)  # o link do episodio anterior e o da playlist
     return item
 
 

@@ -260,7 +260,8 @@ def enviar_ao_claude(itens: list, so_arquivo: bool = False):
 _revisoes = {}  # id -> lista de rascunhos (ainda nao gravados na fila)
 
 
-def _para_tela(it: dict, todos: list, contexto, direto: bool = False) -> dict:
+def _para_tela(it: dict, todos: list, contexto, direto: bool = False, titulos=()) -> dict:
+    from interface_web.embalagem import achados
     from publicacao import fila, series
     from publicacao.horario import para_caixa, texto_horario
     from publicacao.pacote import LIMITE_TITULO
@@ -291,18 +292,20 @@ def _para_tela(it: dict, todos: list, contexto, direto: bool = False) -> dict:
             "video": video, "tem_video": bool(video) and Path(video).exists(), "avisos": avisos,
             "relacionado": frase_da_revisao(it, contexto, direto) if it["tipo"] == "short" else "",
             "pode_thumb": direto or it["tipo"] == "longo",
+            "achados": achados(it, [*titulos, *(x["titulo"] for x in todos if x is not it)]),
             "limite": LIMITE_TITULO}  # fmt: skip
 
 
 def _retrato_revisao(id_: str) -> dict:
-    from interface_web import envio
+    from interface_web import embalagem, envio
     from publicacao import ordem_shorts, series
     from publicacao.relacionado import Contexto
 
     itens = _revisoes[id_]
     direto = envio.modo() == envio.DIRETO
     contexto = Contexto(itens)  # le a fila e os projetos uma vez so, para todos os Shorts da revisao
-    return {"id": id_, "itens": [_para_tela(i, itens, contexto, direto) for i in itens], "series": sorted(series.todas()),
+    titulos = embalagem.outros_titulos(itens)
+    return {"id": id_, "itens": [_para_tela(i, itens, contexto, direto, titulos) for i in itens], "series": sorted(series.todas()),
             "aviso": ordem_shorts.aviso_de_sequencia(itens),
             "dias": [series.SEM_DIA, *series.NOMES_DOS_DIAS],
             "modo": envio.frase_do_modo(), "direto": direto}  # fmt: skip
@@ -493,7 +496,9 @@ def proximo_da_serie(nome: str) -> dict:
     return {"episodio": int(conhecida.get("episodio") or 0) + 1, "dia": series.nome_do_dia(conhecida.get("dia"))}
 
 
-def confirmar_revisao(id_: str, campos_por_item: dict, so_arquivo: bool = False) -> dict:
+def confirmar_revisao(id_: str, campos_por_item: dict, so_arquivo: bool = False, assim_mesmo: bool = False) -> dict:
+    """Poe na fila e manda. {"erros": [...]} = nao da; {"perguntar": [...]} = so com o dono dizendo que e assim mesmo."""
+    from interface_web import embalagem
     from publicacao import fila, series
     from publicacao.horario import agora, iso
     from publicacao.pacote import problemas_do_item
@@ -516,12 +521,16 @@ def confirmar_revisao(id_: str, campos_por_item: dict, so_arquivo: bool = False)
             dias.add(dia)
     if erros:
         return {"erros": erros[:12]}
+    param = [] if assim_mesmo else embalagem.que_param(itens)
+    if param:
+        return {"perguntar": param[:12]}
     for it in itens:
         if it.get("playlist"):
             salvar_ajustes({f"ultima_playlist_{it['tipo']}": it["playlist"]})
         series.lembrar(it)
     ligar_links_dos_shorts(itens)
     fila.adicionar(itens)
+    embalagem.lembrar_thumbs(itens)
     _revisoes.pop(id_, None)
     return {"tarefa": publicar(itens, so_arquivo).id}
 
@@ -1020,7 +1029,8 @@ def executar(acao: str, dados: dict) -> dict | None:
     if acao == "revisao_serie":
         return {"serie": proximo_da_serie(str(dados.get("nome") or ""))}
     if acao == "revisao_confirmar":
-        return confirmar_revisao(str(dados.get("id")), dados.get("campos") or {})
+        return confirmar_revisao(str(dados.get("id")), dados.get("campos") or {},
+                                 assim_mesmo=bool(dados.get("assim_mesmo")))
     if acao == "revisao_fechar":
         fechar_revisao(str(dados.get("id")))
         return {}
