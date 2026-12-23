@@ -208,6 +208,13 @@ def test_zonas_da_triagem_valem_no_render_e_na_revisao(tmp_path):
     assert [(z["inicio"], z["tipo"]) for z in zn.da_fonte(tmp_path)] == [(0.0, "intro"), (500.0, "despedida")]
 
 
+def test_toda_mistura_de_som_passa_pela_funcao_que_nao_perde_o_fim():
+    """O amix solto perdia 0,1 s do fim. So a mixagem do video longo usa ele direto: la nao tem imagem no comando."""
+    app = Path(__file__).resolve().parent.parent / "app"
+    soltos = [a.relative_to(app).as_posix() for a in app.rglob("*.py") if "amix=" in a.read_text(encoding="utf-8")]
+    assert sorted(soltos) == ["nucleo/video.py", "videos_longos/mixagem_longo.py"]
+
+
 # ================================================================== lentos: medindo no video pronto
 TAXA = 48000
 
@@ -415,3 +422,75 @@ def test_som_com_buraco_ou_atrasado_fica_no_tempo_do_video(tmp_path):
     assert onde(buraco) == pytest.approx([2.0, 12.0, 20.0], abs=0.04)
     pedaco = np.abs(extrair_audio(buraco, 10, 12))
     assert np.where(pedaco > 0.05)[0][0] / 16000 == pytest.approx(2.0, abs=0.04)
+
+
+def _ate_onde_toca(arq, freq) -> tuple:
+    """(segundos de som, ate que segundo o tom de 'freq' Hz ainda toca), em blocos de 10 ms."""
+    import numpy as np
+
+    cru = subprocess.run(["ffmpeg", "-v", "error", "-i", str(arq), "-map", "0:a:0", "-ac", "1", "-ar", "48000", "-f",
+                          "f32le", "-"], capture_output=True, check=True).stdout  # fmt: skip
+    x = np.frombuffer(cru, np.float32)
+    blocos = x[: len(x) // 480 * 480].reshape(-1, 480)
+    forca = np.abs((blocos * np.exp(-2j * np.pi * freq * np.arange(480) / 48000)).mean(axis=1))
+    return len(x) / 48000, (np.flatnonzero(forca > 0.25 * np.median(forca))[-1] + 1) / 100
+
+
+@pytest.fixture(scope="module")
+def tom(tmp_path_factory):
+    """Video de 40 s com um tom de 440 Hz do comeco ao fim, um "efeito sonoro" e uma "musica"."""
+    pasta = tmp_path_factory.mktemp("tom")
+    for args in (["-f", "lavfi", "-i", "testsrc2=s=640x360:r=30:d=40", "-f", "lavfi", "-i",
+                  "sine=frequency=440:r=48000:d=40", "-ac", "2", "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac",
+                  "v.mp4"],
+                 ["-f", "lavfi", "-i", "sine=frequency=2000:d=0.4", "som.wav"],
+                 ["-f", "lavfi", "-i", "anoisesrc=a=0.05:r=48000:d=30", "musica.wav"]):  # fmt: skip
+        subprocess.run(["ffmpeg", "-v", "error", "-y", *args], cwd=pasta, check=True)
+    return pasta
+
+
+@pytest.mark.lento
+@pytest.mark.parametrize("com", ["musica", "efeito", "bip", "tudo", "corte interno"])
+def test_short_com_final_seco_toca_a_fala_ate_o_fim(tom, tmp_path, com):
+    from shorts.montagem import montar_comando
+
+    (tmp_path / "leg.ass").write_text(
+        "[Script Info]\nPlayResX: 1080\nPlayResY: 1920\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize\n"
+        "Style: D,Arial,40\n[Events]\nFormat: Layer, Start, End, Style, Text\n", encoding="utf-8")  # fmt: skip
+    musica = [{"arquivo": tom / "musica.wav", "inicio": 0.0, "dur": 30.0}] if com in ("musica", "tudo") else []
+    efeito = [{"arquivo": tom / "som.wav", "tempo": 2.0, "volume": 0.5}] if com in ("efeito", "tudo") else []
+    cmd = montar_comando(
+        "ffmpeg", tom / "v.mp4", 640, 360, 10.0, 6.0, None, 0.0, None, 6.0, tmp_path / "s.mp4", legenda="leg.ass",
+        audio={"faixas": musica, "volume": 0.05, "efeitos": efeito}, bip=True,
+        calar=[(3.0, 3.4)] if com in ("bip", "tudo") else None,
+        internos=[(2.0, 3.0)] if com == "corte interno" else None)  # fmt: skip
+    r = subprocess.run(cmd, cwd=tmp_path, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-400:]
+    segundos, ate = _ate_onde_toca(tmp_path / "s.mp4", 440)
+    assert abs(segundos - 6.0) < 0.04 and ate >= 5.97, (segundos, ate)
+
+
+@pytest.mark.lento
+@pytest.mark.parametrize("trans", ["flash", "whip", "lcut", "seco"])
+def test_emenda_com_efeito_sonoro_toca_a_fala_ate_o_fim(tom, tmp_path, trans):
+    from videos_longos import editar_episodio as ee
+    from videos_longos import render_melhores, transicoes
+
+    ident = {**transicoes.identidade({}, {}), "entre_momentos": trans if trans != "flash" else "seco"}
+    ms = [{"id": f"m{k}", "ep": 1, "inicio": 2.0 + 17 * k, "pico": 8.0 + 17 * k, "fim": 14.0 + 17 * k, "titulo": "x"}
+          for k in range(2)]  # fmt: skip
+    rot = {"candidatos": ms, "ordem": ["m0", "m1"], "blocos": [{"ep": 1, "cartela": ""}],
+           "efeitos": [{"id": "m1", "tipo": "flash"}] if trans == "flash" else []}  # fmt: skip
+    fontes = {1: {"video": str(tom / "v.mp4"), "fim_util": 38.0, "zonas": [], "duracao": 40.0}}
+    sinais = {1: {"palavras": [], "volume": [1.0] * 400, "passo": 0.1}}
+    pecas = render_melhores.planejar(rot, fontes, ident, {}, sinais, fps=FPS)
+    peca = next(p for p in pecas if p["tipo"] == "emenda")
+    assert peca["trans"] == trans
+    ctx = {"largura": 640, "altura": 360, "fps": FPS, "ident": ident, "cod_args": ee.args_video("x264"),
+           "som": (str(tom / "som.wav"), -8.0)}  # fmt: skip
+    (tmp_path / "selo_ep001.ass").write_text(transicoes.ass_selo(1, 60, 640, 360, ident, "esq"), encoding="utf-8")
+    r = subprocess.run(render_melhores.comando(peca, "ffmpeg", tmp_path / "p", ctx), cwd=tmp_path, capture_output=True,
+                       text=True)  # fmt: skip
+    assert r.returncode == 0, r.stderr[-400:]
+    segundos, ate = _ate_onde_toca(tmp_path / "p.wav", 440)
+    assert abs(segundos - peca["dur"]) < 0.001 and ate >= peca["dur"] - 0.011, (segundos, ate)

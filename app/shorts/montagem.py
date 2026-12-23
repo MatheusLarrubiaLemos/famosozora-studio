@@ -6,7 +6,7 @@ import math
 
 from nucleo import codificador
 from nucleo.comum import config_compartilhada
-from nucleo.video import ALT, LARG, filtro_layout, nvenc_funciona, som_no_tempo
+from nucleo.video import ALT, LARG, filtro_layout, misturar, nvenc_funciona, som_no_tempo
 
 CFG = config_compartilhada()
 
@@ -129,7 +129,7 @@ def _filtros_video_e_audio(src_w, src_h, ini_abertura, ini_corte, abertura, dur,
     return f, a_dur + dur - D
 
 
-def _filtros_censura(calar, bip: bool):
+def _filtros_censura(calar, bip: bool, total: float):
     """Censura no audio: cala (ou troca por um bip) os trechos das palavras censuradas.
     Devolve (filtros, nome do audio que segue adiante)."""
     if not calar:
@@ -142,7 +142,7 @@ def _filtros_censura(calar, bip: bool):
         "sine=frequency=1000:sample_rate=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,"  # o tom sai baixo (1/8): por isso o volume 1.5
         f"volume=1.5,volume=0:enable='not({quando})'[bip]"
     )
-    f.append("[ac_calado][bip]amix=inputs=2:duration=first:normalize=0[ac_bip]")
+    f.append(misturar(["[ac_calado]", "[bip]"], round(total * 48000)) + "[ac_bip]")
     return f, "[ac_bip]"
 
 
@@ -228,9 +228,7 @@ def _filtros_faixas(faixas: list, total: float) -> list:
     if len(saidas) == 1:
         f.append(f"{saidas[0]}apad,atrim=0:{total:.3f}[musbruta]")
     else:
-        f.append(
-            f"{''.join(saidas)}amix=inputs={len(saidas)}:duration=longest:normalize=0,apad,atrim=0:{total:.3f}[musbruta]"
-        )
+        f.append(misturar(saidas, round(total * 48000)) + "[musbruta]")
     return f
 
 
@@ -267,7 +265,7 @@ def _filtros_audio_final(voz: str, faixas: list, volume, efeitos: list, total: f
     ef, nomes = _filtros_efeitos(efeitos)
     f += ef
     mix += nomes
-    f.append(f"{''.join(mix)}amix=inputs={len(mix)}:duration=first:normalize=0,alimiter=limit=0.97[a]")
+    f.append(f"{misturar(mix, round(total * 48000))},alimiter=limit=0.97[a]")
     return f
 
 
@@ -327,7 +325,7 @@ def montar_comando(
             entradas += 1
 
     f, T = _filtros_video_e_audio(src_w, src_h, ini_abertura, ini_corte, abertura, dur, final, fps, internos)
-    censura, voz_base = _filtros_censura(calar, bip)
+    censura, voz_base = _filtros_censura(calar, bip, T + final)
     final_legenda, voz = _filtros_final_e_legenda(final, T, voz_base, legenda)
     f += censura + final_legenda + _filtros_audio_final(voz, faixas, audio.get("volume"), efeitos, total, T)
 
