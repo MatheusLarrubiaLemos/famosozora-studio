@@ -45,6 +45,8 @@ Atualize este arquivo quando mudar algo importante na estrutura.
 - **Som no tempo da imagem** (1.21.0): toda entrada de vídeo cujo som é lido, cortado ou medido passa por
   `nucleo/video.som_no_tempo(taxa)` (`aresample` com `async`: buraco na trilha e som que começa atrasado viram silêncio). Sem
   ele o ffmpeg cola o que sobrou, e dali em diante tudo fica adiantado. Comando novo com `-map 0:a` = usar também.
+- **Misturar sons** (1.21.0): sempre com `nucleo/video.misturar(["[voz]", "[efeito]"], amostras)`, nunca `amix` solto (um teste
+  procura): no mesmo comando que cuida da imagem, o `amix` perde 0,1 s do fim quando uma das entradas acaba.
 - **Vídeo trocado com o mesmo nome** (1.21.0): o `projeto.json` guarda o `video_tamanho` de quando transcreveu.
   `preparar_fontes.trocou_o_video` compara (sem o tamanho, pela duração) e o `transcrever_se_falta` transcreve de novo; a triagem
   e o `serie_melhores.projeto_do_episodio` também usam. No render, tamanho e data dos vídeos entram na chave de cada peça.

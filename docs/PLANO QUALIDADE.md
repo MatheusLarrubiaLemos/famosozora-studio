@@ -138,6 +138,7 @@ As versões são pequenas para dar para lançar aos poucos. Cada uma tem a sua s
    palavra, som de zona proibida, cena repetida, som fora do tempo quando a gravação falha, vídeo trocado com o mesmo nome.
    Segunda: dois episódios com o mesmo número, episódio que ficou de fora em silêncio, parte estragada por queda de energia, zoom
    leve que acabava num tranco, memória da música, ponte e motor local abertos demais, nome da pessoa no relato de bug.
+   Mais um, achado depois ao medir o episódio da Fase 4: a mistura de dois sons perdia o fim da fala (0,13 s no Short).
    O revisor também tentou e **não** quebrou: volume sempre em −14,0 LUFS (pico de −11,3 a −6,5 dBTP); textos dentro da tela em
    640x360, 640x480, 720p e 1080p; 275 anos inventados com capítulos válidos; 60 lives geradas de verdade (25 min 35 s, som e
    imagem de −6 a 0 ms); desligar no meio, JSON e banco estragados e disco cheio.
@@ -258,6 +259,7 @@ e explicam, sem prometer que o YouTube vai aprovar.
 | Zoom leve: maior pulo de um quadro para o outro quando ele acaba, em 1080p | 48 px (tudo num quadro só) | 9 px por quadro, em 0,27 s | `testes/medir_zoom.py` (tem teste automático) | ver num vídeo de jogo de verdade |
 | Música "o tempo todo": memória para fazer a trilha | 134 MB por minuto de vídeo (uns 5 GB em 40 min) | 0,28 GB em 10 min e 0,61 GB em 40 min | prova do revisor, rodada antes e depois | o PC do canal |
 | Parte estragada por queda de energia (vazia, zerada ou pela metade) | o vídeo saía com a imagem parada no fim | só a parte estragada é refeita, e o vídeo sai igual | `test_palavras_no_video.py`, 5 jeitos de estragar | uma queda de energia de verdade no Windows |
+| Fim da fala num Short de final seco com música, efeito sonoro ou bip | a voz parava 0,13 s antes da imagem | vai até o último quadro | um tom contínuo no lugar da voz, medido no `.mp4` pronto (`test_palavras_no_video.py`), 5 combinações | voz de verdade |
 | Rosto cortado no zoom do jogo | cortado ao meio na beirada | inteiro e parado | folha de quadros dos 12 efeitos, que eu olhei (imagem desenhada, câmera colada e com margem) | câmera recortada, sem fundo: pode aparecer o retângulo em volta |
 
 ---

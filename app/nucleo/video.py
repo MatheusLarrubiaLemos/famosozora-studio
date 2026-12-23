@@ -74,6 +74,17 @@ def som_no_tempo(taxa: int) -> str:
     return f"aresample={int(taxa)}:async=1:min_hard_comp=0.03:first_pts=0"
 
 
+def misturar(sons: list, amostras: int | None = None) -> str:
+    """Filtro que mistura sons (["[voz]", "[efeito]"]) sem perder o fim. Quando uma entrada acaba e o mesmo comando
+    tambem cuida da imagem, o amix do ffmpeg joga fora o que ainda nao misturou: sumia 0,1 s da fala no fim do Short
+    (1.21.0). Aqui nenhuma entrada acaba (silencio de sobra em todas) e o corte vem depois, na amostra certa. Sem
+    "amostras", quem chama TEM que cortar em seguida (atrim), senao o som nao acaba nunca."""
+    nomes = ["".join(c if c.isalnum() else "_" for c in s.strip("[]")) + "_ch" for s in sons]
+    cheios = "".join(f"{s}apad[{n}];" for s, n in zip(sons, nomes))
+    corte = f",atrim=end_sample={int(amostras)}" if amostras else ""
+    return f"{cheios}{''.join(f'[{n}]' for n in nomes)}amix=inputs={len(nomes)}:duration=longest:normalize=0{corte}"
+
+
 def extrair_audio(video: Path, inicio: float | None = None, duracao: float | None = None):
     """Audio 16 kHz mono como numpy float32 (sem depender do PyAV)."""
     import numpy as np

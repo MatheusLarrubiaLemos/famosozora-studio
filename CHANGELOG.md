@@ -148,6 +148,8 @@ consertados (os primeiros já existiam na 1.20.0):
 - **Música o tempo todo:** a trilha usava 134 MB de memória por minuto de vídeo e podia travar o PC num vídeo de uma hora. Agora
   ela é feita um minuto de cada vez.
 - A cartela do **Top 10** com título comprido fica mais tempo na tela (até 3 segundos): em 1,2 segundo ninguém lia.
+- **Fim da fala no Short:** com música, efeito sonoro ou bip, os últimos 0,13 segundo da voz sumiam (a piada que acaba na última
+  sílaba perdia a sílaba). O clarão com efeito sonoro dos melhores momentos perdia 0,05 segundo. Agora o som vai até o fim.
 - Um número errado no arquivo dos efeitos (`efeitos_video.json`) não para mais a geração: vale o que vem com o Studio.
 
 ### Som no tempo certo quando a gravação falha
