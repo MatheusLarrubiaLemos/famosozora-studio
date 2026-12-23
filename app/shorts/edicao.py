@@ -2,11 +2,12 @@
 # Arquivos (na pasta do projeto):
 #   edicao_shorts\NN_sugestao.json  -> o que saiu da geracao (sugestao do Claude, ja com os arquivos escolhidos)
 #   edicao_shorts\NN_edicao.json    -> o que voce mudou no editor (so existe se voce mexeu)
+#   edicao_shorts\NN_conferido.json -> o que o Studio viu no video pronto (comeco ruim, final, volume), refeito a cada geracao
 # "Restaurar sugestao do Claude" = apagar o NN_edicao.json.
 # VERSAO 2 (1.22.0): os dois guardam tambem a montagem na tela (shorts/plano_visual.py), cada um na sua chave, fora do que o
 # editor de audio le e grava:
-#   sugestao: "plano" = o que o Studio decidiu (abertura, texto, enquadramento, efeitos e final) e "conferido" = o que ele viu
-#             no video pronto;  edicao: "meu_plano" = so o que voce mudou nisso (com o trecho a que pertence).
+#   sugestao: "plano" = o que o Studio decidiu (abertura, texto, enquadramento, efeitos e final);
+#   edicao: "meu_plano" = so o que voce mudou nisso (com o trecho a que pertence).
 # Arquivo da versao 1 continua valendo: sem "plano", o Short e refeito do jeito que era.
 # (O nome "edicao.json" solto na pasta do projeto ja e do video longo; por isso esta pasta separada.)
 import copy
@@ -147,16 +148,15 @@ def salvar_meu_plano(pasta: Path, n: int, ini: float, fim: float, meu: dict):
 
 
 def anotar_conferencia(pasta: Path, n: int, conferido: dict):
-    """O que o Studio viu no video pronto (comeco ruim, volume) fica junto da sugestao, para a tela mostrar."""
-    arq = arq_sugestao(pasta, n)
-    d = _cru(arq)
-    if d:
-        gravar_json(arq, {**d, "conferido": conferido})
+    """O que o Studio viu no video pronto, para a tela mostrar: {"avisos": [frases], "final": "inscreva" ou "seco", "lufs",
+    "pico"}. Num arquivo so disso: refazer o Short nao mexe na sugestao."""
+    arq = pasta / PASTA / f"{n:02d}_conferido.json"
+    arq.parent.mkdir(exist_ok=True)
+    gravar_json(arq, {"versao": 1, **conferido})
 
 
 def ler_conferencia(pasta: Path, n: int) -> dict:
-    c = _cru(arq_sugestao(pasta, n)).get("conferido")
-    return c if isinstance(c, dict) else {}
+    return _cru(pasta / PASTA / f"{n:02d}_conferido.json")
 
 
 def mesmo_corte(dados: dict | None, ini: float, fim: float) -> bool:

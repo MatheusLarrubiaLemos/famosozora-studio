@@ -1,6 +1,5 @@
 # O Short bem montado: area segura, texto na tela, abertura, enquadramento, efeitos, final e volume. Os testes rapidos
 # conferem as contas e o .ass; os lentos renderizam com o ffmpeg de verdade e medem o arquivo pronto.
-import json
 import re
 import struct
 import subprocess
@@ -319,6 +318,25 @@ def test_o_que_o_dono_mudou_vale_por_cima_e_sobrevive(pv, tmp_path):
     # voltar tudo ao que o Studio decidiu apaga o arquivo
     pv.mudar(pasta, 1, {"texto_tela": "OLHA O QUE TEM ALI", "abertura": True, "final": "alternar"}, cfg)
     assert not edicao.arq_edicao(pasta, 1).exists() and pv.ler(pasta, 1, cfg) == antes
+
+
+def test_ler_e_mudar_nao_rodam_nada_e_mostram_o_que_foi_visto_no_video_pronto(pv, tmp_path, monkeypatch):
+    from shorts import edicao
+
+    def nada_de_programa(*a, **k):
+        raise AssertionError("a tela nao pode esperar o ffmpeg")
+
+    monkeypatch.setattr(subprocess, "run", nada_de_programa)
+    monkeypatch.setattr(subprocess, "Popen", nada_de_programa)
+    pasta, cfg = _projeto(tmp_path), _cfg()
+    edicao.salvar_sugestao(pasta, 1, edicao.vazia(8.0, 26.0), _medir(pv, pasta, cfg=cfg)["plano_base"])
+    sugestao = edicao.arq_sugestao(pasta, 1).read_bytes()
+    edicao.anotar_conferencia(pasta, 1, {"avisos": ["O Short começa com a tela escura."], "lufs": -14.0, "pico": -1.6})
+    assert pv.ler(pasta, 1, cfg)["avisos"] == []  # o arquivo pronto nao existe (foi excluido): o aviso era dele
+    (pasta / "prontos" / "01 - Um.mp4").write_bytes(b"x")
+    lido = pv.mudar(pasta, 1, {"final": "seco"}, cfg)
+    assert lido["avisos"] == ["O Short começa com a tela escura."] and lido["final"]["usado"] == "seco"
+    assert edicao.arq_sugestao(pasta, 1).read_bytes() == sugestao  # o que o Studio sugeriu nao muda
 
 
 def test_mudanca_que_nao_da_explica_o_porque(pv, tmp_path):
@@ -856,7 +874,7 @@ def test_volume_do_youtube_sem_achatar_o_grito(shorts_prontos):
         antes = {1: 2.2, 2: 2.2, 3: 0.0, 4: 3.55}[n]
         no_short = ms.volume(short, antes + 12.5, 0.8) - ms.volume(short, antes + 6.5, 1.6)
         assert no_short == pytest.approx(grito - fala, abs=1.5)  # a distancia entre os dois e a mesma da live
-    conferido = json.loads((shorts_prontos["pasta"] / "edicao_shorts" / "01_sugestao.json").read_text("utf-8"))[
-        "conferido"
-    ]
+    from shorts import edicao
+
+    conferido = edicao.ler_conferencia(shorts_prontos["pasta"], 1)
     assert conferido["lufs"] == pytest.approx(-14, abs=1.0) and conferido["avisos"] == []

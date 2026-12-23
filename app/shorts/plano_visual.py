@@ -4,7 +4,7 @@
 # o final. Quem renderiza e o gerar_shorts.py com o montagem.py.
 #   - O plano do Studio vai para edicao_shorts\NN_sugestao.json ("plano"); o que o dono muda, para NN_edicao.json
 #     ("meu_plano"), e vale por cima. Gerar de novo ou escolher de novo nao perde nada dele.
-#   - Short feito antes da 1.22.0 nao tem plano: refeito pelo editor (--so N), sai do jeito que era.
+#   - Short feito antes da 1.22.0 nao tem plano: refeito pelo editor (--so N), sai do jeito que era (so o volume e acertado).
 #   - Para as telas: ler(pasta, n) e mudar(pasta, n, mudancas). As duas sao rapidas e nao chamam o ffmpeg.
 # No plano, todo tempo e o do VIDEO ORIGINAL; medir() e audio_short.tempo_no_short levam para o tempo do Short.
 import copy

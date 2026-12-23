@@ -271,8 +271,11 @@ def renderizar_corte(proj: dict, ferr: dict, c: dict, m: dict, blocos, t_final, 
     modo_audio = str(CFG.get("censura_audio", "nenhum")).lower()
     calar = trechos_para_calar(blocos) if modo_audio in ("silencio", "silêncio", "bip") else None
     temp_saida = destino.parent / f"_gerando_{m['n']:02d}.mp4"
-    pasta_som = tempfile.TemporaryDirectory(prefix="famosozora_som_") if CFG.get("shorts_normalizar", True) else None
-    som = Path(pasta_som.name) / "som.wav" if pasta_som else None
+    junto = temp_saida.with_name(f"_gerando_{m['n']:02d}_som.mp4")
+    pasta_som = som = None
+    if CFG.get("shorts_normalizar", True):  # (o Windows pode segurar o arquivo de som: isso nao pode derrubar o Short)
+        pasta_som = tempfile.TemporaryDirectory(prefix="famosozora_som_", ignore_cleanup_errors=True)
+        som = Path(pasta_som.name) / "som.wav"
 
     def rodar_ffmpeg(cod):
         cmd = montar_comando(
@@ -313,7 +316,6 @@ def renderizar_corte(proj: dict, ferr: dict, c: dict, m: dict, blocos, t_final, 
             r = rodar_ffmpeg("x264")
         deu_certo = r.returncode == 0 and temp_saida.exists()
         if deu_certo and som:
-            junto = temp_saida.with_name(f"_gerando_{m['n']:02d}_som.mp4")
             medida = juntar_som(ferr["ffmpeg"], temp_saida, som, junto)
             deu_certo = medida is not None and junto.exists()
             if deu_certo:
@@ -329,9 +331,11 @@ def renderizar_corte(proj: dict, ferr: dict, c: dict, m: dict, blocos, t_final, 
             print(f"   [AVISO] {aviso}")
         temp_saida.replace(destino)
         volume = {"lufs": medida["i"], "pico": medida["tp"]} if medida and medida.get("i") is not None else {}
-        edicao_short.anotar_conferencia(pasta, m["n"], {"avisos": avisos, **volume})
+        final = "inscreva" if m["final"] > 0 else "seco"  # o que este arquivo tem de verdade, para comparar os numeros depois
+        edicao_short.anotar_conferencia(pasta, m["n"], {"avisos": avisos, "final": final, **volume})
         return True
     temp_saida.unlink(missing_ok=True)
+    junto.unlink(missing_ok=True)
     print("   [ERRO] esse corte falhou.")
     return False
 
