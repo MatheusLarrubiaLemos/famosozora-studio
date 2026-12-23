@@ -249,6 +249,9 @@ def executar(acao: str, dados: dict) -> dict | None:
     if acao == "serie_nova":
         return {"tarefa": nova(dados.get("series") or [], str(dados.get("perfil") or ""), dados.get("top10")).id}
     if acao == "serie_analisar":
+        if not dados.get("mesmo_assim") and (rm.guardado(_pasta(p)) or {}).get("revisado"):
+            return {"perguntar": "Você já mexeu neste roteiro. A análise monta outro no lugar dele (dá para voltar ao seu "
+                                 "com o Desfazer, na revisão)."}  # fmt: skip
         return {"tarefa": analisar_de_novo(p).id}
     if acao == "serie_abrir":
         return {"dados": abrir(p)}

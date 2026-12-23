@@ -686,7 +686,8 @@ def montar_plano(dados: dict, duracao: float, fps: Fraction, palavras=None, cfg=
 
 def _melhores_nas_fronteiras(dados: dict, palavras, duracao: float) -> dict:
     """1.20.0 (Fase 5): os cortes "fora dos melhores" com as bordas na fronteira de palavra ou silencio (antes
-    cortavam palavra ao meio). O corte [a, b): 'a' e o fim do momento que fica antes, 'b' o comeco do proximo."""
+    cortavam palavra ao meio). O corte [a, b): 'a' e o fim do momento que fica antes, 'b' o comeco do proximo. Borda que
+    nao corta palavra fica onde esta (pode ter recuado de uma zona proibida: procurar pausa de novo voltaria para ela)."""
     from autoedit import bordas
 
     lista = dados.get("trechos") or []
@@ -701,8 +702,8 @@ def _melhores_nas_fronteiras(dados: dict, palavras, duracao: float) -> dict:
             except (KeyError, TypeError, ValueError):
                 novos.append(t)
                 continue
-            na = a if a <= 0.05 else bordas.fim(a, p)
-            nb = b if b >= duracao - 0.05 else bordas.inicio(b, p)
+            na = a if a <= 0.05 or bordas.na_ponta(a, p, 1) == a else bordas.fim(a, p)
+            nb = b if b >= duracao - 0.05 or bordas.na_ponta(b, p, 1) == b else bordas.inicio(b, p)
             t = {**t, "inicio": round(na, 3), "fim": round(nb, 3)} if nb > na else t
         novos.append(t)
     return {**dados, "trechos": novos}

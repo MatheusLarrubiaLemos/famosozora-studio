@@ -241,7 +241,12 @@ class TelaProjetos {
     else if (acao === "serie_perfil") app.janelas.perfilDaSerie(p);
     else if (acao === "serie_retencao") app.janelas.retencaoDaSerie(p);
     else if (acao === "serie_analisar") {
-      if (await api("serie_analisar", { p })) app.avisar("Analisando. Acompanhe em Rodando agora.");
+      let r = await api("serie_analisar", { p });
+      if (r && r.perguntar) {
+        if (!(await app.dialogo.confirmar({ titulo: "Analisar de novo", texto: `${r.perguntar}\n\nAnalisar de novo?`, sim: "Analisar" }))) return;
+        r = await api("serie_analisar", { p, mesmo_assim: true });
+      }
+      if (r) app.avisar("Analisando. Acompanhe em Rodando agora.");
     } else if (acao === "retro_revisar") app.janelas.retrospectiva(p);
     else if (acao === "retro_montar") {
       if (!(await app.dialogo.confirmar({ titulo: "Montar de novo", texto: "O Claude escolhe os momentos de novo e a lista de agora (com o que você mexeu) é trocada.\n\nMontar de novo?", sim: "Montar de novo" }))) return;

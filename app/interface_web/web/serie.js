@@ -202,8 +202,8 @@ Object.assign(Janelas.prototype, {
       else if (acao === "desfazer") mudar("desfazer", "");
       else if (acao === "perfil") this.perfilDaSerie(nome);
       else if (acao === "analisar") {
-        if (await app.dialogo.confirmar({ titulo: "Analisar de novo", texto: "O Studio refaz só o que mudou (ajustes, modelo, vídeo novo). Se o roteiro for refeito, o que você mexeu na revisão é trocado.\n\nAnalisar de novo?", sim: "Analisar" })
-          && await api("serie_analisar", { p: nome })) { this._fecharJa(); app.avisar("Analisando. Acompanhe em Rodando agora."); }
+        if (await app.dialogo.confirmar({ titulo: "Analisar de novo", texto: "O Studio refaz só o que mudou (ajustes, modelo, vídeo novo). Se o roteiro for refeito, o que você mexeu na revisão é trocado (o Desfazer volta ao seu).\n\nAnalisar de novo?", sim: "Analisar" })
+          && await api("serie_analisar", { p: nome, mesmo_assim: true })) { this._fecharJa(); app.avisar("Analisando. Acompanhe em Rodando agora."); }
       } else if (acao === "checklist") {
         const c = await api("serie_checklist", { p: nome });
         if (c) this._checklist(c.checklist, false);

@@ -254,6 +254,8 @@ def gravar_arquivos(pasta: Path, video: Path, total: float, dados: list, janelas
     projeto.update(
         {
             "video": str(video.resolve()),
+            # o arquivo mudou depois disto? (videos_longos/preparar_fontes.trocou_o_video)
+            "video_tamanho": video.stat().st_size if video.exists() else 0,
             "duracao": total,
             "transcrito_em": datetime.now().isoformat(timespec="seconds"),
             "idioma": CFG["idioma"],

@@ -32,7 +32,7 @@ from pathlib import Path
 from autoedit import proxy
 from autoedit.base import PASSO, SEM_JANELA, Cancelado, cache_valido, gravar_cache, ler_cru, pasta_analise
 from nucleo.comum import DADOS_APP, carregar_config, ler_json, rodar, tempo_txt
-from nucleo.video import achar_programa
+from nucleo.video import achar_programa, som_no_tempo
 
 VERSAO_LEITURA = 1  # mudou o que o modelo ouve ou o que fica guardado: precisa escutar a live de novo
 VERSAO = 1  # mudou so a conta que transforma a leitura em eventos: refaz rapido
@@ -241,9 +241,9 @@ def _ler_som(fonte: Path, faixa: int | None, ao_ler, cancelar=None):
     """Entrega o som em 16 kHz aos pedacos. faixa = a faixa do microfone (vem junto, no segundo canal)."""
     cmd = [achar_programa("ffmpeg"), "-hide_banner", "-nostdin", "-loglevel", "error", "-i", str(fonte)]
     if faixa is None:
-        cmd += ["-map", "0:a:0", "-vn", "-ac", "1"]
+        cmd += ["-map", "0:a:0", "-vn", "-af", som_no_tempo(TAXA), "-ac", "1"]
     else:
-        um = f"aresample={TAXA},aformat=channel_layouts=mono"
+        um = f"{som_no_tempo(TAXA)},aformat=channel_layouts=mono"
         cmd += ["-filter_complex", f"[0:a:0]{um}[a];[0:a:{faixa}]{um}[b];[a][b]amerge=inputs=2[som]", "-map", "[som]"]
     cmd += ["-ar", str(TAXA), "-f", "s16le", "-"]
     ler_cru(cmd, POR_QUADRO * 2 * (1 if faixa is None else 2), ao_ler, cancelar)

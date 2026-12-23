@@ -9,7 +9,7 @@ import math
 from pathlib import Path
 
 from autoedit.base import PASSO, cache_valido, gravar_cache, ler_cru, progresso
-from nucleo.video import achar_programa
+from nucleo.video import achar_programa, som_no_tempo
 
 VERSAO = 1
 TAXA = 16000  # amostras por segundo (o VAD precisa de 16 kHz)
@@ -49,7 +49,8 @@ def medir(video: Path, pasta_analise: Path, duracao: float, inicio: float = 0.0,
     cmd = [achar_programa("ffmpeg"), "-hide_banner", "-nostdin", "-loglevel", "error", "-ss", f"{inicio:.3f}"]
     if fim is not None:
         cmd += ["-t", f"{dur:.3f}"]
-    cmd += ["-i", str(video), "-map", "0:a:0", "-vn", "-ac", "1", "-ar", str(TAXA), "-f", "s16le", "-"]
+    cmd += ["-i", str(video), "-map", "0:a:0", "-vn", "-af", som_no_tempo(TAXA), "-ac", "1", "-ar", str(TAXA), "-f",
+            "s16le", "-"]  # fmt: skip
 
     por_passo = int(TAXA * PASSO)
     por_pico = int(TAXA * PICO_MS / 1000)

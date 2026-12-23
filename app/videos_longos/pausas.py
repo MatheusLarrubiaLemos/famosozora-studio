@@ -13,6 +13,7 @@ import subprocess
 from pathlib import Path
 
 from nucleo.comum import gravar_json, ler_json
+from nucleo.video import som_no_tempo
 
 PASSO = 0.5  # segundos por medida do som do jogo
 VERSAO_ATIVIDADE = 1
@@ -70,8 +71,8 @@ def medir_atividade(ffmpeg: str, video: Path, pasta: Path, avisar=print) -> dict
     avisar("Medindo o som do jogo para achar os momentos de acao (so na primeira vez)...")
     taxa = 4000
     amostras = int(taxa * PASSO)
-    cmd = [ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error", "-i", str(video), "-map", "0:a:0", "-vn",
-           "-ac", "1", "-ar", str(taxa), "-f", "s16le", "-"]  # fmt: skip
+    cmd = [ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error", "-i", str(video), "-map", "0:a:0", "-vn", "-af",
+           som_no_tempo(taxa), "-ac", "1", "-ar", str(taxa), "-f", "s16le", "-"]  # fmt: skip
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))  # fmt: skip
     db, sobra = [], b""

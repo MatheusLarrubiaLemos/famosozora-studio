@@ -14,6 +14,7 @@ from nucleo.comum import carregar_config, gravar_json, ler_json
 
 VERSAO = 1
 ARQUIVO = "zonas.json"
+ARQUIVO_JANELAS = "zonas_janelas.json"  # as da triagem do ano, na pasta de uma live que ja tem projeto (1.21.0)
 TIPOS = ("intro", "despedida", "outro", "menu", "loading", "lobby", "papo", "alucinacao")
 OLHAR = 5 * 60.0  # a regra olha os primeiros e os ultimos 5 min de cada episodio
 FOLGA_FRASE = 3.0  # segundos em volta da frase marcada
@@ -193,19 +194,26 @@ def achar(pasta: Path, duracao: float, perfil: dict | None = None, trechos_nao_u
 
 
 def calcular(pasta: Path, duracao: float, perfil: dict | None = None, trechos_nao_usar=(), video=None,
-             preparo: dict | None = None) -> dict:  # fmt: skip
-    """Acha todas as zonas do projeto (veja achar) e grava em analise\\zonas.json."""
+             preparo: dict | None = None, arquivo: str = ARQUIVO) -> dict:  # fmt: skip
+    """Acha todas as zonas do projeto (veja achar) e grava em analise\\zonas.json. arquivo = ARQUIVO_JANELAS: a triagem
+    do ano guarda as dela a parte, sem mexer nas que a analise da propria live gravou."""
     from autoedit.base import pasta_analise
 
     dados = achar(pasta, duracao, perfil, trechos_nao_usar, video, preparo)
-    gravar_json(pasta_analise(pasta) / ARQUIVO, dados)
+    gravar_json(pasta_analise(pasta) / arquivo, dados)
     return dados
 
 
-def guardadas(pasta: Path) -> list:
+def guardadas(pasta: Path, arquivo: str = ARQUIVO) -> list:
     """As zonas ja calculadas do projeto ([] = nenhuma)."""
-    dados = ler_json(Path(pasta) / "analise" / ARQUIVO, None)
+    dados = ler_json(Path(pasta) / "analise" / arquivo, None)
     return [z for z in (dados or {}).get("zonas") or [] if isinstance(z, dict)] if isinstance(dados, dict) else []
+
+
+def da_fonte(pasta: Path) -> list:
+    """Tudo o que nao pode aparecer num video feito com esta live (serie e retrospectiva): as zonas da analise dela e as
+    que a triagem do ano achou. Ate a 1.21.0 as da triagem se perdiam na live que ja estava transcrita."""
+    return juntar(guardadas(pasta) + guardadas(pasta, ARQUIVO_JANELAS))
 
 
 def divisas(pasta: Path) -> list:

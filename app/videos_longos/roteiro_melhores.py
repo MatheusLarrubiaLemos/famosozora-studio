@@ -564,7 +564,7 @@ def montar(pasta: Path, episodios: list, perfil: dict, serie: str, pedir=None, c
     for e in episodios:
         titulos_ep[e["ep"]] = e.get("titulo") or ""
         momentos += [m for m in momentos_v2.guardados(e["pasta"]) or [] if m.get("id")]
-        para_horas.append({**e, "zonas": zn.guardadas(e["pasta"])})
+        para_horas.append({**e, "zonas": zn.da_fonte(e["pasta"])})
     horas_ep = {e["ep"]: horas_de_gameplay([e]) for e in para_horas}
     duracao = duracao_alvo(momentos, sum(horas_ep.values()), conf)
     candidatos, avisos = pre_selecionar(momentos, duracao["alvo"], conf, horas_ep)
@@ -612,6 +612,14 @@ def montar(pasta: Path, episodios: list, perfil: dict, serie: str, pedir=None, c
         "ordem_original": list(roteiro["ordem"]), "revisado": False,
         "capitulos": capitulos(linha, blocos, titulos_cap, conf["cartela"]), "avisos": avisos,
     }  # fmt: skip
+    return gravar(pasta, dados)
+
+
+def gravar(pasta: Path, dados: dict) -> dict:
+    """Grava o roteiro que a analise montou. Se por baixo dele ha um que o dono revisou, o de antes fica no Desfazer."""
+    from videos_longos import revisao_serie
+
+    dados = revisao_serie.por_cima_do_revisado(guardado(pasta) or {}, dados)
     gravar_json(Path(pasta) / ARQUIVO, dados)
     return dados
 

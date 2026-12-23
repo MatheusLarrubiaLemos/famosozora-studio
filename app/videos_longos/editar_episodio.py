@@ -29,7 +29,7 @@ from pathlib import Path
 from autoedit import banco_momentos
 from nucleo import codificador, comum
 from nucleo.comum import carregar_config, gravar_json, mover_para_antigos, nome_seguro, pausar_e_sair, rodar, tempo_txt
-from nucleo.video import achar_programa, dimensoes_video, nvenc_funciona
+from nucleo.video import achar_programa, dimensoes_video, nvenc_funciona, som_no_tempo
 from videos_longos import episodios as episodios_mod
 from videos_longos import outro as outro_mod
 from videos_longos import pausas
@@ -207,8 +207,10 @@ def render_parte(ffmpeg, video, q_ini, n_quadros, fps, base: Path, cod, prog=Non
     fi = max(fade_a, fade_in)
     fo = max(fade_a, fade_out)
     af = (
-        f"atempo={vel:.4f}," if vel != 1.0 else ""
-    ) + f"aresample={TAXA_AUDIO},aformat=sample_fmts=s16:channel_layouts=stereo,apad,atrim=end_sample={amostras}"
+        som_no_tempo(TAXA_AUDIO)
+        + (f",atempo={vel:.4f}" if vel != 1.0 else "")
+        + f",aformat=sample_fmts=s16:channel_layouts=stereo,apad,atrim=end_sample={amostras}"
+    )
     if not continua_ini:
         af += f",afade=t=in:st=0:d={fi:.3f}"
     if not continua_fim:
@@ -379,8 +381,8 @@ def som_no_volume_final(ffmpeg, bases, temp: Path) -> Path | None:
     except (RuntimeError, OSError) as e:
         print(f"[AVISO] não consegui acertar o volume ({e}); o som vai como estava.")
         return None
-    if not m["ok"]:
-        print(f"[AVISO] o volume final ficou em {m['i']} LUFS (o alvo é -14).")
+    if aviso := mix.aviso_do_volume(m):
+        print(f"[AVISO] {aviso}")
     return destino
 
 

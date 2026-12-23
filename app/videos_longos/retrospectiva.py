@@ -285,6 +285,7 @@ def criar(ano: str, lives: list, nome: str = "", duracao_min=None, agradecimento
     pasta.mkdir(parents=True, exist_ok=True)
     em_ordem = sorted(escolhidas, key=lambda e: (str(e[1].get("data") or "9999"), e[0].name.lower()))
     fontes, leves = [], set()
+    curtos = rr.nomes_curtos([x.get("jogo") for _v, x, _p, _d in em_ordem])  # dois jogos nunca com o mesmo nome no selo
     for ep, (video, x, proj, dados) in enumerate(em_ordem, 1):
         jogo, data = " ".join(str(x.get("jogo") or "").split()), str(x.get("data") or "")[:10]
         certa = bool(x.get("data_certa", True)) and bool(rr.mes(data))
@@ -294,7 +295,7 @@ def criar(ano: str, lives: list, nome: str = "", duracao_min=None, agradecimento
         else:
             projeto = f"{pasta.name}/{rr.PASTA_LEVES}/{_nome_livre(video.stem, leves)}"
         fontes.append({"arquivo": str(video), "ep": ep, "titulo_ep": video.stem, "jogo": jogo or "Outras lives", "data": data,
-                       "data_certa": certa, "rotulo": rr.rotulo(jogo, data if certa else "", ano),
+                       "data_certa": certa, "rotulo": rr.rotulo(curtos[rr.chave_do_jogo(jogo)], data if certa else "", ano),
                        "duracao": round(medir(video)["duracao"] or float(dados.get("duracao") or 0), 3),
                        "projeto": projeto})  # fmt: skip
     agora = datetime.now().isoformat(timespec="seconds")

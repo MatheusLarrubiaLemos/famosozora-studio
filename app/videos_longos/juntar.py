@@ -18,7 +18,7 @@ import tempfile
 from pathlib import Path
 
 from nucleo.comum import ARQ_ULTIMO_JUNTADO, rodar
-from nucleo.video import SEM_JANELA, achar_programa
+from nucleo.video import SEM_JANELA, achar_programa, som_no_tempo
 
 
 def ordem_natural(parte: Path):
@@ -185,7 +185,7 @@ def comando(partes: list, infos: list, saida: Path, lista_txt: Path) -> list:
         filtro += (f"[{k}:v]scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,"
                    f"setsar=1,fps={fps},format=yuv420p[v{k}];")  # fmt: skip
         if i["tem_audio"]:
-            filtro += f"[{k}:a]aresample=48000,aformat=channel_layouts=stereo[a{k}];"
+            filtro += f"[{k}:a]{som_no_tempo(48000)},aformat=channel_layouts=stereo[a{k}];"
         else:
             filtro += f"anullsrc=r=48000:cl=stereo,atrim=duration={i['duracao']:.3f}[a{k}];"
         juntar += f"[v{k}][a{k}]"

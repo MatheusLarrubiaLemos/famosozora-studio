@@ -32,6 +32,7 @@ from nucleo.comum import (
     rodar,
     tempo_txt,
 )
+from nucleo.video import som_no_tempo
 from videos_longos import compilacao
 from videos_longos import outro as outro_mod
 
@@ -190,7 +191,7 @@ def comando(ffmpeg: str, p: dict, largura: int, altura: int, fps: Fraction, base
         vf += f",fade=t=out:st={max(0.0, dur - p['fade_out']):.4f}:d={p['fade_out']:.3f}"
     amostras = int(round(dur * TAXA_AUDIO))
     fi, fo = max(0.015, p["fade_in"]), max(0.015, p["fade_out"])
-    af = (f"aresample={TAXA_AUDIO},aformat=sample_fmts=s16:channel_layouts=stereo,apad,atrim=end_sample={amostras},"
+    af = (f"{som_no_tempo(TAXA_AUDIO)},aformat=sample_fmts=s16:channel_layouts=stereo,apad,atrim=end_sample={amostras},"
           f"afade=t=in:st=0:d={fi:.3f},afade=t=out:st={max(0.0, dur - fo):.4f}:d={fo:.3f}")  # fmt: skip
     escala = fps.numerator * (1000 if fps.denominator == 1 else 1)
     cmd = [ffmpeg, "-hide_banner", "-nostdin", "-loglevel", "error", "-y", "-ss", f"{p['ini']:.6f}",

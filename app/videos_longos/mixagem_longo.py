@@ -424,22 +424,27 @@ def gravar_trilha(ffmpeg: str, janelas: list, conversa: list, piadas: list, conf
 def finalizar(ffmpeg: str, entrada: list, trilha: Path | None, saida: Path, alvo: float = -14.0,
               teto: float = -1.5) -> dict:  # fmt: skip
     """entrada (voz + jogo, a entrada 0 do ffmpeg) + trilha -> saida (.m4a) no volume final. Mede, da UM ganho,
-    limita os picos e confere; fora de +-1 LUFS (ou pico acima de -1 dBTP) refaz. {"i", "tp", "ok"}."""
+    limita os picos e confere; fora de +-1 LUFS (ou pico acima de -1 dBTP) refaz. {"i", "tp", "ok"}; video sem nenhum
+    som = {"mudo": True} (sai mudo mesmo, com aviso de quem chamou)."""
     entradas, base = list(entrada), f"[0:a:0]aresample={TAXA},aformat=sample_fmts=flt:channel_layouts=stereo"
     if trilha:
         entradas += ["-f", "s16le", "-ar", str(TAXA), "-ac", "2", "-i", str(trilha)]
         base += "[v];[1:a]aformat=sample_fmts=flt[t];[v][t]amix=inputs=2:duration=first:normalize=0"
-    antes = medir(ffmpeg, entradas, base + "[mix]")
-    if antes is None:
-        raise RuntimeError("não consegui medir o som do vídeo")
-    ganho, limite, medida = alvo - antes["i"], teto, None
-    for _ in range(4):
-        limitar = (f",volume={ganho:.2f}dB,aresample=192000,alimiter=limit={10 ** (limite / 20):.4f}:attack=5:"
-                   f"release=80:level=false:latency=true,aresample={TAXA}[mix]")  # fmt: skip
-        r = _ffmpeg(ffmpeg, ["-loglevel", "error", *entradas, "-filter_complex", base + limitar, "-map", "[mix]",
+
+    def gravar(filtro: str):
+        r = _ffmpeg(ffmpeg, ["-loglevel", "error", *entradas, "-filter_complex", f"{base}{filtro}[mix]", "-map", "[mix]",
                              "-vn", "-c:a", "aac", "-b:a", "192k", str(saida)])  # fmt: skip
         if r.returncode != 0:
             raise RuntimeError("a mixagem falhou: " + r.stderr.decode("utf-8", "replace")[-400:])
+
+    antes = medir(ffmpeg, entradas, base + "[mix]")
+    if antes is None:  # so silencio: nao ha volume para acertar
+        gravar(",anull")
+        return {"i": None, "tp": None, "ok": False, "mudo": True}
+    ganho, limite, medida = alvo - antes["i"], teto, None
+    for _ in range(4):
+        gravar(f",volume={ganho:.2f}dB,aresample=192000,alimiter=limit={10 ** (limite / 20):.4f}:attack=5:"
+               f"release=80:level=false:latency=true,aresample={TAXA}")  # fmt: skip
         medida = medir(ffmpeg, ["-i", str(saida)])
         if medida is None:
             break
@@ -450,6 +455,14 @@ def finalizar(ffmpeg: str, entrada: list, trilha: Path | None, saida: Path, alvo
             limite -= medida["tp"] + 1.2
     ok = bool(medida) and abs(medida["i"] - alvo) <= 1.0 and medida["tp"] <= -1.0
     return {**(medida or {"i": None, "tp": None}), "ok": ok}
+
+
+def aviso_do_volume(medida: dict) -> str:
+    """O que contar ao dono sobre o volume final ("" = esta certo)."""
+    if medida.get("mudo"):
+        return "O vídeo saiu sem nenhum som: confira se os vídeos usados têm áudio."
+    return "" if medida["ok"] else (f"O volume final ficou em {medida['i']} LUFS (pico {medida['tp']} dBTP), fora do padrão "
+                                    "do YouTube (-14 LUFS): confira o som.")  # fmt: skip
 
 
 def config_final(cfg: dict) -> tuple:

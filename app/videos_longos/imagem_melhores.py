@@ -45,9 +45,10 @@ def _tempo(e: dict, m: dict) -> float:
 # --------------------------------------------------------------------------- o que muda a duracao (antes das pecas)
 
 
-def tentativas(m: dict, x: float, y: float) -> list | None:
+def tentativas(m: dict, x: float, y: float, palavras: list = ()) -> list | None:
     """Tentativas repetidas (manual B4): a 1a quase inteira, as do meio ~1 s cada, a ultima inteira.
-    [(inicio, fim, contador ou None)], ou None quando nao e o caso."""
+    [(inicio, fim, contador ou None)], ou None quando nao e o caso. palavras [(i, f)] em ordem: os cortes do meio vao
+    para a ponta da palavra (1.21.0: os tempos do Claude sao segundos cheios e cortavam a fala)."""
     lista = sorted((float(a), float(b)) for a, b in m.get("tentativas") or [] if x < b and a < y and b > a)
     if m.get("tipo") != "tentativas" or len(lista) < MONTAGEM_MIN or any(
             q[0] < p[1] - 0.05 for p, q in zip(lista, lista[1:])):  # fmt: skip
@@ -58,7 +59,26 @@ def tentativas(m: dict, x: float, y: float) -> list | None:
     out = [(x, primeira[1], None)]
     for k, (a, b) in enumerate(lista[1:-1], 2):
         out.append((max(a, b - MONTAGEM_SEG), b, k))
-    return [*out, (ultima[0], y, len(lista))]
+    return _sem_cortar_palavra([*out, (ultima[0], y, len(lista))], palavras)
+
+
+def _sem_cortar_palavra(pedacos: list, palavras: list) -> list:
+    """Os cortes entre as tentativas na ponta de uma palavra, sem nenhum pedaco entrar no que ja tocou."""
+    from autoedit import bordas
+
+    if not palavras:
+        return pedacos
+    k = max(0, bisect_left(palavras, (pedacos[0][0] - 5, 0.0)))
+    p = bordas.Pausas([w[:2] for w in palavras[k : bisect_left(palavras, (pedacos[-1][1] + 5, 0.0))]])
+    out, ultimo = [], len(pedacos) - 1
+    for n, (a, b, contador) in enumerate(pedacos):
+        if n:
+            a = max(bordas.na_ponta(a, p, -1), out[-1][1])
+        if n < ultimo:
+            b = bordas.na_ponta(b, p, 1)
+        if b - a > 0.05:
+            out.append((round(a, 3), round(b, 3), contador))
+    return out
 
 
 def janela_lenta(pico: float, x: float, y: float, palavras: list) -> tuple | None:

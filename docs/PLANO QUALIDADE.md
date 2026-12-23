@@ -144,6 +144,9 @@ As versões são pequenas para dar para lançar aos poucos. Cada uma tem a sua s
 5. 🟦 Estrutura: abre num dos melhores momentos; blocos por jogo em ordem do ano; até 2 blocos temáticos fora da ordem;
    termina no auge, com agradecimento curto e o outro. De 30 a 60 min para começar. Número na tela só se for real.
 6. 🟦 Uma live nunca entra duas vezes com trecho sobreposto.
+7. 🟦 Revisão feita para quebrar, por quem não escreveu o código: 15 defeitos achados e consertados (emendas que cortavam
+   palavra, som de zona proibida, cena repetida, som fora do tempo quando a gravação falha, vídeo trocado com o mesmo nome...).
+   Medidas na seção 7; testes em `test_palavras_no_video.py` e `test_azares.py`.
 - **Pronta quando:** a série e a retrospectiva saem de ponta a ponta sem intro, despedida ou outro no meio, sem palavra
   cortada, em −14 LUFS e com capítulos válidos; o dono escolheu a duração, assistiu e aprovou.
 
@@ -178,7 +181,7 @@ Dividida em três partes: **escolha** (`shorts/candidatos.py`, `avaliar.py`, `ju
 - **Pronta quando:** no teste cego o dono prefere o novo na maioria, nenhum Short sai com piada cortada e o kit ouro
   separa bom de ruim melhor que a nota antiga.
 
-### Fase 4 · Episódio com cara de programa de TV (1.23.0) ⬜
+### Fase 4 · Episódio com cara de programa de TV (1.23.0) 🟨
 Papel de cada trecho (preparação, progresso, desfecho, contexto, conversa, tempo morto) e a regra dura: desfecho não entra
 sem a preparação dele. Conversa não é silêncio: fica por padrão, e o Studio mostra "conversas que vão sair" com os
 minutos. Silêncio protegido, cartões curtos, recapitulação de até 30 s na introdução, montagem de tentativas, J/L-cut,
@@ -227,9 +230,12 @@ e explicam, sem prometer que o YouTube vai aprovar.
 | D18 | Placa Intel só depois de medida no PC do dono, com SSIM, tamanho e tempo; sem medição, fica o x264 | aqui não há placa Intel para testar, e trocar no escuro pode piorar a imagem |
 | D19 | Escolha do Short: um pedido acha os candidatos, outro dá a nota, outro (o juiz) compara sem ver as notas, e só os aprovados ganham texto | quem achou não dá a própria nota; e escrever título e legenda para 40 candidatos seria gasto à toa |
 | D20 | Ao escolher de novo, os Shorts já gerados, editados ou publicados ficam no número deles | o número é a posição no `cortes.json`: mudar bagunçaria a legenda e a edição do dono |
-| D21 | A fila já agendada não muda de dia; só os Shorts novos são intercalados | o dono já confirmou aqueles dias, e mexer em agendamento do YouTube pede o "sim" dele |
-| D22 | Som criado pelo Studio tem que ter força acima de 300 Hz | o "impacto" da receita vivia em 46 Hz: alto-falante de celular não toca, e Short se assiste no celular |
-| D23 | Aprovar som e mudar efeito só na tela, nunca pela ponte de automação | o pedido é que o dono ouça e aprove um por um |
+| D21 | Emenda sem espaço antes da próxima fala, de uma zona ou do momento seguinte vira corte seco | cortar uma palavra é pior que perder a passagem suave |
+| D22 | Som que falta na gravação vira silêncio, em vez de ser emendado | emendar adianta tudo dali em diante: corte, legenda e som |
+| D23 | Vídeo trocado por outro com o mesmo nome é transcrito de novo (compara o tamanho do arquivo) | custa alguns minutos e evita vídeo com fala e legenda de outro |
+| D24 | A fila já agendada não muda de dia; só os Shorts novos são intercalados | o dono já confirmou aqueles dias, e mexer em agendamento do YouTube pede o "sim" dele |
+| D25 | Som criado pelo Studio tem que ter força acima de 300 Hz | o "impacto" da receita vivia em 46 Hz: alto-falante de celular não toca, e Short se assiste no celular |
+| D26 | Aprovar som e mudar efeito só na tela, nunca pela ponte de automação | o pedido é que o dono ouça e aprove um por um |
 
 ---
 
@@ -251,6 +257,13 @@ e explicam, sem prometer que o YouTube vai aprovar.
 | Retrospectiva: um jogo passa de 30% do vídeo? | (o motor antigo não controlava) | em 2.100 anos inventados, 2 passaram 1 a 2 pontos do teto | sorteio repetível com lives, jogos e notas inventadas | um ano de verdade |
 | Ordem dos Shorts: mais de 2 seguidos do mesmo jogo | acontecia sempre que um projeto tinha 3 ou mais Shorts prontos | só quando não dá: no fim da fila, sempre a melhor ordem possível (300 filas sorteadas); com dias vazios no meio, 97,5% de 3.435 | comparado com a força bruta (todas as ordens possíveis) | — |
 | Sons do Studio num alto-falante de celular (acima de 300 Hz) | — | todos a no máximo 14 dB do som inteiro; o mais fraco é o "Tensão grave" (−11 dB) | `testes/test_sons_e_painel.py` | **ninguém ouviu**: o dono aprova um por um |
+| Emenda que corta uma palavra (400 emendas por linha, fala sorteada com pausas médias de 0,5, 1,0 e 1,8 s) | 43%, 37% e 27% | 0%, 0% e 0% | cada palavra vira um tom, e a medição é no `.mp4` pronto: `testes/test_palavras_no_video.py` | fala de verdade: o tempo de cada palavra vem do Whisper, que erra uns centésimos |
+| Som de intro, papo ou despedida que passa na emenda | cerca de 0,25 s | nada | o mesmo teste, com zonas pintadas de vermelho | o mesmo |
+| Mesma cena repetida em dois momentos vizinhos | 8% a 9% dos pares | nenhum | o mesmo, com momentos sorteados | — |
+| Live que perdeu 1 s de som, ou em que o som começa 0,8 s depois da imagem | dali em diante a transcrição fica 0,8 a 1 s adiantada | erro de até 0,03 s | o mesmo | gravação real com falha |
+| Som e imagem na série com fontes misturadas (25 a 60 FPS, 16:9 com 4:3, 48 com 44,1 kHz) | de −38 a +7 ms | de −17 a +2 ms | 64 pares de bip com clarão | — |
+| Triagem do ano: tempo de escuta | (não existia: seria transcrever tudo) | 31 s por hora de live | 30 min de som com ruído, 4 núcleos | o PC do canal; o tempo do Whisper e do Claude ainda é estimativa |
+| Triagem do ano: o que ela acha transcrevendo pouco (5 lives de 1 h, 30 acontecimentos, 10 deles grandes) | só pelo volume, transcrevendo 10%: 17% de todos e 30% dos grandes | transcrevendo 3%: 7% e 20%; 10%: 30% e 80%; 15%: 37% e 100% | risadas de verdade em cima de som de jogo | live real. **Momento bom sem risada, grito, marca sua, corte antigo ou chat não é visto** |
 | Rosto cortado no zoom do jogo | cortado ao meio na beirada | inteiro e parado | folha de quadros dos 12 efeitos, que eu olhei (imagem desenhada, câmera colada e com margem) | câmera recortada, sem fundo: pode aparecer o retângulo em volta |
 
 ---
@@ -284,18 +297,18 @@ e explicam, sem prometer que o YouTube vai aprovar.
 
 ## 9. Próximo passo
 
-**Para lançar a 1.21.0** (Fase 0, detector, zoom, vídeo relacionado, série na duração certa, retrospectiva, marcador, OBS e Intel):
-1. Juntar o banco de momentos e a triagem do ano (`autoedit/banco_momentos.py`, `videos_longos/triagem.py`): sem a triagem a
-   análise da retrospectiva não roda.
-2. Ligar as marcas (detector, marcador, chat) em quem escolhe os momentos; o render da série também lê o som pela versão leve
-   (hoje ele procura pelo vídeo original e não acha).
-3. Um ajudante que não escreveu o código tenta quebrar a série e a retrospectiva.
-4. Bateria lenta completa e o "pode lançar" do dono.
+**Para lançar a 1.21.0** (Fase 0, detector, zoom, vídeo relacionado, série na duração certa, retrospectiva, banco e triagem,
+marcador, OBS e Intel): o código está pronto e passou pela revisão feita para quebrar (os defeitos e as medidas estão na tabela da
+seção 7 e no `CHANGELOG.md`). Falta o **"pode lançar" do dono**, e isto só ele consegue, no PC do canal:
+1. gerar uma série de verdade nas duas durações e escolher assistindo;
+2. criar a retrospectiva de 2026, conferir data e jogo das lives, revisar, assistir e aprovar.
 
-**Ao mesmo tempo, para a 1.22.0:** olhar a tela e vozes juntas (resto da Fase 2); escolha e montagem dos Shorts (Fase 3); depois as
-telas, a ponte e a ordem de publicação dos Shorts (no máximo 2 seguidos do mesmo jogo).
+**Em andamento, para a 1.22.0:** olhar a tela e vozes juntas (resto da Fase 2); escolha e montagem dos Shorts (Fase 3), as telas e a
+ponte. A ordem de publicação dos Shorts, o painel dos efeitos e os sons criados pelo Studio já estão prontos, à parte.
 
-**Depois:** Fases 4 a 7.
+**Em andamento, para a 1.23.0:** o episódio com cara de programa de TV (Fase 4). A leitura dos papéis (preparação, desfecho, conversa,
+tempo morto), as regras e as contas da costura (cartões, J-cut e L-cut, montagem de tentativas) já existem, à parte; faltam o
+render, a recapitulação e a tela "Revisar o episódio". **Depois:** Fases 5 a 7.
 
 **Ideias guardadas:** separar os melhores pedaços de cada live antes de apagar o vídeo original, para a retrospectiva do ano seguinte
 não depender de guardar tudo.

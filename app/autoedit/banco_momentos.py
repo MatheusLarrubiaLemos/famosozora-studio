@@ -202,9 +202,10 @@ def _nome_da_live(projeto: str) -> str:
 
 
 def chave_do_nome(texto) -> str:
-    """ "Hytale", "hytale " e "HYTALE!" sao o mesmo jogo."""
-    limpo = unicodedata.normalize("NFKD", str(texto or "")).encode("ascii", "ignore").decode().lower()
-    return re.sub(r"[^a-z0-9]+", " ", limpo).strip()
+    """ "Hytale", "hytale " e "HYTALE!" sao o mesmo jogo. Vale para qualquer alfabeto (so com as letras de A a Z, dois jogos
+    com o nome em japones viravam um); nome so de emoji conta como ele e."""
+    sem_acento = "".join(c for c in unicodedata.normalize("NFKD", str(texto or "")) if not unicodedata.combining(c))
+    return re.sub(r"[\W_]+", " ", sem_acento.casefold()).strip() or str(texto or "").strip()
 
 
 def _trecho(a, b) -> tuple | None:

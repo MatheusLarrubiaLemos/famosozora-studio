@@ -52,18 +52,21 @@ def sugestoes(pasta: Path, versao: str, duracao: float, protegidos=(), momentos=
 
     padrao = base if base is not None else _decidir(pasta, PADRAO, duracao, linha, papo, papeis)
     # 1.20.0: sem "protegidos" (a intro nao entra mais sozinha) e longe das zonas proibidas (intro, despedida...)
-    ficam = melhores_momentos.escolher(momentos, alvo(versao, duracao), duracao, zonas=zn.guardadas(pasta),
+    zonas = zn.guardadas(pasta)
+    ficam = melhores_momentos.escolher(momentos, alvo(versao, duracao), duracao, zonas=zonas,
                                        divisas=zn.divisas(pasta))  # fmt: skip
-    ficam = _nas_fronteiras(pasta, ficam, duracao)
+    ficam = _nas_fronteiras(pasta, ficam, duracao, zonas)
     dentro = [s for s in padrao if s["motivo"] != "tentativas"  # a montagem com contador e so do episodio
               and any(a <= (s["inicio"] + s["fim"]) / 2 < b for a, b in ficam)]  # fmt: skip
     return sorted(melhores_momentos.cortes_fora(ficam, duracao) + dentro, key=lambda s: (s["inicio"], s["fim"]))
 
 
-def _nas_fronteiras(pasta: Path, ficam: list, duracao: float) -> list:
+def _nas_fronteiras(pasta: Path, ficam: list, duracao: float, zonas: list | None = None) -> list:
     """1.20.0 (Fase 5): o comeco e o fim de cada momento na fronteira de palavra ou silencio (sem pausa a ate 1 s,
-    o momento estende). Sem transcricao: ficam como estao."""
+    o momento estende). Sem transcricao: ficam como estao. 1.21.0: a borda que estendeu para dentro de uma zona proibida
+    (intro, despedida...) recua dela sem cortar palavra."""
     from autoedit import bordas
+    from autoedit import zonas as zn
     from videos_longos.pedido_edicao import carregar_palavras
 
     palavras = carregar_palavras(pasta)
@@ -72,6 +75,9 @@ def _nas_fronteiras(pasta: Path, ficam: list, duracao: float) -> list:
     p = bordas.Pausas(palavras)
     out = []
     for a, b in (bordas.ajustar(a, b, p, duracao) for a, b in ficam):
+        fora = zn.encaixar(a, b, zonas or [], 0.0) or (a, b)
+        if fora != (a, b):
+            a, b = bordas.para_dentro(*fora, p, fora[0] > a, fora[1] < b)
         if out and a <= out[-1][1]:
             out[-1] = (out[-1][0], max(out[-1][1], b))
         else:
