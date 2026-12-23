@@ -138,7 +138,7 @@ def video(codigo: str) -> dict:
              "aos": {"segundos": 3 if v["formato"] == "short" else 30}, "janelas": [], "origem": [], "achados": [],
              "contas": contas, "assistiu": (guarda.anotados().get(codigo) or {}).get("assistiu"),
              "regua": regua_do_assistiu(guarda.anotados())}  # fmt: skip
-    saida["aos"]["valor"] = retencao.aos(pontos, dura, saida["aos"]["segundos"])
+    saida["aos"]["valor"] = retencao.aos(pontos, dura, saida["aos"]["segundos"]) if contas else None  # e conta do Studio
     dia = datetime.fromisoformat(registro["no_ar"]).date() if registro.get("no_ar") else None
     for n in numeros.JANELAS:
         if j := (registro.get("janelas") or {}).get(str(n)):
@@ -146,7 +146,7 @@ def video(codigo: str) -> dict:
             saida["janelas"].append({"dias": n, **j, **({"cliques": cliques} if cliques else {})})
     fontes = (registro.get("origem") or {}).get("fontes") or {}
     total = sum(fontes.values())
-    saida["origem"] = [{"nome": ORIGENS.get(k, k.replace("_", " ").capitalize()), "views": n, "pct": round(100 * n / total, 1)}
+    saida["origem"] = [{"nome": ORIGENS.get(k, k.replace("_", " ").capitalize()), "views": n, **({"pct": round(100 * n / total, 1)} if contas else {})}
                        for k, n in sorted(fontes.items(), key=lambda x: -x[1]) if total]  # fmt: skip
     if contas:
         comeco = min(retencao.COMECO_S, dura / 10)
@@ -199,11 +199,23 @@ def ligar(publicar: bool) -> dict:
 
 
 def desligar() -> dict:
-    from canal import guarda, login
+    from canal import api, cofre, envio, guarda, login
     from interface_web import automacao
+    from interface_web import envio as tela_envio
 
+    if tela_envio.rodando():
+        raise Aviso("Um vídeo está sendo enviado agora. Pare o envio antes (Rodando agora) ou espere terminar.")
+    abertas = [t["id"] for t in tarefas() if t["situacao"] == "rodando" and (t["modulo"].startswith("canal.") or t["nome"] == LIGAR)]
+    for id_ in abertas:  # quem ainda estivesse lendo gravaria tudo de volta
+        acoes.parar(id_)
+    limite = time.monotonic() + 5
+    while time.monotonic() < limite and any(t["id"] in abertas and t["situacao"] == "rodando" for t in tarefas()):
+        time.sleep(0.05)
     avisou = login.sair()
     guarda.apagar_tudo()
+    cofre.apagar(envio.SESSOES)  # os enderecos dos envios pela metade valem como senha
+    (api.pasta_dados() / envio.TESTE).unlink(missing_ok=True)  # outra conta precisa do teste dela
+    tela_envio.salvar_ajustes({"publicar_envio": tela_envio.CLAUDE})
     automacao.apagar_respostas("canal")
     _hoje["em"] = 0.0
     return {"texto": "Canal desligado, e os números que vieram do YouTube saíram deste PC." if avisou else

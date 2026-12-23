@@ -2,6 +2,7 @@
 # problema e passageiro, conta a cota do dia e traduz os erros para portugues simples.
 # Os enderecos e os campos foram conferidos no documento de descoberta oficial do Google (revisao de 21/12/2026).
 # A autorizacao NUNCA aparece num erro, na tela ou no studio.log.
+import http.client
 import json
 import random
 import re
@@ -12,6 +13,7 @@ from datetime import UTC, datetime, timedelta
 
 from nucleo import comum
 from nucleo.comum import gravar_json, ler_json
+from nucleo.trava import trava
 
 YOUTUBE = "https://youtube.googleapis.com/youtube/v3/"
 ENVIO = "https://youtube.googleapis.com/upload/youtube/v3/"
@@ -74,18 +76,21 @@ def cota() -> dict:
     return {"envios": 0, **c}
 
 
-def _gastar(metodo: str, url: str):
+def _gastar(metodo: str, url: str, recusado: bool = False):
+    """Pedido recusado gasta 1 (o Google cobra pelo menos isso)."""
     if not url.startswith(YOUTUBE) and not url.startswith(ENVIO):
         return
     recurso = url.split("/v3/", 1)[1].split("?")[0].strip("/")
-    c = cota()
-    if (metodo, recurso) == ("POST", "videos"):
-        c["envios"] += 1
-    else:
-        c["usou"] += CUSTOS.get((metodo, recurso), 1)
     try:
-        pasta_dados().mkdir(parents=True, exist_ok=True)
-        gravar_json(pasta_dados() / "cota.json", c, no_disco=False)
+        with trava(pasta_dados() / "cota.trava", esperar=2):  # o envio e o chat rodam em processos diferentes
+            c = cota()
+            if recusado:
+                c["usou"] += 1
+            elif (metodo, recurso) == ("POST", "videos"):
+                c["envios"] += 1
+            else:
+                c["usou"] += CUSTOS.get((metodo, recurso), 1)
+            gravar_json(pasta_dados() / "cota.json", c, no_disco=False)
     except OSError:
         pass  # e so uma conta para a tela
 
@@ -105,6 +110,8 @@ def abrir(metodo: str, url: str, dados: bytes | None = None, cabecalhos: dict | 
         raise ErroCanal(
             f"Não consegui falar com o Google ({type(e).__name__}). Confira a internet e tente de novo."
         ) from None
+    except http.client.HTTPException:  # depois do OSError: conexao que caiu e dos dois tipos, e vale como sem internet
+        raise ErroCanal("A resposta do Google chegou cortada. Tente de novo.", 502) from None
 
 
 def _motivo(corpo: bytes) -> tuple:
@@ -172,6 +179,7 @@ def pedir(metodo: str, url: str, params: dict | None = None, formulario: dict | 
                 return json.loads(resposta.decode("utf-8")) if resposta.strip() else {}
             except ValueError:
                 raise ErroCanal("O Google respondeu de um jeito que o Studio não entendeu.", codigo) from None
+        _gastar(metodo, url, recusado=True)
         erro = erro_de(codigo, resposta)
         if not passageiro(erro) or k == tentativas:
             raise erro

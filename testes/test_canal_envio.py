@@ -419,7 +419,7 @@ def test_mudar_a_data_muda_no_youtube(direto, por):
     with pytest.raises(acoes.Aviso, match="10 minutos"):
         tela.mudar_data(item["id"], para_caixa(agora()))
     tela.mudar_data(item["id"], para_caixa(agora() + timedelta(days=9)))
-    Path(item["pacote"], "resultado.json").unlink()
+    fila.conferir()  # a tela rele a fila logo depois do botao
     envio.enviar_marcados(lambda _t: None)
     assert _status(direto)["publishAt"] > antes and len(direto.envios) == 1 and _pegar(item)["status"] == "agendado"
 

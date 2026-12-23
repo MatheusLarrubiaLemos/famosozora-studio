@@ -15,7 +15,7 @@ import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from canal import api, comparar, videos
+from canal import api, comparar, login, videos
 from nucleo.comum import carregar_config, rodar
 
 PASTA = "chats"
@@ -108,6 +108,9 @@ def acompanhar(avisar=print) -> int:
     pagina, quantas, falhas, retomando = None, 0, 0, bool(ultima)
     avisar("Acompanhando o chat da live. Só a hora e as risadas são anotadas.")
     while True:
+        if not ligado():  # o dono desligou o chat (ou as contas) no meio da live
+            avisar("O chat foi desligado: parei de ler.")
+            break
         try:
             r = api.chamar("GET", api.YOUTUBE + "liveChat/messages", {"liveChatId": live["chat"], "part": "id,snippet", "maxResults": 2000,
                                                                      **({"pageToken": pagina} if pagina else {})})  # fmt: skip
@@ -121,6 +124,8 @@ def acompanhar(avisar=print) -> int:
                 break
             _dormir(A_CADA_S)
             continue
+        if not login.situacao()["ligado"]:  # desligou o canal com este pedido no ar: nada do YouTube fica
+            break
         novas = []
         for m in r.get("items") or []:
             s = m.get("snippet") or {}
@@ -141,6 +146,9 @@ def acompanhar(avisar=print) -> int:
             avisar("Parei de ler o chat para sobrar cota do dia para publicar.")
             break
         _dormir(espera)
+    if not login.situacao()["ligado"]:
+        limpar_vencidos(tudo=True)
+        return quantas
     _acrescentar(arq, [{"fim": datetime.now(UTC).isoformat(timespec="seconds")}])
     return quantas
 

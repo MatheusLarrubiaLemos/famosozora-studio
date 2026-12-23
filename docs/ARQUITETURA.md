@@ -726,7 +726,8 @@ O plano, as decisões e as medições ficam em `docs/PLANO QUALIDADE.md`. Aqui f
   `codigo`, `tamanho`, `feito`, `marcado`, `avisos`) e `resultado.json` no pacote, e `fila.conferir` lê. Ordem por vídeo: conferir se
   já está no canal (tamanho em bytes) → subir **privado sem data** → thumb → playlist (cria pública) → legendas → `videos.update` com
   a data, se ainda estiver no futuro. `_comecar` recusa qualquer coisa que não seja privada. O endereço de um envio pela metade vale
-  como senha: só no cofre (`envios`). `paginas.publicar` escolhe o jeito; o que tem `codigo` nunca vai para o Claude. `envio.vigiar`
+  como senha: só no cofre (`envios`). Um processo por vez: `nucleo/trava.py` prende `canal\envio.trava` (vale entre janelas do Studio);
+  `_marcar` apaga o `resultado.json` antigo antes de pôr "enviando". `paginas.publicar` escolhe o jeito; o que tem `codigo` nunca vai para o Claude. `envio.vigiar`
   continua o que parou (2 vezes) e respeita o que o dono parou. Só liga com permissão e teste feito (`ajustes: publicar_envio`).
 - **Embalagem** (`publicacao/embalagem.py`, processo separado; tela em `interface_web/embalagem.py` e `web/embalagem.js`): 5 títulos com
   `prova` (texto que tem que existir na fala que ficou no vídeo, nos momentos ou nos capítulos), resumo e 3 thumbs (`thumbs.py`, só

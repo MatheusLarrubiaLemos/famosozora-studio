@@ -31,6 +31,10 @@ def projetos(ctx=None) -> dict:
     for s in ctx.shorts_no_youtube():
         if codigo := codigo_do_video(s["link"]):
             out[codigo] = {"tipo": "short", "projeto": s["projeto"], "id": "", "n": s["n"], "arquivo": s["arquivo"]}
+    for i in ctx.itens:  # como o Short era quando foi publicado (ele pode ter sido refeito com outro corte)
+        codigo = codigo_do_video(i.get("link") or "")
+        if codigo in out and i.get("partes"):
+            out[codigo]["partes"] = i["partes"]
     return out
 
 
@@ -83,6 +87,22 @@ def do_short(pasta: Path, n: int, duracao: float) -> list:
     partes.append(("o final", "final", no_video(fim), duracao, None))
     return [{"de": round(a, 2), "ate": round(b, 2), "nome": nome, "papel": papel, "trecho": trecho}
             for nome, papel, a, b, trecho in partes if b - a > 0.2]  # fmt: skip
+
+
+def ao_publicar(item: dict) -> list:
+    """As partes do Short que esta indo para a fila, para guardar com ele. Nunca da erro ([] = nao sei)."""
+    from nucleo.comum import PASTA_SHORTS
+    from publicacao import medir_video
+
+    try:
+        pasta, n = PASTA_SHORTS / item["projeto"], int(item["n"])
+        from shorts import edicao
+
+        dura = (medir_video.guardado(item["video"]).get("medida") or {}).get("duracao")
+        dura = dura or (ler_json(edicao.arq_sugestao(pasta, n), {}) or {})["corte"]["total"]
+        return do_short(pasta, n, float(dura))
+    except (KeyError, TypeError, ValueError, OSError):
+        return []
 
 
 # ------------------------------------------------------------------ episodio da live
@@ -161,10 +181,14 @@ def no_pc(video: dict, onde: dict | None) -> str:
     else:
         for arq in [pasta / "episodio" / "episodio.json", *sorted((pasta / "episodio").glob("ep*/episodio.json"))]:
             info = ler_json(arq, None)
-            if isinstance(info, dict) and info.get("arquivo") and _duracao_bate(info, duracao):
+            if not isinstance(info, dict) or onde.get("id") and info.get("id") not in (None, onde["id"]):
+                continue
+            if info.get("arquivo") and _duracao_bate(info, duracao):
                 achados.append(arq.parent / str(info["arquivo"]))
         for v in (ler_json(pasta / "melhores.json", {}) or {}).get("videos") or []:
-            if isinstance(v, dict) and v.get("arquivo") and _duracao_bate(v, duracao):
+            if not isinstance(v, dict) or onde.get("id") and v.get("id") != onde["id"]:
+                continue
+            if v.get("arquivo") and _duracao_bate(v, duracao):
                 achados.append(Path(str(v["arquivo"])))
     return next((str(a) for a in achados if a.is_file()), "")
 
@@ -175,6 +199,9 @@ def do_video(video: dict, onde: dict | None) -> list:
 
     duracao, partes = float(video.get("duracao") or 0), []
     pasta = PASTA_SHORTS / onde["projeto"] if onde and onde.get("projeto") else None
+    guardadas = (onde or {}).get("partes")
+    if guardadas and abs(guardadas[-1]["ate"] - duracao) <= DIFERENCA:
+        return guardadas
     if pasta and pasta.is_dir():
         try:
             if onde["tipo"] == "short":

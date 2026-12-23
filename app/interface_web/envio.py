@@ -2,7 +2,9 @@
 # confirmou, continuar o que parou no meio e mudar a data. Quem manda de verdade e o app/canal/envio.py, num processo separado:
 # ele le a fila (nunca grava nela) e deixa o resultado.json no pacote de cada video, que o fila.conferir le.
 # Sem permissao, sem o teste ou por escolha do dono, vale o jeito de sempre: o Claude no Chrome.
+import threading
 from datetime import datetime, timedelta
+from pathlib import Path
 
 from interface_web import acoes
 from interface_web.acoes import Aviso, rodar_funcao, rodar_script
@@ -12,6 +14,7 @@ MODULO = "canal.envio"
 CLAUDE, DIRETO = "claude", "direto"
 RECOMECOS = 2  # vezes que o Studio continua sozinho um envio que parou no meio
 _recomecou = {}  # {id do item: quantas vezes}
+_abrindo = threading.Lock()  # a tela relida enquanto o processo abre nao pode abrir outro
 
 
 def _tarefas_do_envio() -> list:
@@ -20,7 +23,10 @@ def _tarefas_do_envio() -> list:
 
 
 def rodando() -> bool:
-    return any(t["situacao"] == "rodando" for t in _tarefas_do_envio())
+    """Nesta janela do Studio ou em outra."""
+    from canal import envio
+
+    return any(t["situacao"] == "rodando" for t in _tarefas_do_envio()) or envio.enviando_agora()
 
 
 def _indo(item: dict) -> bool:
@@ -95,16 +101,24 @@ def escolher(qual: str) -> dict:
 
 # ------------------------------------------------------------------ mandar
 def _marcar(item: dict, **campos):
-    """O sinal para o processo: ele manda tudo o que estiver assim."""
+    """O sinal para o processo: ele manda tudo o que estiver assim. O resultado do envio anterior sai ANTES: com ele la, a
+    proxima leitura da fila voltaria o video para "agendado" e nada seria feito."""
     from publicacao import fila
 
+    pacote = campos.get("pacote") or item.get("pacote")
+    if pacote:
+        try:
+            Path(pacote, "resultado.json").unlink(missing_ok=True)
+        except OSError:
+            raise Aviso("O Windows está segurando um arquivo deste vídeo. Tente de novo daqui a pouco.") from None
     return fila.atualizar(item["id"], status="enviando", modo=DIRETO, erro="", avisos=[],
                           enviado_em=datetime.now().isoformat(timespec="seconds"), **campos)  # fmt: skip
 
 
 def _por_para_andar() -> str:
     """Ja tem um rodando? Ele mesmo pega os novos. Devolve o id da tarefa que comecou (ou "")."""
-    return "" if rodando() else rodar_script(MODULO).id
+    with _abrindo:
+        return "" if rodando() else rodar_script(MODULO).id
 
 
 def mandar(itens: list):
@@ -119,10 +133,9 @@ def mandar(itens: list):
             _recomecou.pop(it["id"], None)
             try:
                 montar_pacote(it, com_video=False)
+                _marcar(it, pacote=it["pacote"], video_pacote="")
             except Exception as e:  # noqa: BLE001 (o motivo vai para a lista; os outros continuam)
                 fila.atualizar(it["id"], status="erro", erro=f"não consegui montar o pacote: {e}")
-                continue
-            _marcar(it, pacote=it["pacote"], video_pacote="")
         t.seguinte = _por_para_andar()
 
     return rodar_funcao("Publicar no YouTube", trabalho, itens[0].get("projeto", "") if itens else "")

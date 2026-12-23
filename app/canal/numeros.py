@@ -94,4 +94,4 @@ def vencidos(agora: datetime | None = None) -> bool:
     """Faz mais de 30 dias que o YouTube confirmou a autorizacao? Entao os numeros guardados precisam sair."""
     d = ler()
     q = quando(d["conferido_em"])
-    return bool(d["videos"]) and (q is None or (agora or datetime.now(UTC)) - q > timedelta(days=CONFERIR_DIAS))
+    return bool(d["videos"]) if q is None else (agora or datetime.now(UTC)) - q > timedelta(days=CONFERIR_DIAS)

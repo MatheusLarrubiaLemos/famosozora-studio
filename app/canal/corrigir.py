@@ -15,6 +15,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from canal import api, videos
+from canal.login import PrecisaEntrar
 from nucleo.comum import gravar_json, ler_json, rodar
 from publicacao import ligacoes, revisor
 from publicacao.relacionado import codigo_do_video
@@ -59,9 +60,18 @@ def _proximos(itens: list | None = None) -> dict:
     return out
 
 
-def arrumar(descricao: str, proximo: tuple | None = None) -> str:
-    """A descricao como ela fica."""
-    novo = revisor.corrigir(descricao)
+def arrumar(descricao: str, proximo: tuple | None = None, visto: str | None = None) -> str:
+    """A descricao como ela fica. visto = o texto que o dono viu na lista: so entram as trocas que ele mostrava. Em linha
+    escrita depois, troca que e so acento fica de fora ("video" pode ser ingles)."""
+    novo = str(descricao or "")
+    linhas = set((visto or "").splitlines())
+    trocas = {(visto[a:b], certo) for a, b, certo in revisor.erros_de_portugues(visto)} if visto is not None else set()
+    for a, b, certo in reversed(revisor.erros_de_portugues(novo)):
+        fim = novo.find("\n", b)
+        linha = novo[novo.rfind("\n", 0, a) + 1 : fim if fim >= 0 else len(novo)].rstrip("\r")
+        so_acento = revisor.simples(novo[a:b]) == revisor.simples(certo)
+        if visto is None or (novo[a:b], certo) in trocas and (linha in linhas or not so_acento):
+            novo = novo[:a] + certo + novo[b:]
     if proximo and codigo_do_video(proximo[1]) not in novo:
         novo = ligacoes.depois_do_resumo(novo, [f"{ligacoes.PROXIMO} (#{proximo[0]}): {proximo[1]}"])
     return novo
@@ -95,6 +105,7 @@ def _mandar(codigo: str, atual: dict, descricao: str) -> str:
     """Troca so a descricao: o videos.update zera o que nao for mandado, entao vai tudo de volta como esta."""
     corpo = {k: atual[k] for k in CAMPOS if atual.get(k) not in (None, "")}
     corpo["description"] = descricao
+    corpo.setdefault("defaultAudioLanguage", "pt-BR")  # sem ele, o YouTube marca o audio como ingles
     r = api.chamar("PUT", api.YOUTUBE + "videos", {"part": "snippet"}, corpo={"id": codigo, "snippet": corpo})
     return str((r.get("snippet") or {}).get("description") or "")
 
@@ -109,18 +120,29 @@ def _anotar_no_videos(codigo: str, descricao: str):
             return
 
 
+def _como_ficou(codigo: str) -> str | None:
+    """A descricao que esta no canal agora, ou None se nao deu para ler."""
+    try:
+        achado = videos.detalhes([codigo], "snippet")
+    except (api.ErroCanal, PrecisaEntrar):
+        return None
+    return str((achado[0].get("snippet") or {}).get("description") or "") if achado else None
+
+
 def aplicar(codigos: list, avisar=print) -> dict:
     """Arruma no canal os videos marcados. {"feitos": [codigos], "iguais": quantos nao tinham mais nada, "erros": [frases]}."""
+    vistos = {v["codigo"]: v.get("descricao") or "" for v in videos.guardados()["videos"]}  # o que a lista mostrou
     proximos, feitos, iguais, erros = _proximos(), [], 0, []
     for k, codigo in enumerate(codigos, 1):
         avisar(f"[{k}/{len(codigos)}] Arrumando as descrições")
+        velha, novo = None, None  # velha = a correcao anterior deste video, se houve
         try:
             achado = videos.detalhes([codigo], "snippet")
             if not achado:
                 raise api.ErroCanal(api.EXPLICA["videoNotFound"], 404, "videoNotFound")
             atual = achado[0].get("snippet") or {}
             antes = str(atual.get("description") or "")  # a de agora, e nao a guardada: o dono pode ter mudado
-            novo = arrumar(antes, proximos.get(codigo))
+            novo = arrumar(antes, proximos.get(codigo), vistos.get(codigo))
             if novo == antes:
                 iguais += 1
                 _anotar_no_videos(codigo, antes)
@@ -128,23 +150,31 @@ def aplicar(codigos: list, avisar=print) -> dict:
             if len(novo) > LIMITE:
                 raise api.ErroCanal(f"A descrição passaria de {LIMITE} letras.", 400, "invalidDescription")
             d = ler()  # o texto de antes fica guardado ANTES de mudar: se o PC cair no meio, da para desfazer
-            d["feitas"][codigo] = {"em": datetime.now(UTC).isoformat(timespec="seconds"), "antes": antes, "depois": novo,
+            velha = d["feitas"].get(codigo)
+            segue = velha if velha and velha.get("depois") == antes else None  # em cima da outra: vale o texto original
+            d["feitas"][codigo] = {"em": (segue or {}).get("em") or datetime.now(UTC).isoformat(timespec="seconds"),
+                                   "antes": segue["antes"] if segue else antes, "depois": novo,
                                    "titulo": str(atual.get("title") or ""), "por": "studio"}  # fmt: skip
             _gravar(d)
             _mandar(codigo, atual, novo)
             _anotar_no_videos(codigo, novo)
             feitos.append(codigo)
-        except api.ErroCanal as e:
-            d = ler()
-            if (
-                codigo not in feitos
-                and (d["feitas"].get(codigo) or {}).get("por") == "studio"
-                and e.codigo not in (0, 500, 503)
-            ):
-                d["feitas"].pop(codigo)
-                _gravar(d)
+        except (api.ErroCanal, PrecisaEntrar) as e:
+            sem_resposta = isinstance(e, api.ErroCanal) and (e.codigo < 400 or e.codigo >= 500)
+            if novo is not None and (ler()["feitas"].get(codigo) or {}).get("depois") == novo:
+                ficou = _como_ficou(codigo) if sem_resposta else antes  # sem resposta, a mudanca pode ter entrado
+                if ficou == novo:
+                    _anotar_no_videos(codigo, novo)
+                    feitos.append(codigo)
+                    continue
+                if ficou is not None:  # nao entrou: volta a anotacao que havia
+                    d = ler()
+                    d["feitas"].pop(codigo, None)
+                    if velha:
+                        d["feitas"][codigo] = velha
+                    _gravar(d)
             erros.append(f"{codigo}: {e}")
-            if e.codigo in (0, 401) or e.motivo in ("quotaExceeded", "dailyLimitExceeded", "insufficientPermissions"):
+            if isinstance(e, PrecisaEntrar) or e.codigo in (0, 401) or e.motivo in ("quotaExceeded", "dailyLimitExceeded", "insufficientPermissions"):
                 break  # os outros dariam o mesmo erro
     return {"feitos": feitos, "iguais": iguais, "erros": erros}
 

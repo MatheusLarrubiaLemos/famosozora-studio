@@ -10,7 +10,21 @@ GRAVAR_A_CADA = 10
 
 
 def coletar(hoje: date | None = None, avisar=print) -> dict:
-    """Devolve {"videos", "novos" (quantos ganharam numero), "erros"}."""
+    """Devolve {"videos", "novos" (quantos ganharam numero), "erros"}. Desligaram o canal no meio: nada fica gravado."""
+    from canal import guarda, login
+
+    try:
+        r = _coletar(hoje, avisar)
+    finally:
+        desligado = not login.situacao()["ligado"]
+        if desligado:
+            guarda.apagar_tudo()
+    if desligado:
+        raise login.PrecisaEntrar("O canal foi desligado no meio da leitura. Nada ficou guardado.")
+    return r
+
+
+def _coletar(hoje: date | None, avisar) -> dict:
     from canal import alcance, api, numeros, videos
 
     hoje = hoje or date.today()

@@ -34,6 +34,7 @@ def g(monkeypatch, tmp_path):
     s.ligar(monkeypatch)
     s.esperas = []
     monkeypatch.setattr(chat, "_dormir", s.esperas.append)
+    monkeypatch.setattr(chat, "carregar_config", lambda: {"canal_chat": True, "canal_contas": True})
     arq = tmp_path / "client.json"
     arq.write_text(json.dumps({"installed": {"client_id": "1.apps.googleusercontent.com", "client_secret": SEGREDO}}))
     login.guardar_credencial(arq)

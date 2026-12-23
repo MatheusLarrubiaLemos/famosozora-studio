@@ -25,12 +25,14 @@ from canal import api, cofre, login, videos
 from canal.api import ErroCanal
 from canal.login import PrecisaEntrar
 from nucleo.comum import CANAL_URL, LINK_DO_LONGO, com_ingles, gravar_json, ler_json, rodar
+from nucleo.trava import presa, trava
 from publicacao import fila, ligacoes
 from publicacao.horario import agora, em_brasilia, texto_horario
 
 # no pacote de cada video: {"id" (na fila), "codigo", "tamanho", "feito": [passos], "marcado": horario, "avisos": {passo: motivo}}
 ESTADO = "envio.json"
 TESTE = "teste_do_envio.json"  # em <pasta de trabalho>\canal: {"em", "codigo", "link", "avisos"}
+TRAVA = "envio.trava"  # em <pasta de trabalho>\canal: presa enquanto um processo envia
 SESSOES = "envios"  # no cofre: {chave: {"endereco", "marca", "em"}}
 SESSAO_DIAS = 6  # o YouTube guarda um envio pela metade por alguns dias; depois disso, comeca de novo
 PEDACO = 8 * 1024 * 1024  # o YouTube quer multiplos de 256 KB, todos iguais menos o ultimo
@@ -372,14 +374,14 @@ def _do_canal(codigo: str, partes: str = "status") -> dict:
     return achado[0]
 
 
-def _mudar_situacao(codigo: str, situacao: dict, publicar_em: str = "") -> dict:
+def _mudar_situacao(codigo: str, situacao: dict, publicar_em: str = "", **como) -> dict:
     """Manda a situacao inteira de volta: no videos.update, o que nao for mandado o YouTube troca pelo padrao dele."""
     novo = {"privacyStatus": PRIVADO, "selfDeclaredMadeForKids": bool(situacao.get("selfDeclaredMadeForKids")),
             "embeddable": situacao.get("embeddable", True), "license": situacao.get("license") or "youtube",
             "publicStatsViewable": situacao.get("publicStatsViewable", True)}  # fmt: skip
     if publicar_em:
         novo["publishAt"] = publicar_em
-    r = api.chamar("PUT", api.YOUTUBE + "videos", {"part": "status"}, corpo={"id": codigo, "status": novo})
+    r = api.chamar("PUT", api.YOUTUBE + "videos", {"part": "status"}, corpo={"id": codigo, "status": novo}, **como)
     return r.get("status") or {}
 
 
@@ -402,15 +404,32 @@ def conferir_privado(codigo: str, situacao: dict | None = None, acabou_de_subir:
                     "use “Marcar como publicado”.", 409, "naoEstaPrivado")  # fmt: skip
 
 
-def marcar(codigo: str, horario) -> str:
-    """Marca a hora de entrar no ar (o ultimo passo). Devolve o horario marcado. ErroCanal se ele ja passou."""
+def marcar(codigo: str, horario, antes=lambda: None) -> str:
+    """Marca a hora de entrar no ar (o ultimo passo). Devolve o horario marcado. ErroCanal se ele ja passou. antes: chamado
+    logo antes do primeiro pedido que muda a data."""
     quando = em_brasilia(horario)
-    if quando - agora() < timedelta(minutes=FOLGA_MIN):
-        raise ErroCanal(f"O horário ({texto_horario(quando)}) já passou. O vídeo está no YouTube, privado: escolha outra "
-                        "data em “Mudar a data”.", 400, "horarioPassou")  # fmt: skip
+
+    def ainda_da():
+        """Colado em cada pedido (o PC pode ter dormido no meio): com data passada, o YouTube publicaria na hora."""
+        if quando - agora() < timedelta(minutes=FOLGA_MIN):
+            raise ErroCanal(f"O horário ({texto_horario(quando)}) já passou. O vídeo está no YouTube, privado: escolha outra "
+                            "data em “Mudar a data”.", 400, "horarioPassou")  # fmt: skip
+
+    ainda_da()
     st = conferir_privado(codigo)
     pedido = quando.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-    guardado = _mudar_situacao(codigo, st, pedido).get("publishAt") or (_do_canal(codigo).get("status") or {}).get(
+    for vez in range(1, api.TENTATIVAS + 1):
+        ainda_da()
+        if vez == 1:
+            antes()
+        try:
+            feito = _mudar_situacao(codigo, st, pedido, tentativas=1)
+            break
+        except ErroCanal as e:
+            if not api.passageiro(e) or vez == api.TENTATIVAS:
+                raise
+            _dormir(2**vez)
+    guardado = feito.get("publishAt") or (_do_canal(codigo).get("status") or {}).get(
         "publishAt"
     )
     guardado = videos.quando(guardado)
@@ -527,7 +546,20 @@ class Envio:
         if not agora_na_fila or agora_na_fila["status"] != "enviando":  # o dono desistiu enquanto subia
             raise ErroCanal("Você tirou este vídeo da fila (ou marcou como pronto) durante o envio, então o Studio não pôs a "
                             "data. Ele está no canal, privado.", 409, "saiuDaFila")  # fmt: skip
-        self.estado["marcado"] = marcar(self.codigo, self.item["horario"])
+        velho = self.estado["marcado"]
+
+        def antes():  # daqui ate a resposta, o Studio nao sabe qual data vale no YouTube
+            self.estado.update(marcado="", duvida=True)
+            self._gravar()
+
+        try:
+            self.estado["marcado"] = marcar(self.codigo, self.item["horario"], antes)
+        except (ErroCanal, PrecisaEntrar) as e:
+            if not isinstance(e, ErroCanal) or 400 <= e.codigo < 500 and not api.passageiro(e):  # recusado: nada mudou
+                self.estado.update(marcado=velho, duvida=False)
+                self._gravar()
+            raise
+        self.estado["duvida"] = False
         self._gravar()
 
     def falta_thumb_do_short(self) -> bool:
@@ -554,6 +586,7 @@ class Envio:
         certo = marcado and em_brasilia(marcado) == em_brasilia(self.item["horario"])
         if erro and self.codigo and not certo:
             erro += (f" No YouTube ele continua marcado para {texto_horario(marcado)}." if marcado else
+                     " Não sei se a data chegou a mudar no YouTube: “Mandar de novo” acerta." if self.estado.get("duvida") else
                      " O vídeo já subiu e está privado: “Mandar de novo” faz só o que falta.")  # fmt: skip
         r = {"status": "agendado" if certo else "erro", "link": self.link, "por": "studio",
              "avisos": [*self.estado["avisos"].values(), *([erro] if erro and certo else [])]}  # fmt: skip
@@ -631,8 +664,30 @@ def _mb(n: float) -> str:
     return f"{n / 1e9:.1f} GB".replace(".", ",") if n >= 1e9 else f"{n / 1e6:.0f} MB"
 
 
+def enviando_agora() -> bool:
+    """Algum processo, desta janela do Studio ou de outra, esta enviando?"""
+    return presa(api.pasta_dados() / TRAVA)
+
+
+def _conta_certa():
+    """O envio de teste valeu para um canal: se entraram com a conta de outro, nada vai."""
+    esperado = ler_teste().get("canal")
+    if esperado and videos.canal_do_dono()["codigo"] != esperado:
+        raise ErroCanal("O Studio está ligado em outro canal, diferente do que fez o envio de teste. Faça o teste de novo em "
+                        "Canal > Conta.", 409, "outroCanal")  # fmt: skip
+
+
 def enviar_marcados(avisar=print) -> dict:
-    """Manda tudo o que esta marcado (e o que for marcado enquanto isto roda). Devolve {"foram", "erros": [frases]}."""
+    """Manda tudo o que esta marcado (e o que for marcado enquanto isto roda). Devolve {"foram", "erros": [frases]}. So um
+    processo por vez: dois juntos poriam o mesmo video duas vezes no canal."""
+    with trava(api.pasta_dados() / TRAVA, esperar=3) as minha:
+        if not minha:
+            avisar("O Studio já está enviando em outro processo: ele cuida destes também.")
+            return {"foram": 0, "erros": []}
+        return _enviar_marcados(avisar)
+
+
+def _enviar_marcados(avisar) -> dict:
     vistos, foram, erros, com_thumb = set(), 0, [], []
     limite = limite_de_velocidade()
     while True:
@@ -665,6 +720,12 @@ def enviar_marcados(avisar=print) -> dict:
         e = Envio(com_o_link(item, {i["id"]: i for i in fila.itens()}), andamento, avisar, limite)
         avisar(f"[{k}/{n}] Enviando “{titulo}”  0.0%")
         try:
+            if len(vistos) == 1:
+                try:
+                    _conta_certa()
+                except (ErroCanal, PrecisaEntrar) as erro:
+                    e.resultado(str(erro))
+                    raise
             r = enviar(e)
         except (ErroCanal, PrecisaEntrar) as erro:  # os outros tambem nao vao: anota o motivo em cada um
             erros.append(f"“{titulo}”: {erro}")
@@ -739,7 +800,7 @@ def testar(avisar=print, video: Path | None = None) -> dict:
     avisar("[4/4] Conferindo no canal")
     conferir_privado(codigo)
     dados = {"em": datetime.now(UTC).isoformat(timespec="seconds"), "codigo": codigo,
-             "link": f"https://youtu.be/{codigo}", "avisos": avisos}  # fmt: skip
+             "canal": videos.canal_do_dono()["codigo"], "link": f"https://youtu.be/{codigo}", "avisos": avisos}  # fmt: skip
     api.pasta_dados().mkdir(parents=True, exist_ok=True)
     gravar_json(api.pasta_dados() / TESTE, dados)
     return dados

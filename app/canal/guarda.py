@@ -2,7 +2,7 @@
 # sem renovar; numeros, enquanto a autorizacao vale (o Studio confirma pelo menos a cada 30 dias). Desligou o canal, sai
 # daqui tudo o que veio do YouTube e as contas feitas em cima (aprendido.json: ligando de novo, o Studio refaz). Fica o que e
 # do dono ou do Studio: o que ele digitou (anotados.json), as notas dos Shorts e os pesos que ele aceitou (pesos_aceitos.json).
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from canal import alcance, api, aprender, chat, corrigir, numeros, videos
 from nucleo.comum import gravar_json, ler_json
@@ -19,6 +19,21 @@ def apagar_tudo() -> int:
         if arq.exists():
             arq.unlink()
             quantos += 1
+    return quantos + _apagar_pedidos()
+
+
+def _apagar_pedidos(antes_de: datetime | None = None) -> int:
+    """Os pedidos ao Claude com pedacos de descricao (publicar\\pacotes)."""
+    from publicacao.pacote import pasta_pacotes
+
+    quantos = 0
+    for arq in pasta_pacotes().glob("pedido_descricoes_*.txt"):
+        try:
+            if antes_de is None or arq.stat().st_mtime < antes_de.timestamp():
+                arq.unlink()
+                quantos += 1
+        except OSError:
+            continue  # aberto num programa: sai na proxima vez
     return quantos
 
 
@@ -28,6 +43,7 @@ def limpar_vencidos(agora: datetime | None = None) -> bool:
         return bool(apagar_tudo())
     corrigir.limpar_vencidos(agora)
     chat.limpar_vencidos(agora)
+    _apagar_pedidos((agora or datetime.now(UTC)) - timedelta(days=corrigir.VALE_DIAS))
     return videos.limpar_vencidos(agora)
 
 

@@ -105,6 +105,17 @@ mandou embora, em cima dos cortes de cada vídeo.
 - **A escolha é sua:** usar também as contas do Studio (mediana, quedas, aprendizado) ou só os números do YouTube. O YouTube tem uma
   regra sobre isso, e o guia explica.
 
+### Consertos depois da revisão desta parte
+- **Mudar a data** e **Completar o que faltou** voltavam para "agendado" sem fazer nada quando a tela relia a fila. Agora valem.
+- Dois envios nunca rodam ao mesmo tempo, nem com duas janelas do Studio abertas (podia subir o mesmo vídeo duas vezes).
+- Se a resposta do YouTube se perde na hora de marcar a data, o Studio diz que não sabe qual data vale e acerta na próxima vez. A hora é
+  conferida de novo em cada tentativa, para o caso de o PC ter dormido.
+- Ligar outra conta pede um envio de teste novo. **Desligar o canal** para o que estiver lendo e apaga também os pedidos com descrição
+  e os envios pela metade.
+- Descrições antigas: só entram as trocas que a lista mostrou, o áudio não vira inglês e **desfazer** volta sempre ao texto original.
+- O gráfico de um Short publicado continua no corte com que ele saiu, mesmo que o Short tenha sido refeito.
+- Desligar o chat para a leitura na hora. Sem as contas do Studio ligadas, a tela mostra só os números que o YouTube manda.
+
 ## [1.23.0] - em andamento
 
 **Episódio com cara de programa de TV.** Terceira parte do plano que está em `docs/PLANO QUALIDADE.md`: tirar o tempo morto e

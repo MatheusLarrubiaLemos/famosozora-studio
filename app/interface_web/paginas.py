@@ -526,7 +526,13 @@ def confirmar_revisao(id_: str, campos_por_item: dict, so_arquivo: bool = False,
     param = [] if assim_mesmo else embalagem.que_param(itens) + conferencia.que_param(itens)
     if param:
         return {"perguntar": param[:12]}
+    if _revisoes.pop(id_, None) is None:  # dois cliques ao mesmo tempo: so o primeiro vale
+        raise Aviso("Essa revisão já foi confirmada.")
+    from canal import partes
+
     for it in itens:
+        if it["tipo"] == "short" and (como_era := partes.ao_publicar(it)):
+            it["partes"] = como_era
         if it.get("playlist"):
             salvar_ajustes({f"ultima_playlist_{it['tipo']}": it["playlist"]})
         series.lembrar(it)
@@ -534,7 +540,6 @@ def confirmar_revisao(id_: str, campos_por_item: dict, so_arquivo: bool = False,
     fila.adicionar(itens)
     embalagem.lembrar_thumbs(itens)
     conferencia.lembrar_motivos(itens)
-    _revisoes.pop(id_, None)
     return {"tarefa": publicar(itens, so_arquivo).id}
 
 
