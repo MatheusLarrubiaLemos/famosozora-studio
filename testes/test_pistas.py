@@ -6,10 +6,9 @@ import random
 
 import pytest
 
-from autoedit import eventos
+from autoedit import eventos, pistas
 from autoedit import melhores_momentos as mm
 from autoedit import momentos_v2 as mv
-from autoedit import pistas
 from autoedit.base import gravar_cache, pasta_analise
 from nucleo.comum import carregar_config, gravar_json
 
