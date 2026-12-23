@@ -429,6 +429,8 @@ def test_pedido_da_nota_mostra_as_marcas_e_nao_entrega_quem_achou(tmp_path):
     assert "[RISADA 3s]" in pedido and "(00:00:20.0), de 18 segundos\n" in pedido
     assert "NA TELA: ele cai num buraco; tela de mapa; no celular, só com zoom; no começo não acontece nada" in pedido
     assert "MOTIVO DE QUEM ACHOU" not in pedido and "[00:00:30.0] caiu tudo no buraco" in pedido
+    # a regra do dono e "precisa de mais de 15 s de explicacao": tensao e preparo que prendem nao sao explicacao
+    assert "a pessoa PRECISA ouvir" in pedido and "Tensão, jogada e conversa que já prendem não contam" in pedido
     assert "(depois)\n[00:00:45.0] agora outro assunto" in pedido and "de 0 a 10 em cada critério" in pedido
     for criterio in avaliar.PESOS:  # a mesma regua, com ancora alta, media e baixa em cada criterio
         parte = re.split(r"\n\d\. ", avaliar.REGUA.split(f'"{criterio}"')[1])[0]
@@ -1073,6 +1075,37 @@ def test_resposta_unica_no_formato_novo_e_no_antigo():
     for regra in ("virada (0 a 25)", "celular (0 a 15)", "Menos de 72", "mais de 12 segundos de explicação", '"texto_tela"',
                   "NUNCA mostra a virada", "humilha uma pessoa de verdade"):  # fmt: skip
         assert regra in pedido
+
+
+# ------------------------------------------------------------------ o medidor (a medicao de verdade gasta a assinatura)
+def test_medidor_conta_bons_armadilhas_e_ganchos_que_entregam(tmp_path, monkeypatch, capsys):
+    import medir_escolha as medir
+    from amostra_escolha import ClaudeFalso, falado, lance
+
+    from nucleo import claude_local
+
+    plantados = [{"nome": "queda", "bom": True, "inicio": 20.0, "fim": 50.0, "virada": 40.0},
+                 {"nome": "menu", "bom": False, "inicio": 100.0, "fim": 130.0, "virada": None}]  # fmt: skip
+
+    def corte(a, b, gancho=None):
+        return {"inicio": a, "fim": b, "titulo": f"{a}", "abertura": gancho}
+
+    entrega = {"inicio": "00:00:39", "fim": "00:00:41"}
+    r = medir.conferir([corte(22, 48, entrega), corte(100, 125), corte(200, 230)], plantados, [(21.8, 22.3), (47, 48)])
+    assert r == {"bons": ["queda"], "sem_virada": [], "armadilhas": ["menu"], "outros": ["200"], "corta_palavra": ["22"],
+                 "gancho_entrega": ["queda"]}  # fmt: skip
+    acaba_antes = medir.conferir([corte(20, 39)], plantados, [])
+    assert acaba_antes["sem_virada"] == ["queda"] and not acaba_antes["bons"]
+    # --plantados: a nota direto nos momentos plantados
+    p = falado(tmp_path / "Live A", _frases(60))
+    falso = ClaudeFalso([lance(20, 50, 41, "frase numero8 fala", 9), lance(100, 130, 121, "frase numero24 fala", 3)])
+    monkeypatch.setattr(claude_local, "pedir_json", falso.pedir_json)
+    notas = medir.nota_dos_plantados(p, {"plantados": plantados}, CFG)
+    assert [(n["nome"], n["passou"]) for n in notas] == [("queda", True), ("menu", False)] and falso.passos() == [
+        "nota"
+    ]
+    medir.mostrar_plantados(notas, [{"custo": 0.1}])
+    assert "separa 1.00" in capsys.readouterr().out
 
 
 # ------------------------------------------------------------------ kit ouro: a nota nova separa o bom do ruim?

@@ -2,6 +2,7 @@
 # momentos bons plantados viram Short, quantas armadilhas passam, quanto o juiz discorda de si mesmo, tempo e custo.
 #   python testes/medir_escolha.py live_a --sim                       (o codigo desta pasta)
 #   python testes/medir_escolha.py live_a --sim --codigo <outro\app>  (outra versao do Studio, para comparar)
+#   --plantados: so a nota (2 pedidos), direto nos momentos plantados, sem a leitura escolher antes
 #   --pasta <pasta>: guarda o projeto ali (rodar de novo reaproveita as respostas ja pagas)   --saida <arquivo.json>
 # GASTA a assinatura do Claude (de 1 a 10 pedidos por vez), por isso so roda com --sim. Usa so dados inventados e
 # pastas temporarias: nao mexe nos seus projetos. Live inventada NAO prova o gosto do publico: mostra se a escolha acha
@@ -67,6 +68,32 @@ def conferir(cortes: list, plantados: list, palavras: list) -> dict:
 _segundos = amostra._segundos
 
 
+def nota_dos_plantados(pasta: Path, live: dict, cfg: dict) -> list:
+    """Cada momento plantado com a nota e os vetos que ele leva. Mostra se a NOTA separa os bons das armadilhas: na
+    escolha inteira a leitura ja deixa quase todas as armadilhas de fora antes."""
+    from shorts import avaliar, escolha
+
+    rodada = escolha.Rodada(pasta, pasta.name, cfg, [], None, threading.Event(), arq=None)
+    lista = [{"id": f"C{k:02d}", "inicio": p["inicio"], "fim": p["fim"], "titulo": "", "por_que": "", "fontes": [],
+              "virada": p["virada"] or p["inicio"] + 0.7 * (p["fim"] - p["inicio"]), "pontos": [], "chance": 5.0,
+              "garantido": True} for k, p in enumerate(live["plantados"], 1)]  # fmt: skip
+    notas = avaliar.dar_notas(lista, rodada.mat, rodada.conversa, [])
+    return [{**p, "nota": c["nota100"], "pontos": c["pontos_nota"], "explicacao_s": c["explicacao_s"], "motivo": c["motivo"],
+             "vetos": [v["tipo"] for v in c["vetos"]], "passou": avaliar.passou(c, cfg)}
+            for p, c in zip(live["plantados"], notas)]  # fmt: skip
+
+
+def mostrar_plantados(notas: list, pedidos: list):
+    from qualidade import kit_ouro
+
+    for n in sorted(notas, key=lambda n: -n["nota"]):
+        print(f"  {'BOM ' if n['bom'] else 'ruim'} {n['nota']:3d} {'passou' if n['passou'] else 'fora  '} {n['nome']}: "
+              f"{', '.join(n['vetos']) or 'sem veto'}; {n['motivo'][:110]}")  # fmt: skip
+    bons, ruins = [n["nota"] for n in notas if n["bom"]], [n["nota"] for n in notas if not n["bom"]]
+    print(f"  so com a nota, sem os vetos, separa {kit_ouro.auc(bons, ruins):.2f} (1 = sempre, 0,5 = cara ou coroa); "
+          f"{len(pedidos)} pedidos, US$ {sum(p['custo'] for p in pedidos):.2f}")  # fmt: skip
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("live", help="live_a, live_b ou o caminho de um .txt no mesmo formato")
@@ -76,6 +103,7 @@ def main():
     ap.add_argument("--pasta", type=Path)
     ap.add_argument("--saida", type=Path)
     ap.add_argument("--certos", action="store_true", help="o detector de sons nao erra (o normal e errar um pouco)")
+    ap.add_argument("--plantados", action="store_true", help="so a nota, direto nos momentos plantados")
     a = ap.parse_args()
     if not a.sim:
         sys.exit("Isto pede de verdade ao Claude e gasta a sua assinatura. Rode de novo com --sim.")
@@ -92,6 +120,11 @@ def main():
         amostra.montar(pasta, live, jogo, erros=not a.certos)
     os.chdir(base)  # o Claude Code nao pode ler as instrucoes deste repositorio
     pedidos, avisos, comeco = anotar_pedidos(claude_local), [], time.monotonic()
+    if a.plantados:
+        notas = nota_dos_plantados(pasta, live, carregar_config())
+        if a.saida:
+            a.saida.write_text(json.dumps(notas, ensure_ascii=False, indent=1), encoding="utf-8")
+        return mostrar_plantados(notas, pedidos)
     dados = cc.gerar_cortes(pasta, nome, carregar_config(), ["risada", "suspense", "impacto"],
                             RAIZ / "docs" / "DIRETRIZES DO CANAL.md", threading.Event(),
                             lambda k, de, texto: print(f"  [{k}/{de}] {texto}", flush=True), avisos.append)  # fmt: skip

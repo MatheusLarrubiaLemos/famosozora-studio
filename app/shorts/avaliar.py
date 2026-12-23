@@ -104,7 +104,8 @@ def pedido_da_nota(candidatos: list, mat: Material, aviso: str = "") -> str:
         "- De 15 a 40 segundos costuma bastar. Trecho com mais de 40: quase sempre dá para começar numa frase mais "
         "adiante sem perder a graça, e para tirar o que vem depois da melhor reação.\n"
         '- "virada": o segundo em que a piada, o susto ou o resultado acontece.\n'
-        '- "explicacao_s": quantos segundos do corte são só explicação ou preparo, antes de a graça poder acontecer.\n\n'
+        '- "explicacao_s": quantos segundos de explicação a pessoa PRECISA ouvir para a graça funcionar (a regra do jogo, o '
+        "que aconteceu antes, quem é quem). Tensão, jogada e conversa que já prendem não contam. Não precisa de nenhum: 0.\n\n"
         "DEPOIS, OS PONTOS, de 0 a 10 em cada critério, para o corte já acertado (use a régua inteira)\n"
         + REGUA
         + "\n\nVETOS: só quando for mesmo o caso, com o porquê em uma frase\n"
