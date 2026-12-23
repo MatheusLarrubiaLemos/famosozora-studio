@@ -174,6 +174,9 @@ def test_cancelar_no_meio_de_um_pedaco_nao_entrega_ele_pela_metade(ano):
         ano.live("a")["video"], [(0.0, 30.0), (100.0, 160.0)], lambda: next(vezes)
     )
     assert [(a, b) for a, b, _ in pedacos] == [(0, 30)]
+    ano.transcritos.clear()  # cancelado antes de comecar: nem tira o som do video
+    assert list(transcrever.transcrever_janelas(ano.fontes[0]["video"], [(0.0, 30.0)], lambda: True)) == []
+    assert ano.transcritos == []
 
 
 def test_transcricao_dos_pedacos_marca_onde_pula(ano):
@@ -210,6 +213,10 @@ def test_volume_medido_na_versao_leve_nao_e_medido_de_novo(ano, monkeypatch, com
         leve.unlink()
     monkeypatch.setattr(sinais_audio, "medir", lambda *_a, **_k: pytest.fail("mediu de novo"))
     assert mv.volumes(f["pasta"], f["video"], 60) == [0.25, 0.5]
+    if com_a_leve:
+        leve.write_bytes(b"versao leve feita de novo")  # a medida era da antiga
+        assert mv.volumes_guardados(f["pasta"], f["video"]) == []
+        gravar_cache(pa / "som.json", leve, sinais_audio.VERSAO, {"volume": [0.25, 0.5]})
     f["video"].write_bytes(b"outra gravacao")  # agora sim: e outro video
     assert mv.volumes_guardados(f["pasta"], f["video"]) == []
 
@@ -241,9 +248,14 @@ def marcar(ano, f, janelas, **mais):
 
 def test_o_pedido_so_leva_os_pedacos(ano):
     f = ano.live("a", falas=True)
+
+    def pedir(pedido, validar):
+        assert "não cabe inteiro em nenhum dos pedaços" in validar({"momentos": [arco(1500)]})[0]
+        return ano.pedir(pedido, validar)
+
     r = mv.marcar_janelas(f["pasta"], f["video"], 3600.0, {"ep": 4, "titulo": "live", "do_ano": True, "data": "2026-03-10"},
                           [{"inicio": 600, "fim": 700, "pista": "já virou corte de Short"}, {"inicio": 2000, "fim": 2100}],
-                          {"jogo": "Jogo A"}, pedir=ano.pedir)  # fmt: skip
+                          {"jogo": "Jogo A"}, pedir=pedir)  # fmt: skip
     [pedido] = ano.pedidos
     texto = pedido.split("=== TRANSCRIÇÃO ===")[1]
     assert re.findall(r"\n\[=== PEDAÇO (\d)", texto) == ["1", "2"]
@@ -254,6 +266,21 @@ def test_o_pedido_so_leva_os_pedacos(ano):
         "RETROSPECTIVA DO ANO" in pedido and "ano inteiro" in pedido and "2026-03-10" in pedido and "Jogo A" in pedido
     )
     assert [m["id"] for m in r["momentos"]] == ["ep04_01", "ep04_02"] and r["fonte"] == "claude" and r["pedidos"] == 1
+
+
+def test_os_picos_de_volume_do_pedido_sao_so_dos_pedacos(ano):
+    f = ano.live("a", falas=True, volume=volume_db(3600, (650, 652), (3000, 3002)))
+    eventos.detectar(f["video"], f["pasta"])
+    marcar(ano, f, [(600, 700)], pedir=ano.pedir)
+    picos = ano.pedidos[0].split("Os maiores picos de volume")[1].split("\n\n")[0]
+    assert "00:10:5" in picos and "00:50:0" not in picos
+
+
+def test_momento_que_quase_nao_cabe_no_pedaco_sai():
+    pedacos = [{"inicio": 600.0, "fim": 700.0}]
+    m = {"inicio": 690.0, "pico": 695.0, "fim": 720.0}
+    assert mv._dentro_do_pedaco([m, {**m, "pico": 760.0}], pedacos, 12) == []  # so 10 s dele; e um de fora
+    assert mv._dentro_do_pedaco([{**m, "inicio": 680.0}], pedacos, 12) == [{"inicio": 680, "pico": 695, "fim": 700}]
 
 
 def test_momento_nao_passa_de_um_pedaco_para_o_outro(ano):
@@ -306,6 +333,11 @@ def test_sem_o_claude_usa_a_reserva_e_com_ele_refaz(ano, monkeypatch):
     assert r["fonte"] == "sinais" and "Sem o Claude Code" in r["aviso"]
     r = marcar(ano, f, [(600, 700)], reserva=reserva, pedir=ano.pedir)
     assert r["fonte"] == "claude" and len(ano.pedidos) == 1 and r["aviso"] == ""
+
+    # um momento dos sinais dentro do outro do canal nao entra
+    no_outro = [{**reserva[0], "inicio": 3560, "pico": 3570, "fim": 3580}]
+    preparo = {"duracao": 3600.0, "fim_util": 3500.0}
+    assert marcar(ano, f, [(3450, 3600)], reserva=no_outro, preparo=preparo)["momentos"] == []
 
     def quebrado(_pedido, _validar):
         raise RuntimeError("sem internet")
@@ -654,6 +686,9 @@ def test_cada_live_do_seu_jeito_na_ordem(ano):
     # a que ja tinha os momentos: sai com o numero dela na retrospectiva, sem escutar nem pedir nada
     assert x["pronta"]["momentos"][0]["id"] == "ep01_01" and x["pronta"]["pasta"] == ano.fontes[0]["pasta"]
     assert "pronta" not in ano.ouvidas and len(ano.pedidos) == 4 == len(ano.ouvidas)
+    # a que e lida inteira vai como uma live normal; as outras avisam que sao so pedacos
+    assert ["NÃO é a live inteira" in p for p in ano.pedidos].count(False) == 1
+    assert all("[...]" not in p for p in ano.pedidos)
     # so as janelas das lives novas foram transcritas
     assert {nome for nome, *_ in ano.transcritos} == {"crua", "sem projeto", "curtinha"}
     assert (
@@ -887,6 +922,63 @@ def test_sem_o_claude_sai_pelos_sinais_com_um_aviso_so(ano):
     assert formato <= set(risada)
     depois = ano.triar()  # agora com o Claude: so os pedidos sao feitos
     assert len(ano.pedidos) == 4 and len(ano.ouvidas) == 4 and depois["fontes"][2]["fonte"] == "claude"
+
+
+def test_claude_que_para_de_responder_nao_e_tentado_em_todas(ano, monkeypatch):
+    """Acabou o limite de uso no meio: as lives que faltam ficam pelos sinais, com um aviso so."""
+    monkeypatch.setattr(claude_local, "simultaneos", lambda _cfg: 1)
+    for k in range(8):
+        ano.live(f"live {k}", risada=[1000 + k, 2000])
+    tentou = []
+
+    def acaba_o_limite(pedido, validar):
+        tentou.append(pedido)
+        if len(tentou) <= 2:
+            return ano.pedir(pedido, validar)
+        raise claude_local.ErroClaude("o limite de uso acabou")
+
+    r = triagem.triar(ano.fontes, ano.raiz, carregar_config(), acaba_o_limite, avisar=lambda _x: None)
+    assert len(tentou) == 2 + triagem.CLAUDE_PAROU
+    assert [f["fonte"] for f in r["fontes"]] == ["claude"] * 2 + ["sinais"] * 6
+    assert all(f["momentos"] and f["aviso"] == "" for f in r["fontes"])
+    [aviso] = r["avisos"]
+    assert "6 live(s)" in aviso and "analise de novo" in aviso and "o limite de uso acabou" in aviso
+    # ele voltou: so faltava pedir aquelas 6
+    ano.pedidos.clear()
+    r = ano.triar()
+    assert len(ano.pedidos) == 6 and {f["fonte"] for f in r["fontes"]} == {"claude"} and r["avisos"] == []
+
+
+def test_falha_de_vez_em_quando_nao_faz_parar_de_pedir(ano, monkeypatch):
+    monkeypatch.setattr(claude_local, "simultaneos", lambda _cfg: 1)
+    for k in range(8):
+        ano.live(f"live {k}", risada=[1000])
+    tentou = []
+
+    def falha_em_duas_de_cada_tres(pedido, validar):
+        tentou.append(pedido)
+        if len(tentou) % 3:
+            raise claude_local.ErroClaude("a internet piscou")
+        return ano.pedir(pedido, validar)
+
+    r = triagem.triar(ano.fontes, ano.raiz, carregar_config(), falha_em_duas_de_cada_tres, avisar=lambda _x: None)
+    assert len(tentou) == 8 and r["avisos"] == []
+    assert ["a internet piscou" in f["aviso"] for f in r["fontes"]] == [True, True, False] * 2 + [True, True]
+
+
+def test_pedido_de_verdade_usa_o_modelo_dos_momentos(ano, monkeypatch):
+    chamadas = []
+
+    def pedir_json(pedido, validar, cancelar, avisar, modelo):
+        chamadas.append((cancelar.is_set(), modelo))
+        return ano.pedir(pedido, validar)
+
+    monkeypatch.setattr(claude_local, "disponivel", lambda: True)
+    monkeypatch.setattr(claude_local, "pedir_json", pedir_json)
+    ano.live("a", risada=[1000])
+    [x] = ano.triar(com_claude=False, cfg={"mm_modelo_momentos": "opus"})["fontes"]
+    assert chamadas == [(False, "opus")] and x["fonte"] == "claude"
+    assert ler_json(comum.DADOS_APP / triagem.ARQ_VELOCIDADE, {}).get("claude") is not None
 
 
 def test_sem_o_claude_nenhum_momento_passa_do_tamanho_nem_cruza_com_outro(ano):
