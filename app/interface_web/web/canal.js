@@ -301,9 +301,15 @@ Object.assign(Janelas.prototype, {
     const el = this.abrir({ titulo: "O que o Studio aprendeu", sub: "Contas do Studio em cima dos números do seu canal", tamanho: "g",
       aoFechar: () => this.app.telas.canal && this.app.telas.canal.carregar() });
     const desenhar = (d) => { el.innerHTML = `<div class="ret-corpo"><p class="sub canal-nota">É pista, não sentença: o que anda junto nem sempre é a causa. Por isso o Studio muda pouco, uma coisa de cada vez, e só com o seu sim.</p>
-      ${this._notaAprendida(d)}${this._trechosAprendidos(d)}${this._comecosAprendidos(d)}</div>`; };
+      ${this._notaAprendida(d)}${this._finalAprendido(d)}${this._trechosAprendidos(d)}${this._comecosAprendidos(d)}</div>`; };
     desenhar(lido);
     el.onclick = async (e) => {
+      const f = e.target.closest("[data-final]");
+      if (f) {
+        const r = await api("canal_final", { valor: f.dataset.final });
+        if (r) { this.app.avisar("Pronto. Vale para os próximos Shorts que você gerar.", "ok"); desenhar(r); }
+        return;
+      }
       const b = e.target.closest("[data-peso]"), v = e.target.closest("[data-video]");
       if (v) return this.videoDoCanal(v.dataset.video);
       if (!b) return;
@@ -338,6 +344,20 @@ Object.assign(Janelas.prototype, {
     const r = s.depois, ultima = !u ? "" : `<div class="canal-pergunta"><span class="canal-cresce">Em ${new Date(u.em).toLocaleDateString("pt-BR")} você aceitou mudar ${nome(u.criterio)} de ${decimal(u.antes[u.criterio])} para ${decimal(u.depois[u.criterio])}.
         ${!r ? "" : r.melhor ? "Os Shorts de depois seguraram mais o público." : r.melhor === false ? "Os Shorts de depois seguraram menos o público." : "Ainda não dá para dizer se ajudou: a diferença cabe no acaso."}</span><button class="botao" data-peso="desfazer">Desfazer</button></div>`;
     return `<section class="canal-aprendido"><h3>A nota dos Shorts</h3>${cartao}${estado}<h4>Quanto pesa cada critério</h4><table class="canal-origem canal-pesos">${barras}</table>${ultima}</section>`;
+  },
+
+  /** O final seco contra o INSCREVA-SE: o Studio alterna, os numeros dizem, o dono escolhe. */
+  _finalAprendido(d) {
+    const f = d.shorts.final, nome = { seco: "Final seco", inscreva: "Com INSCREVA-SE", alternar: "Alternar os dois" }, a = f.medidas.seco, b = f.medidas.inscreva;
+    const linhas = !a ? "" : [["ficou", "assistiram em vez de deslizar", "%"], ["passou", "passaram dos primeiros segundos", "%"], ["assistido", "do Short visto, em média", "%"], ["inscritos_mil", "inscritos a cada mil views", ""]]
+      .filter(([k]) => a[k] != null && b[k] != null).map(([k, t, u]) => `<tr><td>${t}</td><td>${decimal(a[k])}${u}</td><td>${decimal(b[k])}${u}</td></tr>`).join("");
+    const falta = f.faltam === 1 ? "falta 1 Short" : `faltam ${f.faltam} Shorts`;
+    const frase = f.melhor ? `Os Shorts ${f.melhor === "seco" ? "que acabam secos" : "com INSCREVA-SE"} seguraram mais o público.${f.decidir ? " Quer usar só esse jeito?" : ""}`
+      : a ? `Ainda não dá para dizer qual é melhor: a diferença cabe no acaso. Para a próxima conferência, ${falta}.`
+        : `Já no ar há 7 dias: ${f.n.seco} com final seco e ${f.n.inscreva} com INSCREVA-SE. ${f.faltam && f.n.seco + f.n.inscreva < 30 ? `Para comparar, ${falta}.` : "Falta ter pelo menos 10 de cada jeito."}`;
+    return `<section class="canal-aprendido"><h3>O final dos Shorts</h3><div class="${f.decidir ? "canal-sugestao" : ""}"><p class="${f.decidir ? "" : "sub"}">${frase}</p>
+      ${linhas ? `<table class="canal-tabela canal-lados"><tr><th></th><th>Seco</th><th>INSCREVA-SE</th></tr>${linhas}</table>` : ""}
+      <div class="linha">${["alternar", "inscreva", "seco"].map((v) => `<button class="botao ${f.decidir && v === f.melhor ? "principal" : f.valor === v ? "ligado" : ""}" data-final="${v}" aria-pressed="${f.valor === v}">${nome[v]}</button>`).join("")}</div></div></section>`;
   },
 
   _trechosAprendidos(d) {

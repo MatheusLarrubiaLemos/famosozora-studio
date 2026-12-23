@@ -144,3 +144,4 @@ svg.ret { display: block; width: 100%; height: auto; stroke: none; }
 .canal-passos li strong { font-weight: 600; }
 .canal-passos li .linha { margin-top: 10px; }
 .canal-termos { font-size: 12.5px; border-top: 1px solid var(--borda); padding-top: 14px; }
+.canal-lados th { white-space: nowrap; }

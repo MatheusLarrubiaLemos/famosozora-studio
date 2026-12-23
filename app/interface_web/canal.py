@@ -306,6 +306,17 @@ def mudar_peso(fazer: str, criterio: str, lado) -> dict:
     return aprendido()
 
 
+def escolher_final(valor: str) -> dict:
+    from canal import aprender
+
+    _hoje["em"] = 0.0
+    try:
+        aprender.escolher_final(valor)
+    except ValueError as e:
+        raise Aviso(str(e)) from None
+    return aprendido()
+
+
 def anotar(codigo: str, valor) -> dict:
     from canal import guarda
 
@@ -344,6 +355,7 @@ def executar(acao: str, dados: dict) -> dict | None:
         "canal_anotar": lambda: anotar(codigo, dados.get("assistiu")),
         "canal_abrir": lambda: abrir_no_youtube(codigo, dados.get("t")),
         "canal_aprendido": aprendido,
+        "canal_final": lambda: escolher_final(str(dados.get("valor") or "")),
         "canal_peso": lambda: mudar_peso(str(dados.get("fazer")), str(dados.get("criterio") or ""), dados.get("lado")),
     }
     return botoes[acao]() if acao in botoes else None

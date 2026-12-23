@@ -5,6 +5,8 @@
 #   2) VIDEOS LONGOS: em que tipo de trecho o publico sai, ou volta para ver de novo, mais do que o tempo dele explicaria.
 #   3) SERIES: em qual momento caiu cada queda e cada pico (antes o Claude lia o grafico no navegador do dono).
 #   4) OS PRIMEIROS SEGUNDOS de cada formato.
+#   5) O FINAL DOS SHORTS: seco ou com INSCREVA-SE (o Studio alterna os dois). Enquanto um dos dois esta ganhando e o dono nao
+#      decidiu, a sugestao de peso espera: um teste por vez.
 # Conta pela POSICAO (1o, 2o, 3o...), nao pelo valor: um video que explodiu pesa igual aos outros. E um sorteio diz se o
 # achado passa do acaso. Mesmo assim correlacao nao e causa: e pista, por isso muda pouco e uma coisa de cada vez.
 # Os limites sairam de publico inventado (docs/PLANO QUALIDADE.md): sem efeito nenhum, a sugestao aparece em 5 de cada 100
@@ -13,7 +15,7 @@
 # Arquivos em <pasta de trabalho>\canal\ (cada um tem um dono so, para a tela e a coleta nao se atropelarem):
 #   notas_dos_shorts.json  as notas que o Studio deu (quem grava e a coleta; valem mesmo depois de o projeto ser excluido)
 #   aprendido.json         o que saiu dos numeros do YouTube (coleta; some quando o canal e desligado: ver guarda.py)
-#   ajustes.json           os pesos que o dono aceitou, desfez ou recusou (tela)
+#   pesos_aceitos.json     os pesos que o dono aceitou, desfez ou recusou (tela)
 import random
 from collections import Counter
 from datetime import UTC, datetime
@@ -24,7 +26,7 @@ from statistics import fmean, median
 from canal import api
 from nucleo.comum import gravar_json, ler_json, tempo_txt
 
-NOTAS, APRENDIDO, AJUSTES = "notas_dos_shorts.json", "aprendido.json", "ajustes.json"
+NOTAS, APRENDIDO, AJUSTES = "notas_dos_shorts.json", "aprendido.json", "pesos_aceitos.json"
 MINIMO = 30  # Shorts com numero para a primeira conferencia
 DE_NOVO = (
     20  # Shorts novos entre uma conferencia e a outra: olhar todo dia ate aparecer algo acha "efeito" onde so ha sorte
@@ -35,6 +37,7 @@ PASSO = 0.10  # cada mudanca mexe no maximo isto no peso de um criterio
 PESO_MIN, PESO_MAX = 5.0, 45.0  # nenhum criterio some nem manda sozinho
 JANELA = "7"  # todos com a mesma idade: os 7 primeiros dias
 VIEWS = 100  # com menos gente, a porcentagem e sorte
+CADA_FINAL = 10  # Shorts de cada jeito, no minimo, para comparar os dois finais
 ACASO, SORTEIOS = 0.05, 1000  # a sugestao so aparece se o acaso faria igual em 1 de cada 20 sorteios, ou menos
 MEDIDAS = ("passou", "assistido", "ficou")  # ver _shorts_com_numero
 VIDEOS_DO_TRECHO = 5  # um tipo de trecho so vira conclusao se apareceu em 5 videos diferentes
@@ -95,6 +98,8 @@ def anotar_shorts(onde: dict) -> int:
             if not em and sugestao.exists():  # corte pedido a mao: vale a data em que o Short foi feito
                 em = datetime.fromtimestamp(sugestao.stat().st_mtime, UTC).isoformat(timespec="seconds")
             novo = {"notas": notas, "duracao": round(float(total or 0), 1) or None, "escolhido_em": str(em or "")}
+            if final := str(edicao.ler_conferencia(pasta, v["n"]).get("final") or ""):
+                novo["final"] = final  # como este video acaba de verdade: "inscreva" ou "seco"
         except (AttributeError, IndexError, KeyError, OSError, TypeError, ValueError):
             continue
         if notas:
@@ -232,6 +237,7 @@ def _shorts_com_numero(numeros: dict, anotados: dict) -> list:
         out.append({"codigo": codigo, "no_ar": no_ar, "escolhido_em": str(guardado.get("escolhido_em") or no_ar),
                     "notas": guardado["notas"], "duracao": guardado.get("duracao"), "views": views,
                     "passou": round(100 * passou / views, 1) if passou is not None else None,
+                    "final": guardado.get("final"), "inscritos": semana.get("inscritos"),
                     "assistido": semana.get("media_pct"), "ficou": (anotados.get(codigo) or {}).get("assistiu")})  # fmt: skip
     return sorted(out, key=lambda s: s["no_ar"])
 
@@ -245,18 +251,56 @@ def ajustes() -> dict:
             "recusado": d["recusado"] if isinstance(d.get("recusado"), dict) else {}}  # fmt: skip
 
 
+def dos_finais(shorts: list, cfg: dict) -> dict:
+    """O final seco contra o com INSCREVA-SE, nos Shorts com numero: {"valor": o jeito das configuracoes, "n": {jeito: quantos},
+    "faltam": Shorts ate a proxima conferencia, "melhor": "seco", "inscreva" ou None (nao da para dizer), "acaso", "medidas":
+    {jeito: {...}}, "decidir": o Studio ainda alterna e um dos dois esta ganhando}."""
+    from shorts import duracao
+
+    com = [s for s in shorts if s.get("final") in ("seco", "inscreva")]
+    grupos = {j: [s for s in com if s["final"] == j] for j in ("seco", "inscreva")}
+    out = {"valor": duracao.jeito_do_final(cfg), "n": {j: len(g) for j, g in grupos.items()}, "melhor": None, "acaso": None,
+           "medidas": {}, "decidir": False}  # fmt: skip
+    passam = len(com) - MINIMO
+    out["faltam"] = -passam if passam < 0 else DE_NOVO - passam % DE_NOVO
+    if passam < 0:
+        return out
+    vale = com[: len(com) - passam % DE_NOVO][-ULTIMOS:]  # a mesma regra da nota: nao fica olhando todo dia
+    grupos = {j: [s for s in vale if s["final"] == j] for j in grupos}
+    if min(len(g) for g in grupos.values()) < CADA_FINAL:
+        return out
+    r = comparar_grupos(grupos["seco"], grupos["inscreva"])
+    out.update(acaso=r["acaso"], melhor=None if r["melhor"] is None else "inscreva" if r["melhor"] else "seco",
+               medidas={"seco": r["antes"], "inscreva": r["depois"]})  # fmt: skip
+    for j, g in grupos.items():  # o que o INSCREVA-SE promete: inscritos (so para mostrar, sao poucos para a conta)
+        if any(s.get("inscritos") is not None for s in g):
+            out["medidas"][j]["inscritos_mil"] = round(1000 * sum(s.get("inscritos") or 0 for s in g) / sum(s["views"] for s in g), 1)
+    out["decidir"] = bool(out["melhor"]) and out["valor"] == "alternar"
+    return out
+
+
+def escolher_final(valor: str):
+    """O dono decidiu como os proximos Shorts acabam."""
+    from nucleo.comum import salvar_config
+
+    if valor not in ("seco", "inscreva", "alternar"):
+        raise ValueError("Escolha INSCREVA-SE, corte seco ou alternar.")
+    salvar_config({"shorts_final": valor})
+
+
 def dos_shorts(cfg: dict | None = None) -> dict:
     """Tudo o que a tela mostra sobre a nota dos Shorts:
     {"pesos", "com_numero", "faltam" (Shorts ate a proxima conferencia), "sugestao": {...} ou None, "ultimo": a mudanca em
-    vigor ou None, "depois": no que ela deu (comparar_grupos) ou None, "feitos"}."""
+    vigor ou None, "depois": no que ela deu (comparar_grupos) ou None, "feitos", "final": dos_finais()}."""
     from canal import guarda, numeros
     from nucleo.comum import carregar_config
     from shorts import avaliar
 
-    pesos = {k: round(v, 1) for k, v in avaliar.pesos(cfg if cfg is not None else carregar_config()).items()}
-    marca = (tuple(pesos.items()), *(_mudou_em(n) for n in (NOTAS, AJUSTES, numeros.ARQUIVO, guarda.ANOTADOS)))
+    cfg = cfg if cfg is not None else carregar_config()
+    pesos = {k: round(v, 1) for k, v in avaliar.pesos(cfg).items()}
+    marca = (tuple(pesos.items()), str(cfg.get("shorts_final")), *(_mudou_em(n) for n in (NOTAS, AJUSTES, numeros.ARQUIVO, guarda.ANOTADOS)))
     if _conta.get("marca") != marca:  # a tela pergunta a cada 5 s; o sorteio so roda quando algum numero muda
-        _conta.update(marca=marca, valor=_dos_shorts(pesos, numeros.ler()["videos"], guarda.anotados(), ajustes()))
+        _conta.update(marca=marca, valor=_dos_shorts(pesos, numeros.ler()["videos"], guarda.anotados(), ajustes(), cfg))
     return _conta["valor"]
 
 
@@ -270,14 +314,15 @@ def _mudou_em(nome: str) -> int:
         return 0
 
 
-def _dos_shorts(pesos: dict, numeros: dict, anotados: dict, a: dict) -> dict:
+def _dos_shorts(pesos: dict, numeros: dict, anotados: dict, a: dict, cfg: dict) -> dict:
     todos = _shorts_com_numero(numeros, anotados)
     ultimo = next((x for x in reversed(a["feitos"]) if not x.get("desfeito")), None)
     mexeu = max((str(x.get("desfeito") or x["em"]) for x in a["feitos"]), default="")
     novos = [s for s in todos if s["escolhido_em"] > mexeu]  # o estoque escolhido antes da mudanca nao fala dela
     passam = len(novos) - (DE_NOVO if mexeu else MINIMO)  # a conferencia e no 30o Short, no 50o, no 70o...
     out = {"pesos": pesos, "com_numero": len(todos), "faltam": -passam if passam < 0 else DE_NOVO - passam % DE_NOVO,
-           "sugestao": None, "ultimo": ultimo, "depois": None, "feitos": a["feitos"]}  # fmt: skip
+           "sugestao": None, "ultimo": ultimo, "depois": None, "feitos": a["feitos"],
+           "final": dos_finais(todos, cfg)}  # fmt: skip
     if passam < 0:
         return out
     vale = novos[: len(novos) - passam % DE_NOVO]
@@ -291,6 +336,8 @@ def _dos_shorts(pesos: dict, numeros: dict, anotados: dict, a: dict) -> dict:
                                        "pesos": ultimo["antes"], "n": len(vale), "acaso": out["depois"]["acaso"],
                                        "na": vale[-1]["codigo"]}  # fmt: skip
                 return out
+    if out["final"]["decidir"]:  # um teste por vez: primeiro o dono resolve o final
+        return out
     recentes = todos[: todos.index(vale[-1]) + 1][-ULTIMOS:]
     achado = quem_acerta(recentes)
     if not achado or achado["acaso"] > ACASO:

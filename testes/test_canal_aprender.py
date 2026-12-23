@@ -200,6 +200,43 @@ def test_agora_nao_so_volta_na_proxima_conferencia(pasta):
     assert aprender.dos_shorts()["sugestao"]["criterio"] == "prende"
 
 
+def _finais(pasta, quantos, vantagem, semente=4):
+    """Shorts alternando os dois finais, o seco com 'vantagem' a mais no quanto segura."""
+    _publicar(quantos, forca=0, semente=semente)
+    guardados, dados = aprender._ler(aprender.NOTAS)["shorts"], numeros.ler()
+    for k, codigo in enumerate(sorted(guardados)):
+        guardados[codigo]["final"] = ("seco", "inscreva")[k % 2]
+        semana = dados["videos"][codigo]["janelas"]["7"]
+        semana["inscritos"] = 1 + k % 2
+        if k % 2 == 0:
+            semana.update(ficaram=round(semana["ficaram"] + 10 * vantagem), media_pct=semana["media_pct"] + vantagem)
+    aprender._gravar(aprender.NOTAS, {"shorts": guardados})
+    numeros.gravar(dados)
+
+
+def test_compara_os_dois_finais_e_o_dono_decide(pasta):
+    _finais(pasta, 29, 12)
+    f = aprender.dos_shorts()["final"]
+    assert f["faltam"] == 1 and not f["medidas"] and f["n"] == {"seco": 15, "inscreva": 14}
+    _finais(pasta, 40, 12)
+    d = aprender.dos_shorts()
+    f = d["final"]
+    assert f["melhor"] == "seco" and f["decidir"] and f["medidas"]["inscreva"]["inscritos_mil"] == 2
+    assert d["sugestao"] is None  # um teste por vez: a nota espera o final ser resolvido
+    r = acoes.executar("canal_final", {"valor": "seco"})["shorts"]["final"]
+    assert comum.carregar_config()["shorts_final"] == "seco" and r["valor"] == "seco" and not r["decidir"]
+    assert "Escolha" in acoes.executar("canal_final", {"valor": "outro"})["aviso"]
+
+
+def test_finais_iguais_nao_viram_conclusao(pasta):
+    certos = 0
+    for semente in range(20):
+        _finais(pasta, 30, 0, semente)
+        aprender._conta.clear()
+        certos += aprender.dos_shorts()["final"]["melhor"] is None
+    assert certos >= 16  # o esperado: o acaso engana em 1 de cada 20
+
+
 def test_arquivos_estragados_nao_derrubam(pasta):
     _publicar(30)
     for nome in (aprender.AJUSTES, aprender.APRENDIDO, aprender.NOTAS):
@@ -222,12 +259,14 @@ def test_guarda_a_nota_do_short_mesmo_sem_o_peso_da_epoca(pasta):
     comum.gravar_json(p / "cortes.json", {"versao": 4, "cortes": cortes})
     for n in (1, 2, 3):
         comum.gravar_json(p / "edicao_shorts" / f"{n:02d}_sugestao.json", {"corte": {"total": 33.5}})
+    comum.gravar_json(p / "edicao_shorts" / "02_conferido.json", {"final": "seco"})
     onde = {f"c{n}": {"tipo": "short", "projeto": "Live A", "id": "", "n": n} for n in (1, 2, 3, 9)}
     onde["longo"] = {"tipo": "longo", "projeto": "Live A", "id": "", "n": None}
     assert aprender.anotar_shorts(onde) == 2  # o antigo nao tem nota por criterio; o 9 nao existe
     guardados = aprender._ler(aprender.NOTAS)["shorts"]
     assert guardados["c1"] == {"notas": notas, "duracao": 33.5, "escolhido_em": "2026-12-01T10:00:00+00:00"}
     assert guardados["c2"]["notas"] == {"virada": 10, "entende": 5, "prende": 10, "reacao": 0, "celular": 5}
+    assert guardados["c2"]["final"] == "seco"
     assert guardados["c2"]["escolhido_em"].startswith("20")  # a data do Short feito
     import shutil
 

@@ -681,7 +681,7 @@ O plano, as decisões e as medições ficam em `docs/PLANO QUALIDADE.md`. Aqui f
   live), `numeros.py` (janelas de 3, 7 e 28 dias, só depois de fechadas + 3 dias de atraso; origem; curva de 100 pontos) e
   `alcance.py` (cliques na thumb: relatório em lote `channel_reach_basic_a1`). Grava a cada 10 vídeos e continua de onde parou.
 - **Onde fica** (`PASTA_CANAL\canal`): `videos.json`, `numeros.json`, `alcance.json` (vêm do YouTube), `aprendido.json` (contas em cima
-  deles), `anotados.json` (digitado pelo dono), `notas_dos_shorts.json` (as notas do Studio) e `ajustes.json` (os pesos aceitos).
+  deles), `anotados.json` (digitado pelo dono), `notas_dos_shorts.json` (as notas do Studio e o final de cada Short) e `pesos_aceitos.json`.
   **Regras da API** (`guarda.py`): título e descrição, 30 dias sem renovar; números, enquanto a autorização vale; desligou, apaga os
   quatro primeiros. As respostas da ponte com esses dados seguem o mesmo prazo.
 - **Retenção** (`retencao.py`): `acontecimentos()` compara cada ponto com o ritmo dos vizinhos e separa `queda` (não voltaram), `pulo`

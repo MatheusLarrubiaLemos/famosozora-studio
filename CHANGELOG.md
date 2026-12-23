@@ -32,6 +32,8 @@ mandou embora, em cima dos cortes de cada vídeo.
   você aceitar, e tem botão de **desfazer**. A próxima conferência espera 20 Shorts novos.
 - **Conta a posição, não o valor:** um Short que explodiu não muda a regra. A vantagem do Short curto também é descontada.
 - **Depois de mudar, ele confere se ajudou.** Se os Shorts seguintes seguraram menos, sugere voltar.
+- **Final seco ou INSCREVA-SE?** O Studio alterna os dois. Com 30 Shorts no ar há 7 dias, ele mostra qual segurou mais o público e
+  quantos inscritos cada jeito trouxe. Quem decide é você, com um clique.
 - **Vídeos longos:** uma tabela mostra em que tipo de trecho o público sai (ou volta para ver de novo) mais do que o tempo dele
   explicaria. A partir de 20 episódios medidos, o que passar do acaso vai no pedido da edição, como pista.
 - **Melhores momentos:** a leitura da retenção é **automática**. Entram as quedas e também os **picos**, e nada do que o Claude já
