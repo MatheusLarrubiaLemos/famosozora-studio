@@ -399,10 +399,12 @@ class AbaVideosLongos(AbaProjetos):
         from videos_longos.edicao_com_claude import salvar_edicao
 
         dados, avisos = resultado
-        salvar_edicao(i["pasta"], dados)
+        mudou = salvar_edicao(i["pasta"], dados)
         self.studio.atualizar()
         self.studio.notificar(f"Edição pronta: {len(dados.get('cortes') or [])} trecho(s) para remover e "
                               f"{len(dados.get('capitulos') or [])} capítulo(s). Revise antes de gerar.", "ok", 7)  # fmt: skip
+        if mudou:  # 1.23.0: conversa que o Claude tirou virou sugestao, desfecho ganhou a explicacao de volta...
+            messagebox.showinfo("Edição do Claude", "O Studio ajustou a edição:\n\n- " + "\n- ".join(mudou[:10]))
         self.abrir_revisao(i)
 
 

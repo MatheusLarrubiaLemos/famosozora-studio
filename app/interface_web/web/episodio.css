@@ -40,9 +40,9 @@
 .epi-conta { flex: 1; min-width: 220px; }
 .epi-conta strong { font: 600 18px var(--fonte-titulo); font-variant-numeric: tabular-nums; }
 .epi-conta .sub { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width: 1020px) { /* janela pequena: o video em cima (preso no topo) e a lista embaixo */
-  .janela-corpo > .epi { display: block; overflow-y: auto; }
-  .epi-lista { overflow: visible; }
-  .epi-lado { overflow: visible; border-left: 0; border-bottom: 1px solid var(--borda); position: sticky; top: 0; z-index: 2; background: var(--fundo); flex-direction: row; padding: 12px 20px; }
-  .epi-lado .kit-video { width: 300px; }
+@media (max-width: 1020px) { /* janela pequena: o video fica preso em cima e a lista rola embaixo dele */
+  .janela-corpo > .epi { display: flex; flex-direction: column; overflow-y: auto; }
+  .epi-lista { flex: none; overflow: visible; }
+  .epi-lado { order: -1; flex: none; flex-direction: row; overflow: visible; position: sticky; top: 0; z-index: 2; padding: 12px 20px; background: var(--fundo); border-left: 0; border-bottom: 1px solid var(--borda); }
+  .epi-lado .kit-video { width: 280px; }
 }

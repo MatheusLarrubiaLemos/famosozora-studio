@@ -1005,6 +1005,22 @@ def modo_previa(ctx: dict, limite: float, k: int | None = None):
     abrir_player(saida)
 
 
+def conversas_que_saem(ctx: dict):
+    """1.23.0: antes de gastar horas, o que sai COM conversa, com o total (na tela nova, isso e a revisao do episodio)."""
+    from videos_longos import revisao_episodio
+
+    k = ctx.get("episodio")
+    ep = ctx["episodios"][k - 1] if k else {"inicio": 0.0, "fim": ctx["dur"]}
+    try:
+        frases = revisao_episodio.conversas_na_geracao(
+            ctx["pasta"], ctx["dados"], ctx["plano"], (float(ep["inicio"]), float(ep["fim"]))
+        )
+    except Exception as e:  # noqa: BLE001 - e so um aviso: nunca pode impedir o episodio de sair
+        print(f"[AVISO] Não consegui listar as conversas que saem ({type(e).__name__}: {e}).")
+        return
+    print("\n" + "\n".join(frases) if frases else "\nNenhuma conversa sai deste episódio.")
+
+
 def modo_episodio(ctx: dict):
     """Renderiza o episodio inteiro, grava os capitulos no .mp4 e escreve o textos_episodio.txt."""
     global PREFIXO
@@ -1017,6 +1033,7 @@ def modo_episodio(ctx: dict):
               + (f"  ·  {ep['titulo']}" if ep.get("titulo") else ""))  # fmt: skip
         print("#" * 64)
     ctx = com_costura(ctx)
+    conversas_que_saem(ctx)
     bases, prog = renderizar_partes(ctx, None)
     vel = prog.velocidade()
     pasta, dados, plano, pasta_ep, dur = ctx["pasta"], ctx["dados"], ctx["plano"], ctx["pasta_ep"], ctx["dur"]

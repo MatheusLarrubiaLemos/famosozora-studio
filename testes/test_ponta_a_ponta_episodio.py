@@ -198,6 +198,29 @@ def test_o_plano_tem_de_tudo(gerado):
     assert plano["recap"] and len(plano["recap"]["clipes"]) == 2 and plano["cartoes"] and plano["contadores"]
     assert {e["tipo"] for e in plano["emendas"].values()} & {"l", "j"} and plano["efeitos"] and gerado["ctx"]["outro"]
     assert "Ele perdeu a espada." in gerado["pedidos"][0] and "ontem" in gerado["pedidos"][0]
+
+
+def test_a_revisao_mostra_o_plano_que_foi_gerado(gerado):
+    """A tela "Revisar o episodio" e a geracao tem que dizer a mesma coisa: os mesmos trechos, cartoes, falas e efeitos."""
+    from videos_longos import editar_episodio as ed
+    from videos_longos import revisao_episodio as rev
+
+    ctx, plano = rev.contexto(gerado["pasta"], cfg=ed.CFG), gerado["ctx"]["plano"]
+    for campo in ("trechos", "velocidades", "cartoes", "contadores", "inseridos"):
+        assert ctx["plano"][campo] == plano[campo], campo
+    assert {k: e["tipo"] for k, e in ctx["plano"]["emendas"].items()} == {
+        k: e["tipo"] for k, e in plano["emendas"].items()
+    }
+    assert [(c["a"], c["b"]) for c in ctx["plano"]["recap"]["clipes"]] == [
+        (c["a"], c["b"]) for c in plano["recap"]["clipes"]
+    ]
+    d = rev.mostrar(ctx)
+    assert d["duracao"] == pytest.approx(plano["dur_final"], abs=0.1) and not d["podem"]
+    assert d["recapitulacao"]["montada"] and d["recapitulacao"]["no_video"] and len(d["recapitulacao"]["clipes"]) == 2
+    assert [e["tempo"] for e in d["efeitos"] if e["ligado"]] == [e["tempo"] for e in plano["efeitos"]]
+    # quem gera sem abrir a tela ve o mesmo total, antes de comecar
+    antes, _, _ = gerado["texto"].partition("[1/")
+    assert f"Conversas que saem deste episódio: {len(d['saem'])} (" in antes and d["saem_s"] > 5
     assert len(gerado["pedidos"]) == 1  # a segunda leitura do plano usou a recapitulacao guardada
     assert "[ERRO]" not in gerado["texto"]
 

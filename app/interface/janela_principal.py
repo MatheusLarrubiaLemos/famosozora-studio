@@ -8,7 +8,6 @@
 #   Configuracoes  -> interface/pagina_configuracoes.py
 # Da para arrastar videos para a janela: cada um vira um projeto (o Studio comeca a transcrever).
 import gc
-import shutil
 import subprocess
 import tkinter as tk
 import webbrowser
@@ -1000,7 +999,8 @@ class Studio:
 
     def colar_edicao(self, i, parent=None):
         """Le o edicao.json da area de transferencia, valida e salva na pasta do projeto."""
-        from videos_longos.pedido_edicao import erro_json_amigavel, extrair_json, gravar_edicao, info_video, normalizar
+        from videos_longos.edicao_com_claude import salvar_edicao
+        from videos_longos.pedido_edicao import erro_json_amigavel, extrair_json, info_video, normalizar
 
         if not i:
             return False
@@ -1041,8 +1041,7 @@ class Studio:
                 parent=parent,
             ):
                 return False
-            shutil.copy2(arq, i["pasta"] / "edicao_anterior.json")
-        gravar_edicao(arq, dados)
+        avisos = [*avisos, *salvar_edicao(i["pasta"], dados)]  # guarda o atual e aplica as regras da casa
         msg = f"edicao.json salvo com {len(dados.get('cortes', []))} cortes e {len(dados.get('capitulos', []))} capítulos."
         if avisos:
             msg += "\n\nAvisos:\n- " + "\n- ".join(avisos[:10])

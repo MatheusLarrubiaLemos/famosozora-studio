@@ -140,6 +140,25 @@ no `aprendizado_melhores.json` (vai nos pedidos das próximas séries).
    `{"p": "...", "edicao": {...}}`.
 3. `gerar_episodio`.
 
+### Revisar o episódio antes de gerar (1.23.0)
+Antes de `gerar_episodio`, chame `episodio_revisar` com `"p"` (e `"episodio"`, se a live virou vários: 1 = o primeiro) e
+**conte à pessoa quais conversas vão sair e quantos minutos elas somam** (`saem` e `saem_s`). Conversa boa fica no vídeo,
+mesmo com o jogo parado: não tire nenhuma sem a pessoa pedir. A resposta traz também `podem` (papo que fica, mas é sugestão
+de corte), `espera` (fala de menu, som e espera, que sai), `cortes` (todos os cortes do Claude), `cartoes`, `recapitulacao`,
+`efeitos`, `avisos` e `duracao` (segundos do episódio, sem o outro). Os tempos são os da live original, em segundos.
+
+Para mudar, `episodio_mudar` com `"p"`, `"episodio"`, `"o_que"` e os campos da tabela. A resposta é a revisão já refeita:
+
+| `o_que` | campos | o que faz |
+|---|---|---|
+| `manter` / `tirar` | `inicio`, `fim` | a conversa fica / sai (as pontas vão para uma pausa: nunca corta palavra) |
+| `corte` | `inicio`, `fim`, `ligado` | liga ou desliga um corte da lista `cortes` |
+| `pausas` | `ligado` | tirar ou não as pausas sem fala e sem ação deste vídeo |
+| `cartao` | `tempo`, `texto`, `ativo` | muda o texto do cartão ou desliga ele |
+| `efeito` | `tempo`, `ligado` | liga ou desliga um efeito |
+| `recapitulacao` | `quer` (`true`, `false` ou `null`) | põe, tira ou deixa o Studio decidir |
+| `anterior` | `nome` | qual projeto é o episódio anterior (vazio = o Studio descobre pela série) |
+
 ### Medir a velocidade da transcrição neste PC
 Para descobrir qual modelo e quantas threads transcrevem mais rápido aqui, sem mexer em nenhum projeto.
 1. Escolha um vídeo em `videos_soltos` (de preferência uma live com bastante fala).
@@ -206,7 +225,10 @@ Para descobrir qual modelo e quantas threads transcrevem mais rápido aqui, sem 
 | `serie_duracoes` / `serie_escolher` | `p` (+ `qual`, `sempre` no escolher) | as duas durações da mesma série e a escolha da pessoa |
 | `serie_retencao` / `serie_aprender` | `p` | pedido de leitura da retenção / aprender com ela |
 | `escolher_versao` | `p`, `versao` (`padrao`, `enxuto`, `bem_enxuto`, `melhores`, `resumao`) | o mesmo que escolher a versão no editor e salvar |
-| `gerar_episodio` / `previa_episodio` | `p` | gera o episódio (inteiro / 10 primeiros minutos) |
+| `gerar_episodio` / `previa_episodio` | `p`, `episodio` (opcional, numa live separada em vários: 1 = o primeiro) | gera o episódio (inteiro / 10 primeiros minutos) |
+| `episodio_revisar` | `p`, `episodio` (opcional) | o que vai sair **antes de gerar**: conversas (com o total de segundos), papo que pode sair, cortes, cartões, recapitulação, efeitos e avisos |
+| `episodio_mudar` | `p`, `episodio`, `o_que` + os campos da tabela de "Revisar o episódio antes de gerar" | muda uma dessas coisas e devolve a revisão de novo |
+| `episodio_desfazer` / `episodio_recapitular` | `p`, `episodio` | desfaz a última mudança da revisão / o Claude do PC escolhe as falas do episódio anterior |
 | `link` | `p`, `link` | o link do vídeo completo no YouTube (vai na descrição dos Shorts) |
 | `publicar` / `publicar_confirmar` | veja "Publicar" | põe na fila e prepara o pedido de publicação |
 | `fila` | — | a fila de publicação (situação de cada vídeo) |

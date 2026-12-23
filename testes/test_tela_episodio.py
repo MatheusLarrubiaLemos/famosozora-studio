@@ -533,3 +533,37 @@ def test_o_editor_e_o_cartao_contam_os_cortes_do_claude(live):
     assert servidor.dados_editor(live)["duracao_final"] == pytest.approx(certo, abs=0.1)
     assert _resumo_edicao(live / "edicao.json")["final"] == pytest.approx(certo, abs=0.1)
     assert ver(live)["duracao"] == pytest.approx(certo, abs=3)  # a costura guarda as palavras coladas nas emendas
+
+
+def test_quem_gera_sem_a_tela_tambem_ve_as_conversas(live, capsys, monkeypatch):
+    from videos_longos import editar_episodio as ee
+    from videos_longos import revisao_episodio as rev
+
+    editar(live, remover=[corte(155, 200, "história do pão"), corte(415, 440, "conta")])
+    ctx = rev.contexto(live)
+    geracao = {"pasta": live, "dados": ctx["dados"], "plano": ctx["plano"], "dur": DUR, "episodios": ctx["episodios"]}
+    ee.conversas_que_saem(geracao)
+    texto = capsys.readouterr().out
+    assert "Conversas que saem deste episódio: 2 (" in texto
+    assert texto.index("o moleque comeu o pão") < texto.index("conta de luz")  # a maior primeiro
+    ee.conversas_que_saem({**geracao, "plano": {**ctx["plano"], "trechos_base": [(0, DUR * 30)]}})
+    assert "Nenhuma conversa sai" in capsys.readouterr().out
+    monkeypatch.setattr(rev, "conversas_na_geracao", lambda *a: 1 / 0)
+    ee.conversas_que_saem(geracao)  # nunca impede o episodio de sair
+    assert "Não consegui listar" in capsys.readouterr().out
+
+
+def test_edicao_do_claude_conta_o_que_o_studio_ajustou(live):
+    """Pela automacao: conversa que o Claude tirou vira sugestao, e ele fica sabendo."""
+    from interface_web.automacao import salvar_edicao
+
+    edicao = {"titulo": "A CHAVE DO CASTELO", "descricao": "x", "tags": ["a"], "capitulos": [{"tempo": "00:00:40", "titulo": "Começo"}],
+              "remover": [corte(155, 200, "papo"), corte(600, 700, "anda pelo mapa")]}  # fmt: skip
+    r = salvar_edicao(NOME, edicao)
+    assert any("conversa" in a.lower() for a in r["avisos"]) and "episodio_revisar" in r["texto"]
+    d = ver(live)
+    assert (
+        d["saem"] == []
+        and horas(d["podem"]) == [160]
+        and [c["ligado"] for c in d["cortes"]] == [True, False, True, True]
+    )  # fmt: skip  (so a conversa voltou: o silencio em volta dela continua saindo)
