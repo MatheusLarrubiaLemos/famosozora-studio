@@ -137,14 +137,18 @@ def studio(monkeypatch, tmp_path):
         monkeypatch.setattr(modulo, "webbrowser", SimpleNamespace(open=fazer("abre navegador")))
     # o Claude Code "existe" no teste, mas so registra o comando (nada abre de verdade)
     monkeypatch.setattr(claude_pc, "achar_claude_code", lambda: "/fake/claude")
+    from amostra_escolha import ClaudeFalso, lance
+
     from nucleo import claude_local
+
+    dos_cortes = ClaudeFalso([lance(100, 130, 120, "caiu a ponte inteira", titulo="Novo")])
 
     def claude_falso(pedido, cancelar, modelo="", **k):  # "responde" como o Claude, sem chamar nada
         registro.append("pergunta ao Claude (falso)")
         if "remover" in pedido:
             return json.dumps({"versao": 2, "remover": [{"inicio": "00:00:00", "fim": "00:00:40", "motivo": "menu"}],
                                "capitulos": [{"tempo": "00:00:41", "titulo": "Começo"}], "titulo": "Ep"})  # fmt: skip
-        return json.dumps({"versao": 3, "cortes": [{"inicio": "00:00:10", "fim": "00:00:40", "titulo": "Novo"}]})
+        return dos_cortes.rodar_claude(pedido, cancelar)
 
     monkeypatch.setattr(claude_local, "rodar_claude", claude_falso)
     monkeypatch.setattr(claude_pc, "subprocess", SimpleNamespace(
@@ -654,7 +658,11 @@ def test_gerar_cortes_e_editar_com_o_claude_num_clique(studio, monkeypatch):
     st, registro, erros = studio
     monkeypatch.setattr(messagebox, "askyesno", lambda *a, **k: True)
     pasta = PASTA_TRABALHO / "shorts" / "teste das telas"
-    (pasta / "transcricao_para_claude.txt").write_text("VIDEO: x\n\n[00:00:10-00:00:40] fala", encoding="utf-8")
+    from amostra_escolha import falado
+
+    projeto = json.loads((pasta / "projeto.json").read_text(encoding="utf-8"))
+    frases = [(100, "vai devagar que essa ponte balanca"), (120, "caiu a ponte inteira"), (125, "eu nao acredito nisso")]
+    falado(pasta, frases, projeto["duracao"], video=projeto["video"])  # (ja "ouvida": o detector nao roda aqui)
 
     def esperar():
         for _ in range(200):
@@ -670,7 +678,9 @@ def test_gerar_cortes_e_editar_com_o_claude_num_clique(studio, monkeypatch):
     st.aba_shorts.tree.selection_set("teste das telas")
     st.aba_shorts.pedir_cortes()
     esperar()
-    assert json.loads((pasta / "cortes.json").read_text(encoding="utf-8"))["cortes"][0]["titulo"] == "Novo"
+    # os 2 cortes que ja tem Short pronto ficam no numero deles; o novo entra no fim (cortes.json versao 4)
+    cortes = json.loads((pasta / "cortes.json").read_text(encoding="utf-8"))["cortes"]
+    assert [c["titulo"] for c in cortes] == ["Um", "Dois", "Novo"] and cortes[2]["nota100"] == 80
     assert (pasta / "cortes_anterior.json").exists() and "pergunta ao Claude (falso)" in registro
     st.mostrar("longos")
     st.aba_longos.tree.selection_set("teste das telas")

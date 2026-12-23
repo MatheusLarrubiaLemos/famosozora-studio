@@ -350,6 +350,21 @@ def test_hora_da_virada_vem_da_frase_quando_as_duas_nao_combinam(tmp_path):
     assert c["virada"] == 30.0 and c["inicio"] <= 27
 
 
+def test_prova_repetida_vale_a_mais_perto_da_virada(tmp_path):
+    """Duas risadas (ou dois "nao acredito") no pedaco: a prova e a da virada, e o corte nao pula para o outro lance."""
+    from amostra_escolha import falado
+
+    from shorts import avaliar
+
+    p = falado(tmp_path / "a", [*_frases(12), (61, "eu nao acredito"), (76, "eu nao acredito"), *_frases(30)[16:]],
+               eventos=[_som("risada", 63, 1), _som("risada", 78, 1)])  # fmt: skip
+    mat = _material(p)
+    for prova in ("eu nao acredito", "[RISADA 1s]"):
+        r = _resposta(inicio=70, fim=80, virada=77, prova=prova)
+        c = avaliar.conferir(_candidato(70.0, 80.0, 77.0), r, mat, [])
+        assert c["virada"] == 77 and c["inicio"] >= 65 and c["prova_tipo"]
+
+
 def test_vetos_reprovam_mesmo_com_nota_alta(tmp_path):
     from shorts import avaliar
 
