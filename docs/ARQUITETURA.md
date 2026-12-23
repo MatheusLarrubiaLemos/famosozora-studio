@@ -41,6 +41,12 @@ Atualize este arquivo quando mudar algo importante na estrutura.
 - **Transcrição** (`nucleo/transcrever.transcrever_audio`, 1.15.1): vídeo com mais de ~30 min vai em blocos de
   `BLOCO_S` (30 min), cada um extraído com `extrair_audio(video, inicio, duracao)` e cortado no ponto mais quieto
   (`ponto_de_corte`); os tempos somam o início do bloco. Nunca mandar a live inteira de uma vez para o Whisper.
+- **Som no tempo da imagem** (1.21.0): toda entrada de vídeo cujo som é lido, cortado ou medido passa por
+  `nucleo/video.som_no_tempo(taxa)` (`aresample` com `async`: buraco na trilha e som que começa atrasado viram silêncio). Sem
+  ele o ffmpeg cola o que sobrou, e dali em diante tudo fica adiantado. Comando novo com `-map 0:a` = usar também.
+- **Vídeo trocado com o mesmo nome** (1.21.0): o `projeto.json` guarda o `video_tamanho` de quando transcreveu.
+  `preparar_fontes.trocou_o_video` compara (sem o tamanho, pela duração) e o `transcrever_se_falta` transcreve de novo; a triagem
+  e o `serie_melhores.projeto_do_episodio` também usam. No render, tamanho e data dos vídeos entram na chave de cada peça.
 - **Andamento com pesos** (1.15.1): `autoedit.base.usar_pesos(PESOS_LONGO)` faz o `progresso` escrever
   `| total xx%`; `nucleo/progresso.ler_linha` usa esse total em vez de contar as `[k/n]` como iguais.
   Versão leve (`autoedit/proxy.gerar_proxy`): tenta `gpu` (CUDA + `scale_cuda` + NVENC) → `nvenc` → `x264`.
@@ -452,7 +458,9 @@ Plano completo nas fases da 1.20.0 (CHANGELOG). O diagnóstico do jeito antigo e
   confianca}], episodios}` (tipos: intro, despedida, outro, alucinacao, menu...). Intro só encostada no começo do
   episódio, despedida só no fim; outro de cada episódio pelo preparo ou, no vídeo juntado, por correlação. Calculadas
   em `analisar._etapas_longo` e no `serie_melhores.analisar`. `melhores_momentos.escolher` usa `zonas.encaixar`
-  (recua a borda, some se < 12 s) e não junta momentos por cima de zona. Melhores/Resumão não têm protegidos
+  (recua a borda, some se < 12 s) e não junta momentos por cima de zona. **`zonas.da_fonte(pasta)`** (1.21.0) é o que o
+  render, a revisão e o roteiro leem: as da live inteira mais as que a triagem do ano achou (`analise\zonas_janelas.json`),
+  porque live já transcrita tem os dois arquivos. Melhores/Resumão não têm protegidos
   (`trechos.VERSOES_SEM_PROTEGIDOS`): vale para versões, plano do episódio, editor e servidor da interface.
 - `autoedit/momentos_v2.py` (Fase 3): um pedido ao Claude por episódio (`mm_modelo_momentos`) com a transcrição,
   os 30 maiores picos do `som.json` (medido sem o VAD se falta), as zonas da regra, jogo/gênero do perfil e as seções
@@ -483,14 +491,21 @@ Plano completo nas fases da 1.20.0 (CHANGELOG). O diagnóstico do jeito antigo e
   pausa: estende até 8 s; mais que isso, só até a ponta da palavra. Usado no `momentos_v2`, nas versões Melhores e
   Resumão (`versoes._nas_fronteiras`) e nos cortes `fora_melhores` de um `edicao.json` já gravado
   (`pedido_edicao._melhores_nas_fronteiras`). `melhores_momentos.escolher(divisas=)` não junta episódios diferentes
-  (`zonas.divisas`). Predefinição `melhores` ("Melhores (TV)") para dentro de cada momento.
+  (`zonas.divisas`). Predefinição `melhores` ("Melhores (TV)") para dentro de cada momento. 1.21.0: `para_dentro` (a ponta que
+  uma zona empurrou anda só para dentro do momento, até uma pausa), `divisa` (dois vizinhos que se cruzaram ao procurar pausa:
+  um ponto só para os dois) e `na_ponta` (fim ou começo da palavra em que o tempo caiu).
 - `videos_longos/transicoes.py` + `padrao/identidade_melhores.json` (Fase 6): identidade do canal (o perfil só troca a
   cor de destaque), textos `.ass` da cartela e do selo e filtros das emendas (`seco`, `lcut`, `whip`, `flash`).
 - `videos_longos/render_melhores.py` (Fase 6): `planejar` transforma o `roteiro.json` em peças (`cartela`, `trecho`,
-  `emenda` = fim de A + começo de B com sobreposição), cada uma em `_temp\pecas\<chave>.mp4/.wav` (cache pela chave;
+  `emenda` = fim de A + começo de B com sobreposição; `final` = fim do último momento + o outro), cada uma em
+  `_temp\pecas\<chave>.mp4/.wav` (cache pela chave;
   `.ok` = pronta, por isso continua de onde parou), e junta com `editar_episodio.juntar`. O ffmpeg roda DENTRO da
   pasta das peças (o `.ass` vai só pelo nome: o `:` do disco quebra o filtro no Windows). Saída
   `video\<título>.mp4` + `melhores.json` (capítulos com os tempos finais). Selo no canto longe da câmera do episódio.
+  **Regras das emendas (1.21.0):** o respiro depois do momento e o som que passa por cima do próximo param antes da próxima
+  palavra, zona, outro ou começo do momento seguinte (`_livre`; sem espaço = corte seco); a transição para o outro só começa
+  depois da última palavra (`_peca_final`; se falta imagem, o último quadro fica parado); cada peça acaba num quadro inteiro e a
+  seguinte começa exatamente ali (`_em_quadros`), senão a emenda estala. Quem mudar isso: rodar `test_palavras_no_video.py`.
 - `videos_longos/mixagem_longo.py` (Fase 7): `mapa` / `no_video` / `palavras_no_video` levam os tempos do episódio para
   o vídeo final; `janelas_pontuais` / `janelas_da_cama` decidem onde a música toca; `escolher_faixas` qual faixa;
   `gravar_trilha` escreve a trilha inteira num `.raw` temporário; `finalizar` mede, dá um ganho só, limita e confere.
@@ -510,12 +525,15 @@ Plano completo nas fases da 1.20.0 (CHANGELOG). O diagnóstico do jeito antigo e
   (entra na classe `Janelas`). As mudanças são contas puras em `videos_longos/revisao_serie.py`: `mudar` devolve um
   roteiro novo, `refazer` arruma o que depende da ordem (blocos, capítulos, Top 10, efeitos, música), `gravar` guarda o
   de antes em `desfazer`, `checklist` confere o manual. `roteiro.json` ganhou `ordem_original`, `revisado`, `motivos` e
-  `desfazer`. Fila: `serie_melhores --fila <arquivo>` (a tela grava `automacao\fila_series_*.json`, apagado no fim).
+  `desfazer`. Analisar de novo (1.21.0) grava por `roteiro_melhores.gravar`: se o dono tinha revisado, o roteiro dele inteiro
+  vai para o `desfazer` (`por_cima_do_revisado`); `serie_analisar` responde `perguntar` e só roda com `mesmo_assim`. Fila: `serie_melhores --fila <arquivo>` (a tela grava `automacao\fila_series_*.json`, apagado no fim).
   Série de projetos: `fontes[].arquivo` é o caminho inteiro e `pasta_playlist` fica vazia.
 - `videos_longos/aprendizado_serie.py`: `registrar` (chamado pelo render; gerar de novo troca o registro da série),
   `resumo` (vai em `perfil["aprendizado"]` para os dois pedidos), `pedido_retencao` / `aprender_retencao`
   (`retencao.json` na pasta da série → `quedas`). O resumo muda o pedido, mas não refaz momentos já marcados.
-- Testes: `testes/test_1_20_0.py`, amostra `testes/amostra_playlist.py`, medição `testes/medir_playlist.py`.
+- Testes: `testes/test_1_20_0.py`, amostra `testes/amostra_playlist.py`, medição `testes/medir_playlist.py`,
+  `testes/test_palavras_no_video.py` (cada palavra é um tom: mede no `.mp4` pronto quais tocaram inteiras, quais repetiram e se
+  algo das zonas passou) e `testes/test_azares.py` (vídeo trocado, sem som, nomes de jogo iguais, analisar de novo).
 
 ## Retrospectiva do ano (1.21.0)
 É um projeto `melhores_serie` com `"modo": "retrospectiva"`: usa o motor, a revisão, a geração e a publicação da série. O que
@@ -525,7 +543,7 @@ muda está em dois arquivos. As retrospectivas antigas (`"tipo": "compilacao"`, 
   uma vez só), com `data` (`data_da_live`: anotada → nome do arquivo → publicação → dentro do vídeo → arquivo no Windows;
   só as quatro primeiras são `data_certa`) e `jogo` (`jogo_da_live`: anotado → série → nome do arquivo → pasta). `criar` grava
   `projeto.json` com `ano`, `agradecimento` e `fontes` em ordem de data (`ep` = a posição da live no ano, `jogo`, `data`,
-  `rotulo` "Hytale · março"). Uma live sem projeto fica em `<projeto>\_fontes\<nome>\` (`rr.PASTA_LEVES`): não aparece nas
+  `rotulo` "Hytale · março"; `rr.nomes_curtos` não deixa dois jogos com o mesmo nome no selo). Uma live sem projeto fica em `<projeto>\_fontes\<nome>\` (`rr.PASTA_LEVES`): não aparece nas
   listas e não vira Short. `analisar` (processo `python -m videos_longos.retrospectiva <pasta>`) chama a triagem
   (`triagem.triar`), junta os momentos e monta o roteiro. `serie_melhores.analisar` desvia para cá.
 - **`videos_longos/roteiro_retrospectiva.py`** (o roteiro): cada momento tem `bloco_jogo` (o jogo dele) e `bloco` (onde ele

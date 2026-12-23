@@ -93,6 +93,8 @@ Use o comando **`/lancar-versao`** (`.claude/skills/lancar-versao/SKILL.md`): el
   de trabalho); manual para o Claude em `docs/AUTOMACAO.md`. Botão novo nas telas = pensar se a ponte precisa dele.
 - **Retrospectiva do ano (1.21.0)**: projeto `melhores_serie` com `modo: retrospectiva` no motor da série; lives do PC com
   data e jogo, triagem, blocos por jogo/tema, selo "Jogo · mês" (as antigas, `compilacao`, só abrem).
+- **Banco de momentos e triagem do ano (1.21.0)**: `momentos.db` (tudo o que já foi escolhido de cada live e onde foi usado; se
+  refaz dos JSON) e a escuta barata que decide quais pedaços transcrever.
 - **Qualidade de vídeo (1.21.0)**: catálogo de efeitos, comparar antes e depois, kit ouro; plano em `docs/PLANO QUALIDADE.md`.
 - **Melhores momentos de série (1.20.0)**: projeto `melhores_serie` (um episódio = uma fonte), perfil por série,
   divisas do Juntar, outro e alucinação, roteiro, render, kit, revisão e aprendizado; nunca "Juntar + versão Melhores" para playlist de episódios publicados.

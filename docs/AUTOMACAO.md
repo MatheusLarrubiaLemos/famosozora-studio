@@ -192,7 +192,7 @@ Para descobrir qual modelo e quantas threads transcrevem mais rápido aqui, sem 
 | `melhores_momentos_serie` | `pasta`, `serie`, `fazer` (`analisar` ou `gerar`), `perfil`, `top10`, `so`, `mesmo_assim`, `comparar` (opcionais) | melhores momentos de uma série a partir da pasta da playlist (veja acima) |
 | `retrospectiva_do_ano` | `fazer` (`lives`, `criar` ou `gerar`), `ano`, `pastas`, `lives`, `nome`, `duracao_min`, `agradecimento`, `top10`, `p`, `so`, `mesmo_assim` | a retrospectiva do ano (veja acima) |
 | `serie_abrir` / `serie_mudar` / `serie_checklist` | `p` (+ `op`, `id`, `valor` no mudar) | ver, mudar e conferir o roteiro da série |
-| `serie_pasta` / `serie_nova` / `serie_analisar` | `pasta` / `series`, `perfil`, `top10` / `p` | achar playlists, pôr na fila, analisar de novo |
+| `serie_pasta` / `serie_nova` / `serie_analisar` | `pasta` / `series`, `perfil`, `top10` / `p` | achar playlists, pôr na fila, analisar de novo. Se a pessoa já revisou o roteiro, `serie_analisar` não roda: responde `perguntar`. Conte a ela e, se ela quiser, mande com `mesmo_assim: true` (o roteiro dela continua no `desfazer`) |
 | `serie_perfil` | `p` (+ `perfil` para mudar) | o jogo, a música e as frases de intro/despedida da série |
 | `serie_duracoes` / `serie_escolher` | `p` (+ `qual`, `sempre` no escolher) | as duas durações da mesma série e a escolha da pessoa |
 | `serie_retencao` / `serie_aprender` | `p` | pedido de leitura da retenção / aprender com ela |

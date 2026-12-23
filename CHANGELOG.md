@@ -122,6 +122,35 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
 - Para medir: **Configurações > Placa da Intel > Medir a placa da Intel**. Ele usa o vídeo mais novo da pasta de vídeos e mostra
   o resultado ali mesmo.
 
+### Nenhuma palavra cortada, nada repetido
+Antes de lançar, a série e a retrospectiva passaram por uma revisão feita para achar defeito. Estes apareceram e foram
+consertados (os primeiros já existiam na 1.20.0):
+- **Emendas:** quando um momento dá lugar ao outro, o som do primeiro segue por até 1 segundo. Se nessa hora começava outra
+  frase, ela era cortada no meio. Com falas sorteadas, isso acontecia em 27% a 43% das emendas; agora, em nenhuma.
+- **Intro, papo e despedida:** o som deles podia vazar por uma fração de segundo na emenda, e a borda que fugia deles cortava a
+  palavra. Na retrospectiva, a despedida de uma live que já estava transcrita podia até aparecer no vídeo.
+- **Mesma cena duas vezes:** dois momentos vizinhos podiam se cruzar e repetir alguns segundos.
+- **Montagem das tentativas:** cada pedaço agora começa e termina na ponta de uma palavra.
+- **Final da série:** a última palavra sumia por baixo do outro. Agora o outro só entra depois dela.
+- Cada emenda perdia ou repetia uns milésimos de som, o que dava um estalo quando alguém falava na hora.
+- Na retrospectiva, dois jogos com o mesmo começo de nome ("The Legend of Zelda: ...") apareciam com o mesmo nome na tela, e
+  jogos com o nome só em japonês viravam um só.
+
+### Som no tempo certo quando a gravação falha
+- Live que perdeu um pedaço do som (ou em que o som começa um pouco depois da imagem) ficava com a **transcrição adiantada
+  dali em diante**: cortes no lugar errado, legenda fora da hora e, nos melhores momentos, som na frente da imagem. Agora o
+  Studio põe silêncio onde falta som, e tudo continua no tempo. Vale para Shorts, episódio, Juntar partes, série e
+  retrospectiva. (As transcrições já feitas não mudam: se uma live antiga tem esse problema, transcreva de novo.)
+
+### Trocar um vídeo, analisar de novo
+- Se você troca um episódio por outro com o **mesmo nome** (baixou ou exportou de novo), o Studio percebe: transcreve de novo e
+  refaz as partes do vídeo. Antes ele seguia com a transcrição e até com a **imagem antiga**, sem avisar.
+- **Analisar de novo** pergunta antes de trocar um roteiro que você já revisou, e o seu continua no **Desfazer**. A frase do
+  fim que você escreveu também fica.
+- Se o Claude parar de responder no meio da análise do ano, o Studio não insiste em cada live: guarda o que está pronto, avisa,
+  e a próxima análise continua dali. Série já analisada não é pedida de novo ao Claude só por causa do detector de sons.
+- Vídeo sem nenhum som agora fica pronto, com um aviso. Antes o Studio trabalhava até o fim e parava com erro.
+
 ### Consertado
 - Ao gerar os melhores momentos, o Studio não achava o volume que a análise já tinha medido: as esperas dentro de um momento
   eram cortadas sem olhar o som do jogo, e o som das transições saía num volume padrão.

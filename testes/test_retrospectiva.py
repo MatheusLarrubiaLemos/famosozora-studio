@@ -681,12 +681,22 @@ def test_analisar_junta_tudo_e_a_revisao_abre(telas, sem_claude, capsys):
     assert {m["sem_short"] for m in d["momentos"] if m["ep"] in leves} == {True}
     d = tela_serie.executar("serie_mudar", {"p": pasta.name, "op": "agradecimento", "id": "", "valor": "Valeu!"})
     assert d["dados"]["agradecimento"] == "Valeu!"
-    tela_serie.executar("serie_analisar", {"p": pasta.name})
+    # o dono mexeu no roteiro: antes de montar outro por cima, a tela pergunta
+    r = tela_serie.executar("serie_analisar", {"p": pasta.name})
+    assert "perguntar" in r and "tarefa" not in r and not rodou
+    tela_serie.executar("serie_analisar", {"p": pasta.name, "mesmo_assim": True})
     assert rodou[-1][0] == "videos_longos.retrospectiva"
     # analisar pelo motor da serie (a ponte antiga, "Gerar os videos" que analisa antes) cai no lugar certo
     from videos_longos import serie_melhores
 
+    antes = rm.guardado(pasta)
     assert serie_melhores.analisar(pasta)["modo"] == "retrospectiva"
+    # e se ele se arrepender, o Desfazer volta ao que ele tinha revisado (a frase nova nem precisou: ela ficou)
+    novo = tela_serie.executar("serie_abrir", {"p": pasta.name})["dados"]
+    assert novo["agradecimento"] == "Valeu!" and "Desfazer" in novo["avisos"][0] and not rm.guardado(pasta)["revisado"]
+    tela_serie.executar("serie_mudar", {"p": pasta.name, "op": "desfazer"})
+    volta = rm.guardado(pasta)
+    assert volta["revisado"] and all(volta.get(k) == antes.get(k) for k in rev.MUDAM)
 
 
 def test_lista_dos_videos_longos_fala_em_retrospectiva(telas, sem_claude):

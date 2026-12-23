@@ -166,11 +166,13 @@ def _projeto_da_live(fonte: dict) -> Path | None:
     return achado if projeto and (nome or not outro_video) else None
 
 
-def _transcrita(projeto: Path | None) -> bool:
-    """O projeto tem a transcricao da live? Pelo tamanho do arquivo (sem nenhuma fala ele tem uns 20 bytes): abrir a de
-    50 lives, so para saber isso, levaria varios segundos."""
+def _transcrita(projeto: Path | None, video: Path, duracao: float) -> bool:
+    """O projeto tem a transcricao desta live? Pelo tamanho do arquivo (sem nenhuma fala ele tem uns 20 bytes): abrir a de
+    50 lives, so para saber isso, levaria varios segundos. A de um video que foi trocado nao serve."""
+    from videos_longos.preparar_fontes import trocou_o_video
+
     arq = projeto / "transcricao.json" if projeto else None
-    return bool(arq and arq.exists() and arq.stat().st_size > 40)
+    return bool(arq and arq.exists() and arq.stat().st_size > 40 and not trocou_o_video(projeto, video, duracao))
 
 
 def _pasta_leve(raiz: Path, nome: str, video: Path, usadas: set) -> Path:
@@ -189,8 +191,8 @@ def _abrir(fontes: list, raiz: Path) -> list:
     """As lives na ordem da entrada, cada uma com a pasta em que a analise dela fica. Nao cria nada no disco."""
     lives, usadas, outras = [], set(), None
     for f in fontes:
-        projeto, video = _projeto_da_live(f), Path(f["video"])
-        live = _Live(f, video, projeto, not _transcrita(projeto), projeto, float(f.get("duracao") or 0))
+        projeto, video, duracao = _projeto_da_live(f), Path(f["video"]), float(f.get("duracao") or 0)
+        live = _Live(f, video, projeto, not _transcrita(projeto, video, duracao), projeto, duracao)
         if live.leve:
             live.casa = _pasta_leve(raiz, Path(f["pasta"]).name, video, usadas)
             if not (live.casa / "projeto.json").exists():
@@ -903,9 +905,10 @@ class _Triagem:
                               self.avisar, self.cfg, marcas)  # fmt: skip
         live.momentos, live.veio_de = r["momentos"], r["fonte"]
         live.aviso = r["aviso"] if self.com_claude else ""  # sem o Claude o aviso e um so, para todas (avisos)
-        # o render nao passa das zonas proibidas. Na pasta de uma live do Studio, quem grava as zonas e a analise dela
-        if live.leve:
-            zn.calcular(live.casa, live.duracao, perfil, r["trechos_nao_usar"], preparo=live.preparo)
+        # o render e a revisao nao passam das zonas proibidas. Na pasta de uma live do Studio, o zonas.json e da analise
+        # dela: as daqui ficam num arquivo a parte (zonas.da_fonte junta as duas)
+        zn.calcular(live.casa, live.duracao, perfil, r["trechos_nao_usar"], preparo=live.preparo,
+                    arquivo=zn.ARQUIVO if live.leve else zn.ARQUIVO_JANELAS)  # fmt: skip
         if r["pedidos"]:
             self.tempos.append((time.monotonic() - inicio) / r["pedidos"])
 

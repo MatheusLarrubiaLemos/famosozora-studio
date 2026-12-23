@@ -62,9 +62,34 @@ def anotar_fonte(pasta: Path, entrada: dict):
     gravar_json(pasta / "projeto.json", projeto)
 
 
+def outro_arquivo(projeto: dict, video: Path, duracao: float = 0) -> bool:
+    """O projeto foi feito de OUTRO arquivo com o mesmo nome? Pelo tamanho anotado ao transcrever ou, nas transcricoes de
+    antes da 1.21.0 (que nao tem o tamanho), pela duracao. duracao = a do video, se ja se sabe."""
+    from autoedit.base import assinatura
+    from nucleo.video import duracao_video
+
+    tamanho = assinatura(video)["tamanho"]
+    if not tamanho or projeto.get("video_tamanho"):  # (o video sumiu: quem chama avisa)
+        return bool(tamanho) and projeto["video_tamanho"] != tamanho
+    antes = float(projeto.get("duracao") or 0)
+    agora = (duracao or duracao_video(video)) if antes else 0
+    return bool(agora) and abs(agora - antes) > 0.25
+
+
+def trocou_o_video(pasta: Path, video: Path, duracao: float = 0) -> bool:
+    """O video do projeto foi trocado (baixado ou exportado de novo, com o mesmo nome) depois de transcrito? Com a
+    transcricao do antigo, os cortes caiam no meio das palavras e a legenda saia errada, sem nenhum aviso."""
+    return (pasta / "transcricao.json").exists() and outro_arquivo(ler_json(pasta / "projeto.json", {}) or {}, video, duracao)
+
+
 def transcrever_se_falta(pasta: Path, video: Path):
-    if (pasta / "transcricao.json").exists():
+    if trocou_o_video(pasta, video):
+        print("O vídeo mudou desde a última transcrição: transcrevendo de novo.")
+    elif (pasta / "transcricao.json").exists():
         print("Transcrição: já tinha.")
+        projeto = ler_json(pasta / "projeto.json", {}) or {}
+        if projeto and not projeto.get("video_tamanho"):  # transcrito antes da 1.21.0: daqui para a frente da para saber
+            gravar_json(pasta / "projeto.json", {**projeto, "video_tamanho": video.stat().st_size})
         return
     from nucleo import transcrever
     from nucleo.video import duracao_video

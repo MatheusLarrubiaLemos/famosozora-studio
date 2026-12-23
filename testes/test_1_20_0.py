@@ -870,7 +870,8 @@ def test_render_plano_das_pecas_na_ordem_do_roteiro():
     assert [p["tipo"] for p in pecas] == ["cartela", "trecho", "emenda", "trecho", "cartela", "trecho"]
     emenda = pecas[2]
     assert emenda["trans"] == "lcut" and emenda["j"] == 1.5 and emenda["lcut"] == 0.3
-    assert emenda["a"] == pytest.approx(60.35 - 1.5)  # o respiro para antes da zona proibida
+    # nem o respiro nem o som que passa por cima do proximo entram na zona proibida
+    assert emenda["a"] + emenda["j"] + emenda["lcut"] == pytest.approx(60.35)
     assert pecas[1]["b"] == emenda["a"] and not pecas[1]["fade_out"]  # emenda direto, sem repetir nem pular
     assert pecas[3]["a"] == 11.5 and not pecas[3]["fade_in"] and pecas[3]["b"] == 16.0
     assert pecas[4]["texto"] == "EP 2 · ponte" and pecas[5]["video"] == "b.mp4"
