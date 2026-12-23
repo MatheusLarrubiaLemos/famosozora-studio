@@ -119,8 +119,18 @@ def criterios() -> str:
         "- promessa: o tempo (do vídeo ORIGINAL) em que o vídeo começa a mostrar o que o título promete. O título tem que "
         "ser cumprido cedo: se a promessa só aparece muito depois do começo, escolha outro título.\n"
         + _padrao_do_canal()
+        + _o_que_o_publico_fez()
         + "\n"
     )
+
+
+def _o_que_o_publico_fez() -> str:
+    """O que a retencao dos episodios ja publicados ensinou (canal/aprender.py). Vazio = sem o canal ligado, menos de 20
+    episodios medidos ou nada que passe do acaso."""
+    from canal.aprender import para_o_episodio
+
+    texto = para_o_episodio()
+    return f"\n{texto}\n" if texto else ""
 
 
 def _padrao_do_canal() -> str:

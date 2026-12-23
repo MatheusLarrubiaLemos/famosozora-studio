@@ -649,7 +649,7 @@ Abra em *Configurações → Configurações avançadas (config.json)* (Bloco de
 | `publicar_shorts_hora` | Horário dos Shorts (Brasília), um por dia | `12:00` |
 | `shorts_seguidos_do_jogo` | Ao publicar vários Shorts, no máximo quantos seguidos do mesmo jogo (0 = não intercala) | `2` |
 | `shorts_nota_minima` | Nota mínima (0 a 100) para um trecho virar Short | `65` |
-| `shorts_pesos_nota` | Quanto vale cada critério da nota (`virada`, `entende`, `prende`, `reacao`, `celular`) | `25, 20, 20, 20, 15` |
+| `shorts_pesos_nota` | Quanto vale cada critério da nota (`virada`, `entende`, `prende`, `reacao`, `celular`). As sugestões da tela Canal mudam isto quando você aceita | `25, 20, 20, 20, 15` |
 | `shorts_explicacao_maxima` | Segundos de explicação que o trecho pode precisar | `15` |
 | `shorts_peso_juiz` | Pontos que o juiz pode somar ou tirar (muda a ordem, não quem passa) | `10` |
 | `shorts_candidatos_hora` | Trechos por hora de live que recebem nota (mínimo de 12 por live) | `12` |
@@ -923,5 +923,16 @@ graça, uma vez só). É só leitura: nada muda no canal.
   de editar quando a mesma coisa aparecer em vários vídeos.
 - **Compare com calma:** “2,3x a mediana” é a comparação com os vídeos do mesmo tipo e da mesma idade. Precisa de pelo menos 5.
 - Os números do YouTube chegam com 2 a 3 dias de atraso. Os períodos são de 3, 7 e 28 dias depois de o vídeo sair.
+### O que o Studio aprendeu
+O botão fica na tela Canal, em cima da lista de vídeos (só com as contas do Studio ligadas).
+
+- **A nota dos Shorts:** quando 30 Shorts seus tiverem 7 dias no ar, o Studio confere qual critério da nota acerta mais. Se achar um,
+  aparece uma sugestão em **Hoje**. **Aceitar** muda o peso dele em até 10%, para os próximos cortes. **Desfazer** volta ao de antes.
+  Ele só confere de novo depois de mais 20 Shorts: quase sempre a resposta é “nada para mudar”, e isso é bom sinal.
+- **Onde saem e onde voltam:** “32, esperado: 1,9” quer dizer que o público saiu ali muito mais do que o tempo do trecho explicaria.
+  O selo **sai mais** ou **volta mais** só aparece quando passa do acaso e aconteceu em pelo menos 5 vídeos.
+- **O começo dos vídeos:** clique num deles e assista aos primeiros segundos: o que os bons têm que os outros não têm?
+
+### Dicas
 - **Shorts:** copie do YouTube Studio o número “Assistiram em vez de deslizar”. Bom é 70% ou mais; abaixo de 60%, o começo não
   prendeu. Depois de 30 Shorts anotados, a régua vira a mediana do seu canal.

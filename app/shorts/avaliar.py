@@ -6,6 +6,7 @@
 #   vetos: piada interna, desfecho que nao aparece, crueldade com pessoa de verdade, tela ilegivel ate com zoom, fora do
 #   jogo, explicacao demais, prova que nao existe, trecho que ja e Short
 import re
+from datetime import UTC, datetime
 
 from nucleo.comum import ler_tempo
 from shorts import bordas_do_corte
@@ -213,13 +214,15 @@ def conferir(c: dict, r: dict, mat: Material, usados: list) -> dict:
         inicio, fim = min(inicio, prova[0]), max(fim, prova[1])
     a, b = bordas_do_corte.ajustar(min(inicio, virada), max(fim, virada), virada, mat, cfg)
     peso = pesos(cfg)
-    pontos = {k: round(peso[k] * min(10.0, max(0.0, float(r["pontos"][k]))) / 10, 1) for k in PESOS}
+    notas = {k: min(10.0, max(0.0, float(r["pontos"][k]))) for k in PESOS}
+    pontos = {k: round(peso[k] * notas[k] / 10, 1) for k in PESOS}
     vetos = [{"tipo": str(v["tipo"]), "por_que": str(v.get("por_que") or ""), "quem": "claude"}
              for v in r.get("vetos") or [] if isinstance(v, dict) and v.get("tipo") in VETOS_DO_CLAUDE]  # fmt: skip
     novo = {**c, "inicio": a, "fim": b, "virada": round(virada, 2), "pontos_nota": pontos,
             "nota100": round(sum(pontos.values())), "prova": str(r.get("prova") or ""),
             "prova_tipo": prova[2] if prova else "", "explicacao_s": max(0.0, _tempo(r.get("explicacao_s"), 0.0)),
-            "motivo": str(r.get("motivo") or "")}  # fmt: skip
+            "motivo": str(r.get("motivo") or ""),
+            "notas": notas, "avaliado_em": datetime.now(UTC).isoformat(timespec="seconds")}  # fmt: skip
     novo["vetos"] = _vetos_do_codigo(novo, vetos, usados, cfg)
     return novo
 

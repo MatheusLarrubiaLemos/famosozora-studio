@@ -20,6 +20,13 @@ COMECO_S = 30.0  # o comeco tem conta propria: todo video perde gente ali
 ACALMA = 15  # ate este ponto (15% do video) a descida normal ainda esta acalmando
 
 
+def da_curva(registro: dict) -> tuple:
+    """(os 100 pontos, quantas views entraram neles) do registro de um video (numeros.json)."""
+    curva = (registro or {}).get("curva") or {}
+    janela = ((registro or {}).get("janelas") or {}).get(str(curva.get("dias"))) or {}
+    return curva.get("pontos") or [], int(janela.get("views") or 0)
+
+
 def aos(pontos: list, duracao: float, segundo: float) -> float | None:
     """Quanto do publico ainda assistia no segundo pedido (0.42 = 42%), entre os dois pontos vizinhos."""
     if not pontos or duracao <= 0 or segundo > duracao:
@@ -48,12 +55,12 @@ def _ritmo(muda: list, i: int) -> float:
     return max(normal, (median(antes) + median(depois)) / 2)
 
 
-def _nao_e_acaso(a_mais: float, esperadas: float) -> bool:
+def _nao_e_acaso(a_mais: float, esperadas: float, certeza: float = CERTEZA) -> bool:
     """Tanta gente a mais (ou a menos) que o esperado aconteceria por sorte? Pela raiz da contagem: com pouca gente a
     conta comum (desvio padrao) acharia queda em todo video pequeno."""
     if a_mais > 0:
-        return (esperadas + a_mais) ** 0.5 - max(0.0, esperadas) ** 0.5 > CERTEZA / 2
-    return -a_mais > CERTEZA * max(abs(esperadas), 1.0) ** 0.5
+        return (esperadas + a_mais) ** 0.5 - max(0.0, esperadas) ** 0.5 > certeza / 2
+    return -a_mais > certeza * max(abs(esperadas), 1.0) ** 0.5
 
 
 def _sentido(antes: float, agora: float, ritmo: float, views: int) -> int:

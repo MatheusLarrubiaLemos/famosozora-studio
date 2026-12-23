@@ -50,6 +50,7 @@ def coletar(hoje: date | None = None, avisar=print) -> dict:
 
 def main():
     from canal.api import ErroCanal
+    from canal.aprender import depois_da_coleta
     from canal.login import PrecisaEntrar
 
     try:
@@ -57,6 +58,10 @@ def main():
     except (ErroCanal, PrecisaEntrar) as e:
         print(f"[ERRO] {e}")
         sys.exit(1)
+    try:
+        depois_da_coleta()
+    except Exception as e:  # noqa: BLE001 (os numeros ja estao guardados: aprender com eles fica para a proxima)
+        print(f"[AVISO] Não consegui aprender com os números desta vez: {e}")
     print(
         f"\nPronto. {r['videos']} vídeos no canal; {r['novos']} com números novos."
         + (f" {r['erros']} avisos acima." if r["erros"] else "")

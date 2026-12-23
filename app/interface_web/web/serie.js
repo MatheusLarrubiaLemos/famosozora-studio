@@ -305,7 +305,11 @@ Object.assign(Janelas.prototype, {
 
   // ==================================================================== RETENCAO (depois de publicado)
   async retencaoDaSerie(nome) {
-    const app = this.app;
+    const app = this.app, canal = await api("canal", {}, { calado: true });
+    if (canal && canal.situacao.ligado && canal.contas) { // com o canal ligado nao precisa mais do Claude lendo o grafico
+      app.avisar("Com o canal ligado, o Studio lê a retenção sozinho e já usa nas próximas séries. Clique no vídeo para ver as quedas e os picos.", "ok");
+      return app.mostrarTela("canal");
+    }
     const o = await app.dialogo.escolher({ titulo: "Ler a retenção", texto: "O Claude abre o YouTube Studio no seu Chrome e anota onde o público foi embora. O Studio descobre em qual momento foi e usa isso nas próximas séries.\n\n1. Copie o pedido e cole no Claude.\n2. Quando ele terminar, clique em “Já leu: aprender”.",
       opcoes: [{ valor: null, texto: "Cancelar" }, { valor: "aprender", texto: "Já leu: aprender" }, { valor: "pedir", texto: "Copiar o pedido", tipo: "principal" }] });
     if (o === "pedir") {

@@ -8,7 +8,7 @@ from pathlib import Path
 from interface_web import acoes
 from interface_web.acoes import Aviso, rodar_funcao, rodar_script, tarefas
 
-MODULO, LIGAR = "canal.coletar", "Ligar o canal"
+MODULO, LIGAR, APRENDER = "canal.coletar", "Ligar o canal", "Aprender com os números"
 HOJE_VALE_S = 25  # a tela e relida a cada 5 s; a lista de hoje le todos os projetos, entao vale um pouco mais
 GUARDAR_DIAS = 30  # respostas da ponte com dados do YouTube (o prazo e das regras da API)
 SOZINHO_HORAS = 20  # com o canal ligado, os numeros se atualizam ao abrir o Studio, no maximo uma vez por dia
@@ -122,12 +122,12 @@ def video(codigo: str) -> dict:
         onde = partes.projetos().get(codigo)
     except Exception:  # noqa: BLE001 (sem o projeto, valem os capitulos da descricao)
         onde = None
-    pedacos, curva, dura = partes.do_video(v, onde), registro.get("curva") or {}, float(v["duracao"])
-    pontos, na_curva = curva.get("pontos") or [], (registro.get("janelas") or {}).get(str(curva.get("dias"))) or {}
+    pedacos, dura, dias = partes.do_video(v, onde), float(v["duracao"]), (registro.get("curva") or {}).get("dias")
+    pontos, na_curva = retencao.da_curva(registro)
     ha, data = _ha_quanto(v["no_ar"] or v["vai_ao_ar"])
     saida = {"codigo": codigo, "titulo": v["titulo"], "formato": v["formato"], "ha": ha, "data": data, "duracao": dura,
              "views": v["views"], "projeto": (onde or {}).get("projeto") or "", "arquivo": partes.no_pc(v, onde),
-             "partes": pedacos, "nomes": partes.PAPEIS, "pontos": pontos, "dias_da_curva": curva.get("dias"),
+             "partes": pedacos, "nomes": partes.PAPEIS, "pontos": pontos, "dias_da_curva": dias,
              "aos": {"segundos": 3 if v["formato"] == "short" else 30}, "janelas": [], "origem": [], "achados": [],
              "contas": contas, "assistiu": (guarda.anotados().get(codigo) or {}).get("assistiu"),
              "regua": regua_do_assistiu(guarda.anotados())}  # fmt: skip
@@ -143,9 +143,8 @@ def video(codigo: str) -> dict:
                        for k, n in sorted(fontes.items(), key=lambda x: -x[1]) if total]  # fmt: skip
     if contas:
         comeco = min(retencao.COMECO_S, dura / 10)
-        achados = retencao.acontecimentos(pontos, dura, int(na_curva.get("views") or 0), comeco)
-        saida["achados"] = partes.ligar(achados, pedacos)
-        saida["poucas"] = bool(pontos) and int(na_curva.get("views") or 0) < retencao.POUCAS_VIEWS
+        saida["achados"] = partes.ligar(retencao.acontecimentos(pontos, dura, na_curva, comeco), pedacos)
+        saida["poucas"] = bool(pontos) and na_curva < retencao.POUCAS_VIEWS
         iguais = [{"codigo": c, "formato": f} for c, f in _formatos().items()]
         saida["comparado"] = comparar.tudo(iguais, todos).get(codigo) or {}
     return saida
@@ -252,7 +251,57 @@ def escolher_contas(sim: bool) -> dict:
     from nucleo.comum import salvar_config
 
     salvar_config({"canal_contas": bool(sim)})
+    _hoje["em"] = 0.0
+    if sim:  # os numeros ja podem estar aqui: aprende com eles agora, sem esperar a proxima coleta
+        rodar_funcao(APRENDER, _aprender)
     return {}
+
+
+def _aprender(t):
+    from canal import aprender
+
+    t.andamento.etapa = "Vendo em que pontos o público saiu e voltou"
+    aprender.depois_da_coleta(t.escrever)
+    _hoje["em"] = 0.0
+
+
+# ------------------------------------------------------------------ o que o Studio aprendeu
+def aprendido() -> dict:
+    """A janela "O que o Studio aprendeu": a nota dos Shorts (com a sugestao, se houver), onde o publico sai e volta nos videos
+    longos e quanto cada formato segura no comeco."""
+    from canal import aprender, comparar, numeros, partes, videos
+    from interface_web.escolha import NOMES_DOS_PONTOS
+
+    if not comparar.ligadas():
+        raise Aviso("As contas do Studio estão desligadas. Elas são ligadas em Canal > Conta > Como usar os números.")
+    todos = videos.guardados()["videos"]
+    titulos = {v["codigo"]: v["titulo"] for v in todos}
+    comecos = aprender.comecos(todos, numeros.ler()["videos"])
+    for c in comecos.values():
+        for lado in ("mais", "menos"):
+            c[lado] = [{"codigo": codigo, "titulo": titulos.get(codigo) or codigo, "pct": pct} for codigo, pct in c[lado]]
+    trechos = {g: aprender.por_trecho(g) for g in ("episodio", "serie")}
+    for t in trechos.values():
+        for x in t["linhas"]:
+            x["nome"] = partes.PAPEIS.get(x["papel"]) or x["papel"].replace("_", " ")
+    return {"shorts": aprender.dos_shorts(), "criterios": NOMES_DOS_PONTOS, "trechos": trechos, "comecos": comecos,
+            "minimo_longos": aprender.LONGOS}  # fmt: skip
+
+
+def mudar_peso(fazer: str, criterio: str, lado) -> dict:
+    from canal import aprender
+
+    _hoje["em"] = 0.0
+    try:
+        if fazer == "aceitar":
+            aprender.aceitar(criterio, int(lado))
+        elif fazer == "recusar":
+            aprender.recusar()
+        elif fazer == "desfazer":
+            aprender.desfazer()
+    except (TypeError, ValueError) as e:
+        raise Aviso(str(e)) from None
+    return aprendido()
 
 
 def anotar(codigo: str, valor) -> dict:
@@ -292,5 +341,7 @@ def executar(acao: str, dados: dict) -> dict | None:
         "canal_contas": lambda: escolher_contas(bool(dados.get("sim"))),
         "canal_anotar": lambda: anotar(codigo, dados.get("assistiu")),
         "canal_abrir": lambda: abrir_no_youtube(codigo, dados.get("t")),
+        "canal_aprendido": aprendido,
+        "canal_peso": lambda: mudar_peso(str(dados.get("fazer")), str(dados.get("criterio") or ""), dados.get("lado")),
     }
     return botoes[acao]() if acao in botoes else None

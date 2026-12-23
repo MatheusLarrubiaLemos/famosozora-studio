@@ -596,6 +596,8 @@ def test_corte_pronto_tem_o_formato_do_contrato(tmp_path):
     corte = texto_final.montar_corte(c, TEXTOS, mat, "live", [])
     assert corte["inicio"] == "00:00:19.95" and corte["virada"] == "00:00:30.50" and corte["fim"] > "00:00:36.00"
     assert corte["nota100"] == 82 and corte["nota"] == 8.2 and sum(corte["pontos"].values()) == pytest.approx(81.5)
+    assert corte["notas"] == {"virada": 9, "entende": 8, "prende": 6, "reacao": 8, "celular": 10}  # sem o peso da epoca
+    assert corte["avaliado_em"].startswith("20")
     assert corte["prova"] == "caiu tudo no buraco" and corte["fontes"] == ["claude"] and corte["clima"] == "engracado"
     assert corte["foco"] == [0.5, 0.4] and corte["area"] == [0.1, 0.1, 0.5, 0.5] and corte["enquadramento"] == "reacao"
     assert (

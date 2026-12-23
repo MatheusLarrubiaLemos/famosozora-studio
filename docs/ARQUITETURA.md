@@ -657,15 +657,28 @@ O plano, as decisões e as medições ficam em `docs/PLANO QUALIDADE.md`. Aqui f
 - **Coleta** (`python -m canal.coletar`): `videos.py` (canal → playlist de envios → `videos.list` de 50 em 50; formato short, longo ou
   live), `numeros.py` (janelas de 3, 7 e 28 dias, só depois de fechadas + 3 dias de atraso; origem; curva de 100 pontos) e
   `alcance.py` (cliques na thumb: relatório em lote `channel_reach_basic_a1`). Grava a cada 10 vídeos e continua de onde parou.
-- **Onde fica** (`PASTA_CANAL\canal`): `videos.json`, `numeros.json`, `alcance.json` (vêm do YouTube) e `anotados.json` (digitado pelo
-  dono). **Regras da API** (`guarda.py`): título e descrição, 30 dias sem renovar; números, enquanto a autorização vale; desligou,
-  apaga tudo. As respostas da ponte com esses dados seguem o mesmo prazo.
+- **Onde fica** (`PASTA_CANAL\canal`): `videos.json`, `numeros.json`, `alcance.json` (vêm do YouTube), `aprendido.json` (contas em cima
+  deles), `anotados.json` (digitado pelo dono), `notas_dos_shorts.json` (as notas do Studio) e `ajustes.json` (os pesos aceitos).
+  **Regras da API** (`guarda.py`): título e descrição, 30 dias sem renovar; números, enquanto a autorização vale; desligou, apaga os
+  quatro primeiros. As respostas da ponte com esses dados seguem o mesmo prazo.
 - **Retenção** (`retencao.py`): `acontecimentos()` compara cada ponto com o ritmo dos vizinhos e separa `queda` (não voltaram), `pulo`
   (a curva afunda e sobe) e `pico` (sobe e volta ao normal). Só conta com 2,5% ou mais de quem assistia e gente bastante para não ser
   acaso. Medir com público inventado: a tabela está no plano, seção 7.
 - **O que passava ali** (`partes.py`): Short = gancho/preparação/piada/final pela `NN_sugestao.json`; episódio = `mapa` do
   `episodio.json` × `analise/fala.json`; série = momentos do `melhores.json`; sem projeto, os capítulos da descrição.
-- **Contas do Studio** (`comparar.py`, quedas, aprendizado): só com `canal_contas: true`, a escolha do dono (os termos do YouTube
+- **Aprendizado** (`aprender.py`, roda no fim da coleta: `depois_da_coleta`):
+  - `anotar_shorts` guarda a nota de 0 a 10 por critério de cada Short publicado (o corte leva `notas` e `avaliado_em`; o de copiar e
+    colar, só `pontos`), para valer mesmo depois de o projeto ser excluído.
+  - `dos_shorts()` decide a sugestão: `quem_acerta` cruza a **posição** de cada Short em cada critério com a posição no resultado
+    (passou dos primeiros segundos, % assistida e o "assistiu em vez de deslizar" anotado), já descontada a duração, e um sorteio diz
+    a chance de acaso. Conferência no 30º Short, no 50º, no 70º... (`MINIMO`, `DE_NOVO`): olhar todo dia até aparecer algo acharia
+    efeito onde só há sorte. `aceitar`/`recusar`/`desfazer` mexem em `shorts_pesos_nota` e no `ajustes.json`. Depois de uma mudança só
+    contam os Shorts **escolhidos** depois dela (o estoque não fala dela).
+  - `medir` cruza quedas, pulos e picos com o tipo de trecho (`por_trecho`: observado × esperado pelo tempo) e com os momentos das
+    séries (`das_series`, que o `aprendizado_serie.resumo` junta com o que foi lido a mão). `para_o_episodio()` só fala com 20
+    episódios medidos e entra em `pedido_edicao.criterios()`.
+  - Medido com público inventado: tabelas no plano, seção 7.
+- **Contas do Studio** (`comparar.py`, quedas, `aprender.py`): só com `canal_contas: true`, a escolha do dono (os termos do YouTube
   sobre "métricas derivadas"); a tela marca como conta do Studio. `null` = a tela ainda pergunta.
 - **Hoje** (`hoje.py`): a lista do que fazer; não precisa do canal ligado. A tela relê de 25 em 25 segundos.
 - **Testes sem internet:** `testes/google_de_mentira.py` responde como o Google e confere o que o Studio mandou.

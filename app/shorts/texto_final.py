@@ -265,6 +265,8 @@ def montar_corte(c: dict, t: dict, mat: Material, nome: str, categorias: list) -
         "nota": round(c["nota100"] / 10, 1),
         "nota100": c["nota100"],
         "pontos": c["pontos_nota"],
+        "notas": c.get("notas"),  # 0 a 10 em cada criterio, sem o peso da epoca: e o que da para comparar meses depois
+        "avaliado_em": c.get("avaliado_em"),
         "prova": c["prova"],
         "virada": _exata(c["virada"]),
         "abertura": gancho,

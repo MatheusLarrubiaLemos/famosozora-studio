@@ -3,8 +3,9 @@
 # Nas proximas series, um resumo curto (ate ~1.500 letras) vai junto no pedido do Claude (momentos e roteiro).
 #   - registrar(): chamado ao gerar o video. Compara o roteiro que o Claude montou com o que ficou. Gerar de novo
 #     troca o registro da mesma serie (nada conta duas vezes).
-#   - retencao: o Claude le o grafico de retencao no YouTube Studio e grava retencao.json na pasta da serie; o Studio
-#     descobre em qual momento caiu cada queda.
+#   - retencao: com o canal ligado, o Studio mede sozinho as quedas e os picos de cada momento (canal/aprender.py). Sem o
+#     canal, o Claude le o grafico no YouTube Studio e grava retencao.json na pasta da serie; o Studio descobre em qual
+#     momento caiu cada queda. Os dois valem juntos: nada do que ja foi aprendido a mao se perde.
 import json
 from collections import Counter
 from datetime import datetime
@@ -57,9 +58,24 @@ def registrar(roteiro: dict, serie: str, perfil: dict) -> dict | None:
     return dados["series"][serie]
 
 
+def _com_o_canal(series: dict) -> dict:
+    """As series com as quedas e os picos medidos nos numeros do canal. A leitura feita a mao continua valendo para os videos
+    que o Studio nao mediu."""
+    from canal import aprender
+
+    juntas = {nome: dict(s) for nome, s in series.items()}
+    for nome, medido in aprender.das_series().items():
+        s = juntas.setdefault(nome, {"jogo": nome, "quando": ""})
+        novas = [q for q in medido.get("quedas") or [] if isinstance(q, dict)]
+        s["picos"] = [q for q in medido.get("picos") or [] if isinstance(q, dict)]
+        medidos = {q.get("video") for q in [*novas, *s["picos"]]}
+        s["quedas"] = [*novas, *(q for q in s.get("quedas") or [] if q.get("video") not in medidos)]
+    return juntas
+
+
 def resumo(jogo: str = "", limite: int = LETRAS) -> str:
     """O texto que vai no pedido do Claude, ou "" se ainda nao ha o que ensinar. As series do mesmo jogo vem antes."""
-    series = sorted(ler()["series"].values(), key=lambda s: str(s.get("quando")), reverse=True)
+    series = sorted(_com_o_canal(ler()["series"]).values(), key=lambda s: str(s.get("quando")), reverse=True)
     series.sort(key=lambda s: str(s.get("jogo") or "").lower() != str(jogo or "").lower())
     revisadas = [s for s in series if s.get("revisado")]
     tirou, ficou, pos = Counter(), Counter(), Counter()
@@ -77,13 +93,16 @@ def resumo(jogo: str = "", limite: int = LETRAS) -> str:
         linhas.append(f"- quase sempre MANTÉM: {', '.join(mantem[:5])}")
     if pos:
         linhas.append("- costuma PÔR de volta: " + ", ".join(f"{t} ({n})" for t, n in pos.most_common(3) if t))
-    quedas = Counter(q.get("tipo") for s in series for q in s.get("quedas") or [] if q.get("tipo"))
-    if quedas:
-        linhas.append("- o público foi embora em: " + ", ".join(f"{t} ({n}x)" for t, n in quedas.most_common(4)))
+    for chave, fez in (("picos", "voltou para ver de novo"), ("quedas", "foi embora ou pulou")):
+        tipos = Counter(q.get("tipo") for s in series for q in s.get(chave) or [] if q.get("tipo"))
+        if tipos:
+            linhas.append(f"- o público {fez} em (é pista, não regra): " + ", ".join(f"{t} ({n}x)" for t, n in tipos.most_common(4)))
     for s in series:
-        for q in s.get("quedas") or []:
+        achados = [*(s.get("picos") or [])[:4], *(s.get("quedas") or [])]
+        for q in sorted(achados, key=lambda q: -float(q.get("queda") or 0)):
             if q.get("titulo"):
-                linhas.append(f"- queda de {q.get('queda')}% em \"{q['titulo']}\" ({q.get('tipo') or '?'}, "
+                nome = {"pico": "pico", "pulo": "pulo"}.get(q.get("o_que"), "queda")
+                linhas.append(f"- {nome} de {q.get('queda')}% em \"{q['titulo']}\" ({q.get('tipo') or '?'}, "
                               f"{q.get('duracao', 0):.0f} s)" + (f": {q['nota']}" if q.get("nota") else ""))  # fmt: skip
         for x in s.get("tirou") or []:
             if x.get("motivo"):

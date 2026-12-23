@@ -101,7 +101,8 @@ Elas são analisadas uma depois da outra.
 
 **Depois de publicada:** `serie_retencao` com `"p"` devolve o pedido (`texto`) para ler o gráfico de retenção no YouTube
 Studio e gravar `retencao.json`; com ele gravado, `serie_aprender` descobre em qual momento caiu cada queda e guarda
-no `aprendizado_melhores.json` (vai nos pedidos das próximas séries).
+no `aprendizado_melhores.json` (vai nos pedidos das próximas séries). Com o canal ligado e as contas aceitas, o Studio faz
+isso sozinho: não precisa pedir.
 
 ### As lives do ano inteiro → retrospectiva (1.21.0)
 1. `retrospectiva_do_ano` com `{"fazer": "lives", "ano": "2026"}` (opcional: `"pastas": ["D:/lives antigas"]` para
@@ -201,7 +202,9 @@ Para descobrir qual modelo e quantas threads transcrevem mais rápido aqui, sem 
 2. `canal_video` com o `codigo`: os números, as `partes` (o que passava em cada trecho) e os `achados`: `queda` (saíram), `pulo`
    (pularam o pedaço e voltaram) e `pico` (viram de novo). `null` em `contas` = a pessoa ainda não escolheu se quer essas contas.
 3. **É pista, não prova.** Um vídeo que explodiu não muda a regra: não mude o jeito de editar por causa de um vídeo só.
-4. Estes números são do canal da pessoa: não mande para outro serviço nem publique.
+4. `canal_aprendido`: o que o Studio aprendeu (a sugestão para a nota dos Shorts, onde o público sai e volta nos vídeos longos).
+   Só leia e conte para a pessoa: aceitar, recusar e desfazer é ela quem faz, na tela Canal.
+5. Estes números são do canal da pessoa: não mande para outro serviço nem publique.
 
 ## Todas as ações
 
@@ -247,6 +250,7 @@ Para descobrir qual modelo e quantas threads transcrevem mais rápido aqui, sem 
 | `sons` | — | os sons criados pelo Studio e os da pasta, com a origem (aprovar e recusar, só a pessoa, na tela) |
 | `estoque` | — | quantos Shorts estão prontos, até que dia dão e os dias sem Short |
 | `canal` / `canal_video` | — / `codigo` | o que fazer hoje e os vídeos do canal / a retenção de um vídeo em cima dos cortes dele |
+| `canal_aprendido` | — | o que os números ensinaram (só leitura; precisa das contas do Studio ligadas) |
 | `canal_atualizar` | — | busca os números do YouTube (só lê; precisa do canal ligado) |
 | `tarefa` | `id` | a tarefa com as últimas linhas que ela escreveu (para entender um erro) |
 | `parar` / `responder` / `dispensar` | `id` (+ `texto` no responder) | para a tarefa / responde a pergunta dela / tira da lista |
@@ -255,7 +259,7 @@ Para descobrir qual modelo e quantas threads transcrevem mais rápido aqui, sem 
 configuração ou posta nas redes: `adicionar_live`, `escolher_videos`, `escolher_pasta`, `retro_pasta`, `escolher_imagem`,
 `excluir`, `fila_apagar_tudo`, `espaco_mandar`, `parar_todas`, `atualizar`, `studio_classico`, `assistir`, `pasta`, `copiar`,
 `revisao_confirmar` (use `publicar_confirmar`), as de ligar o canal (`canal_ligar`, `canal_desligar`, `canal_credencial`,
-`canal_contas`, `canal_anotar`, `canal_abrir`), as de configuração (`config_...`) e as do robô do Reels e do TikTok
+`canal_contas`, `canal_anotar`, `canal_abrir`, `canal_peso`), as de configuração (`config_...`) e as do robô do Reels e do TikTok
 (`redes_postar`, `redes_conectar`, `redes_apagar_login`, `redes_ajustes`...). Vídeo que já foi para a rede não volta: quem aperta o
 botão de postar é a pessoa.
 

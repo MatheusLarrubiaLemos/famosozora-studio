@@ -68,7 +68,8 @@ class TelaCanal {
     const aba = (campo, valor, texto) => `<button class="aba ${f[campo] === valor ? "ativa" : ""}" data-filtro="${campo}" data-valor="${valor}" aria-pressed="${f[campo] === valor}">${texto}</button>`;
     const pergunta = contas == null ? `<section class="bloco canal-pergunta"><span class="canal-cresce">Quer que o Studio compare os vídeos e aponte as quedas? Isso depende de uma escolha sua.</span><button class="botao" data-b="contas">Escolher</button></section>` : "";
     return `${pergunta}<section class="bloco"><div class="linha"><div class="abas">${aba("formato", "", "Todos")}${aba("formato", "short", "Shorts")}${aba("formato", "longo", "Longos")}${aba("formato", "live", "Lives")}</div>
-        ${contas ? `<div class="abas">${aba("lado", "", "Do mais novo")}${aba("lado", "acima", "Bem acima")}${aba("lado", "abaixo", "Bem abaixo")}</div>` : ""}</div>
+        ${contas ? `<div class="abas">${aba("lado", "", "Do mais novo")}${aba("lado", "acima", "Bem acima")}${aba("lado", "abaixo", "Bem abaixo")}</div>
+          <span class="canal-cresce"></span><button class="botao" data-b="aprendido">${icone("ideia")} O que o Studio aprendeu</button>` : ""}</div>
       ${contas ? '<p class="sub canal-nota">Cada vídeo é comparado com a mediana dos vídeos do mesmo formato e da mesma idade. Essa comparação é conta do Studio, não do YouTube.</p>' : ""}
       <div class="canal-lista">${lista.slice(0, this.mostrar).map((v) => this._linha(v)).join("") || '<div class="nada">Nenhum vídeo aqui.</div>'}</div>
       ${lista.length > this.mostrar ? `<div class="linha"><button class="botao" data-b="mais">Mostrar mais (${lista.length - this.mostrar})</button></div>` : ""}</section>`;
@@ -96,7 +97,7 @@ class TelaCanal {
     const b = e.target.closest("[data-b]");
     if (b) {
       if (b.dataset.b === "mais") { this.mostrar += 80; return this.desenhar(); }
-      return this._fazer({ atualizar: "canal_atualizar", ligar: "canal_ligar", conta: "canal_ligar", guia: "guia", contas: "contas" }[b.dataset.b]);
+      return this._fazer({ atualizar: "canal_atualizar", ligar: "canal_ligar", conta: "canal_ligar", guia: "guia", contas: "contas", aprendido: "aprendido" }[b.dataset.b]);
     }
     const v = e.target.closest("[data-video]");
     if (v) app.janelas.videoDoCanal(v.dataset.video);
@@ -108,6 +109,7 @@ class TelaCanal {
     if (acao === "relacionados") return janelas.relacionados(this.app.telas.publicacao);
     if (acao === "canal_ligar") return janelas.ligarCanal();
     if (acao === "contas") return janelas.contasDoCanal();
+    if (acao === "aprendido") return janelas.aprendidoDoCanal();
     if (acao === "guia") return api("config_guia", { qual: "canal" });
     const r = await api("canal_atualizar");
     if (r) this.carregar();
@@ -289,6 +291,77 @@ Object.assign(Janelas.prototype, {
     const em = (t) => { const k = Math.min(d.pontos.length - 1, Math.max(0, Math.round(t / d.duracao * d.pontos.length) - 1)); return `${numero(d.pontos[k][1] * 100)}%`; };
     const partes = d.partes.length ? d.partes : Array.from({ length: 10 }, (_, k) => ({ de: k * d.duracao / 10, ate: (k + 1) * d.duracao / 10, nome: "" }));
     return partes.map((p) => `<tr><td>${minutos(p.de)}</td><td>${minutos(p.ate)}</td><td>${esc(p.nome || "–")}</td><td>${em(p.de)} → ${em(p.ate)}</td></tr>`).join("");
+  },
+
+  // ---------------------------------------------------------------- o que o Studio aprendeu
+  /** A nota dos Shorts (com a sugestao, se houver), onde o publico sai e volta nos videos longos e o comeco de cada formato. */
+  async aprendidoDoCanal() {
+    const lido = await api("canal_aprendido");
+    if (!lido) return;
+    const el = this.abrir({ titulo: "O que o Studio aprendeu", sub: "Contas do Studio em cima dos números do seu canal", tamanho: "g",
+      aoFechar: () => this.app.telas.canal && this.app.telas.canal.carregar() });
+    const desenhar = (d) => { el.innerHTML = `<div class="ret-corpo"><p class="sub canal-nota">É pista, não sentença: o que anda junto nem sempre é a causa. Por isso o Studio muda pouco, uma coisa de cada vez, e só com o seu sim.</p>
+      ${this._notaAprendida(d)}${this._trechosAprendidos(d)}${this._comecosAprendidos(d)}</div>`; };
+    desenhar(lido);
+    el.onclick = async (e) => {
+      const b = e.target.closest("[data-peso]"), v = e.target.closest("[data-video]");
+      if (v) return this.videoDoCanal(v.dataset.video);
+      if (!b) return;
+      const r = await api("canal_peso", { fazer: b.dataset.peso, criterio: b.dataset.criterio, lado: b.dataset.lado });
+      if (!r) return;
+      this.app.avisar({ aceitar: "Pronto. Vale para os próximos cortes que você escolher.", recusar: "Certo, fica como está.", desfazer: "Voltei os pesos de antes." }[b.dataset.peso], "ok");
+      desenhar(r);
+    };
+  },
+
+  _notaAprendida(d) {
+    const s = d.shorts, g = s.sugestao, nome = (c) => `“${esc(d.criterios[c] || c)}”`, u = s.ultimo;
+    const quanto = (a, b, ea, eb) => [["ficou", "assistiram em vez de deslizar"], ["passou", "passaram dos primeiros segundos"], ["assistido", "do Short visto, em média"]]
+      .filter(([k]) => a[k] != null && b[k] != null).map(([k, texto]) => `<tr><td>${texto}</td><td>${decimal(a[k])}%</td><td>${decimal(b[k])}%</td></tr>`).join("")
+      .replace(/^(.+)$/s, `<table class="canal-tabela canal-lados"><tr><th></th><th>${ea}</th><th>${eb}</th></tr>$1</table>`);
+    const sorte = (p) => `Embaralhando os resultados, uma diferença assim aparece em ${p < 0.01 ? "menos de 1" : numero(p * 100)} de cada 100 vezes.`;
+    let cartao = "";
+    if (g && g.tipo === "mudar") {
+      cartao = `<div class="canal-sugestao"><strong>${nome(g.criterio)} ${g.lado > 0 ? "acerta mais do que pesa na nota" : "pesa na nota mais do que acerta"}</strong>
+        <p>Nos seus últimos ${g.n} Shorts com número, divididos pela nota nesse critério:</p>${quanto(g.alta, g.baixa, "Nota alta", "Nota baixa")}
+        <p>A sugestão é mudar o peso dele de ${decimal(g.de)} para <b>${decimal(g.para)}</b>; os outros se ajustam um pouco para somar 100. ${sorte(g.acaso)}</p>
+        <div class="linha"><button class="botao principal" data-peso="aceitar" data-criterio="${esc(g.criterio)}" data-lado="${g.lado}">Aceitar</button><button class="botao" data-peso="recusar">Agora não</button></div></div>`;
+    } else if (g) {
+      cartao = `<div class="canal-sugestao"><strong>A última mudança parece não ter ajudado</strong><p>Nos ${g.n} Shorts escolhidos depois dela:</p>${quanto(s.depois.antes, s.depois.depois, "Antes", "Depois")}
+        <p>A sugestão é voltar ao peso de antes. ${sorte(g.acaso)}</p>
+        <div class="linha"><button class="botao principal" data-peso="aceitar" data-criterio="${esc(g.criterio)}" data-lado="${g.lado}">Voltar ao de antes</button><button class="botao" data-peso="recusar">Agora não</button></div></div>`;
+    }
+    const falta = s.faltam === 1 ? "falta 1 Short" : `faltam ${s.faltam} Shorts`, primeira = !s.feitos.length && s.com_numero < 30;
+    const estado = g ? "" : `<p class="sub">${primeira ? `Tenho os números de ${s.com_numero} de 30 Shorts: ${falta} com 7 dias no ar para a primeira conferência.` : `Nada para mudar agora. Para a próxima conferência, ${falta} com 7 dias no ar.`}</p>`;
+    const maior = Math.max(...Object.values(s.pesos)), mudou = u ? u.antes : {};
+    const barras = Object.entries(s.pesos).map(([c, v]) => `<tr><td>${esc(d.criterios[c] || c)}</td><td><div class="canal-barra"><i style="width:${100 * v / maior}%"></i></div></td><td>${decimal(v)}${mudou[c] != null && Math.abs(mudou[c] - v) >= 0.05 ? `<small>antes ${decimal(mudou[c])}</small>` : ""}</td></tr>`).join("");
+    const r = s.depois, ultima = !u ? "" : `<div class="canal-pergunta"><span class="canal-cresce">Em ${new Date(u.em).toLocaleDateString("pt-BR")} você aceitou mudar ${nome(u.criterio)} de ${decimal(u.antes[u.criterio])} para ${decimal(u.depois[u.criterio])}.
+        ${!r ? "" : r.melhor ? "Os Shorts de depois seguraram mais o público." : r.melhor === false ? "Os Shorts de depois seguraram menos o público." : "Ainda não dá para dizer se ajudou: a diferença cabe no acaso."}</span><button class="botao" data-peso="desfazer">Desfazer</button></div>`;
+    return `<section class="canal-aprendido"><h3>A nota dos Shorts</h3>${cartao}${estado}<h4>Quanto pesa cada critério</h4><table class="canal-origem canal-pesos">${barras}</table>${ultima}</section>`;
+  },
+
+  _trechosAprendidos(d) {
+    const bloco = (grupo, titulo, pouco) => {
+      const t = d.trechos[grupo];
+      if (!t.videos) return "";
+      const conta = (n, e) => `${numero(n)} <small>esperado: ${decimal(e)}</small>`;
+      const linhas = t.linhas.map((x) => `<tr><td>${esc(x.nome)}${x.diz ? `<small class="canal-diz canal-${x.diz}">${x.diz === "sai" ? "sai mais" : "volta mais"}</small>` : ""}</td><td>${decimal(x.minutos)} min</td><td>${conta(x.sai, x.sai_esperado)}</td><td>${conta(x.volta, x.volta_esperado)}</td></tr>`).join("");
+      return `<section class="canal-aprendido"><h3>${titulo}</h3><p class="sub">${t.videos === 1 ? "1 vídeo medido" : `${t.videos} vídeos medidos`}. ${pouco}</p>
+        <table class="canal-tabela"><tr><th>O que passava</th><th>Tempo</th><th>Saídas e pulos</th><th>Voltas</th></tr>${linhas}</table></section>`;
+    };
+    const falta = d.trechos.episodio.videos < d.minimo_longos;
+    const texto = bloco("episodio", "Episódios: onde saem e onde voltam", falta ? `Com ${d.minimo_longos}, o que passar do acaso vai como pista no pedido da edição.` : "O que passa do acaso já vai como pista no pedido da edição.")
+      + bloco("serie", "Melhores momentos: onde saem e onde voltam", "Os momentos com mais saídas e voltas já vão como pista no pedido da próxima série.");
+    return texto ? `${texto}<p class="sub canal-nota">“Esperado” é quantas cairiam ali só pelo tempo que o trecho ocupa.</p>`
+      : '<section class="canal-aprendido"><h3>Vídeos longos</h3><p class="sub">Nenhum vídeo longo feito no Studio tem a curva de retenção ainda.</p></section>';
+  },
+
+  _comecosAprendidos(d) {
+    const nomes = { short: "Shorts", longo: "Vídeos longos", live: "Lives" };
+    const lista = (l) => l.map((v) => `<button class="canal-comeco" data-video="${esc(v.codigo)}"><span>${esc(v.titulo)}</span><b>${numero(v.pct)}%</b></button>`).join("");
+    const blocos = Object.entries(d.comecos).map(([f, c]) => `<div><h4>${nomes[f]}: ${numero(c.meio)}% ainda assistem aos ${c.segundos} s</h4>
+      <small>Os que mais seguraram</small>${lista(c.mais)}<small>Os que menos seguraram</small>${lista(c.menos)}</div>`).join("");
+    return blocos ? `<section class="canal-aprendido"><h3>O começo dos vídeos</h3><p class="sub">Metade dos vídeos de cada formato segura mais que isto, e metade segura menos. Clique num deles para ver o começo.</p><div class="canal-comecos">${blocos}</div></section>` : "";
   },
 
   // ---------------------------------------------------------------- ligar o canal

@@ -13,6 +13,7 @@
 #tela-canal .tela-topo .espaco { display: none; }
 .canal-pergunta { display: flex; flex-direction: row; align-items: center; flex-wrap: wrap; gap: 14px; }
 .canal-cresce { flex: 1; min-width: 240px; }
+.linha > .canal-cresce { min-width: 0; }
 .canal-nota { margin: 0; font-size: 13px; }
 [data-corpo] { display: flex; flex-direction: column; gap: 20px; }
 
@@ -110,6 +111,28 @@ svg.ret { display: block; width: 100%; height: auto; stroke: none; }
   .ret-video { order: -1; position: static; }
   .ret-video:not(.em-pe) .kit-video { width: min(100%, 480px); }
 }
+
+/* o que o Studio aprendeu */
+.canal-aprendido { display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
+.canal-aprendido p { margin: 0; }
+.canal-sugestao { background: var(--painel); border: 1px solid var(--destaque); border-radius: var(--raio-g); padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; max-width: 760px; }
+.canal-sugestao > strong { font: 600 17px var(--fonte-titulo); }
+.canal-lados { max-width: 520px; }
+.canal-lados th:not(:first-child), .canal-lados td:not(:first-child) { text-align: right; width: 90px; }
+.canal-pesos { max-width: 760px; }
+.canal-pesos td:last-child { width: 120px; }
+.canal-pesos small, .canal-aprendido .canal-tabela small { color: var(--texto-2); margin-left: 8px; font-size: 12.5px; }
+.canal-aprendido .canal-pergunta { background: var(--painel); border-radius: var(--raio); padding: 12px 14px; max-width: 760px; }
+.canal-aprendido .canal-diz { color: var(--texto); border: 1px solid var(--borda); border-radius: 20px; padding: 1px 8px; }
+.canal-diz.canal-sai { border-color: var(--vermelho); }
+.canal-diz.canal-volta { border-color: var(--verde); }
+.canal-comecos { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 400px)); gap: 24px 40px; }
+.canal-aprendido h4 { margin: 0; font-size: 14px; font-weight: 600; }
+.canal-comecos small { display: block; color: var(--texto-2); font-size: 12.5px; margin-top: 8px; }
+.canal-comeco { display: flex; justify-content: space-between; gap: 12px; width: 100%; text-align: left; background: none; border: 0; border-radius: var(--raio); padding: 7px 8px; margin-left: -8px; cursor: pointer; }
+.canal-comeco:hover, .canal-comeco:focus-visible { background: var(--painel-2); }
+.canal-comeco span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.canal-comeco b { font-weight: 600; font-variant-numeric: tabular-nums; }
 
 /* ligar o canal */
 .canal-passos { padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; user-select: text; }

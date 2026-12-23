@@ -223,7 +223,7 @@ abrir "Revisar o episódio" numa live com amigos e ver se a lista de conversas f
 2. 🟦 Coleta: vídeos, números de 3, 7 e 28 dias, curva de retenção, origem do público e cliques na thumb (`python -m canal.coletar`).
 3. 🟦 Retenção em cima dos cortes: onde saíram, o que pularam e o que mais viram, e o que passava ali (`retencao.py`, `partes.py`).
 4. 🟦 Tela **Canal**: o que fazer hoje, os vídeos comparados com a mediana dos parecidos e a janela de cada vídeo.
-5. ⬜ Aprendizado lento com desfazer (Shorts, série e episódio), no lugar do pedido manual de retenção da série.
+5. 🟦 Aprendizado lento com desfazer (Shorts, série e episódio), no lugar do pedido manual de retenção da série (`canal/aprender.py`).
 6. ⬜ Envio pela API, sempre privado e com horário, thumb e playlist junto; o jeito de hoje (Claude no navegador) continua.
 7. ⬜ Títulos, revisor de descrição, thumbs para episódio e live, pacote da live, correção em lote com a aprovação do dono.
 8. ⬜ Coleta do chat da live.
@@ -289,6 +289,8 @@ e explicam, sem prometer que o YouTube vai aprovar.
 | D41 | Os números do YouTube são guardados como ele dá. Comparar com a mediana, apontar quedas e aprender com elas é "conta do Studio": aparece com esse nome e só depois de o dono escolher (`canal_contas`) | a política da API proíbe criar "métricas derivadas" sem permissão do YouTube ([regra](https://developers.google.com/youtube/terms/derived-metrics-policy)); o dono vê os números do próprio canal no próprio PC, mas quem decide se aceita o risco é ele. Dá para pedir a permissão pelo formulário de auditoria da API |
 | D42 | O guia do Google Cloud manda escolher o público **Pessoal**, e deixa o Externo como reserva | o Pessoal não vence em 7 dias nem mostra a tela de "app não verificado"; no Externo, desde outubro de 2026 há relatos do botão "Publicar app" apagado. O passo a passo não foi aberto daqui (o site do Google não abre neste ambiente): os nomes vieram da ajuda do Google e de relatos |
 | D43 | O Claude pode aparar a introdução do episódio, mas não tirar mais da metade. O dono tira o que quiser | regra do canal: o vídeo longo mantém a introdução. Proteger ela inteira traria de volta corte justo (espera, problema de som) |
+| D44 | A nota dos Shorts só aprende a partir de 30 Shorts com 7 dias de números, confere de 20 em 20, muda um critério por vez (no máximo 10% do peso dele) e só com chance de acaso de até 5% | medido com público inventado (seção 7): com 20 Shorts e régua mais frouxa, metade das sugestões certas viria junto com quase o mesmo tanto de erradas. É o "20 a 30 vídeos" do pedido, no lado seguro |
+| D45 | Desligar o canal apaga também as contas feitas em cima dos números (`aprendido.json`). Ficam as notas do Studio, o que o dono digitou e os pesos que ele aceitou | conta em cima de dado do YouTube segue a regra do dado. Ligando de novo, o Studio refaz |
 
 ---
 
@@ -334,6 +336,9 @@ e explicam, sem prometer que o YouTube vai aprovar.
 | Tela "Revisar o episódio" numa live de 9 h | (não existia) | abre em uns 0,2 s e cada mudança leva 0,1 s | live inventada, só as contas | o PC do canal |
 | Retenção: acha a queda? (público inventado, de 60 a 150 vídeos por número; queda de 5%, 10% e 20% de quem assistia) | (não existia: o dono copiava a curva olhando) | 2.500 views: 100%, 100% e 100%; 1.000: 100%, 100% e 100%; 300: 53%, 91% e 100%; 120: 22%, 56% e 97% | curva sorteada pessoa por pessoa, com queda, trecho pulado e pico escondidos | **curva de verdade**: a do YouTube vem arredondada e com efeitos que eu não simulei |
 | Retenção: alarme falso | — | de 0,17 a 0,67 por vídeo, conforme o número de views | o mesmo sorteio | o mesmo. Por isso a tela diz "pista", e nada muda sozinho por causa de um vídeo |
+| Aprendizado da nota dos Shorts: sugere mudança sem motivo? (público inventado em que nenhum critério manda, 500 sorteios por linha) | (não existia) | em 5% das conferências com 30 Shorts e em 6% com 60. Num ano, conferir de 20 em 20 dá metade das sugestões à toa de conferir todo dia (0,32 contra 0,70 a cada 120 Shorts) | sorteio com notas que sobem juntas, duração, views e um Short que explode | Shorts de verdade |
+| Aprendizado da nota dos Shorts: acha o critério que manda? | — | se ele explica um quarto do resultado: 16% das vezes com 30 Shorts e 50% com 60 (aponta outro em 8% e 5%); se explica metade: 45% e 89% (8% e 2%) | o mesmo | **com 30 Shorts ele quase sempre vai dizer "nada para mudar"**, mesmo havendo algo. É de propósito |
+| Onde o público sai nos episódios: conclusão errada | (não existia) | em 1,5% das tabelas com 20 vídeos, 3% com 30 e 1,4% com 50; acha um tipo de trecho que espanta 2,5 vezes mais em 42%, 66% e 92%, e 4 vezes mais em 93%, 99% e 100% | 1.500 canais sorteados por linha | episódios de verdade |
 | Pedidos que o Studio faz ao YouTube | — | 171 pedidos conferidos contra os documentos oficiais da API, nenhum fora do contrato | Google de mentira + documentos de descoberta de 21/12/2026 | uma conta de verdade |
 | Rosto cortado no zoom do jogo | cortado ao meio na beirada | inteiro e parado | folha de quadros dos 12 efeitos, que eu olhei (imagem desenhada, câmera colada e com margem) | câmera recortada, sem fundo: pode aparecer o retângulo em volta |
 
@@ -385,7 +390,7 @@ Depois: bateria lenta inteira, revisão feita para quebrar e o "sim" do dono par
 **Para a 1.23.0** (Fase 4, episódio com cara de programa de TV): o código está pronto, revisado e nesta branch. Faltam o "sim" do dono para a
 frase da conversa nas diretrizes (seção 2) e o antes e depois de 10 minutos com uma live de verdade.
 
-**Em andamento, para a 1.24.0** (Fase 5): a parte de ler os números está pronta (itens 1 a 4). Seguem o aprendizado, o envio pela API, os
+**Em andamento, para a 1.24.0** (Fase 5): a parte de ler os números e o aprendizado estão prontos (itens 1 a 5). Seguem o envio pela API, os
 títulos, a descrição, as thumbs, o pacote da live e o chat. **Depois:** Fases 6 e 7.
 
 **Ideias guardadas:** separar os melhores pedaços de cada live antes de apagar o vídeo original, para a retrospectiva do ano seguinte

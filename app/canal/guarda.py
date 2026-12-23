@@ -1,17 +1,18 @@
 # O QUE FICA GUARDADO DO CANAL e por quanto tempo, pelas regras do YouTube: titulo e descricao que vieram da API, 30 dias
-# sem renovar; numeros, enquanto a autorizacao vale (o Studio confirma pelo menos a cada 30 dias). Desligou o canal, tudo o
-# que veio do YouTube sai daqui. O que o dono digitou (anotados.json) e o que o Studio aprendeu ficam.
+# sem renovar; numeros, enquanto a autorizacao vale (o Studio confirma pelo menos a cada 30 dias). Desligou o canal, sai
+# daqui tudo o que veio do YouTube e as contas feitas em cima (aprendido.json: ligando de novo, o Studio refaz). Fica o que e
+# do dono ou do Studio: o que ele digitou (anotados.json), as notas dos Shorts e os pesos que ele aceitou (ajustes.json).
 from datetime import UTC, datetime
 
-from canal import alcance, api, numeros, videos
+from canal import alcance, api, aprender, numeros, videos
 from nucleo.comum import gravar_json, ler_json
 
 ANOTADOS = "anotados.json"
-DO_YOUTUBE = (videos.ARQUIVO, numeros.ARQUIVO, alcance.ARQUIVO)
+DO_YOUTUBE = (videos.ARQUIVO, numeros.ARQUIVO, alcance.ARQUIVO, aprender.APRENDIDO)
 
 
 def apagar_tudo() -> int:
-    """Apaga o que veio do YouTube (nao e midia: sao tres arquivos .json). Devolve quantos apagou."""
+    """Apaga o que veio do YouTube (nao e midia: sao arquivos .json pequenos). Devolve quantos apagou."""
     quantos = 0
     for nome in DO_YOUTUBE:
         arq = api.pasta_dados() / nome

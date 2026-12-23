@@ -26,11 +26,25 @@ mandou embora, em cima dos cortes de cada vídeo.
   A régua começa em 70% e, depois de 30 Shorts, vira a mediana do seu canal.
 - Com pouca gente assistindo, o Studio mostra a curva e não tira conclusão: com 60 views, 3 pessoas saindo juntas podem ser acaso.
 
+### O que o Studio aprendeu
+- **A nota dos Shorts aprende com o público, devagar.** Com 30 Shorts no ar há 7 dias, o Studio confere qual dos 5 critérios da nota
+  acerta mais o que segura as pessoas. Se um se destacar de verdade, ele **sugere** mudar o peso só dele, no máximo 10%. Só muda se
+  você aceitar, e tem botão de **desfazer**. A próxima conferência espera 20 Shorts novos.
+- **Conta a posição, não o valor:** um Short que explodiu não muda a regra. A vantagem do Short curto também é descontada.
+- **Depois de mudar, ele confere se ajudou.** Se os Shorts seguintes seguraram menos, sugere voltar.
+- **Vídeos longos:** uma tabela mostra em que tipo de trecho o público sai (ou volta para ver de novo) mais do que o tempo dele
+  explicaria. A partir de 20 episódios medidos, o que passar do acaso vai no pedido da edição, como pista.
+- **Melhores momentos:** a leitura da retenção é **automática**. Entram as quedas e também os **picos**, e nada do que o Claude já
+  tinha lido no gráfico se perde. Sem o canal ligado, continua valendo o pedido de antes.
+- **O começo dos vídeos:** quanto do público ainda está aos 3 segundos (Shorts) ou aos 30 (vídeos longos e lives), e quais seguraram
+  mais e menos.
+
 ### Ligar o canal
 - **Guia ilustrado** que abre cada página do Google no lugar certo: `LIGAR O CANAL.html` (Canal > Ligar o canal > Abrir o guia).
 - **Só leitura.** A senha é digitada na página do Google. A autorização fica só no seu PC, cifrada pelo Windows, e não aparece na
   tela, no registro nem no relato de bug.
-- Os números se atualizam ao abrir o Studio, no máximo uma vez por dia. **Desligar o canal** apaga do PC tudo o que veio do YouTube.
+- Os números se atualizam ao abrir o Studio, no máximo uma vez por dia. **Desligar o canal** apaga do PC tudo o que veio do YouTube
+  e as contas feitas em cima. Os pesos que você aceitou ficam.
 - **A escolha é sua:** usar também as contas do Studio (mediana, quedas, aprendizado) ou só os números do YouTube. O YouTube tem uma
   regra sobre isso, e o guia explica.
 

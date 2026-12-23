@@ -53,7 +53,7 @@ PERMITIDAS = {
     "episodio_revisar", "episodio_mudar", "episodio_desfazer", "episodio_recapitular",
     "fila", "relacionados", "relacionado_pedir", "relacionado_alvo", "relacionado_feito", "relacionado_dispensar",
     "escolha_ver", "escolha_trocar", "escolha_sugestoes", "efeitos", "efeito_ver", "sons", "estoque", "canal",
-    "canal_video", "canal_atualizar", "tarefa", "parar",
+    "canal_video", "canal_aprendido", "canal_atualizar", "tarefa", "parar",
     "responder", "dispensar",
 }  # fmt: skip
 
