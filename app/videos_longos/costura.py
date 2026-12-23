@@ -160,6 +160,16 @@ class Falas:
         k = bisect_left(self.inicios, t - 1e-6) - 1
         return t - self.fins[k] if k >= 0 else t
 
+    def ate_a_primeira(self, t: float) -> float:
+        """Quanto falta de t ate a primeira palavra que ainda toca depois dele (0 = t cai dentro de uma)."""
+        k = bisect_right(self.fins, t + 0.02)
+        return max(0.0, self.inicios[k] - t) if k < len(self.inicios) else 1e9
+
+    def desde_a_ultima(self, t: float) -> float:
+        """Quanto passou desde o fim da ultima palavra que tocou antes de t (0 = t cai dentro de uma)."""
+        k = bisect_left(self.inicios, t - 0.02) - 1
+        return max(0.0, t - self.fins[k]) if k >= 0 else 1e9
+
 
 def _bloco_em(blocos: list, inicios: list, t: float) -> dict | None:
     """O bloco da leitura do Claude que cobre o instante t (ou o ultimo que acabou antes dele)."""

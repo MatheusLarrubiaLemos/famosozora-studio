@@ -196,11 +196,12 @@ def rodar_ffmpeg(cmd, prog: Progresso | None, pasta: Path | None = None):
 
 # ================================================================== partes
 def render_parte(ffmpeg, video, q_ini, n_quadros, fps, base: Path, cod, prog=None, fade_in=0.0, fade_out=0.0,
-                 vel=1.0, fade_audio=None, continua_ini=False, continua_fim=False):  # fmt: skip
+                 vel=1.0, fade_audio=None, continua_ini=False, continua_fim=False, som=None):  # fmt: skip
     """Recodifica um trecho com corte exato: base.mp4 (video) + base.wav (audio PCM com a mesma duracao).
     vel > 1 = trecho acelerado (Auto-Edit): a imagem e o som ficam 'vel' vezes mais rapidos, a voz sem esquilo.
     continua_ini / continua_fim: o pedaco emenda no anterior / no proximo sem corte (trecho longo dividido em
-    pedacos para dar para continuar de onde parou): ali o som nao ganha fade, para a emenda nao aparecer."""
+    pedacos para dar para continuar de onde parou): ali o som nao ganha fade, para a emenda nao aparecer.
+    som = [entra, sai]: o maximo do fade do som em cada lado (pecas_episodio.proteger_palavras)."""
     ini = float(q_ini / fps)
     vel = float(vel or 1.0)
     n_saida = max(1, int(round(n_quadros / vel))) if vel != 1.0 else n_quadros
@@ -212,8 +213,8 @@ def render_parte(ffmpeg, video, q_ini, n_quadros, fps, base: Path, cod, prog=Non
         vf.append(f"fade=t=in:st=0:d={fade_in:.3f}")
     if fade_out > 0:
         vf.append(f"fade=t=out:st={max(0.0, dur - fade_out):.4f}:d={fade_out:.3f}")
-    fi = max(fade_a, fade_in)
-    fo = max(fade_a, fade_out)
+    fi = max(fade_a, min(fade_in, som[0]) if som else fade_in)
+    fo = max(fade_a, min(fade_out, som[1]) if som else fade_out)
     af = (
         som_no_tempo(TAXA_AUDIO)
         + (f",atempo={vel:.4f}" if vel != 1.0 else "")
@@ -269,14 +270,14 @@ def render_parte(ffmpeg, video, q_ini, n_quadros, fps, base: Path, cod, prog=Non
 
 
 def render_ultima_com_outro(ffmpeg, video, q_ini, n_quadros, fps, base: Path, cod, outro, prog=None, fade_in=0.0,
-                            continua=False, parado=0):  # fmt: skip
+                            continua=False, parado=0, som_ini=None):  # fmt: skip
     """O ultimo trecho do episodio ja com o outro no fim (xfade + acrossfade)."""
     arq, info = outro
     largura, altura = dimensoes_video(video)
     cmd, _, _ = outro_mod.comando_com_outro(ffmpeg, video, float(q_ini / fps), n_quadros, fps, arq, info, largura,
                                             altura, args_video(cod), base, TAXA_AUDIO, fade_in,
                                             float(CFG.get("outro_transicao", outro_mod.TRANSICAO)),
-                                            continua, parado)  # fmt: skip
+                                            continua, parado, som_ini)  # fmt: skip
     return rodar_ffmpeg(cmd, prog)
 
 
@@ -327,19 +328,20 @@ def render_lista(ffmpeg, video, partes, fps, temp: Path, cod, prog: Progresso, o
 
     def render_um(k: int) -> int:
         q, n, fin, fout, vel, cont_ini, cont_fim = _parte(partes[k - 1])
-        base, andamento = bases[k - 1], prog.parte(k)
+        base, andamento, extra = bases[k - 1], prog.parte(k), _extra(partes[k - 1])
+        som = extra.get("som")
 
         def render(codificador):
             if outro and k == total:
-                mais = (parado,) if parado else ()
+                mais = (parado, som[0]) if som else (parado,) if parado else ()
                 return render_ultima_com_outro(ffmpeg, video, q, n, fps, base, codificador, outro, andamento, fin,
                                                cont_ini, *mais)  # fmt: skip
-            if _extra(partes[k - 1]):
+            if set(extra) - {"som"}:
                 return render_costurado(ffmpeg, video, partes[k - 1], fps, base, codificador, andamento, cena)
-            if vel == 1.0 and fade_audio is None and not cont_ini and not cont_fim:  # trecho inteiro e simples
+            if vel == 1.0 and fade_audio is None and not cont_ini and not cont_fim and not som:  # inteiro e simples
                 return render_parte(ffmpeg, video, q, n, fps, base, codificador, andamento, fin, fout)
             return render_parte(ffmpeg, video, q, n, fps, base, codificador, andamento, fin, fout, vel, fade_audio,
-                                cont_ini, cont_fim)  # fmt: skip
+                                cont_ini, cont_fim, *([som] if som else []))  # fmt: skip
 
         r = render(cod)
         if r != 0 and cod != "x264":
@@ -559,11 +561,13 @@ def partes_do_episodio(ctx: dict, limite: float | None = None) -> list:
     """Os pedacos do episodio (ou so dos primeiros 'limite' s): os da costura (pecas_episodio.py), ou os de sempre."""
     plano = ctx["plano"]
     if not ctx.get("cena"):
-        return partes_do_plano(plano, limite)
-    fade = max(0.0, float(CFG.get("episodio_fade_emenda", 0.2) or 0))
-    final = pecas_episodio.FINAL_SEG if ctx.get("outro") and not limite else 0.0
-    partes = pecas_episodio.partes(plano, fade, pedaco_maximo(), final)
-    return pecas_episodio.limitar(partes, limite, plano["fps"]) if limite else partes
+        partes = partes_do_plano(plano, limite)
+    else:
+        fade = max(0.0, float(CFG.get("episodio_fade_emenda", 0.2) or 0))
+        final = pecas_episodio.FINAL_SEG if ctx.get("outro") and not limite else 0.0
+        partes = pecas_episodio.partes(plano, fade, pedaco_maximo(), final)
+        partes = pecas_episodio.limitar(partes, limite, plano["fps"]) if limite else partes
+    return pecas_episodio.proteger_palavras(partes, plano["fps"], carregar_palavras(ctx["pasta"]))
 
 
 def com_costura(ctx: dict, perguntar: bool = True) -> dict:

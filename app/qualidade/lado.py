@@ -130,18 +130,34 @@ def contar_episodio(pasta: Path, segundos: float) -> list:
     if not arquivo.exists():
         return []
     ctx = ed.preparar(pasta, "previa")
+    if hasattr(ed, "com_costura"):  # 1.23.0 em diante; este codigo tambem roda com as versoes de antes
+        ctx = ed.com_costura(ctx, perguntar=False)
+        partes = ed.partes_do_episodio(ctx, segundos)
+    else:
+        partes = ed.partes_do_plano(ctx["plano"], segundos)
     fps, t = float(ctx["fps"]), 0.0
-    cortes, esperados, efeitos, ficam = [], [], [], []
-    for parte in ed.partes_do_plano(ctx["plano"], segundos):
+    cortes, esperados, efeitos, ficam, textos, lembranca, seguinte = [], [], [], [], 0, 0.0, -1
+    for parte in partes:
         quadro, n, fade_ini, fade_fim, vel, continua_ini, _ = ed._parte(parte)
+        extra = parte[7] if len(parte) > 7 else {}
         dur = n / fps / vel
-        if t and not continua_ini:
+        dividido = continua_ini and quadro == seguinte  # o mesmo trecho, em pedacos: nao e emenda
+        seguinte = quadro + n if not extra.get("tipo") else -1
+        if t and not dividido:
             cortes.append(t)
         if fade_ini:  # a emenda escurece e clareia de proposito
             esperados.append({"inicio": t - fade_ini, "fim": t + fade_ini, "tipo": "preto", "motivo": "emenda"})
-        if vel != 1.0:
-            efeitos.append(t)
-        ficam.append((quadro / fps, (quadro + n) / fps))
+        if extra.get("tipo") == "cartao":  # um quadro parado, com o texto por cima
+            esperados.append({"inicio": t, "fim": t + dur, "tipo": "congelado", "motivo": "cartão"})
+        efeitos += [t] * (vel != 1.0) + [t + f["a"] for f in extra.get("fx") or []]
+        textos += len(extra.get("textos") or []) + (extra.get("tipo") == "cartao")
+        if extra.get("tipo") == "recap":
+            lembranca += dur
+        elif not extra.get("tipo"):
+            if dividido:
+                ficam[-1] = (ficam[-1][0], (quadro + n) / fps)
+            else:
+                ficam.append((quadro / fps, (quadro + n) / fps))
         t += dur
     palavras = carregar_palavras(pasta)
     fim = ficam[-1][1] if ficam else 0.0
@@ -155,7 +171,8 @@ def contar_episodio(pasta: Path, segundos: float) -> list:
     return [{"chave": "previa", "titulo": f"Os primeiros {segundos / 60:g} minutos do episódio", "arquivo": str(arquivo),
              "cortes": cortes, "efeitos": efeitos, "marcas": [], "esperados": esperados,
              "extras": {"Palavras cortadas nas emendas": _palavras_cortadas(palavras, pontos),
-                        "Fala que ficou de fora (min)": round(saiu / 60, 1)}}]  # fmt: skip
+                        "Fala que ficou de fora (min)": round(saiu / 60, 1),
+                        "Cartões e textos na tela": textos, "Recapitulação (s)": round(lembranca, 1)}}]  # fmt: skip
 
 
 def contar_serie(pasta: Path, _segundos: float) -> list:

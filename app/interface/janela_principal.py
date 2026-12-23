@@ -642,7 +642,11 @@ class Studio:
         para a Lixeira, em segundo plano ("publicar_limpar_pacotes_dias" no config.json; 0 = nunca)."""
         from nucleo.limpeza import tamanho_txt
         from publicacao import fila, pacote
+        from videos_longos import retomar
 
+        # os pedacos guardados dos episodios prontos que passaram do prazo
+        em_segundo_plano(self.raiz, retomar.limpar_ao_abrir,
+                         lambda r: registrar("limpar pedaços do episódio", r) if isinstance(r, Exception) else None)  # fmt: skip
         try:
             dias = carregar_config().get("publicar_limpar_pacotes_dias", pacote.DIAS_PARA_LIMPAR)
             pares = pacote.pacotes_para_limpar(fila.itens(), dias)

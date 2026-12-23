@@ -83,11 +83,12 @@ def juncao(n_quadros: int, fps, dur_outro: float, transicao: float = TRANSICAO) 
 def comando_com_outro(ffmpeg: str, video: Path, ini: float, n_quadros: int, fps: Fraction, outro: Path, info: dict,
                       largura: int, altura: int, args_video: list, base: Path, taxa_audio: int = 48000,
                       fade_in: float = 0.0, transicao: float = TRANSICAO, continua: bool = False,
-                      parado: int = 0) -> tuple:  # fmt: skip
+                      parado: int = 0, som_ini: float | None = None) -> tuple:  # fmt: skip
     """O ultimo trecho do episodio + o outro, com xfade (video) e acrossfade (audio), num arquivo de video e num
     .wav do mesmo tamanho (para juntar com os outros trechos sem recodificar). Devolve (comando, quadros, segundos).
     continua=True: este pedaco continua o anterior sem emenda (trecho longo dividido): o som nao tem fade no comeco.
-    parado = quantos quadros o ultimo fica na tela, para a transicao nao cobrir a ultima palavra."""
+    parado = quantos quadros o ultimo fica na tela, para a transicao nao cobrir a ultima palavra.
+    som_ini = o maximo de tempo que o som leva para aparecer (a primeira palavra pode estar colada no corte)."""
     dur_viva = n_quadros / fps
     n_quadros, vivos = n_quadros + parado, n_quadros
     dur0 = n_quadros / fps
@@ -99,7 +100,7 @@ def comando_com_outro(ffmpeg: str, video: Path, ini: float, n_quadros: int, fps:
     fps_txt = f"{fps.numerator}/{fps.denominator}"
     entrada = "" if fade_in <= 0 else f",fade=t=in:st=0:d={fade_in:.3f}"
     aformat = f"{som_no_tempo(taxa_audio)},aformat=sample_fmts=s16:channel_layouts=stereo"
-    fi = max(0.015, fade_in)
+    fi = max(0.015, fade_in if som_ini is None else min(fade_in, som_ini))
     filtro = (
         f"[0:v]trim=end_frame={vivos},setpts=PTS-STARTPTS,fps={fps_txt}{entrada}"
         + (f",tpad=stop_mode=clone:stop={parado}" if parado else "")

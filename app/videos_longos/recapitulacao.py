@@ -218,7 +218,10 @@ def _clipes(resposta: dict, mat, trechos: list) -> list:
     for c in resposta["clipes"]:
         a, b = float(ler_tempo(c["inicio"])), float(ler_tempo(c["fim"]))
         faixa = clipe(mat.achar_fala(c["frase"], min(a, b) - PERTO, max(a, b) + PERTO, a), mat, trechos)
+        ditas = mat.palavras_em(*faixa)
+        # folga = o silencio antes da primeira palavra e depois da ultima (o som aparece e some ali dentro)
         out.append({"a": faixa[0], "b": faixa[1], "frase": mat.fala(*faixa) or _sem_colchetes(c["frase"]),
+                    "folga": [round(max(0.0, ditas[0][0] - faixa[0]), 3), round(max(0.0, faixa[1] - ditas[-1][1]), 3)],
                     "por_que": str(c.get("por_que") or "").strip()})  # fmt: skip
     out.sort(key=lambda c: c["a"])
     limpos = []

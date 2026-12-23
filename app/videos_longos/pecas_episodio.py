@@ -130,7 +130,7 @@ def _clipes(recap: dict) -> list:
     out, ultimo = [], len(recap["clipes"]) - 1
     for i, c in enumerate(recap["clipes"]):
         extra = {"tipo": "recap", "video": str(c["video"]), "arquivo": c.get("arquivo") or {}, "de": round(float(c["a"]), 3),
-                 "ganho": round(float(c.get("ganho") or 0), 2)}  # fmt: skip
+                 "ganho": round(float(c.get("ganho") or 0), 2), "som": _limites(*(c.get("folga") or (1e9, 1e9)))}  # fmt: skip
         out.append((0, c["quadros"], costura.ESCURO if i == 0 else 0.0, costura.ESCURO if i == ultimo else 0.0, 1.0, False,
                     False, extra))  # fmt: skip
     return out
@@ -295,6 +295,30 @@ def _imagem(parte: tuple, fps, base: Path, cena: dict, dur: float) -> tuple:
                      f"[v1]{','.join(depois)}[v]"), []  # fmt: skip
 
 
+def _limites(antes: float, depois: float) -> list:
+    """[entra, sai]: o maximo de tempo que o som deste pedaco pode levar para aparecer e para sumir, conforme a pausa que
+    existe antes da primeira palavra e depois da ultima."""
+    return [round(max(0.0, min(9.0, folga - costura.FOLGA_PALAVRA)), 3) for folga in (antes, depois)]
+
+
+def proteger_palavras(lista: list, fps, palavras: list) -> list:
+    """Na emenda a imagem some e aparece em 0,2 s, e o som ia junto: uma palavra dita perto do corte perdia o fim ou o
+    comeco. Aqui, onde a pausa nao basta, o pedaco ganha extra["som"] = o limite de cada lado (a imagem nao muda).
+    palavras = [(inicio, fim)] da live em ordem."""
+    falas, out = costura.Falas(palavras), []
+    for p in lista:
+        q, n, fade_in, fade_out, vel, cola_ini, cola_fim = p[:7]
+        extra = p[7] if len(p) > 7 else {}
+        if extra.get("tipo"):  # cartao nao tem som dele; o clipe da recapitulacao ja vem com o limite
+            out.append(p)
+            continue
+        entra = extra["antes"][1] if extra.get("antes") else 0.0 if cola_ini else fade_in
+        sai = extra["depois"][1] if extra.get("depois") else 0.0 if cola_fim else fade_out
+        som = _limites(falas.ate_a_primeira(float(q / fps)) / vel, falas.desde_a_ultima(float((q + n) / fps)) / vel)
+        out.append((*p[:7], {**extra, "som": som}) if som[0] < entra or som[1] < sai else p)
+    return out
+
+
 def comando(ffmpeg, video, parte: tuple, fps, base: Path, args_video: list, cena: dict) -> list:
     """O comando que gera base.mp4 + base.wav (PCM do mesmo tamanho) de um pedaco com "extra". Rodar DENTRO da pasta de base
     (o .ass vai pelo nome: o ":" do disco quebra o filtro no Windows)."""
@@ -312,8 +336,10 @@ def comando(ffmpeg, video, parte: tuple, fps, base: Path, args_video: list, cena
     if tipo == "cartao":
         sons = [f"anullsrc=r={TAXA}:cl=stereo,atrim=end_sample={amostras},{formato}[s0]"]
     else:
-        entra = antes[1] if antes else 0.0 if cola_ini else max(ponta, fade_in)
-        sai = depois[1] if depois else 0.0 if cola_fim else max(ponta, fade_out)
+        limite = extra.get("som") or (9.0, 9.0)
+        entra = max(ponta, min(limite[0], antes[1] if antes else 0.0 if cola_ini else fade_in))
+        sai = max(ponta, min(limite[1], depois[1] if depois else 0.0 if cola_fim else fade_out))
+        entra, sai = 0.0 if cola_ini and not antes else entra, 0.0 if cola_fim and not depois else sai
         ritmo = f",atempo={vel:.4f}" if vel != 1.0 else ""
         volume = f",volume={extra['ganho']:.2f}dB" if extra.get("ganho") else ""
         fades = (f",afade=t=in:st=0:d={entra:.3f}" if entra else "") + (

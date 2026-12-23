@@ -84,6 +84,18 @@ def guardar_prontos(temp: Path, cfg: dict) -> bool:
     return True
 
 
+def limpar_ao_abrir() -> int:
+    """O Studio abriu: solta os pedacos guardados que ja nao servem (todos os projetos de uma vez; so olha as pastas _temp)."""
+    from nucleo.comum import PASTA_SHORTS, carregar_config
+    from publicacao import fila
+
+    pastas = [raiz.parents[1] for raiz in PASTA_SHORTS.glob("*/episodio/_temp")] if PASTA_SHORTS.exists() else []
+    if not pastas:
+        return 0
+    publicados = {i.get("projeto") for i in fila.itens() if i.get("tipo") == "longo" and i.get("status") == "publicado"}
+    return limpar_prontos(pastas, carregar_config(), publicados)
+
+
 def limpar_prontos(pastas: list, cfg: dict, publicados=()) -> int:
     """Apaga os pedacos guardados que passaram do prazo, os de episodio ja publicado (nomes em publicados) e, com pouco disco, todos.
     Pedaco de episodio pela metade nunca sai daqui. Devolve quantos episodios limpou."""

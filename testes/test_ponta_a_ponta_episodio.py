@@ -92,6 +92,7 @@ def gerado(tmp_path_factory):
     antes, pasta = PASTA_SHORTS / "Costura ep 3", PASTA_SHORTS / "Costura ep 4"
     falas = _projeto(antes, raiz / "ontem.mp4", ontem, 60, "ontem", 3)
     _projeto(pasta, raiz / "hoje.mp4", hoje, DURACAO, "hoje", 4)
+    perto = " ".join(f"hoje{k}" for k, (i, _) in enumerate(hoje) if 133.5 < i < 135.5)
     leitura = resposta(
         bloco("b1", 0, 50, "preparacao", lugar="Vila"), bloco("b2", 50, 110, "tempo_morto", lugar="Vila"),
         bloco("b3", 110, 146, lugar="Castelo"), bloco("b4", 146, 210, lugar="Castelo"),
@@ -99,7 +100,7 @@ def gerado(tmp_path_factory):
         introducao={"inicio": 1, "fim": 20}, depende_do_anterior="Ele perdeu a espada.",
         tentativas=[{"o_que": "pular", "quase": 4, "deu_certo": 6,
                      "vezes": [[146, 154], [156, 164], [166, 174], [176, 184], [186, 194], [196, 208]]}],
-        efeitos=[{"tempo": 135.0, "tipo": "risada", "prova": "hoje"}])  # fmt: skip
+        efeitos=[{"tempo": 135.0, "tipo": "risada", "prova": perto}])  # fmt: skip
     _gravar(pasta / "analise" / "fala.json", {**juntar_respostas([leitura]), "versao": 2})
     cortes = [(50, 110, "tempo morto"), (120, 128, "repetição"), (155, 162.8, "tentativas"), (165, 172.8, "tentativas"),
               (185, 192.8, "tentativas")]  # fmt: skip
@@ -173,16 +174,21 @@ def _esperadas(g: dict) -> list:
             if b - a > 0.01:
                 out.append((t_video + a - t_live, k, b - a, de_onde, (b - a) / (f - i)))
 
+    cenas = []  # [quadro na live, quantos quadros, tempo no video]: pedacos do mesmo trecho, colados, viram um so
     for a, b, p in _linha_do_tempo(g):
         extra = p[7] if len(p) > 7 else {}
         if extra.get("tipo") == "recap":
             soma("ontem", extra["de"], b - a, a, "recapitulacao")
+        elif extra.get("tipo") != "cartao" and cenas and p[5] and sum(cenas[-1][:2]) == p[0]:
+            cenas[-1][1] += p[1]
         elif extra.get("tipo") != "cartao":
-            soma("hoje", p[0] / FPS, p[1] / FPS, a, "cena")
+            cenas.append([p[0], p[1], a])
         if extra.get("antes"):
             soma("hoje", *extra["antes"], a, "som de antes")
         if extra.get("depois"):
             soma("hoje", *extra["depois"], b - extra["depois"][1], "som de depois")
+    for q, n, a in cenas:
+        soma("hoje", q / FPS, n / FPS, a, "cena")
     return sorted(out)
 
 
@@ -279,14 +285,14 @@ def test_gerar_de_novo_so_refaz_o_que_mudou(gerado):
     import re
 
     def aproveitados(texto):
-        achou = re.search(r"Aproveitando (\d+) pedaço", texto)
+        achou = re.search(r"(?:Aproveitando|onde parou:) (\d+)", texto)
         return int(achou.group(1)) if achou else 0
 
     total = len(gerado["partes"])
-    assert aproveitados(gerado["texto"]) == 0 and aproveitados(gerado["gerar"]()) >= total - 1  # so o do outro
+    assert aproveitados(gerado["texto"]) == 0 and aproveitados(gerado["gerar"]()) == total  # nada mudou
     edicao = json.loads((gerado["pasta"] / "edicao.json").read_text(encoding="utf-8"))
     cartao = next(iter(gerado["ctx"]["plano"]["cartoes"].values()))
     edicao["costura"] = {"cartoes": [{"tempo": cartao["tempo"], "texto": "Um pulo no tempo", "ativo": True}]}
     _gravar(gerado["pasta"] / "edicao.json", edicao)
-    # o cartao (que pode ter ficado mais curto) e, no maximo, os dois vizinhos dele
-    assert total - 4 <= aproveitados(gerado["gerar"]()) < total - 1
+    # refaz o cartao (o texto novo pode deixar ele mais curto), no maximo os dois vizinhos dele, e o pedaco do outro
+    assert total - 4 <= aproveitados(gerado["gerar"]()) <= total - 2

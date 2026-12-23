@@ -66,7 +66,9 @@ def test_cartao_diz_o_que_aconteceu_no_salto():
     p = costurar(plano_de((0, 100), (1300, 1500)), material(d))
     assert p["cartoes"][1]["texto"] == "20 minutos procurando a chave depois..."
     # sem descricao que cubra metade do salto: so o tempo
-    vago = leitura(bloco("b1", 0, 100), bloco("b2", 100, 300, "tempo_morto", cartao="no banheiro"), bloco("b3", 300, 2000))
+    vago = leitura(
+        bloco("b1", 0, 100), bloco("b2", 100, 300, "tempo_morto", cartao="no banheiro"), bloco("b3", 300, 2000)
+    )
     assert costurar(plano_de((0, 100), (1300, 1500)), material(vago))["cartoes"][1]["texto"] == "20 minutos depois..."
     # salto pequeno, mas mudou de lugar: o cartao diz onde
     d = leitura(bloco("b1", 0, 100, lugar="vila"), bloco("b2", 100, 400, lugar="caverna de gelo"))
@@ -286,3 +288,122 @@ def test_live_de_9_horas_costurada_rapido():
     t0 = time.time()
     r = costurar(plano_de(*ficam), material(leitura(*blocos), palavras))
     assert time.time() - t0 < 3 and r["emendas"]
+
+
+# ------------------------------------------------------------------ o som da emenda respeita a palavra
+
+
+def test_fade_do_som_nunca_come_uma_palavra():
+    """A imagem some e aparece em 0,2 s; o som, so no tempo da pausa que existe ali (antes: 0,2 s sempre, por cima da fala)."""
+    from videos_longos.pecas_episodio import proteger_palavras
+
+    palavras = [(10.05, 10.4), (19.0, 19.9), (30.6, 31.0), (39.0, 39.3), (50.17, 50.5), (59.0, 59.75)]
+
+    def comum(q, n, **extra):
+        return (q * 30, n * 30, 0.2, 0.2, 1.0, False, False, *([extra] if extra else []))
+
+    colada, folgada, meio = proteger_palavras([comum(10, 10), comum(30, 10), comum(50, 10)], FPS, palavras)
+    assert colada == (300, 300, 0.2, 0.2, 1.0, False, False, {"som": [0.0, 0.0]})  # a imagem continua igual
+    assert folgada == comum(30, 10)  # pausa de sobra: nada muda, e o pedaco ja pronto serve
+    assert meio[7]["som"] == [0.07, 0.15]  # 0,17 s antes da fala e 0,25 s depois, menos a folga dos tempos do Whisper
+    # som que atravessa a emenda (L): a fala da cena nova tambem nao pode nascer baixinha
+    (l_cut,) = proteger_palavras([comum(50, 10, antes=[45.0, 0.4])], FPS, palavras)
+    assert l_cut[7]["antes"] == [45.0, 0.4] and l_cut[7]["som"][0] == 0.07
+    # pedacos do mesmo trecho, cartao e recapitulacao nao mudam; acelerado conta a pausa ja acelerada
+    cola = (300, 300, 0.0, 0.0, 1.0, True, True)
+    cartao = (299, 60, 0.0, 0.0, 1.0, False, False, {"tipo": "cartao", "texto": "oi"})
+    assert proteger_palavras([cola, cartao], FPS, palavras) == [cola, cartao]
+    (rapido,) = proteger_palavras([(1500, 300, 0.2, 0.0, 1.7, False, False)], FPS, palavras)
+    assert rapido[7]["som"][0] == 0.0
+    # a palavra que o corte pegou no meio (so acontece sem pausa nenhuma): o som entra inteiro, sem descer mais
+    (cortada,) = proteger_palavras([(576, 324, 0.2, 0.0, 1.0, False, False)], FPS, palavras)
+    assert cortada[7]["som"][0] == 0.0
+
+
+def test_limite_do_som_chega_no_ffmpeg(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    from videos_longos import editar_episodio as ed
+    from videos_longos import outro, pecas_episodio
+
+    pedidos = []
+    monkeypatch.setattr(ed, "rodar_ffmpeg", lambda cmd, *a, **k: pedidos.append(" ".join(map(str, cmd))) or 0)
+    ed.render_parte("ffmpeg", "v.mp4", 0, 300, FPS, tmp_path / "p", "x264", None, 0.2, 0.2, som=[0.0, 0.07])
+    assert "fade=t=in:st=0:d=0.200" in pedidos[0] and "afade=t=in:st=0:d=0.015" in pedidos[0]
+    assert "fade=t=out:st=9.8000:d=0.200" in pedidos[0] and "afade=t=out:st=9.9300:d=0.070" in pedidos[0]
+    cena = {"largura": 640, "altura": 360, "ident": {}, "fade_audio": None, "lado": "esquerda"}
+    recap = {"clipes": [{"a": 5.0, "b": 9.0, "video": "ontem.mp4", "folga": [0.05, 0.3], "quadros": 120}]}
+    (clipe,) = pecas_episodio._clipes(recap)
+    cmd = " ".join(pecas_episodio.comando("ffmpeg", "v.mp4", clipe, FPS, tmp_path / "p", ["-c:v", "libx264"], cena))
+    assert (
+        "fade=t=in:st=0:d=0.300" in cmd and "afade=t=in:st=0:d=0.015" in cmd and "afade=t=out:st=3.8000:d=0.200" in cmd
+    )
+    info = {"duracao": 5.0, "tem_audio": True}
+
+    def fim(**k):
+        return " ".join(map(str, outro.comando_com_outro("ffmpeg", Path("v.mp4"), 0.0, 300, FPS, Path("o.mp4"), info, 640, 360,
+                                                         [], tmp_path / "u", 48000, 0.2, **k)[0]))  # fmt: skip
+
+    assert "afade=t=in:st=0:d=0.200" in fim() and "afade=t=in:st=0:d=0.015" in fim(som_ini=0.0)
+
+
+# ------------------------------------------------------------------ em volta do episodio
+
+
+def test_antes_e_depois_conta_a_costura(tmp_path, monkeypatch):
+    """A comparacao de qualidade sabe o que e cartao (quadro parado de proposito), recapitulacao e efeito, e que a divisa de um
+    trecho longo em pedacos nao e uma emenda (contava como "palavra cortada")."""
+    import json
+
+    from qualidade import lado
+    from videos_longos import costura
+    from videos_longos import editar_episodio as ed
+
+    previa = tmp_path / "episodio" / "_temp" / "previa" / "previa_10min.mp4"
+    previa.parent.mkdir(parents=True)
+    previa.write_bytes(b"x")
+    falas = [{"i": 119.9, "f": 120.3, "p": "divisa"}, {"i": 250.0, "f": 251.0, "p": "saiu"}]
+    (tmp_path / "transcricao.json").write_text(json.dumps({"segmentos": [{"palavras": falas}]}), encoding="utf-8")
+    recap = {"clipes": [{"a": 0.0, "b": 5.0, "video": "v.mp4"}]}
+    m = material(leitura(bloco("b1", 0, 200), bloco("b2", 200, 900, lugar="castelo"), introducao={"inicio": 0, "fim": 20}),
+                 recap=recap)  # fmt: skip
+    plano = costura.costurar(plano_de((0, 200), (400, 500)), m)
+    ctx = {"fps": FPS, "plano": plano, "pasta": tmp_path, "cena": {"largura": 640}}
+    monkeypatch.setattr(ed, "preparar", lambda pasta, modo: ctx)
+    monkeypatch.setattr(ed, "com_costura", lambda c, perguntar: c)
+    monkeypatch.setitem(ed.CFG, "episodio_pedaco_max_s", 120)
+    (r,) = lado.contar_episodio(tmp_path, 600)
+    assert r["extras"] == {"Palavras cortadas nas emendas": 0, "Fala que ficou de fora (min)": 0.0,
+                           "Cartões e textos na tela": 1, "Recapitulação (s)": 5.0}  # fmt: skip
+    parado = [e for e in r["esperados"] if e["tipo"] == "congelado"]
+    assert len(parado) == 1 and 205 <= parado[0]["inicio"] < 205.1 and 1.5 < parado[0]["fim"] - parado[0]["inicio"] <= 3
+    assert len(r["cortes"]) == 4  # a recapitulacao, a volta dela, o cartao e a cena nova
+
+
+def test_pedacos_guardados_saem_sozinhos(monkeypatch):
+    import json
+    import shutil
+    from datetime import datetime, timedelta
+
+    from nucleo.comum import PASTA_SHORTS
+    from publicacao import fila
+    from videos_longos import retomar
+
+    monkeypatch.setattr(retomar, "_pouco_disco", lambda *a: False)
+    monkeypatch.setattr(fila, "itens", lambda: [{"tipo": "longo", "projeto": "Guarda publicado", "status": "publicado"},
+                                                {"tipo": "short", "projeto": "Guarda novo", "status": "publicado"}])  # fmt: skip
+    dias = {"novo": 1, "velho": 9, "publicado": 1, "metade": None}
+    temps = {n: PASTA_SHORTS / f"Guarda {n}" / "episodio" / "_temp" / "episodio" for n in dias}
+    try:
+        for n, temp in temps.items():
+            temp.mkdir(parents=True)
+            pronto = {"pronto": (datetime.now() - timedelta(days=dias[n])).isoformat()} if dias[n] else {}
+            (temp / "plano.json").write_text(json.dumps({"partes": [1], **pronto}), encoding="utf-8")
+        assert retomar.limpar_ao_abrir() == 2
+        assert {n for n, t in temps.items() if t.exists()} == {
+            "novo",
+            "metade",
+        }  # o que parou no meio nunca sai sozinho
+    finally:
+        for n in dias:
+            shutil.rmtree(PASTA_SHORTS / f"Guarda {n}", ignore_errors=True)
