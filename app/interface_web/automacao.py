@@ -51,7 +51,7 @@ PERMITIDAS = {
     "serie_pasta", "serie_nova", "serie_analisar", "serie_perfil", "serie_duracoes", "serie_escolher", "serie_retencao",
     "serie_aprender", "escolher_versao", "gerar_episodio", "previa_episodio", "link", "publicar", "publicar_confirmar",
     "fila", "relacionados", "relacionado_pedir", "relacionado_alvo", "relacionado_feito", "relacionado_dispensar",
-    "tarefa", "parar", "responder", "dispensar",
+    "efeitos", "efeito_ver", "sons", "tarefa", "parar", "responder", "dispensar",
 }  # fmt: skip
 
 _vigia = {"linha": None, "parar": None}
