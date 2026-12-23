@@ -162,10 +162,10 @@ def encaixar(antigo: dict, dados: dict, em_uso: dict, motivos: dict, ficam_todos
         certos[n] = lista[n - 1]
     # o trecho de um corte que fica nao entra de novo (o que a nota ja reprovou nao ocupa lugar nenhum)
     valem = [c for c in (lista[n - 1] for n in fixos) if isinstance(c, dict) and not c.get("descartado_motivo")]
-    ocupados = [t for t in map(escolha._trecho, valem) if t]
+    ocupados = [t for t in map(escolha.trecho_do, valem) if t]
     soltos = []
     for c in dados.get("cortes") or []:
-        sugestao, t = str(c.get("sugestao") or ""), escolha._trecho(c)
+        sugestao, t = str(c.get("sugestao") or ""), escolha.trecho_do(c)
         c = {k: v for k, v in c.items() if k != "sugestao"}
         n = int(sugestao[6:]) if sugestao.startswith("corte:") else None
         if n is None and t:  # quem escolheu nao sabia da sugestao, mas e o mesmo lance: fica no numero dela
@@ -206,7 +206,7 @@ def _vago() -> dict:
 
 
 def _mesmo(corte: dict, trecho: tuple) -> bool:
-    t = escolha._trecho(corte)
+    t = escolha.trecho_do(corte)
     return bool(t) and ct.mesmo_trecho(*t, *trecho)
 
 
@@ -238,7 +238,7 @@ def lista(pasta: Path) -> list:
     if not dados:
         return []
     cortes = (ct.ler_cortes(pasta, gravar_migracao=False) or {}).get("cortes") or []
-    valem = [(n, escolha._trecho(c)) for n, c in enumerate(cortes, 1)
+    valem = [(n, escolha.trecho_do(c)) for n, c in enumerate(cortes, 1)
              if isinstance(c, dict) and not ct.descartado(c) and not ct.esperando(c)]  # fmt: skip
     out = []
     # a ordem e a da escolha: a nota mais o que o juiz somou ou tirou ("final")

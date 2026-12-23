@@ -95,10 +95,9 @@ def julgar(finalistas: list, mat: Material, conversa, ao_terminar=None) -> tuple
     ida = [_montar(p, finalistas, mat, False) for p in pedacos]
     volta = [_montar(p, finalistas, mat, True) for p in pedacos]
     feitos = conversa.pedir_varios("juiz", [x[0] for x in (*ida, *(volta if todos else []))], ao_terminar)
+    # um finalista so: a 2a pergunta e so para confirmar o "nao"
     if not todos and any(_resposta(x) == "nao" for x in feitos[0]["trechos"] if isinstance(x, dict)):
-        feitos += conversa.pedir_varios(
-            "juiz", [volta[0][0]]
-        )  # um finalista so: a 2a pergunta e para confirmar o "nao"
+        feitos += conversa.pedir_varios("juiz", [volta[0][0]])
     out = {c["id"]: {"vitorias": 0, "derrotas": 0, "empates": 0, "mandaria": "", "por_que": ""} for c in finalistas}
     votos = {c["id"]: [] for c in finalistas}
     escolhas = {}

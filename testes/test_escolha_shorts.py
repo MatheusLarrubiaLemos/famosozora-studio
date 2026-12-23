@@ -610,7 +610,7 @@ def test_corte_pronto_tem_o_formato_do_contrato(tmp_path):
 
 @pytest.mark.parametrize("ab, certo", [
     ((21, 23), (21, 23)), ((21, 21.5), None), ((21, 25), None), ((28.6, 30.6), None), ((29.5, 31.5), None),
-    ((3, 5), None), ((21, 23.55), (21, 23.5)), ("x", None)])  # fmt: skip
+    ((3, 5), None), ((21, 23.55), (21, 23.5)), ((21.2, 23.3), (21.05, 23.15)), ("x", None)])  # fmt: skip
 def test_gancho_nunca_chega_na_virada(tmp_path, ab, certo):
     """De 1 a 2,5 s, dentro do corte, e acaba antes da virada (30,5 s). O que nao serve sai: o corte abre direto."""
     from shorts import texto_final
@@ -623,7 +623,7 @@ def test_gancho_nunca_chega_na_virada(tmp_path, ab, certo):
     else:
         a, b = (ler_tempo(corte["abertura"][k]) for k in ("inicio", "fim"))
         assert a == certo[0] and 1 <= b - a <= 2.5 and b <= certo[1]
-        assert not any(i < b < f - 0.01 for i, f, _ in mat.palavras)  # nao corta palavra no meio
+        assert not any(i < x < f - 0.01 for x in (a, b) for i, f, _ in mat.palavras)  # nao corta palavra no meio
 
 
 def test_texto_da_tela_nao_entrega_o_final(tmp_path):

@@ -40,7 +40,7 @@ def guardar(pasta: Path, dados: dict):
 
 
 # ------------------------------------------------------------------ o que ja existe no projeto
-def _trecho(c: dict) -> tuple | None:
+def trecho_do(c: dict) -> tuple | None:
     try:
         return ler_tempo(c["inicio"]), ler_tempo(c["fim"])
     except (KeyError, TypeError, ValueError):
@@ -54,7 +54,7 @@ def sugestoes_para_avaliar(pasta: Path, cortes: list) -> list:
     out += [{**c, "id": f"corte:{n}", "por_que": c.get("motivo")} for n, c in enumerate(cortes, 1) if ct.esperando(c)]
     certas = []
     for s in out:
-        t = _trecho(s)
+        t = trecho_do(s)
         if t and t[1] - t[0] >= candidatos.DURACAO_MINIMA:
             certas.append({**s, "inicio": t[0], "fim": t[1]})
     return certas
@@ -64,7 +64,7 @@ def trechos_usados(cortes: list, em_uso: dict) -> list:
     """[(inicio, fim, porque)] do que nao pode virar Short de novo: o que ja e Short e o que o dono excluiu."""
     out = []
     for n, c in enumerate(cortes, 1):
-        t = _trecho(c) if isinstance(c, dict) else None
+        t = trecho_do(c) if isinstance(c, dict) else None
         if not t:
             continue
         if ct.descartado(c):

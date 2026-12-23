@@ -233,16 +233,25 @@ def _efeitos(lista, c: dict, mat: Material) -> list:
     return [{**e, "tempo": hora(e["tempo"])} for e in aceitos]
 
 
+def _sem_cortar_palavra(a: float, b: float, mat: Material) -> tuple:
+    """O gancho [a, b] sem comecar nem acabar no meio de uma palavra (os tempos do pedido vem arredondados)."""
+    k = bisect_right(mat.comecos, a) - 1
+    if k >= 0 and a < mat.palavras[k][1]:
+        a = mat.palavras[k][0]
+    k = bisect_right(mat.comecos, b) - 1
+    if k >= 0 and b < mat.palavras[k][1] and mat.palavras[k][0] >= a + 1.0:  # sobra gancho sem ela: ela sai
+        b = mat.palavras[k][0]
+    return a, b
+
+
 def montar_corte(c: dict, t: dict, mat: Material, nome: str, categorias: list) -> dict:
     """O corte pronto para o cortes.json (versao 4): o candidato aprovado + os textos do Claude, ja conferidos."""
     titulo = str(t.get("titulo") or t.get("youtube_titulo")).strip()
     olhar = c.get("olhar") or {}
     gancho = gancho_valido(t.get("abertura"), c) if t.get("abertura") else None
-    if gancho:  # o gancho nao comeca nem termina no meio de uma palavra
-        k = bisect_right(mat.comecos, gancho["fim"]) - 1
-        if k >= 0 and mat.palavras[k][1] > gancho["fim"] and mat.palavras[k][0] > gancho["inicio"] + 1.0:
-            gancho["fim"] = mat.palavras[k][0]
-        gancho = {"inicio": _exata(gancho["inicio"]), "fim": _exata(gancho["fim"])}
+    if gancho:
+        a, b = _sem_cortar_palavra(gancho["inicio"], gancho["fim"], mat)
+        gancho = {"inicio": _exata(a), "fim": _exata(b)}
     corte = {
         "inicio": _exata(c["inicio"]),
         "fim": _exata(c["fim"]),

@@ -99,6 +99,8 @@ def pedido_da_nota(candidatos: list, mat: Material, aviso: str = "") -> str:
         '- "inicio": o segundo em que ele fica mais forte começando. Na situação já andando, de 3 a 10 segundos antes de '
         "ela esquentar, sem aquecimento. Pode ser o mesmo.\n"
         '- "fim": logo depois da reação. Pode ser o mesmo.\n'
+        "- De 15 a 40 segundos costuma bastar. Passou disso? Procure uma frase mais adiante em que dá para começar sem "
+        "perder a graça, e tire o que vem depois da melhor reação.\n"
         '- "virada": o segundo em que a piada, o susto ou o resultado acontece.\n'
         '- "explicacao_s": quantos segundos do corte são só explicação ou preparo, antes de a graça poder acontecer.\n\n'
         "DEPOIS, OS PONTOS, de 0 a 10 em cada critério, para o corte já acertado (use a régua inteira)\n"
