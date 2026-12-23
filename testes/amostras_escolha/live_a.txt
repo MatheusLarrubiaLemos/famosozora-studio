@@ -1,0 +1,308 @@
+# Live inventada A: "Ilha do Barro" (jogo que nao existe), jogada com um amigo na chamada. Nada aqui aconteceu de verdade.
+# Uma fala por linha. (4) = 4 segundos de silencio antes. <risada 3> = o detector ouviu uma risada de 3 s ali.
+# "> " = quem fala e o amigo. #bom / #armadilha ... #fim marcam o que foi plantado; * = a linha em que a virada acontece.
+Boa noite, boa noite, deixa eu ver se tá saindo som aqui.
+(3) Tá saindo? Tá, né. Beleza.
+Então hoje é Ilha do Barro de novo, a gente parou naquela parte do pântano lá.
+Quem não viu a última, não perdeu nada, a gente ficou duas horas procurando corda.
+(2) O Tomé já tá na chamada. Fala aí, Tomé.
+> Fala, meu querido. Cheguei agora, nem jantei ainda.
+Nem jantou, cara? São dez da noite.
+> É que eu dormi à tarde, aí bagunçou tudo.
+(3) Tá, deixa eu lembrar o que a gente tem aqui. Tem machado, tem duas tochas, tem peixe seco.
+Peixe seco é bom, peixe seco segura bastante.
+(5) Eu queria achar mais corda. Sem corda não dá pra fazer a ponte.
+> Corda faz com cipó, não faz?
+Faz, mas precisa de seis cipós pra uma corda, é um absurdo isso.
+(4) Vamos indo pela beirada aqui então. Cuidado com o barro, que o barro puxa.
+> Tô te seguindo.
+(6) Ó, cipó. Um. Pega esse do lado aí.
+> Peguei.
+(3) Dois. Ali em cima tem mais, mas eu não alcanço.
+Tem que ter escada pra pegar cipó, pra fazer corda, pra fazer escada. Entendeu a lógica do jogo?
+> Entendi. É igual tirar documento.
+(4) É igual tirar documento, exatamente.
+(5) Tá, vamos subir o morro então, que lá de cima dá pra ver o rio.
+(7) Esse jogo é bonito, né. A água é muito bem feita.
+> A água é boa. O resto parece de massinha.
+(4) Boa noite, Lúcia, boa noite, pessoal que tá chegando. Tudo bem com vocês?
+(3) A Lúcia perguntou se a gente vai zerar hoje. Não vai, Lúcia. A gente nunca zerou nada na vida.
+(5) Beleza, chegamos no topo.
+#bom mergulho
+Tomé, olha aqui embaixo. Tá vendo a água?
+> Tô vendo. É alto, hein.
+É alto, mas é água, cara. Água não machuca. Eu já fiz isso mil vezes.
+> Você já pulou daqui?
+Daqui não. De outro lugar. Mas água é água. Confia em mim.
+> Se eu morrer eu perco o machado.
+Você não vai morrer! Vai, no três. Um, dois, três, pula!
+> (1) Lá vou eu!
+* (2) Tomé, isso é barro. <grito 1>
+> Isso é barro! Você falou que era água! <risada 4>
+Eu achei que era água! De longe é igual! <risada 5> Você ficou de cabeça pra baixo, só tem a perna pra fora!
+> Eu morri com a perna pra fora, cara.
+#fim
+(4) Ai, ai. Tá, calma, vou descer pelo caminho normal e pego tuas coisas.
+> Pega o machado, pelo amor de Deus.
+Vou pegar, vou pegar.
+(8) Esse caminho aqui dá uma volta, né. Deve ter outro.
+(6) Cadê você, renasceu onde?
+> Lá na praia. Vou demorar uns cinco minutos pra chegar.
+(3) Beleza. Eu vou adiantando os cipós aqui.
+(9) Três. Quatro. Tá indo.
+(4) Meu, eu preciso beber água de verdade, tô com a garganta seca.
+(6) Pronto. Deixa eu ver o mapa.
+(5) O rio passa aqui e aqui. Então a ponte tem que ser mais pra cima.
+#armadilha menu
+Nossa, espera aí, deixa eu abrir a mochila. Olha isso! Olha esse machado, gente!
+Machado de pedra lascada, dano quinze! O meu era dano oito! Dano quinze, cara, é quase o dobro!
+E ó, tem durabilidade duzentos, peso quatro, e ainda dá mais três de coleta de madeira!
+E dá pra encaixar o cabo reforçado, que é mais cinco! Vai pra vinte! Meu Deus do céu, que machado!
+Vou botar no lugar do outro aqui, arrasta pra cá, isso, equipar. Que lindo! Que lindo!
+#fim
+(5) Agora sim. Agora a gente corta árvore que nem gente.
+(4) Vou guardar o velho pro Tomé.
+> Eu ouvi isso.
+É um machado ótimo, Tomé. Tem história.
+(6) Tá, madeira. Uma, duas, três árvores já resolve.
+(12) Cinco. Seis.
+(3) Quanto falta aí?
+> Tô passando no pântano. Tem um bicho aqui me olhando.
+Não olha de volta.
+> Não tô olhando.
+(5) Ele come peixe, joga o peixe pra ele.
+> Joguei. Foi embora.
+Viu, ó. Tranquilo.
+#armadilha piada_interna
+(3) Gente. Gente, o Rogério entrou no chat. O Rogério da geladeira! <risada 6>
+> Não acredito! O da geladeira? <risada 5>
+O próprio! Rogério, você devolveu a geladeira? <risada 7> Ele falou que não! Ele falou que não, cara!
+> Ai, não, para, minha barriga. O Rogério! <risada 5>
+Quem tava naquela live sabe. Quem não tava, não tem como explicar. É o Rogério da geladeira, gente.
+#fim
+(5) Ai, muito bom. Tá, foco. Foco na ponte.
+> Cheguei. Tô vendo você.
+Boa. Toma teu machado novo. Novo entre aspas.
+(4) Vamos levar essa madeira pro rio.
+(8) Pesado, né. Ele anda devagarzinho quando tá pesado.
+> Parece eu subindo a ladeira de casa.
+(6) Joga aqui. Isso. Mais pra direita.
+(5) Preciso de mais uma tábua, acho que tem na cabana velha.
+#bom galinha
+Tomé, tem uma galinha dentro da cabana.
+> Leva a galinha, ué. Galinha dá ovo.
+Eu tô com ela faz dez minutos, ela não deu ovo nenhum. Ela só anda atrás de mim e reclama.
+> Já deu nome pra ela?
+Já. É Advogada.
+> Por que Advogada?
+* Porque ela não resolve nada, faz barulho o dia inteiro, e no fim quem paga a comida sou eu.
+> (2) Faz sentido.
+Ontem ela sumiu na hora do lobo e voltou quando acabou. Advogada.
+#fim
+(6) Tá, tábua. Uma tábua. Essa aqui serve.
+(4) Vamos, Advogada.
+(9) Meu, tá ficando de noite já. De noite é ruim aqui.
+> Acende a tocha.
+Só tenho duas, vou acender uma só.
+(5) Vamos andando rápido.
+(7) Tá ouvindo isso?
+> O quê?
+Sei lá, um barulho de água. Deve ser o rio.
+(6) É o rio. Beleza.
+#armadilha desfecho
+(3) Tá, eu vou fazer o seguinte. Tá vendo aquela pedra no meio do rio?
+> Tô.
+Eu vou pular daqui na pedra, e da pedra pro outro lado. Sem ponte. Se eu cair, acabou, perco tudo, a noite inteira.
+> Não faz isso, cara.
+Vou fazer! Olha o coração! Presta atenção, isso aqui vai ser histórico! É agora! É agora, hein! Três, dois...
+Opa, pera, o Danilo mandou uma mensagem aqui. Danilo, valeu, irmão, obrigado pelo apoio.
+Ele perguntou qual é o meu teclado. Então, o teclado é um desses comuns, eu comprei usado, nem lembro a marca.
+Acho que a letra E já tá falhando, inclusive.
+#fim
+(5) É, o teclado é simples. O que importa é a cadeira. Cadeira boa eu não tenho também.
+> A minha é de plástico.
+A do Tomé é de plástico, gente. De bar.
+(4) Tá, vamos dormir na cabana e amanhã a gente faz a ponte. No jogo, amanhã no jogo.
+(10) Dormiu. Amanheceu. Ó, que beleza.
+(3) Fome. Tô com fome no jogo. Come peixe.
+(5) O Tomé quer saber se dá pra cozinhar a Advogada.
+> Eu não falei nada.
+Pensou.
+(6) Tá, ponte. Vamos lá. Preciso colocar os dois pilares primeiro.
+(8) Um pilar. Isso. Agora o outro do lado de lá.
+> Como é que põe o de lá se a gente tá do lado de cá?
+(4) Boa pergunta.
+(6) Tem que nadar. Vai você, que você já tá molhado.
+> Eu tô molhado porque você me mandou pular no barro.
+(5) Vai, vai, eu seguro a tocha.
+(11) Foi. Boa. Agora corda.
+#armadilha explicacao
+(3) Isso aqui me lembrou uma coisa. Eu preciso contar isso, mas tem que explicar direitinho.
+A minha tia tinha um sítio, tá, que ela dividia com o irmão do marido dela, que não era o marido atual, era o primeiro.
+E o sítio tinha dois poços, um era da minha tia e o outro era do cunhado, mas a bomba ficava só num deles.
+E eles fizeram um acordo que em dia par usava um e em dia ímpar usava o outro, tá me acompanhando?
+Só que tem mês com trinta e um dias. Aí dia trinta e um é ímpar, e o dia primeiro também é ímpar, então dava dois dias seguidos.
+E aí o cunhado, que trabalhava embarcado, só vinha em mês de trinta e um, por causa da escala dele, que era de quinze por quinze.
+E a minha tia, que não sabia da escala, ela anotava tudo num caderninho, e o caderninho ficava com a vizinha, a dona Zuleide.
+Aí um dia a dona Zuleide viajou com o caderninho. Entendeu? Ninguém sabia que dia era de quem.
+Aí ficou todo mundo sem água. <risada 3> É isso. Por causa do caderninho.
+> Tá.
+#fim
+(5) É, contando assim não tem graça, mas na hora foi engraçado.
+(4) Tá, corda amarrada. Deixa eu testar com o pé.
+(6) Aguentou. Ó, aguentou.
+(3) Vai, passa primeiro.
+> Vai você, a ponte é sua.
+(5) Passei. Tranquilo. Vem, Advogada.
+(8) Bom, desse lado aqui a gente nunca veio.
+> Tem uma construção ali.
+(4) Tem. Parece uma torre.
+(7) Vamos pela sombra, devagar. Não sei o que tem aqui.
+> Tá muito quieto.
+#bom javali
+Tá quieto mesmo. Não gostei. Fica atrás de mim, com o machado na mão.
+> Tô atrás.
+(3) Ouviu isso?
+> Não.
+(4) Tem alguma coisa no mato.
+* <susto 2> <grito 1> Ai, caralho! Sai, sai, sai! Toma! Toma! Toma! Toma!
+> (1) Para! Para! Sou eu! Sou eu, cara!
+(2) Ué. Cadê o javali?
+> Que javali? Você me matou, porra! Você me deu quatro machadadas! <risada 6>
+Eu fechei o olho! <risada 4> Eu fechei o olho e fui batendo!
+> E o machado velho ainda, dano oito! Demorou pra morrer!
+#fim
+(5) Desculpa. Desculpa, de coração.
+> Tô na praia de novo.
+Na praia de novo. Tá bom. Eu espero.
+(8) Cinco minutos, né.
+(5) Boa noite, Vilmar. Chegou agora, né, perdeu o melhor.
+(6) O Vilmar perguntou se o jogo é difícil. O jogo é fácil, Vilmar. Difícil é o Tomé.
+> Eu tô ouvindo.
+(9) Vou subir numa pedra pra esperar, que aqui embaixo tem bicho.
+(5) Tá vindo?
+> Tô vindo. Passei no pântano.
+(7) O bicho do peixe tá aí?
+> Tá. Dei peixe de novo. A gente já é amigo.
+#armadilha crueldade
+(4) Falando em bicho, vocês lembram do Gerson, lá do mercadinho da minha rua? O gago?
+Ontem ele foi me falar o preço do arroz. Ele, tre, tre, tre, tre. <risada 5> Cara, eu fui embora antes do preço!
+Trê, trê, trê. <risada 6> E o pior é que a mulher largou dele no mês passado, também, né, imagina a briga, uma hora pra xingar!
+E ele tá com aquele olho torto ainda, da doença lá. Um olho no arroz e outro no feijão! <risada 7>
+> Pô, cara.
+Ai, o Gerson, coitado, nasceu errado.
+#fim
+(5) Tá, tá, parei. Vamos jogar.
+> Cheguei.
+Chegou. Vamos entrar nessa torre logo.
+(6) Porta trancada. Precisa de chave.
+(4) Chave deve tá com alguém.
+> Ali tem um cara. Um vendedor.
+(3) Onde?
+#bom pernas
+Ali, no teto. Cara, o vendedor tá preso no teto.
+> Como assim no teto?
+Só tem as pernas dele. Ele nasceu dentro do teto. Olha as perninhas balançando.
+> E dá pra falar com ele?
+Dá. Apareceu aqui, apertar E pra conversar. Boa tarde, senhor.
+(2) Ele falou, seja bem-vindo à minha humilde loja, viajante.
+* Tomé, eu tô negociando com um par de pernas.
+> Pergunta da chave.
+Ele quer duzentas moedas. Por uma chave. Meu senhor, o senhor não tá em posição de pedir nada, o senhor tá no teto.
+> Oferece vinte.
+Aceitou! Ele aceitou vinte! Ele tá desesperado, cara!
+#fim
+(5) Boa. Chave na mão. Obrigado, senhor. Boa sorte aí.
+(4) Vamos deixar um peixe pra ele no chão. Ele não alcança, mas é a intenção.
+(6) Tá, abriu.
+(8) Escuro. Acende a última tocha.
+(5) Tem escada pra cima e porta pra baixo. Pra cima ou pra baixo?
+> Pra cima. Pra baixo é sempre pior.
+(4) Verdade.
+(9) Subindo. Um andar. Dois andares. Tem um baú.
+(3) Baú tem flecha. Cinco flechas e um arco. Aí sim.
+> Você sabe usar arco?
+Não.
+(6) Vamos aprender agora.
+#armadilha risada_vazia
+(4) Ai, gente, o que é que vocês tão escrevendo aí. <risada 6> Não, não vou ler isso. Não vou.
+<risada 5> Para. Para com isso.
+> O que foi?
+Nada, nada, é o chat. <risada 8> Ai, meu Deus. Não, sem condição. Deixa quieto. <risada 4>
+> Tá bom, né.
+Ai, ai. Vocês são terríveis.
+#fim
+(6) Tá. Voltando. Último andar.
+(5) Tem uma porta grandona aqui. Isso é chefe. Com certeza é chefe.
+> Tem quanto de vida?
+Tô com metade. E você?
+> Metade também.
+(4) Come o peixe. Come tudo.
+(6) Tá, vamos ver o que dá.
+(3) Opa, é um sapo gigante. É o Sapo Rei.
+(5) Ele cospe barro. Cuidado com o barro.
+> Tomei.
+(6) Fica rodando, fica rodando. Eu vou de flecha.
+(4) Errei. Errei. Tá, calma.
+(8) Acertei uma! Tirou bastante!
+(7) Tomé, distrai ele aí.
+> Tô distraindo, tô distraindo!
+(5) Tomei uma. Tô com pouca vida.
+> Morri!
+#bom sapo_rei
+O Tomé morreu! Eu tô com um de vida! Um de vida e uma flecha!
+> Não erra! Pelo amor de Deus, não erra!
+Uma flecha só! Vem, sapo. Vem. Abre essa boca.
+(3) Agora!
+(1) Acertei! Acertei na boca! Matei! Matei o Sapo Rei com um de vida! <comemoracao 4>
+> Caralho, moleque! <grito 1>
+Eu sou muito bom! Eu sou o rei dessa ilha! Ninguém me segura, ninguém me segura, ninguém me...
+* (1) <grito 1> Não! Não! Caiu uma pedra! Caiu uma pedra do teto em mim!
+> O quê?
+(2) Eu morri. Eu morri comemorando. <risada 6>
+#fim
+@marca vitoria
+(5) Não acredito nisso. Não acredito.
+> Pelo menos o sapo morreu.
+O sapo morreu, eu morri, tá todo mundo morto. Só sobrou a Advogada.
+(6) Renasci na praia. Vou ter que andar tudo de novo.
+> A gente se encontra no meio do caminho.
+(8) Tá anoitecendo de novo.
+(7) Será que ele deixou alguma coisa? Baú de chefe sempre tem coisa boa.
+(10) Passando pela ponte. A ponte tá firme, ó. Trabalho bem feito.
+> Foi a única coisa que a gente fez direito hoje.
+(5) Verdade.
+(9) Tá, cheguei na torre. Oi, senhor do teto. Tudo bem? Continua aí, né.
+(6) Subindo.
+(8) O baú. Tem semente, tem telha, tem uma planta de casa.
+> Planta de quê?
+De casa. Pra construir. A gente vai ter casa, Tomé.
+> Até que enfim. Eu tô morando na praia.
+(5) Vamos construir perto do rio então.
+(12) Parede. Parede. Mais uma parede.
+(7) Ó, tá ficando bonito. Põe a telha ali.
+> Coloquei.
+(9) Janela. Tem janela, cara. Que luxo.
+(5) Eu fiz até uma prateleira.
+(14) Falta a porta e acabou.
+#bom casa
+Pronto. Tomé, vem ver. Demorou uma hora e meia, mas olha essa casa. Tem telhado, tem janela, tem prateleira.
+> Ficou bonita mesmo, hein. Parabéns.
+Eu que projetei. Sozinho. Só tem esse pau aqui no meio da sala atrapalhando a passagem, deixa eu tirar.
+> Não, espera, isso aí não é...
+Rapidinho. Tira.
+* (2) <grito 1> Não! Não, não, não!
+> (2) Era a coluna.
+(3) Era a coluna. <risada 5>
+> Uma hora e meia, cara. <risada 4> Sobrou só a prateleira!
+A prateleira ficou! Olha lá, a prateleira ficou em pé!
+#fim
+(5) Eu vou chorar. Sério.
+> Quer que eu ajude a arrumar?
+Hoje não. Hoje não tenho condição.
+(6) Vou guardar a madeira que sobrou no baú e a gente encerra.
+(4) A Advogada tá em cima da prateleira. Ela venceu.
+(7) Então é isso, gente. Obrigado quem ficou até agora.
+Quinta-feira tem mais, no mesmo horário. A gente refaz a casa.
+> Com coluna.
+Com coluna. Valeu, pessoal, até quinta. Tchau, tchau.

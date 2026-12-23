@@ -22,18 +22,17 @@ pytestmark = pytest.mark.lento
 
 # roda DENTRO do programa "instalado" (outro processo): Claude falso e, se pedido, transcricao falsa
 SCRIPT = r"""
-import json, sys, threading, time
+import json, os, sys, threading, time
 from pathlib import Path
 from nucleo import claude_local
 from nucleo.projetos import listar_projetos
 from shorts import lote as L
 
-def claude_falso(pedido, cancelar, modelo="", **k):
-    return json.dumps({"versao": 3, "cortes": [
-        {"inicio": "00:00:02", "fim": "00:00:09", "titulo": "Primeiro corte", "nota": 9},
-        {"inicio": "00:00:11", "fim": "00:00:18", "titulo": "Segundo corte", "nota": 8}]})
+sys.path.insert(0, os.environ["PASTA_DOS_TESTES"])
+from amostra_escolha import ClaudeFalso, lance  # responde a todos os passos da escolha
 
-claude_local.rodar_claude = claude_falso
+claude_local.rodar_claude = ClaudeFalso([lance(2, 9, 6.5, "[RISADA 1s]", 9, titulo="Primeiro corte"),
+                                         lance(11, 18, 15.5, "[RISADA 1s]", 8, titulo="Segundo corte")]).rodar_claude
 etapas = L.Etapas()
 if "--whisper-falso" in sys.argv:
     def transcrever_falso(v, cancelar, progresso):
@@ -92,7 +91,7 @@ def amb():
               "retranscrever_cortes": "false", "musica": "nenhuma", "layout": "camera", "camera_area": None}  # fmt: skip
     (dados_app / "configuracoes" / "config.json").write_text(json.dumps(config), encoding="utf-8")
     env = dict(os.environ, LOCALAPPDATA=str(base / "localappdata"), PYTHONIOENCODING="utf-8",
-               HF_HUB_DISABLE_SYMLINKS_WARNING="1")  # fmt: skip
+               HF_HUB_DISABLE_SYMLINKS_WARNING="1", PASTA_DOS_TESTES=str(RAIZ / "testes"))  # fmt: skip
     env.pop("PYTEST_CURRENT_TEST", None)
     a = {"base": base, "codigo": instalado / "ferramentas", "trabalho": trabalho, "env": env, "ffmpeg": ffmpeg}
     for nome in ("video a", "video b", "video c", "video d"):
@@ -118,6 +117,10 @@ def _projeto(a, nome: str):
     p = a["trabalho"] / "shorts" / nome
     (p / "prontos").mkdir(parents=True)
     (p / "projeto.json").write_text(json.dumps({"video": str(video), "duracao": 20.0}), encoding="utf-8")
+    # como se o detector de sons ja tivesse ouvido (o modelo dele nao e baixado aqui): a risada prova os dois cortes
+    from amostra_escolha import gravar_eventos
+
+    gravar_eventos(p, [{"tipo": "risada", "inicio": a, "fim": a + 1} for a in (6.5, 15.5)], video)
     if nome == "video a":
         return
     palavras = [{"i": 1.0 + k, "f": 1.6 + k, "p": f"palavra{k}"} for k in range(18)]

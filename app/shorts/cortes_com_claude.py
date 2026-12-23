@@ -1,14 +1,20 @@
-# "Gerar cortes com o Claude": manda a transcricao (dividida em partes, se a live for longa) para o Claude Code
-# do PC, confere cada resposta, junta tudo num cortes.json so e salva (o anterior vira cortes_anterior.json).
-# As partes vao ao mesmo tempo (claude_local.pedir_partes), nao uma depois da outra.
+# "Escolher os cortes com o Claude": o que as telas, o lote e a ponte de automacao chamam.
+#   gerar_cortes       a escolha inteira, em passos (shorts/escolha.py), sem gravar o cortes.json
+#   salvar_cortes      grava o cortes.json: Short que ja existe (gerado, editado, na fila ou no ar) fica no numero dele,
+#                      os novos entram nos numeros livres ou no fim. O anterior vira cortes_anterior.json
+#   avaliar_sugestoes  da a nota so nos Shorts que a serie sugeriu, e salva
+#   lista e trocar     os candidatos com nota e motivo, e a troca de um Short por outro deles
+#   validador e juntar a resposta unica (pedido de copiar e colar e da ponte: pedido_cortes.py)
 import shutil
 from pathlib import Path
 
 from nucleo import claude_local
-from nucleo.comum import gravar_json, ler_json, ler_tempo
+from nucleo.comum import gravar_json, ler_tempo
+from shorts import cortes as ct
 from shorts import duracao as tamanho
-from shorts.cortes import VERSAO, limpar_titulos, nota_do
-from shorts.pedido_cortes import pedido_automatico
+from shorts import escolha
+from shorts.cortes import VERSAO, nota100_do
+from shorts.pedido_cortes import MAXIMOS
 
 DURACAO_MINIMA = 5.0
 
@@ -55,10 +61,14 @@ def validador(duracao: float, cfg: dict | None = None):
                     a0, a1 = ler_tempo(ab["inicio"]), ler_tempo(ab["fim"])
                     if a1 <= a0 or (duracao and a1 > duracao + 1):
                         erros.append(f"corte {k}: a abertura tem tempos errados")
+                    elif c.get("virada") and a1 > ler_tempo(c["virada"]):  # cortes antigos nao dizem a virada
+                        erros.append(f"corte {k}: a abertura entrega o final: ela precisa acabar antes da virada")
                 except (KeyError, TypeError, ValueError):
-                    erros.append(f'corte {k}: "abertura" precisa de "inicio" e "fim"')
+                    erros.append(f'corte {k}: "abertura" precisa de "inicio" e "fim" (e a "virada", de um tempo)')
             if len(str(c.get("youtube_titulo") or c.get("titulo") or "")) > 100:
                 erros.append(f"corte {k}: o youtube_titulo passa de 100 caracteres")
+            if c.get("texto_tela") and not 3 <= len(str(c["texto_tela"]).split()) <= 7:
+                erros.append(f'corte {k}: "texto_tela" precisa ter de 3 a 7 palavras')
         if dados.get("correcoes") is not None and not isinstance(dados["correcoes"], dict):
             erros.append('"correcoes" precisa ser um objeto {"errada": "certa"}')
         return erros
@@ -74,12 +84,22 @@ def _duracao_do_gancho(ab) -> float:
         return 0.0
 
 
+def _somar_pontos(corte: dict) -> dict:
+    """Corte com os pontos de cada criterio: quem soma a nota e o codigo (nota de 0 a 100, e ela dividida por 10)."""
+    pontos = corte.get("pontos")
+    try:
+        soma = round(sum(max(0.0, min(maximo, float(pontos[k]))) for k, maximo in MAXIMOS.items()))
+    except (KeyError, TypeError, ValueError):
+        return corte
+    return {**corte, "nota100": soma, "nota": round(soma / 10, 1)}
+
+
 def juntar(respostas: list) -> dict:
     """Junta as respostas das partes: todos os cortes em ordem de tempo; se dois se sobrepuserem muito
     (na emenda entre duas partes), fica o de nota maior."""
     cortes, correcoes = [], {}
     for r in respostas:
-        cortes += [c for c in r.get("cortes", []) if isinstance(c, dict)]
+        cortes += [_somar_pontos(c) for c in r.get("cortes", []) if isinstance(c, dict)]
         correcoes.update(r.get("correcoes") or {})
     cortes.sort(key=lambda c: ler_tempo(c["inicio"]))
     final = []
@@ -88,54 +108,189 @@ def juntar(respostas: list) -> dict:
             a = final[-1]
             ini, fim = ler_tempo(c["inicio"]), ler_tempo(c["fim"])
             a_ini, a_fim = ler_tempo(a["inicio"]), ler_tempo(a["fim"])
-            sobra = min(fim, a_fim) - max(ini, a_ini)
-            if sobra > 0.5 * min(fim - ini, a_fim - a_ini):
-                if nota_do(c) > nota_do(a):
+            if ct.mesmo_trecho(ini, fim, a_ini, a_fim):
+                if nota100_do(c) > nota100_do(a):
                     final[-1] = c
                 continue
         final.append(c)
     return {"versao": VERSAO, "correcoes": correcoes, "cortes": final}
 
 
+# ------------------------------------------------------------------ a escolha em passos
+def _conferir_transcricao(pasta: Path):
+    if not (Path(pasta) / "transcricao_para_claude.txt").exists():
+        raise claude_local.ErroClaude("Esse vídeo ainda não foi transcrito (falta o transcricao_para_claude.txt).")
+
+
 def gerar_cortes(pasta: Path, nome: str, cfg: dict, categorias: list, diretrizes: Path, cancelar,
                  progresso=None, avisar=None) -> dict:  # fmt: skip
-    """Pede os cortes ao Claude e devolve o cortes.json pronto (ainda nao salvo).
-    progresso(parte, total, texto). Da claude_local.ErroClaude ou claude_local.Cancelado."""
-    arq = pasta / "transcricao_para_claude.txt"
-    if not arq.exists():
-        raise claude_local.ErroClaude("Esse vídeo ainda não foi transcrito (falta o transcricao_para_claude.txt).")
-    transcricao = arq.read_text(encoding="utf-8")
-    duracao = float((ler_json(pasta / "projeto.json", {}) or {}).get("duracao") or 0)
-    texto_diretrizes = diretrizes.read_text(encoding="utf-8") if diretrizes.exists() else ""
-    limite = int(cfg.get("claude_limite_caracteres") or claude_local.LIMITE_PARTE)
-    partes = claude_local.dividir_transcricao(transcricao, limite)
-    pedidos = [pedido_automatico(nome, cfg, categorias, texto_diretrizes, parte, k, len(partes),
-                                 claude_local.intervalo_da_parte(parte)) for k, parte in enumerate(partes, 1)]  # fmt: skip
-    juntas = claude_local.simultaneos(cfg)
-    if progresso:
-        progresso(
-            0,
-            len(partes),
-            "Pedindo os cortes ao Claude"
-            + (f" ({len(partes)} partes, {min(juntas, len(partes))} ao mesmo tempo)..." if len(partes) > 1 else "..."),
-        )
-
-    def parte_pronta(feitas):
-        if progresso and len(partes) > 1:
-            progresso(feitas, len(partes), f"Pedindo os cortes ao Claude ({feitas} de {len(partes)} partes prontas)...")
-
-    respostas = claude_local.pedir_partes(pedidos, validador(duracao, cfg), cancelar, avisar,
-                                          str(cfg.get("modelo_claude") or ""), parte_pronta, juntas)  # fmt: skip
-    if progresso:
-        progresso(len(partes), len(partes), "Juntando as respostas...")
-    dados = juntar(respostas)
-    limpar_titulos(dados["cortes"], nome)  # seguranca: titulo sem o nome do video colado no fim
-    return dados
+    """Escolhe os cortes com o Claude, em passos (escolha.py), e devolve o cortes.json pronto (ainda nao salvo).
+    progresso(parte, total, texto). Da claude_local.ErroClaude ou claude_local.Cancelado; parou no meio, a proxima vez
+    continua de onde parou."""
+    _conferir_transcricao(pasta)
+    return escolha.escolher(escolha.Rodada(pasta, nome, cfg, categorias, diretrizes, cancelar, progresso, avisar))
 
 
 def salvar_cortes(pasta: Path, dados: dict):
-    """Grava o cortes.json. Se ja tinha um, ele vira cortes_anterior.json (nada se perde)."""
+    """Grava o cortes.json. Se ja tinha um, ele vira cortes_anterior.json (nada se perde). Cortes que ja viraram Short,
+    que voce editou, que estao na fila ou publicados ficam no numero deles."""
+    _gravar(Path(pasta), dados, ficam_todos=False)
+
+
+def _gravar(pasta: Path, dados: dict, ficam_todos: bool):
     arq = pasta / "cortes.json"
     if arq.exists():
         shutil.copy2(arq, pasta / "cortes_anterior.json")
-    gravar_json(arq, dados)
+    antigo = ct.ler_cortes(pasta) or {}
+    motivos = {c["sugestao"]: c.get("por_que_nao") or "" for c in escolha.guardados(pasta).get("candidatos") or []
+               if c.get("sugestao") and c.get("situacao") != "aprovado"}  # fmt: skip
+    gravar_json(arq, encaixar(antigo, dados, ct.em_uso(pasta), motivos, ficam_todos))
+    escolha.terminou(pasta)
+
+
+def encaixar(antigo: dict, dados: dict, em_uso: dict, motivos: dict, ficam_todos: bool = False) -> dict:
+    """O cortes.json novo: "dados" (cortes escolhidos agora) por cima de "antigo", sem trocar o numero de quem ja e Short.
+    em_uso = {numero: porque} (cortes.em_uso). motivos = {"corte:3": por que a sugestao da serie nao passou}.
+    ficam_todos = True: nenhum corte antigo sai (so as sugestoes foram avaliadas)."""
+    lista = antigo.get("cortes") if isinstance(antigo.get("cortes"), list) else []
+    esperam = {n for n, c in enumerate(lista, 1) if ct.esperando(c)}
+    fixos = {n for n, c in enumerate(lista, 1) if n not in esperam and (
+        ficam_todos or n in em_uso or escolha.do_dono_excluido(c)
+        or (isinstance(c, dict) and c.get("origem") == "editor"))}  # fmt: skip
+    certos = dict.fromkeys(fixos) | dict.fromkeys(esperam)  # {numero: corte que fica nele}
+    for n in certos:
+        certos[n] = lista[n - 1]
+    # o trecho de um corte que fica nao entra de novo (o que a nota ja reprovou nao ocupa lugar nenhum)
+    valem = [c for c in (lista[n - 1] for n in fixos) if isinstance(c, dict) and not c.get("descartado_motivo")]
+    ocupados = [t for t in map(escolha.trecho_do, valem) if t]
+    soltos = []
+    for c in dados.get("cortes") or []:
+        sugestao, t = str(c.get("sugestao") or ""), escolha.trecho_do(c)
+        c = {k: v for k, v in c.items() if k != "sugestao"}
+        n = int(sugestao[6:]) if sugestao.startswith("corte:") else None
+        if n is None and t:  # quem escolheu nao sabia da sugestao, mas e o mesmo lance: fica no numero dela
+            n = next((k for k in sorted(esperam) if _mesmo(lista[k - 1], t)), None)
+        if n in esperam:
+            esperam.discard(n)
+            certos[n] = {**{k: lista[n - 1][k] for k in ("origem", "video_relacionado") if lista[n - 1].get(k)}, **c}
+        elif not t or not any(ct.mesmo_trecho(*t, *u) for u in ocupados):
+            soltos.append(c)
+    for n in esperam:  # sugestao avaliada e reprovada: sai, com o motivo; a que ninguem avaliou continua esperando
+        if f"corte:{n}" in motivos:
+            certos[n] = {**{k: v for k, v in lista[n - 1].items() if k != "situacao"}, "descartado": True,
+                         "descartado_motivo": motivos[f"corte:{n}"] or "não passou na nota"}  # fmt: skip
+    final, n = [], 0
+    while soltos or any(k > n for k in certos):
+        n += 1
+        if n in certos:
+            final.append(certos[n])
+        elif n <= len(lista) or n not in em_uso:
+            if soltos:
+                final.append(soltos.pop(0))
+            else:  # buraco antes de um Short que nao pode mudar de numero
+                velho = lista[n - 1] if isinstance(lista[n - 1], dict) else {}
+                final.append({**velho, "descartado": True,
+                              "descartado_motivo": "saiu quando os cortes foram escolhidos de novo"})  # fmt: skip
+        else:
+            final.append(_vago())
+    correcoes = {**((antigo.get("correcoes") or {}) if certos else {}), **(dados.get("correcoes") or {})}
+    extra = {"escolhido": True} if dados.get("escolhido") or antigo.get("escolhido") or not ficam_todos else {}
+    return {"versao": VERSAO, **extra, "correcoes": correcoes, "cortes": final}
+
+
+def _vago() -> dict:
+    """Segura um numero que nao pode ser reaproveitado: sobrou um Short pronto com ele, de uma escolha antiga (o mp4, a
+    lista de publicacao e a fila guardam o numero)."""
+    return {"inicio": 0, "fim": 0, "titulo": "", "descartado": True,
+            "descartado_motivo": "número de um Short de uma escolha antiga"}  # fmt: skip
+
+
+def _mesmo(corte: dict, trecho: tuple) -> bool:
+    t = escolha.trecho_do(corte)
+    return bool(t) and ct.mesmo_trecho(*t, *trecho)
+
+
+# ------------------------------------------------------------------ para as telas
+def avaliar_sugestoes(pasta: Path, nome: str, cfg: dict, categorias: list, diretrizes: Path, cancelar,
+                      progresso=None, avisar=None) -> dict:  # fmt: skip
+    """Da a nota so nos Shorts que a serie sugeriu e que ainda esperam (sem ler a live inteira) e ja salva: os aprovados
+    ganham textos proprios, os reprovados ficam guardados com o motivo. {"avaliadas", "aprovadas", "cortes"}."""
+    _conferir_transcricao(pasta)
+    pasta = Path(pasta)
+    rodada = escolha.Rodada(pasta, nome, cfg, categorias, diretrizes, cancelar, progresso, avisar,
+                            escolha.CONVERSA_SUGESTOES)  # fmt: skip
+    quantas = len(rodada.mat.sugestoes)
+    if not quantas:
+        return {"avaliadas": 0, "aprovadas": 0, "cortes": []}
+    dados = escolha.escolher_sugestoes(rodada)
+    if dados["cortes"] or rodada.cortes:
+        _gravar(pasta, dados, ficam_todos=True)
+    else:  # nada passou e o projeto nem tem cortes.json: criar um vazio diria que a live ja foi escolhida
+        escolha.terminou(pasta)
+    return {"avaliadas": quantas, "aprovadas": len(dados["cortes"]), "cortes": dados["cortes"]}
+
+
+def lista(pasta: Path) -> list:
+    """Os candidatos da ultima escolha, do melhor para o pior: {"id", "inicio", "fim", "virada", "titulo", "nota100",
+    "pontos", "prova", "motivo", "vetos", "situacao", "por_que_nao", "juiz": {"mandaria": "sim" | "talvez" | "nao" | "" (nao
+    chegou ao juiz), "por_que"}, "fontes", "tem_textos", "short" (o numero do Short que esta com este trecho agora, ou
+    None)}. Projeto que nunca passou por esta escolha: []."""
+    dados = escolha.guardados(pasta)
+    if not dados:
+        return []
+    cortes = (ct.ler_cortes(pasta, gravar_migracao=False) or {}).get("cortes") or []
+    valem = [(n, escolha.trecho_do(c)) for n, c in enumerate(cortes, 1)
+             if isinstance(c, dict) and not ct.descartado(c) and not ct.esperando(c)]  # fmt: skip
+    out = []
+    # a ordem e a da escolha: a nota mais o que o juiz somou ou tirou ("final")
+    ordem = sorted(dados["candidatos"], key=lambda c: (c.get("situacao") == "reprovado",
+                                                       -float(c.get("final") or c.get("nota100") or 0)))  # fmt: skip
+    for c in ordem:
+        short = next((n for n, t in valem if t and ct.mesmo_trecho(c["inicio"], c["fim"], *t)), None)
+        out.append({
+            "id": c["id"], "inicio": c["inicio"], "fim": c["fim"], "virada": c.get("virada"),
+            "titulo": (c.get("corte") or {}).get("titulo") or c.get("titulo") or "", "nota100": c.get("nota100"),
+            "pontos": c.get("pontos_nota") or {}, "prova": c.get("prova") or "", "motivo": c.get("motivo") or "",
+            "vetos": c.get("vetos") or [], "situacao": c.get("situacao") or "", "por_que_nao": c.get("por_que_nao") or "",
+            "juiz": {k: (c.get("juiz") or {}).get(k) or "" for k in ("mandaria", "por_que")},
+            "fontes": c.get("fontes") or [], "tem_textos": bool(c.get("corte")), "short": short,
+        })  # fmt: skip
+    return out
+
+
+def trocar(pasta: Path, n: int, id_: str, nome: str, cfg: dict, categorias: list, diretrizes: Path, cancelar=None,
+           avisar=None) -> int:  # fmt: skip
+    """O Short n sai (o .mp4 vai para a Lixeira) e o candidato entra no FIM da lista, para ninguem mudar de numero.
+    Candidato sem textos: pede ao Claude so os dele. Devolve o numero novo. Short na fila ou publicado nao sai."""
+    pasta = Path(pasta)
+    dados = escolha.guardados(pasta)
+    c = next((x for x in dados.get("candidatos") or [] if x["id"] == id_), None)
+    antigos = (ct.ler_cortes(pasta) or {}).get("cortes") or []
+    if c is None:
+        raise RuntimeError("Esse candidato não existe mais. Abra a lista de novo.")
+    if not 0 < n <= len(antigos) or ct.descartado(antigos[n - 1]):
+        raise RuntimeError(f"O Short {n} não está mais na lista.")
+    if ct.em_uso(pasta).get(n) in ("na fila", "publicado"):
+        raise RuntimeError(f"O Short {n} está na fila de publicação ou já foi publicado: não dá para trocar.")
+    repetido = next((x["short"] for x in lista(pasta) if x["id"] == id_), None)
+    if repetido:
+        raise RuntimeError(f"Esse trecho já é o Short {repetido}.")
+    correcoes = {}
+    if not c.get("corte"):
+        rodada = escolha.Rodada(pasta, nome, cfg, categorias, diretrizes, cancelar, None, avisar, arq=None)
+        correcoes = rodada.escrever([c])
+        escolha.guardar(pasta, dados)  # os textos ficam no candidato: trocar de novo nao paga outra vez
+    from nucleo.limpeza import excluir_short
+
+    mp4 = next((f.name for f in (pasta / "prontos").glob(f"{n:02d} - *.mp4")), "")
+    if mp4:
+        excluir_short(pasta, n, mp4)
+    else:
+        ct.descartar_corte(pasta, n)
+    atual, em_uso = ct.ler_cortes(pasta), ct.em_uso(pasta)
+    while len(atual["cortes"]) + 1 in em_uso:
+        atual["cortes"].append(_vago())
+    atual["cortes"].append(c["corte"])
+    atual["correcoes"] = {**atual["correcoes"], **correcoes}
+    gravar_json(pasta / "cortes.json", atual)
+    return len(atual["cortes"])

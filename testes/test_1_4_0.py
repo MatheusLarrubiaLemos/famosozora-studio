@@ -149,9 +149,9 @@ def test_migracao_do_cortes_json_guarda_backup(tmp_path, antigo):
 
     p = _projeto(tmp_path / "p", antigo)
     dados = ler_cortes(p)
-    assert dados["versao"] == VERSAO == 3 and dados["cortes"] == [{"inicio": 1, "fim": 9}]
+    assert dados["versao"] == VERSAO == 4 and dados["cortes"] == [{"inicio": 1, "fim": 9}]
     assert json.loads((p / "cortes.bak.json").read_text(encoding="utf-8")) == antigo  # backup do formato antigo
-    assert json.loads((p / "cortes.json").read_text(encoding="utf-8"))["versao"] == 3
+    assert json.loads((p / "cortes.json").read_text(encoding="utf-8"))["versao"] == 4
     (p / "cortes.json").write_text(json.dumps([{"inicio": 5, "fim": 6}]), encoding="utf-8")
     ler_cortes(p)
     assert json.loads((p / "cortes.bak.json").read_text(encoding="utf-8")) == antigo  # o 1o backup nao e apagado
@@ -160,9 +160,10 @@ def test_migracao_do_cortes_json_guarda_backup(tmp_path, antigo):
 def test_cortes_json_atual_nao_e_regravado(tmp_path):
     from shorts.cortes import ler_cortes
 
-    p = _projeto(tmp_path / "p", {"versao": 3, "cortes": [], "correcoes": {}})
+    p = _projeto(tmp_path / "p", {"versao": 4, "cortes": [], "correcoes": {}})
+    antes = (p / "cortes.json").read_bytes()
     ler_cortes(p)
-    assert not (p / "cortes.bak.json").exists()
+    assert not (p / "cortes.bak.json").exists() and (p / "cortes.json").read_bytes() == antes
 
 
 @pytest.mark.parametrize("valor, clima", [("Engraçado", "engracado"), ("ÉPICO", "epico"), ("triste", ""), (None, "")])

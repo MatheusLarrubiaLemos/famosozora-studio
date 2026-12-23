@@ -1247,8 +1247,9 @@ def test_kit_partes_e_top_em_contagem_regressiva():
     assert not [x for x in ks.videos({**rot, "ordem": rot["ordem"][:4]}, {"top10": True}, "J", {}) if x["id"] == "top10"]
 
 
-def test_kit_shorts_entram_no_fim_sem_repetir(tmp_path):
-
+def test_kit_shorts_viram_sugestao_sem_repetir(tmp_path):
+    """Desde a escolha com nota: a serie sugere (analise\\shorts_sugeridos.json) e o cortes.json do dono nao muda."""
+    from shorts import cortes as ct
     from videos_longos import kit_serie as ks
 
     rot = _roteiro_do_kit(2, 2)
@@ -1258,14 +1259,20 @@ def test_kit_shorts_entram_no_fim_sem_repetir(tmp_path):
         p = tmp_path / f"ep{ep}"
         p.mkdir()
         fontes[ep] = {"pasta": p}
-    antigo = {"versao": 3, "correcoes": {}, "cortes": [{"inicio": "00:10:00", "fim": "00:10:30", "titulo": "meu"}]}
-    (tmp_path / "ep1" / "cortes.json").write_text(json.dumps(antigo), encoding="utf-8")
+    meu = {"inicio": "00:10:00", "fim": "00:10:30", "titulo": "meu"}
+    (tmp_path / "ep1" / "cortes.json").write_text(json.dumps({"versao": 4, "correcoes": {}, "cortes": [meu]}),
+                                                  encoding="utf-8")  # fmt: skip
     n, projetos = ks.sugerir_shorts(tmp_path / "Série X", rot, fontes, {})
     assert n == 2 and projetos == ["ep1", "ep2"]
-    cortes = json.loads((tmp_path / "ep1" / "cortes.json").read_text(encoding="utf-8"))["cortes"]
-    assert cortes[0]["titulo"] == "meu" and cortes[1]["video_relacionado"] == "Série X"
-    assert cortes[1]["fim"] - cortes[1]["inicio"] <= 60 and cortes[1]["inicio"] <= 130 <= cortes[1]["fim"]
+    assert json.loads((tmp_path / "ep1" / "cortes.json").read_text(encoding="utf-8"))["cortes"] == [meu]
+    assert not (tmp_path / "ep2" / "cortes.json").exists()  # sugestao nao conta como "ja escolheu os cortes"
+    (s,) = ct.ler_sugeridos(tmp_path / "ep1")
+    m = rot["candidatos"][0]
+    assert s["video_relacionado"] == "Série X" and s["origem"] == ct.DA_SERIE and s["situacao"] == ""
+    assert (s["id"], s["pico"], s["nota"], s["clima"]) == (m["id"], m["pico"], m["nota"], m["clima"])
+    assert s["fim"] - s["inicio"] <= 60 and s["inicio"] <= 130 <= s["fim"]
     assert ks.sugerir_shorts(tmp_path / "Série X", rot, fontes, {})[0] == 0
+    assert len(ct.ler_sugeridos(tmp_path / "ep1")) == 1
 
 
 def test_kit_rascunhos_e_link_dos_shorts(tmp_path, monkeypatch):
