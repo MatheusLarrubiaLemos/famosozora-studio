@@ -648,6 +648,27 @@ def test_recorte_anda_so_o_necessario_e_foge_da_camera(pv):
     assert pv._janela([0.8, 0.27], CHEIA, PROP_REACAO, [0.72, 0.1, 0.28, 0.6])[3] == 1.0
 
 
+def test_nao_sobra_uma_risca_da_camera_na_beirada_do_jogo(pv):
+    """A camera e marcada a mao: nem ela, nem 2 pixels em volta dela, podem aparecer na beirada do recorte. (Quando nao da
+    para fugir sem perder o que importa, ela aparece de verdade, e nao so um pedacinho.)"""
+    from nucleo.video import _crop_area
+
+    fugiu = 0
+    for larg, alt in ((1280, 720), (1920, 1080)):
+        for x, y in ((0.0, 0.0), (0.75, 0.0), (0.0, 0.7531), (0.75, 0.7531)):
+            de_fora = (x * larg - 2, y * alt - 2, (x + 0.25) * larg + 2, (y + 0.2469) * alt + 2)
+            for prop in (PROP_REACAO, PROP_JOGO):
+                for foco in [None] + [[a / 20, b / 20] for a in range(1, 20) for b in range(1, 20)]:
+                    janela = pv._janela(foco, CHEIA, prop, [x, y, 0.25, 0.2469])
+                    w, h, jx, jy = (int(v) for v in re.findall(r"\d+", _crop_area(janela, larg, alt)))
+                    risca = min(
+                        min(jx + w, de_fora[2]) - max(jx, de_fora[0]), min(jy + h, de_fora[3]) - max(jy, de_fora[1])
+                    )
+                    assert risca <= 0 or risca > 0.05 * alt, (larg, x, y, foco, janela, risca)
+                    fugiu += risca <= 0 and h < alt - 2
+    assert fugiu > 500  # (houve bastante caso em que o recorte se aproximou para fugir dela)
+
+
 def test_area_pequena_fica_perto_e_larga_aparece_inteira(pv):
     janela, inteira = pv._janela_da_area(ms.MAPA, CHEIA, PROP_REACAO)
     x, y, w, h = janela
@@ -738,7 +759,8 @@ def test_o_layout_escolhido_vale_mesmo_sem_a_camera_marcada(pv, tmp_path, monkey
             monkeypatch.setitem(gs.CFG, chave, valor)
         gs.preparar_ferramentas({"video": pasta / "v.mp4", "pasta": pasta})
         for n, jeito in ((1, com_foco), (2, sem_foco)):
-            no_render = gs.medir_corte({**corte, **({} if n == 1 else {"foco": None})}, n, 60.0, pasta)["plano"]["enquadramento"]
+            este = {**corte, **({} if n == 1 else {"foco": None})}
+            no_render = gs.medir_corte(este, n, 60.0, pasta)["plano"]["enquadramento"]
             lido = pv.ler(pasta, n, cfg)
             assert (layout, n, no_render["jeito"]) == (layout, n, jeito)
             assert lido["enquadramento"]["por_que"] == no_render["por_que"]
@@ -756,7 +778,9 @@ def test_ajuste_escrito_errado_no_config_vale_o_padrao(pv, tmp_path, monkeypatch
         for chave, valor in cfg.items():
             monkeypatch.setitem(legendas.CFG, chave, valor)
         m = _medir(pv, pasta, cfg=cfg)
-        ass = legendas.montar_ass([], "", "", m["total"], None, texto_tela=m["plano"]["texto_tela"], camera=[(0.0, 99.0)])
+        ass = legendas.montar_ass(
+            [], "", "", m["total"], None, texto_tela=m["plano"]["texto_tela"], camera=[(0.0, 99.0)]
+        )
         return m, ass, duracao.fade_seco(cfg)
 
     certo = como_sai(_cfg())

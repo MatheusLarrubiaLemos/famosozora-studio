@@ -25,6 +25,7 @@ TRECHO_MINIMO = 1.5  # nenhum enquadramento fica menos que isso na tela
 ANTES_DO_FOCO = 3.0  # o recorte vai para o que importa este tempo antes da virada (se do meio da tela nao der para ver)
 ZOOM_DA_AREA = 2.5  # o quanto o recorte se aproxima de um mapa ou menu pequeno
 ZOOM_DO_DESVIO = 1.8  # e de um lado sem a camera, para ela nao aparecer duas vezes
+FOLGA_DA_CAMERA = 0.008  # em volta da camera (marcada a mao): sem isso sobrava uma risca dela na beirada do jogo
 TEXTO_PALAVRAS, TEXTO_LETRAS = (3, 7), 60
 REACOES = ("risada", "grito", "susto", "comemoracao", "choro")
 SINAIS = {"som": "pelo som", "fala": "pela fala", "tela": "pela tela", "marcador": "pela sua marca"}
@@ -382,7 +383,14 @@ def _janela(foco, regiao: list, prop: float, camera) -> list:
         fx, fy = foco or (None, None)
         return [no_eixo(r[0], r[2], h * prop, fx), no_eixo(r[1], r[3], h, fy), h * prop, h]
 
+    def sobra(j, k):
+        """Quanto o foco esta para dentro do recorte neste eixo (0 = na beirada)."""
+        return min(foco[k] - j[k], j[k] + j[k + 2] - foco[k]) / j[k + 2]
+
     cheia = dentro(regiao)
+    if camera:
+        folga = FOLGA_DA_CAMERA
+        camera = [camera[0] - folga, camera[1] - folga, camera[2] + 2 * folga, camera[3] + 2 * folga]
     if not camera or _parte_da_camera(cheia, camera) < 0.02:
         return cheia
     (x, y, w, h), (cx, cy, cw, ch) = regiao, camera
@@ -396,7 +404,7 @@ def _janela(foco, regiao: list, prop: float, camera) -> list:
         if lado[2] < 0.1 or lado[3] < 0.1:
             continue
         j = dentro(lado)
-        ve = not foco or all(j[k] + 0.1 * j[k + 2] <= foco[k] <= j[k] + 0.9 * j[k + 2] for k in (0, 1))
+        ve = not foco or all(sobra(j, k) >= min(0.1, sobra(cheia, k)) - 0.001 for k in (0, 1))
         zoom = cheia[3] / j[3]
         if ve and zoom <= ZOOM_DO_DESVIO:
             longe = abs(j[0] + j[2] / 2 - cheia[0] - cheia[2] / 2) + abs(j[1] + j[3] / 2 - cheia[1] - cheia[3] / 2)
