@@ -125,6 +125,11 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   Horários sempre de Brasília (`horario.py`): Shorts às 12:00, um por dia. `ordem_shorts.py` (1.22.0) decide quem vai em cada
   dia quando vários ganham data juntos: intercala os jogos (`shorts_seguidos_do_jogo`, 2), contando a fila, preenche antes os
   dias vazios e conta o estoque. O jogo do projeto vem de `retrospectiva.jogo_da_live`.
+- **Painel dos efeitos e sons do Studio (1.22.0)**: `interface_web/efeitos.py` + `web/efeitos.{js,css}`. O catálogo para a tela
+  vem de `efeitos_video.para_tela/mudar/voltar_ao_padrao` (só `DA_TELA` pode mudar); a amostra é `nucleo/amostra_efeito.py`
+  (processo separado; `<trabalho>\qualidade\efeitos\<tipo>.mp4`); os sons são `nucleo/pacote_sons.py` (receitas do ffmpeg em
+  `SONS`, para ouvir em `DADOS_APP\sons_para_ouvir`, aprovados em `efeitos\<categoria>\studio_*.wav`, origem e licença em
+  `efeitos\origem_dos_sons.json`). Ações que mudam começam com `config_`: a ponte não faz.
 - **Série** (`publicacao/series.py`): `ajustes.json` guarda `series` (`{nome: {episodio, dia, hora, playlist}}`, dia
   0 = segunda) e `ultima_serie`. `rascunho_longo` aplica a série quando o `edicao.json` tem `"serie": true` ou o
   `projeto.json` já tem `serie`: "#N" no título (`titulo_com_numero`), próximo dia fixo (`proximo_dia_fixo`) e a

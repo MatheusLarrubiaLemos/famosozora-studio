@@ -709,7 +709,9 @@ class TelaConfig {
           Object.entries(c.modelos_cpu).map(([k, t]) => `<label class="opcao"><input type="radio" name="modelo_cpu" value="${esc(k)}" ${c.modelo_cpu === k ? "checked" : ""} data-chave="modelo_cpu"><span>${esc(t)}</span></label>`).join("") +
           numero("whisper_threads", "Threads do processador (0 = automático)", c.whisper_threads))}
         ${secao("Cortes automáticos (Auto-Edit)", "As regras que o editor de vídeo usa para sugerir cortes: Longo (TV) e Short (dinâmico).", antes("Cortes automáticos (predefinições)…"))}
-        ${secao("Músicas e efeitos sonoros", "", b("abrir:musicas", "Músicas de fundo (por clima)") + b("abrir:efeitos", "Efeitos sonoros"))}
+        ${secao("Músicas e efeitos sonoros", "", b("abrir:musicas", "Músicas de fundo (por clima)") + b("abrir:efeitos", "Efeitos sonoros (a pasta)") +
+          b("sons", `Sons criados pelo Studio: ouvir e aprovar…${c.sons_para_ouvir ? ` (${c.sons_para_ouvir} para ouvir)` : ""}`))}
+        ${secao("Efeitos de vídeo", "O zoom da raiva, o congelado da falha, o suspense... Ligue, desligue, mude a força e veja cada um num vídeo seu.", b("efeitos", "Ver e ajustar os efeitos…"))}
       </div><div class="config-coluna">
         ${secao("Espaço em disco", "Uma live de 9 h vira uns 12 GB de projeto, além da própria live. Passou do limite (ou o disco ficou com pouco espaço livre), o Studio avisa no Início e mostra os arquivos mais antigos para mandar para a Lixeira. 0 = desligado.",
           numero("limite_espaco_gb", "Limite do Studio (GB)", c.limite_espaco_gb) + numero("espaco_livre_minimo_gb", "Avisar com menos de (GB livres no disco)", c.espaco_livre_minimo_gb) + b("espaco", "Liberar espaço…"))}
@@ -739,6 +741,8 @@ class TelaConfig {
     else if (acao === "espaco") app.janelas.espaco();
     else if (acao === "comparar") app.janelas.compararVersoes();
     else if (acao === "kit") app.janelas.kitOuro();
+    else if (acao === "efeitos") app.janelas.efeitos();
+    else if (acao === "sons") app.janelas.sons();
     else if (acao === "intel") { const r = await api("qualidade_intel"); if (r) app.avisar(`Medindo com o vídeo “${r.video}”. Acompanhe em Rodando agora; o resultado aparece aqui.`, "info"); }
     else if (acao === "gpu") { if (await api("config_gpu")) app.avisar("Ativando a placa de vídeo. Acompanhe em Rodando agora."); }
     else if (acao === "atualizacao") {

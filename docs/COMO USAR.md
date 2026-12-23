@@ -548,6 +548,15 @@ efeitos\
 - O pedido ao Claude só manda as categorias que **têm arquivo**. O Claude põe efeito só quando combina com o momento: no máximo ~3 por Short e nunca em cima de uma fala.
 - O Claude também pode sugerir **trocar a música** num momento-chave (ex.: uma virada épica).
 
+**Sons criados pelo Studio** (*Configurações → Sons criados pelo Studio*): 11 efeitos curtos feitos por conta matemática no seu
+PC, sem arquivo de ninguém (não precisam de crédito). Ouça cada um e clique em **Aprovar** ou **Não quero**: só os aprovados vão
+para a pasta `efeitos\` e podem entrar nos vídeos. Na mesma janela, em **Os seus sons**, anote de onde veio cada arquivo que você
+colocou.
+
+**Efeitos de vídeo** (*Configurações → Efeitos de vídeo*): o zoom da raiva, o congelado da falha, o suspense... Dá para desligar
+cada um, mudar a força e a duração, e clicar em **Ver num vídeo meu** para assistir 5 segundos com ele. Um efeito só entra
+quando dois sinais concordam (por exemplo: teve um grito **e** a fala confirma).
+
 **Para valer em todos os seus PCs:** coloque as músicas e os efeitos nas pastas `musicas\` e `efeitos\` **da pasta do GitHub** e faça Commit + Push. O que você põe pelas *Configurações* no app instalado vale só naquele PC.
 
 ---

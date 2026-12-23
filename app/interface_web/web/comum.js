@@ -178,7 +178,7 @@ class Tarefas {
     this.atualizar();
   }
 
-  /** Chama fazer(tarefa) quando a tarefa terminar. */
+  /** Chama fazer(tarefa) quando a tarefa terminar. Se ela devolver true, quem pediu ja mostrou o resultado (sem aviso). */
   seguir(id, fazer) { this.depois[id] = fazer; }
 
   rodando() { return this.lista.filter((t) => t.situacao === "rodando"); }
@@ -203,13 +203,13 @@ class Tarefas {
   _terminou(t) {
     const fazer = this.depois[t.id];
     delete this.depois[t.id];
+    if (fazer && fazer(t) === true) return;
     if (t.situacao === "ok") {
       if (t.aviso) this.app.dialogo.mostrar({ titulo: t.nome, texto: t.aviso });
       else this.app.avisos.mostrar(`${t.nome}${t.projeto ? `: ${t.projeto}` : ""} terminou.`, "ok", acoesDepois(this.app, t), 12);
     } else if (t.situacao === "erro") {
       this.app.avisos.mostrar(`${t.nome} parou com erro: ${t.erro}`, "erro", [{ texto: "Ver detalhes", fazer: () => this.app.mostrarTela("tarefas") }], 0);
     }
-    if (fazer) fazer(t);
   }
 }
 

@@ -15,47 +15,47 @@
       "ligado": true, "nome": "Raiva", "foco": "rosto", "modo": "soco", "zoom": 1.25, "dura": 1.0,
       "tremor": 0.012, "tremor_s": 0.4, "cor": "vermelho", "cor_forca": 0.35,
       "som": "impacto", "som_db": -8, "musica": "corta", "a_cada_min": 4,
-      "combina": ["grito"], "nao_usar": "irritacao leve"
+      "combina": ["grito"], "nao_usar": "a irritação é leve"
     },
     "tristeza": {
       "ligado": true, "nome": "Tristeza de brincadeira", "foco": "rosto", "modo": "lento", "zoom": 1.12, "dura": 3.0,
       "cor": "azul", "cor_forca": 0.8,
       "som": "", "som_db": 0, "musica": "piano", "a_cada_min": 10,
-      "combina": ["choro", "silencio"], "nao_usar": "a tristeza e de verdade"
+      "combina": ["choro", "silencio"], "nao_usar": "a tristeza é de verdade"
     },
     "susto": {
       "ligado": true, "nome": "Susto", "foco": "rosto", "modo": "corte", "zoom": 1.35, "dura": 0.5,
       "tremor": 0.012, "tremor_s": 0.3,
       "som": "impacto", "som_db": -6, "musica": "silencio_antes", "a_cada_min": 3,
-      "combina": ["susto", "grito", "silencio_explosao"], "nao_usar": "o jogo ja estourou o som"
+      "combina": ["susto", "grito", "silencio_explosao"], "nao_usar": "o jogo já estourou o som"
     },
     "vitoria": {
-      "ligado": true, "nome": "Vitoria", "foco": "acao", "modo": "soco", "zoom": 1.15, "dura": 1.5,
+      "ligado": true, "nome": "Vitória", "foco": "acao", "modo": "soco", "zoom": 1.15, "dura": 1.5,
       "som": "vitoria", "som_db": -8, "musica": "entra", "a_cada_min": 8,
-      "combina": ["comemoracao", "grito"], "nao_usar": "vitoria boba"
+      "combina": ["comemoracao", "grito"], "nao_usar": "a vitória é boba"
     },
     "falha": {
       "ligado": true, "nome": "Falha ou morte", "foco": "centro", "modo": "corte", "zoom": 1.0, "dura": 0.9,
       "congela": 0.9, "cor": "preto_e_branco", "cor_forca": 1.0,
       "som": "falha", "som_db": -8, "musica": "para", "a_cada_min": 6,
-      "combina": ["grito", "susto", "risada"], "nao_usar": "mortes seguidas (so a primeira e a pior)"
+      "combina": ["grito", "susto", "risada"], "nao_usar": "são mortes seguidas (só a primeira e a pior)"
     },
     "silencio": {
-      "ligado": true, "nome": "Silencio constrangedor", "foco": "rosto", "modo": "lento", "zoom": 1.10, "dura": 3.0,
+      "ligado": true, "nome": "Silêncio constrangedor", "foco": "rosto", "modo": "lento", "zoom": 1.10, "dura": 3.0,
       "sobe_s": 2.0,
       "som": "", "som_db": 0, "musica": "para", "a_cada_min": 6,
-      "combina": ["silencio"], "nao_usar": "e so tela de carregamento"
+      "combina": ["silencio"], "nao_usar": "é só tela de carregamento"
     },
     "suspense": {
       "ligado": true, "nome": "Suspense", "foco": "acao", "modo": "lento", "zoom": 1.12, "dura": 5.0,
       "cor": "vinheta", "cor_forca": 0.7,
       "som": "suspense", "som_db": -12, "musica": "tensa", "a_cada_min": 8,
-      "combina": ["silencio", "silencio_explosao", "susto"], "nao_usar": "nao acontece nada depois"
+      "combina": ["silencio", "silencio_explosao", "susto"], "nao_usar": "não acontece nada depois"
     },
     "ironia": {
       "ligado": true, "nome": "Ironia", "foco": "rosto", "modo": "corte", "zoom": 1.15, "dura": 1.5,
       "som": "ding", "som_db": -10, "musica": "para", "a_cada_min": 6,
-      "combina": ["silencio", "risada"], "nao_usar": "a piada ja se explica"
+      "combina": ["silencio", "risada"], "nao_usar": "a piada já se explica"
     },
     "risada": {
       "ligado": true, "nome": "Risada", "foco": "rosto", "modo": "soco", "zoom": 1.12, "dura": 2.0,
@@ -63,9 +63,9 @@
       "combina": ["risada"], "nao_usar": ""
     },
     "confusao": {
-      "ligado": true, "nome": "Confusao", "foco": "acao", "modo": "soco", "zoom": 1.25, "dura": 1.5,
+      "ligado": true, "nome": "Confusão", "foco": "acao", "modo": "soco", "zoom": 1.25, "dura": 1.5,
       "som": "blip", "som_db": -10, "musica": "abaixa", "a_cada_min": 6,
-      "combina": ["silencio"], "nao_usar": "ele esta explicando algo"
+      "combina": ["silencio"], "nao_usar": "está explicando alguma coisa"
     },
     "contexto": {
       "ligado": true, "nome": "Detalhe da tela", "foco": "acao", "modo": "soco", "zoom": 1.5, "dura": 2.0,

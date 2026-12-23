@@ -204,6 +204,8 @@ Para descobrir qual modelo e quantas threads transcrevem mais rápido aqui, sem 
 | `relacionados` / `relacionado_pedir` | — / `chaves` | os Shorts sem o vídeo relacionado / o pedido para ligar os que a pessoa confirmou |
 | `relacionado_alvo` | `chaves`, `link` | para qual vídeo longo estes Shorts devem levar |
 | `relacionado_feito` / `relacionado_dispensar` | `chaves` | já estão ligados / não precisam (saem da lista) |
+| `efeitos` / `efeito_ver` | — / `tipo` | os efeitos de vídeo e o que cada um faz / monta uma amostra com um vídeo da pessoa |
+| `sons` | — | os sons criados pelo Studio e os da pasta, com a origem (aprovar e recusar, só a pessoa, na tela) |
 | `tarefa` | `id` | a tarefa com as últimas linhas que ela escreveu (para entender um erro) |
 | `parar` / `responder` / `dispensar` | `id` (+ `texto` no responder) | para a tarefa / responde a pergunta dela / tira da lista |
 

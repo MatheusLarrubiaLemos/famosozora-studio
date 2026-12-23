@@ -21,6 +21,15 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
 - Na revisão, um aviso aparece quando vão sair Shorts demais do mesmo jogo, e diz se há de outro jogo para pôr no meio.
 - Para mudar o número: `shorts_seguidos_do_jogo` no `config.json` (0 = não intercala).
 
+### Efeitos e sons: você vê, ouve e decide
+- **Configurações > Efeitos de vídeo**: a lista dos 12 efeitos do Studio (raiva, susto, falha, suspense...). Dá para ligar,
+  desligar, mudar a força, a duração e o volume de cada um, e o botão **Ver num vídeo meu** monta 5 segundos de um vídeo seu
+  com o efeito (se alguma live já foi escutada, ele pega um grito para a raiva, uma risada para a risada, e assim por diante).
+- **Configurações > Sons criados pelo Studio**: 11 efeitos sonoros curtos (impacto, ding, deslize, suspense, freada, vitória)
+  feitos por conta matemática no seu PC, sem arquivo de ninguém: não precisam de crédito. **Nenhum entra num vídeo sem você
+  ouvir e aprovar.** Os graves levam notas mais altas junto, porque alto-falante de celular não toca grave.
+- Na mesma janela dá para **anotar de onde veio** cada som que você pôs na pasta. Fica em `efeitos\origem_dos_sons.json`.
+
 ## [1.21.0] - em andamento
 
 **Qualidade de vídeo em primeiro lugar.** Primeira parte do plano que está em `docs/PLANO QUALIDADE.md`.

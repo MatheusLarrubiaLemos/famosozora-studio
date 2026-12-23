@@ -1,0 +1,23 @@
+/* ESTILO das janelas "Efeitos de video" e "Sons criados pelo Studio". So usa as cores do estilo.css. */
+.janela-corpo > .ef { flex: 1; min-height: 0; display: grid; grid-template-columns: 220px minmax(0, 1fr) 340px; }
+.ef-lista { overflow-y: auto; padding: 14px 10px; border-right: 1px solid var(--borda); display: flex; flex-direction: column; gap: 4px; }
+.ef-item { text-align: left; background: none; border: 0; border-radius: var(--raio); padding: 9px 12px; color: var(--texto); cursor: pointer; font: inherit; }
+.ef-item:hover { background: var(--painel-2); }
+.ef-item.ativo { background: var(--painel-2); box-shadow: inset 3px 0 0 var(--destaque); }
+.ef-item strong { display: block; font-weight: 600; }
+.ef-item small { color: var(--texto-2); }
+.ef-item.desligado strong { color: var(--texto-2); }
+.ef-meio { display: flex; flex-direction: column; gap: 10px; padding: 20px 22px; min-height: 0; }
+.ef-meio .kit-video { flex: 1; }
+.ef-lado { overflow-y: auto; padding: 20px 22px; border-left: 1px solid var(--borda); display: flex; flex-direction: column; gap: 12px; }
+.ef-lado h3 { font-size: 18px; }
+.ef-lado p { margin: 0; }
+.ef-aviso:empty { display: none; }
+.ef-geral { margin-top: 8px; padding-top: 14px; border-top: 1px solid var(--borda); display: flex; flex-direction: column; gap: 10px; }
+.janela-corpo > .sons { flex: 1; min-height: 0; overflow-y: auto; padding: 18px 22px; display: flex; flex-direction: column; gap: 10px; }
+.sons h3 { margin: 14px 0 0; font-size: 16px; }
+.som { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--borda); border-radius: var(--raio); }
+.som.recusado .som-texto strong { color: var(--texto-2); }
+.som-texto { flex: 1; min-width: 0; }
+.som-texto small { display: block; color: var(--texto-2); margin-top: 2px; }
+@media (max-width: 1000px) { .janela-corpo > .ef { grid-template-columns: 180px minmax(0, 1fr); overflow-y: auto; } .ef-lado { grid-column: 1 / -1; border-left: 0; overflow: visible; } .ef-meio { min-height: 300px; } }

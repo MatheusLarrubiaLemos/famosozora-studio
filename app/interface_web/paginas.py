@@ -740,6 +740,7 @@ def _salvar_melhores(chave: str, valor):
 
 
 def config_da_tela() -> dict:
+    from interface_web import efeitos
     from nucleo import codificador, espaco
     from nucleo.comum import APP_INSTALADO, MODELOS_CPU, PASTA_CANAL, com_ingles
     from nucleo.whisper import nucleos_fisicos
@@ -748,7 +749,7 @@ def config_da_tela() -> dict:
     from versao import VERSAO
 
     cfg = carregar_config()
-    return {"pasta": str(PASTA_CANAL), "versao": VERSAO, "instalado": APP_INSTALADO,
+    return {"pasta": str(PASTA_CANAL), "sons_para_ouvir": efeitos.quantos_para_ouvir(), "versao": VERSAO, "instalado": APP_INSTALADO,
             "limite_espaco_gb": cfg.get("limite_espaco_gb", espaco.LIMITE_PADRAO_GB),
             "espaco_livre_minimo_gb": cfg.get("espaco_livre_minimo_gb", espaco.LIVRE_MINIMO_PADRAO_GB),
             "modo_claude": claude_pc.modo_escolhido(), "modos": claude_pc.MODOS, "ingles": com_ingles(),
@@ -961,7 +962,7 @@ def executar(acao: str, dados: dict) -> dict | None:
         return acao_relacionado(acao, dados)
     if acao.startswith("redes_"):
         return acao_redes(acao, ids, dados)
-    if acao.startswith("config_"):
+    if acao.startswith("config_") and not acao.startswith(("config_efeito_", "config_som_")):  # essas: efeitos.py
         return acao_config(acao, dados)
     p = str(dados.get("p") or "")
     if acao == "publicar":

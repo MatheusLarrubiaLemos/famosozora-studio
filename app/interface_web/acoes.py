@@ -28,7 +28,7 @@ NOMES = {"nucleo.transcrever": "Transcrever", "shorts.gerar_shorts": "Gerar Shor
          "videos_longos.serie_melhores": "Analisar a série", "videos_longos.render_melhores": "Gerar os vídeos da série",
          "videos_longos.retrospectiva": "Analisar as lives do ano",
          "nucleo.medir_transcricao": "Medir a transcrição", "qualidade.comparar": "Comparar as versões",
-         "nucleo.codificador": "Medir a placa Intel"}  # fmt: skip
+         "nucleo.codificador": "Medir a placa Intel", "nucleo.amostra_efeito": "Amostra do efeito"}  # fmt: skip
 GERUNDIO = {"Transcrever": "Transcrevendo", "Gerar Shorts": "Gerando os Shorts", "Gerar o episódio": "Gerando o episódio",
             "Ativar a placa de vídeo": "Ativando a placa de vídeo", "Juntar vídeos": "Juntando os vídeos",
             "Montar a retrospectiva": "Montando a retrospectiva", "Gerar a retrospectiva": "Gerando a retrospectiva",
@@ -561,15 +561,16 @@ def abrir_studio_classico(*extra: str):
 
 
 def _arquivo_permitido(caminho: str) -> Path | None:
-    """So arquivos da pasta de trabalho (ou o video original de um projeto ou de uma live da retrospectiva), nada de
-    caminho de fora."""
-    from nucleo.comum import PASTA_CANAL, PASTA_PUBLICAR
+    """So arquivos da pasta de trabalho e os efeitos sonoros (ou o video original de um projeto ou de uma live da
+    retrospectiva), nada de caminho de fora."""
+    from nucleo.comum import DADOS_APP, PASTA_CANAL, PASTA_EFEITOS, PASTA_EFEITOS_APP, PASTA_PUBLICAR
     from nucleo.etapas import lido
 
     if not caminho:
         return None
     arq = Path(caminho).resolve()
-    raizes = [PASTA_CANAL.resolve(), PASTA_PUBLICAR.resolve()]
+    sons = [PASTA_EFEITOS, PASTA_EFEITOS_APP, DADOS_APP / "sons_para_ouvir"]  # tocar um som antes de aprovar
+    raizes = [p.resolve() for p in (PASTA_CANAL, PASTA_PUBLICAR, *sons)]
     if any(r == arq or r in arq.parents for r in raizes):
         return arq if arq.exists() else None
     dos_projetos = []
@@ -594,11 +595,11 @@ def transcrever_videos(videos: list, longo: bool) -> Tarefa:
 
 def executar(acao: str, dados: dict) -> dict:
     """O botao que a tela apertou. Devolve {ok, tarefa?, aviso?, texto?}; Aviso vira {aviso: "..."}."""
-    from interface_web import abertura, extras, legendas, paginas, qualidade
+    from interface_web import abertura, efeitos, extras, legendas, paginas, qualidade
 
     p = str(dados.get("p") or "")
     try:
-        for modulo in (paginas, legendas, extras, abertura, qualidade):  # as telas com arquivo proprio
+        for modulo in (paginas, legendas, extras, abertura, qualidade, efeitos):  # as telas com arquivo proprio
             r = modulo.executar(acao, dados)
             if r is not None:
                 return {"ok": True, **r}

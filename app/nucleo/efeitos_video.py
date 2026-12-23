@@ -74,6 +74,92 @@ def salvar(mudancas: dict):
     gravar_json(arq, dados)
 
 
+# o que a tela Configuracoes > Efeitos deixa mudar em cada efeito (campo: menor, maior) e no geral
+DA_TELA = {"zoom": (1.02, 1.6), "dura": (0.3, 8.0), "a_cada_min": (0.0, 60.0), "som_db": (-30.0, 0.0)}
+GERAL_DA_TELA = {"sinais_minimos": (1, 3), "short_efeitos": (0, 3), "short_sons": (0, 3)}
+_NO_FOCO = {"rosto": "no rosto", "acao": "na ação do jogo", "centro": "no meio da tela", "auto": "na ação ou no rosto"}
+_NA_COR = {"vermelho": "fica avermelhado", "azul": "perde a cor e fica azulado",
+           "preto_e_branco": "fica preto e branco", "vinheta": "escurece as bordas"}  # fmt: skip
+_NA_MUSICA = {"corta": "a música corta", "para": "a música para", "piano": "entra um piano", "tensa": "entra uma música tensa",
+              "entra": "a música entra", "abaixa": "a música abaixa", "silencio_antes": "um silêncio curto antes"}  # fmt: skip
+_NOS_SINAIS = {"grito": "grito", "risada": "risada", "susto": "susto", "comemoracao": "comemoração", "choro": "choro",
+               "silencio": "silêncio", "silencio_explosao": "silêncio seguido de barulho"}  # fmt: skip
+
+
+def _virgula(numero) -> str:
+    return f"{float(numero):g}".replace(".", ",")
+
+
+def descrever(e: dict) -> str:
+    """O que o efeito faz, em uma frase ("Entra rápido no rosto (1,25x) por 1 s, com tremor...")."""
+    onde, dura, partes = _NO_FOCO.get(e.get("foco"), "no meio da tela"), f"por {_virgula(e.get('dura', 1))} s", []
+    if e.get("congela"):
+        partes.append(f"congela a imagem por {_virgula(e['congela'])} s")
+    elif float(e.get("zoom", 1)) > 1.001:
+        jeito = {"soco": "entra rápido", "corte": "corta direto para perto", "lento": "aproxima devagar"}[e["modo"]]
+        partes.append(f"{jeito} {onde} ({_virgula(e['zoom'])}x) {dura}")
+    if e.get("tremor") and e.get("tremor_s"):
+        partes.append("com um tremor curto")
+    if e.get("cor") in _NA_COR and float(e.get("cor_forca", 0)) > 0:
+        partes.append(_NA_COR[e["cor"]])
+    if e.get("musica") in _NA_MUSICA:
+        partes.append(_NA_MUSICA[e["musica"]])
+    frase = ", ".join(partes) or "não mexe na imagem"
+    return frase[0].upper() + frase[1:] + "."
+
+
+def para_tela() -> dict:
+    """O catalogo do jeito que a tela e a ponte mostram: cada efeito com o que faz, o que confirma, os numeros que da
+    para mudar e se o dono ja mudou alguma coisa nele."""
+    cat, mudou = catalogo(), {}
+    if PASTA_CONFIG != PASTA_PADRAO:
+        mudou = _ler(PASTA_CONFIG / ARQUIVO).get("efeitos") or {}
+    lista = []
+    for tipo, e in cat["efeitos"].items():
+        numeros = {c: e[c] for c in DA_TELA if c in e}
+        if float(e.get("zoom", 1)) <= 1.001:
+            numeros.pop("zoom", None)
+        if not e.get("som"):
+            numeros.pop("som_db", None)
+        lista.append({"tipo": tipo, "nome": e.get("nome", tipo), "ligado": bool(e.get("ligado", True)),
+                      "faz": descrever(e), "nao_usar": e.get("nao_usar", ""), "som": e.get("som", ""),
+                      "sinais": [_NOS_SINAIS.get(s, s) for s in e.get("combina") or []], "numeros": numeros,
+                      "mudou": bool(mudou.get(tipo))})  # fmt: skip
+    geral = {k: cat["geral"].get(k) for k in GERAL_DA_TELA}
+    return {"efeitos": lista, "geral": geral, "limites": DA_TELA, "limites_geral": GERAL_DA_TELA,
+            "da_para_voltar": PASTA_CONFIG != PASTA_PADRAO}  # fmt: skip
+
+
+def mudar(tipo: str, campo: str, valor):
+    """O dono mexeu num efeito pela tela (ou no "geral"). RuntimeError com a frase para ele se o valor nao servir."""
+    limites = GERAL_DA_TELA if tipo == "geral" else DA_TELA
+    if tipo != "geral" and tipo not in catalogo()["efeitos"]:
+        raise RuntimeError("Esse efeito não existe.")
+    if tipo != "geral" and campo == "ligado":
+        return salvar({"efeitos": {tipo: {"ligado": bool(valor)}}})
+    if campo not in limites:
+        raise RuntimeError("Esse ajuste não existe.")
+    menor, maior = limites[campo]
+    try:
+        numero = float(str(valor).replace(",", "."))
+    except ValueError:
+        raise RuntimeError("Use só números.") from None
+    if not menor <= numero <= maior:
+        raise RuntimeError(f"Use um número de {_virgula(menor)} a {_virgula(maior)}.")
+    if tipo == "geral":
+        return salvar({"geral": {campo: int(numero)}})
+    return salvar({"efeitos": {tipo: {campo: round(numero, 3)}}})
+
+
+def voltar_ao_padrao(tipo: str):
+    """Esquece o que o dono mudou neste efeito (vale o que vem com o Studio)."""
+    if PASTA_CONFIG == PASTA_PADRAO:
+        raise RuntimeError("No modo desenvolvedor, o padrão é este próprio arquivo: não tem para o que voltar.")
+    dados = _ler(PASTA_CONFIG / ARQUIVO)
+    if (dados.get("efeitos") or {}).pop(tipo, None) is not None:
+        gravar_json(PASTA_CONFIG / ARQUIVO, dados)
+
+
 # --------------------------------------------------------------------------- quando pode entrar
 
 
@@ -353,6 +439,17 @@ def _vinheta(f: dict, L: int, A: int, fps, saida: str) -> str:
         f"loop=loop={n}:size=1,settb=1/90000,setpts=(N/({fps})+{f['a']:.4f})/TB,"
         f"fade=t=in:st={f['a']:.4f}:d={_entrada_da_cor(f):.3f}:alpha=1,scale={L}:{A}[{saida}]"
     )
+
+
+def congelar(entrada: str, saida: str, t: float, dura: float, fps, nome: str = "cg") -> str:
+    """O pedaco do -filter_complex que para a imagem no instante t por `dura` segundos, em preto e branco, e depois
+    segue de onde parou. O video fica `dura` segundos mais longo: o som tem que ganhar o mesmo tempo."""
+    fim = f"trim=start={t:.4f},setpts=PTS-STARTPTS"
+    return (f"[{entrada}]split=3[{nome}a][{nome}b][{nome}c];[{nome}a]trim=end={t:.4f},setpts=PTS-STARTPTS[{nome}1];"
+            f"[{nome}b]trim=start={t:.4f}:duration={1.5 / float(Fraction(fps)):.4f},setpts=PTS-STARTPTS,"
+            f"select='eq(n,0)',tpad=stop_mode=clone:stop_duration={dura:.4f},trim=end={dura:.4f},fps={fps},"
+            f"hue=s=0[{nome}2];[{nome}c]{fim}[{nome}3];"
+            f"[{nome}1][{nome}2][{nome}3]concat=n=3:v=1:a=0[{saida}]")  # fmt: skip
 
 
 def grafo(entrada: str, saida: str, lista: list, L: int, A: int, fps, nome: str = "ef") -> str:
