@@ -20,7 +20,7 @@ from autoedit import zonas as zn
 from autoedit.base import Cancelado, cache_valido, gravar_cache, pasta_analise
 from nucleo import claude_local, comum, transcrever
 from nucleo.comum import carregar_config, gravar_json, ler_json, ler_tempo
-from videos_longos import outro, preparar_fontes, triagem
+from videos_longos import outro, preparar_fontes, serie_melhores, triagem
 
 CONF = triagem.config_triagem({})
 H = 3600
@@ -110,6 +110,7 @@ def arco(t, nota=8):
 def ano(tmp_path, monkeypatch, sem_ffprobe):
     monkeypatch.setattr(comum, "PASTA_CANAL", tmp_path)
     monkeypatch.setattr(comum, "PASTA_SHORTS", tmp_path / "shorts")
+    monkeypatch.setattr(serie_melhores, "PASTA_SHORTS", tmp_path / "shorts")
     monkeypatch.setattr(comum, "DADOS_APP", tmp_path / "dados")
     for pasta in ("shorts", "dados"):
         (tmp_path / pasta).mkdir()
@@ -469,6 +470,38 @@ def test_ponto_que_saiu_do_episodio_de_proposito_vale_menos(ano):
     assert [round(p["t"]) for p in ficou if p["nota"] >= triagem.NOTA_MINIMA] == [3005]
 
 
+def test_o_que_o_dono_marcou_vale_mesmo_onde_ele_cortou(ano):
+    live, achados, volume = uma_live(ano)
+    marcado = {"t": 2000.0, "inicio": 1990.0, "fim": 2010.0, "valor": 1.0, "pista": "", "momento": None}
+    [nota] = [p["nota"] for p in candidatas(live, [], [], [marcado], edicao=([], [(1900, 2100)])) if p["t"] == 2000]
+    assert nota == 1
+
+
+def test_do_episodio_so_conta_o_que_alguem_decidiu(ano):
+    f = ano.live("a", projeto=True)
+    trecho = {"acao": "cortar", "motivo": "silencio", "confianca": "alta"}
+    gravar_json(f["pasta"] / "edicao.json", {
+        "trechos": [{**trecho, "inicio": 100, "fim": 200, "origem": "auto"},  # o corte de silencio, ninguem conferiu
+                    {**trecho, "inicio": 300, "fim": 400, "origem": "manual"},
+                    {**trecho, "inicio": 500, "fim": 600, "origem": "auto", "revisado": True},
+                    {**trecho, "inicio": 700, "fim": 760, "acao": "manter", "origem": "manual"}],
+        "remover": [{"inicio": "00:15:00", "fim": "00:16:00"}, {"inicio": "00:18:00", "fim": "00:19:00", "ativo": False}],
+        "manter": [{"inicio": "00:20:00", "fim": "00:20:30"}, {"inicio": "00:30:00", "fim": "00:55:00"}]})  # fmt: skip
+    live = triagem._Live(f, f["video"], f["pasta"], True, f["pasta"], 3600.0, 3600.0)
+    fica, sai = triagem._do_episodio(live)
+    assert sorted(fica) == [(700, 760), (1200, 1230)]  # manter 25 minutos seguidos nao aponta para momento nenhum
+    assert sorted(sai) == [(300, 400), (500, 600), (900, 960)]
+
+
+def test_nada_entra_em_zona_proibida_nem_depois_do_fim(ano):
+    live, achados, volume = uma_live(ano, risada=[1000, 2000, 3300])
+    live.fim_util = 3200.0
+    caixas = triagem.notas(live, achados, volume, [])
+    zonas = [{"inicio": 950.0, "fim": 1050.0, "tipo": "papo"}]
+    bons = [p for p in triagem.pontos(live, caixas, achados, [], CONF, zonas) if p["nota"] >= triagem.NOTA_MINIMA]
+    assert [round(p["t"], -1) for p in bons] == [2000]
+
+
 def test_no_maximo_dez_pontos_por_hora_e_separados(ano):
     live, achados, volume = uma_live(ano, risada=list(range(400, 3200, 15)))
     bons = candidatas(live, achados, volume)
@@ -569,6 +602,14 @@ def test_uma_live_nao_fica_com_o_ano_todo():
     assert sum(horas(triagem.escolher(so_ela, CONF), so_ela, "live").values()) > 5.9
 
 
+def test_limite_de_cada_live_e_o_que_sobra_do_teto():
+    lista = [cand(0, "a", 300 * k, 0.97) for k in range(30)] + [cand(n, "a", 0, 0.55) for n in range(1, 30)]
+    por_live = horas(triagem.escolher(lista, {**CONF, "teto": H}), lista, "live")
+    assert por_live[0] == pytest.approx(4 * 150 / H) and len(por_live) == 21  # 8 min dela; o resto, uma de cada
+    # sobrou tempo depois de todas entrarem: ai a live boa leva o que falta
+    assert triagem.escolher(lista, {**CONF, "teto": 10 * H}) == set(range(len(lista)))
+
+
 def test_live_ja_transcrita_nao_gasta_o_teto_da_transcricao():
     lista = [cand(n, "a", 300 * k, 0.9, nova=False) for n in range(5) for k in range(60)]
     lista += [cand(9, "a", 300 * k, 0.5) for k in range(60)]
@@ -664,7 +705,85 @@ def test_a_pasta_leve_tem_o_que_o_render_precisa_e_a_da_live_fica_como_estava(an
                          "analise/triagem.json", "analise/marcas.json"} and set(antes) <= set(agora)  # fmt: skip
 
 
-def test_de_novo_nao_escuta_nao_transcreve_e_nao_pede(ano):
+def test_projeto_com_o_mesmo_nome_de_outra_live_nao_serve(ano):
+    ano.live("a", risada=[2000])
+    projeto = comum.PASTA_SHORTS / "a"
+    projeto.mkdir()
+    corte = {"inicio": "00:10:00", "fim": "00:10:40", "titulo": "de outra live", "nota": 9}
+    gravar_json(projeto / "cortes.json", {"cortes": [corte]})
+    # o video daquele projeto ja foi apagado do PC: so a duracao mostra que nao e a mesma live
+    gravar_json(projeto / "projeto.json", {"video": str(ano.videos / "velho" / "a.mp4"), "duracao": 500.0})
+    [x] = ano.triar()["fontes"]
+    assert dentro(2000, x["janelas"]) and not dentro(620, x["janelas"])
+    assert ler_json(x["pasta"] / "projeto.json")["projeto_original"] == ""
+
+
+def test_projeto_sem_nenhuma_fala_conta_como_nao_transcrito(ano):
+    f = ano.live("a", projeto=True, risada=[2000])
+    gravar_json(f["pasta"] / "transcricao.json", {"segmentos": []})
+    [x] = ano.triar()["fontes"]
+    assert x["pasta"] == ano.raiz / "_fontes" / "a" and len(ano.transcritos) == 1
+
+
+def test_o_que_saiu_so_dos_sinais_e_refeito_quando_ha_o_claude(ano):
+    f = ano.live("a", falas=True, risada=[2000])
+    fraco = {"id": "ep01_01", "inicio": 990.0, "pico": 1000.0, "fim": 1010.0, "nota": 9.0}
+    gravar_cache(
+        pasta_analise(f["pasta"]) / mv.ARQUIVO, f["video"], mv.VERSAO, {"fonte": "sinais", "momentos": [fraco]}, {}
+    )
+    assert ano.triar(com_claude=False)["fontes"][0]["modo"] == "pronto"
+    [x] = ano.triar()["fontes"]
+    assert x["modo"] == "janelas" and dentro(2000, x["janelas"])
+    assert not dentro(1000, x["janelas"])  # e nao conta como algo que alguem escolheu
+
+
+def test_as_palavras_das_janelas_nao_mudam_a_escolha(ano, monkeypatch):
+    """Com as palavras o detector entende melhor as janelas transcritas, mas a escolha e sempre feita sem elas: senao
+    cada vez que o Studio rodasse escolheria outras janelas (e transcreveria e pediria de novo)."""
+    calcular = eventos.calcular
+    monkeypatch.setattr(eventos, "calcular", lambda leu, falas, aj: [] if falas else calcular(leu, [], aj))
+    ano.live("a", risada=[1000, 2000])
+    antes = ano.triar()["fontes"][0]
+    ano.fontes[0]["pasta"] = antes["pasta"]
+    assert len(antes["janelas"]) == 2 and ano.triar()["fontes"][0]["janelas"] == antes["janelas"]
+
+
+def test_live_ja_transcrita_pula_as_zonas_proibidas_e_usa_o_fim_que_a_serie_achou(ano, monkeypatch):
+    f = ano.live("a", falas=True, risada=[1000, 2000])
+    zona = {"inicio": 900.0, "fim": 1100.0, "tipo": "papo"}
+    monkeypatch.setattr(zn, "achar", lambda *_a, **_k: {"zonas": [zona]})
+    monkeypatch.setattr(outro, "achar_no_fim", lambda *_a: 1 / 0)  # ja foi procurado quando a live entrou numa serie
+    gravar_cache(pasta_analise(f["pasta"]) / serie_melhores.ARQ_PREPARO, f["video"], serie_melhores.VERSAO_PREPARO,
+                 {"duracao": 3600.0, "fim_util": 3400.0}, {"outro": None})  # fmt: skip
+    [x] = ano.triar()["fontes"]
+    assert dentro(2000, x["janelas"]) and not dentro(1000, x["janelas"]) and x["fim_util"] == 3400
+
+
+def test_a_janela_comeca_no_ponto_quieto_da_live(ano):
+    ano.live("a", risada=[1000], volume=volume_db(3600, (911, 913), db=-60.0))
+    [[inicio, _fim]] = ano.triar()["fontes"][0]["janelas"]
+    assert 911 <= inicio <= 913
+
+
+def test_cada_pedaco_transcrito_fica_guardado_na_hora(ano, monkeypatch):
+    """O Whisper quebrou no segundo pedaco: o primeiro ja esta no arquivo, e a proxima vez so faz o que falta."""
+    ano.live("a", risada=[1000, 2500])
+    som, vez = transcrever.extrair_audio, itertools.count(1)
+
+    def quebra_no_segundo(*quais):
+        if next(vez) == 2:
+            raise RuntimeError("acabou a memória")
+        return som(*quais)
+
+    monkeypatch.setattr(transcrever, "extrair_audio", quebra_no_segundo)
+    [x] = ano.triar()["fontes"]
+    assert x["modo"] == "erro" and "acabou a memória" in x["aviso"]
+    assert len(ler_json(ano.raiz / "_fontes" / "a" / "transcricao.json")["janelas"]) == 1
+    [x] = ano.triar()["fontes"]
+    assert x["modo"] == "janelas" and [round(inicio, -2) for _n, inicio, _s in ano.transcritos] == [900, 2400]
+
+
+def test_de_novo_nao_escuta_nao_transcreve_e_nao_pede(ano, monkeypatch):
     um_ano(ano)
     antes = ano.triar()
     feito = (list(ano.ouvidas), list(ano.transcritos), len(ano.pedidos))
@@ -673,6 +792,9 @@ def test_de_novo_nao_escuta_nao_transcreve_e_nao_pede(ano):
         f["pasta"] = x["pasta"]
     assert ano.triar() == antes
     assert (ano.ouvidas, ano.transcritos, len(ano.pedidos)) == feito
+    monkeypatch.setattr(claude_local, "disponivel", lambda: True)
+    previsao = triagem.estimar(ano.fontes)
+    assert (previsao["escutar_h"], previsao["transcrever_h"], previsao["pedidos"]) == (0, 0, 0)
 
 
 @pytest.mark.parametrize("quando", ["escutando", "transcrevendo", "no Claude"])
@@ -765,6 +887,18 @@ def test_sem_o_claude_sai_pelos_sinais_com_um_aviso_so(ano):
     assert formato <= set(risada)
     depois = ano.triar()  # agora com o Claude: so os pedidos sao feitos
     assert len(ano.pedidos) == 4 and len(ano.ouvidas) == 4 and depois["fontes"][2]["fonte"] == "claude"
+
+
+def test_sem_o_claude_nenhum_momento_passa_do_tamanho_nem_cruza_com_outro(ano):
+    f = ano.live("a", projeto=True, risada=[1112])  # logo depois do primeiro corte: os dois se cruzariam
+    gravar_json(f["pasta"] / "cortes.json", {"cortes": [
+        {"inicio": "00:16:40", "fim": "00:18:20", "titulo": "o tombo", "nota": 9},
+        {"inicio": "00:33:20", "fim": "00:36:40", "titulo": "comprido demais", "nota": 8}]})  # fmt: skip
+    [x] = ano.triar(com_claude=False)["fontes"]
+    momentos = x["momentos"]
+    assert {"o tombo", "comprido demais"} <= {m["titulo"] for m in momentos}
+    assert all(m["fim"] - m["inicio"] <= 121 for m in momentos)
+    assert all(a["fim"] <= b["inicio"] for a, b in zip(momentos, momentos[1:]))
 
 
 def test_detector_que_nao_funciona_usa_o_volume_e_avisa(ano, monkeypatch):
@@ -876,6 +1010,15 @@ def test_andamento_so_sobe_e_diz_o_que_esta_fazendo(ano, monkeypatch):
     assert "Escutando as lives: 1 de 4 (transcrita)" in textos and "Transcrevendo só o que promete: 1 de 3" in textos
 
 
+def test_andamento_nao_volta_quando_a_conta_muda():
+    vistos = []
+    a = triagem._Andamento(lambda pct, _texto: vistos.append(pct), escutar=100, transcrever=1)
+    a.andar("escutar", 1.0, "Escutando")
+    a.segundos["transcrever"] = 900  # so depois de escutar se sabe quanto falta transcrever
+    a.andar("transcrever", 0.01, "Transcrevendo")
+    assert len(vistos) == 2 and vistos[1] >= vistos[0] > 90
+
+
 def test_andamento_nao_grava_mais_de_uma_vez_por_segundo(monkeypatch):
     hora = [0.0]
     monkeypatch.setattr(triagem.time, "monotonic", lambda: hora[0])
@@ -944,6 +1087,7 @@ def test_tres_lives_de_verdade(tmp_path, monkeypatch):
     if not shutil.which("ffmpeg"):
         pytest.skip("precisa do ffmpeg")
     monkeypatch.setattr(comum, "PASTA_SHORTS", tmp_path / "shorts")
+    monkeypatch.setattr(serie_melhores, "PASTA_SHORTS", tmp_path / "shorts")
     monkeypatch.setattr(comum, "PASTA_CANAL", tmp_path)
     monkeypatch.setattr(comum, "PASTA_OUTRO", tmp_path / "outro")
     monkeypatch.setattr(eventos, "_carregar_modelo", lambda: (_ for _ in ()).throw(RuntimeError("sem o modelo")))

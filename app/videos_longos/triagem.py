@@ -606,16 +606,18 @@ def _pelos_sinais(live: _Live, do_ano: list, cfg: dict) -> list:
         if b - a > conf["maximo"]:  # um trecho comprido demais: o pedaco em volta do ponto
             a, b = max(a, p["t"] - 0.6 * conf["maximo"]), min(b, p["t"] + 0.4 * conf["maximo"])
         posicao = bisect_left(do_ano, p["nota"]) / max(1, len(do_ano) - 1)
-        a, b = max(0.0, a), min(live.fim_util, b)
-        out.append({"inicio": round(a, 2), "pico": round(min(max(p["t"], a), b), 2), "fim": round(b, 2),
-                    "nota": round(m.get("nota") or 5 + 5 * min(1.0, posicao), 1), "tipo": m.get("tipo") or "",
-                    "clima": m.get("clima") or "", "titulo": m.get("titulo") or "", "contexto_tela": "",
-                    "tentativas": [], "reacao_forte": p["nota"] >= SINAL_FORTE, "progresso": True,
-                    "por_que": p["pista"] or (f"o Studio ouviu: {p['tipo'].replace('_', ' ')}" if p["tipo"] else "volume alto"),
-                    "por_que_longo": "", "fonte": "sinais"})  # fmt: skip
-    out.sort(key=lambda m: (-m["nota"], m["inicio"]))
+        a, b, nota = max(0.0, a), min(live.fim_util, b), round(m.get("nota") or 5 + 5 * min(1.0, posicao), 1)
+        ordem = (not m, -nota, a)
+        out.append((ordem, {
+            "inicio": round(a, 2), "pico": round(min(max(p["t"], a), b), 2), "fim": round(b, 2), "nota": nota,
+            "tipo": m.get("tipo") or "", "clima": m.get("clima") or "", "titulo": m.get("titulo") or "",
+            "contexto_tela": "", "tentativas": [], "reacao_forte": p["nota"] >= SINAL_FORTE, "progresso": True,
+            "por_que": p["pista"] or (f"o Studio ouviu: {p['tipo'].replace('_', ' ')}" if p["tipo"] else "volume alto"),
+            "por_que_longo": "", "fonte": "sinais"}))  # fmt: skip
     ficam = []
-    for m in out:  # dois pontos perto: fica o melhor
+    # dois momentos que se cruzam: fica o que alguem ja tinha escolhido (a risada logo depois e a reacao dele); senao, o
+    # de maior nota
+    for _ordem, m in sorted(out, key=lambda x: x[0]):
         if all(m["fim"] <= x["inicio"] or m["inicio"] >= x["fim"] for x in ficam):
             ficam.append(m)
     return sorted(ficam, key=lambda m: m["inicio"])
