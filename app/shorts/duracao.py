@@ -69,20 +69,23 @@ def total_do_short(cfg: dict, dur_corte: float, dur_gancho: float = 0.0) -> floa
     return dur_corte + duracao_do_final(cfg)
 
 
+FOLGA_DO_ARQUIVO = 0.08  # o arquivo pronto arredonda para o quadro e para o pedaco de som seguintes
+
+
 def limites_do_corte(cfg: dict) -> tuple:
     """(ideal, com_aceleracao): ate quantos segundos o CORTE pode ter, contando um gancho de 5 s e o final.
     ideal = cabe sem acelerar; com_aceleracao = cabe acelerando ate a velocidade maxima."""
     sobra = total_do_short(cfg, 0.0, GANCHO_MAXIMO if cfg.get("usar_abertura", True) else 0.0)
     maxima = duracao_maxima(cfg)
     ideal = max(5.0, maxima - sobra)
-    acelerado = max(ideal, maxima * velocidade_maxima(cfg) - sobra)
+    acelerado = max(ideal, (maxima - FOLGA_DO_ARQUIVO) * velocidade_maxima(cfg) - sobra)
     return ideal, acelerado
 
 
 def velocidade_para_caber(total: float, cfg: dict) -> float:
     """Velocidade do Short pronto: 1 se ja cabe; senao o necessario para caber, no maximo a velocidade maxima."""
-    maxima = duracao_maxima(cfg)
-    if total <= maxima + 0.05:
+    maxima = duracao_maxima(cfg) - FOLGA_DO_ARQUIVO
+    if total <= maxima:
         return 1.0
     precisa = math.ceil(total / maxima * 10000) / 10000  # arredonda para cima: assim cabe de verdade
     return min(velocidade_maxima(cfg), precisa)

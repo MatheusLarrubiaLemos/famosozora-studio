@@ -36,7 +36,7 @@ def preencher(t: str, link: str) -> str:
 def salvar_publicacao(pasta: Path, saida: Path, itens, projeto: dict):
     arq = saida / "publicacao.json"
     antigo = ler_json(arq, {}) or {}
-    postado_antes = {s.get("arquivo"): s.get("postado", {}) for s in antigo.get("shorts", [])}
+    antes = {s.get("arquivo"): s for s in antigo.get("shorts", [])}
     shorts = []
     for n, nome, c, dur in itens:
         shorts.append(
@@ -45,7 +45,8 @@ def salvar_publicacao(pasta: Path, saida: Path, itens, projeto: dict):
                 "arquivo": nome,
                 "duracao": round(dur, 1),
                 "textos": textos_do_corte(c),
-                "postado": postado_antes.get(nome, {"youtube": False}),
+                "postado": (antes.get(nome) or {}).get("postado", {"youtube": False}),
+                **({"agendado_para": antes[nome]["agendado_para"]} if (antes.get(nome) or {}).get("agendado_para") else {}),
             }
         )
     gravar_json(

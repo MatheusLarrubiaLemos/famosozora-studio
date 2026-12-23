@@ -74,9 +74,13 @@ def ler() -> dict:
     arq = arquivo()
     dados = _do_disco(arq)
     if dados is None:
-        if arq.exists():  # arquivo estragado: guarda uma copia e comeca uma fila nova
-            arq.replace(arq.with_suffix(".estragado.json"))
-        return {"versao": VERSAO, "itens": []}
+        if not arq.exists():
+            return {"versao": VERSAO, "itens": []}
+        arq.replace(arq.with_suffix(".estragado.json"))  # estragado: guarda, e volta para a ultima que foi gravada
+        dados = _do_disco(arq.with_suffix(".copia.json"))
+        if dados is None:
+            return {"versao": VERSAO, "itens": []}
+        gravar_json(arq, dados)
     novo, mudou = migrar(dados)
     if mudou:
         bak = arq.with_suffix(".bak.json")
@@ -92,6 +96,7 @@ def gravar(dados: dict):
     arq = arquivo()
     arq.parent.mkdir(parents=True, exist_ok=True)
     gravar_json(arq, dados)
+    gravar_json(arq.with_suffix(".copia.json"), dados)  # a fila diz o que ja foi publicado: perder isso repetiria video
 
 
 def itens() -> list:

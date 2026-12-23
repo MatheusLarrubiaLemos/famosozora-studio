@@ -104,7 +104,7 @@ Object.assign(Janelas.prototype, {
         ? { titulo: `Trocar o Short ${trocarN}?`, sim: "Trocar", texto: `${porque}O Short ${trocarN} sai da lista (o vídeo vai para a Lixeira) e entra “${c.titulo}”, com outro número. ${depois}` }
         : { titulo: "Fazer um Short com este trecho?", sim: "Fazer o Short", texto: `${porque}“${c.titulo}” entra na lista. ${depois}` });
       if (!ok) return;
-      const r = await api("escolha_trocar", { p: nome, n: trocarN, id: c.id });
+      const r = await api("escolha_trocar", { p: nome, n: trocarN, id: c.id, inicio: c.inicio, fim: c.fim });
       if (!r) return;
       trocarN = 0; // o Short antigo ja saiu: daqui em diante e so olhar
       seguir(r, "Fazendo o Short. Acompanhe em Rodando agora.");

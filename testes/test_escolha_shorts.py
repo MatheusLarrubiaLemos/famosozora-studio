@@ -379,7 +379,7 @@ def test_vetos_reprovam_mesmo_com_nota_alta(tmp_path):
     assert tipos() == []
     for tipo in avaliar.VETOS_DO_CLAUDE:
         assert tipos({"vetos": [{"tipo": tipo, "por_que": "x"}]}) == [(tipo, "claude")]
-    assert tipos({"vetos": [{"tipo": "achei feio", "por_que": "x"}]}) == []  # veto inventado nao vale
+    assert tipos({"vetos": [{"tipo": "achei feio", "por_que": "x"}]}) == [("outro", "claude")]  # na duvida, nao passa
     assert tipos({"explicacao_s": 16}) == [("explicacao", "studio")]
     assert tipos({"explicacao_s": 16}, cfg={"shorts_explicacao_maxima": 20}) == []
     assert tipos(usados=[(18, 36, "já é o Short 2")]) == [("ja_usado", "studio")]

@@ -24,7 +24,7 @@ from nucleo.comum import (
     tempo_txt,
     trocar_arquivo,
 )
-from nucleo.video import achar_programa, dimensoes_video, duracao_video, fps_video
+from nucleo.video import achar_programa, dimensoes_video, duracao_video, fps_video, tem_audio
 from shorts import audio_short, biblioteca, plano_visual
 from shorts import duracao as tamanho
 from shorts import edicao as edicao_short
@@ -105,6 +105,9 @@ def preparar_ferramentas(proj: dict) -> dict:
     ffmpeg = achar_programa("ffmpeg")
     src_w, src_h = dimensoes_video(video)
     dur_video = duracao_video(video)
+    if not tem_audio(video):
+        print("\n[ERRO] Este vídeo não tem som, e Short sem som não prende ninguém. Confira a gravação no OBS.")
+        pausar_e_sair(1)
     # a camera e o jogo marcados neste projeto valem mais que os do canal (cada processo cuida de um projeto so)
     CFG["camera_area"], CFG["gameplay_area"] = plano_visual.areas(pasta, CFG)
     if CFG["layout"] == "camera" and not CFG.get("camera_area"):
@@ -378,6 +381,24 @@ def ler_so_este():
     return numero
 
 
+def ler_do_zero() -> bool:
+    """'--do-zero' junto do '--so N': a montagem do Short e decidida de novo (Short de uma versao antiga)."""
+    if "--do-zero" not in sys.argv:
+        return False
+    sys.argv.remove("--do-zero")
+    return True
+
+
+def mudou_no_meio(pasta: Path, c: dict, n: int) -> bool:
+    """O dono trocou este corte (ou os cortes foram escolhidos de novo) depois que a geracao comecou?"""
+    agora = (ler_cortes(pasta, gravar_migracao=False) or {}).get("cortes")
+    if not isinstance(agora, list):
+        return False  # sem conseguir ler, vale o que foi lido no comeco
+    novo = agora[n - 1] if n <= len(agora) and isinstance(agora[n - 1], dict) else {}
+    campos = ("inicio", "fim", "titulo")
+    return bool(descartado(novo)) or [novo.get(k) for k in campos] != [c.get(k) for k in campos]
+
+
 def olhar_os_que_faltam(cortes: list, vale, video: Path, pasta: Path, saida: Path):
     """O corte que nao passou pela escolha com nota (pedido a mao, projeto antigo) nunca foi visto: o Claude olha a tela dele
     antes de montar. O que ja foi olhado nao gasta pedido. Qualquer problema: o Short sai como antes."""
@@ -409,7 +430,7 @@ def olhar_os_que_faltam(cortes: list, vale, video: Path, pasta: Path, saida: Pat
 
 
 def main():
-    so_este = ler_so_este()
+    so_este, montar_de_novo = ler_so_este(), ler_do_zero()
     proj = carregar_projeto(escolher_projeto())
     pasta, video, cortes = proj["pasta"], proj["video"], proj["cortes"]
     saida = pasta / "prontos"
@@ -463,8 +484,13 @@ def main():
             if n not in vale:
                 print(f"[{n}/{len(cortes)}] {por_que_fica_fora(c)}: {c.get('titulo', '')}")
                 continue
+            if mudou_no_meio(pasta, c, n):
+                print(f"[{n}/{len(cortes)}] mudou enquanto os Shorts eram gerados, pulando: {c.get('titulo', '')}")
+                continue
             try:  # Short feito agora do zero: a montagem e decidida de novo; os outros ficam com a que tem
-                do_zero = not so_este and not (saida / plano_visual.nome_do_arquivo(c, n)).exists()
+                do_zero = (
+                    montar_de_novo if so_este else not (saida / plano_visual.nome_do_arquivo(c, n)).exists()
+                )
                 m = medir_corte(c, n, ferr["dur_video"], pasta, sinais if do_zero else None)
             except Exception:
                 print(f"[{n}/{len(cortes)}] [ERRO] tempos invalidos: {c.get('inicio')} -> {c.get('fim')}")
@@ -489,7 +515,7 @@ def main():
             )
             avisar_tamanho(m)
             blocos, t_final = legendas_do_corte(proj, ferr, c, m)  # (o Short anterior segue renderizando)
-            ed = edicao_do_corte(proj, c, m, refazer_sugestao=not so_este)
+            ed = edicao_do_corte(proj, c, m, refazer_sugestao=not so_este or montar_de_novo)
             esperar_anterior()
             if juntos:
                 anterior = linha_do_render.submit(renderizar_corte, proj, ferr, c, m, blocos, t_final, destino, ed)
@@ -498,6 +524,7 @@ def main():
         esperar_anterior()
     feitos, erros = contagem["feitos"], contagem["erros"]
 
+    itens = [i for i in itens if not mudou_no_meio(pasta, i[2], i[0])]  # o que saiu da lista nao vai para publicar
     salvar_publicacao(pasta, saida, itens, proj["projeto"])
     banco_momentos.guardar_projeto(pasta)  # em que Short cada momento foi usado (nunca da erro)
 

@@ -118,6 +118,9 @@ def _tokens_legenda(texto: str):
     return toks, incerto
 
 
+FALA_ESQUECIDA = 5  # palavras seguidas: menos que isto, foi correcao (repeticao, "ne", "tipo"); mais, foi esquecimento
+
+
 def alinhar(brutas, texto: str):
     """Usa o texto corrigido (escrito pelo Claude) com o tempo das palavras do Whisper."""
     alvo, incerto = _tokens_legenda(texto)
@@ -155,7 +158,9 @@ def alinhar(brutas, texto: str):
             if fim - ini < 0.12 * n:
                 fim = ini + 0.12 * n
             out += _distribuir(toks, ini, fim)
-        # "delete": palavra que nao esta na legenda corrigida -> some
+        elif i2 - i1 >= FALA_ESQUECIDA:
+            out += brutas[i1:i2]  # a legenda corrigida veio pela metade: aqui vale a transcricao
+        # palavra solta que nao esta na legenda corrigida -> some
     ultimo = -1e9
     for w in out:
         w["i"] = max(w["i"], ultimo)

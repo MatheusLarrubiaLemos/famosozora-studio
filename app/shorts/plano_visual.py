@@ -15,8 +15,8 @@ from pathlib import Path
 from nucleo import efeitos_video
 from nucleo.comum import carregar_config, ler_json, ler_tempo, nome_seguro
 from nucleo.video import ALT, LARG
+from shorts import biblioteca, edicao
 from shorts import duracao as tamanho
-from shorts import edicao
 from shorts.cortes import ler_cortes
 
 VERSAO = 1
@@ -176,6 +176,9 @@ def _abertura(corte: dict, palavras: list, cfg: dict) -> tuple:
     if k >= 0 and perto[k][0] < a < perto[k][1]:  # nao comeca no meio de uma palavra
         a = perto[k][0]
     virada, teto = _tempo(corte.get("virada")), a + maximo
+    frase = _tempo(corte.get("prova_em"))
+    if virada is not None and frase is not None:
+        virada = min(virada, frase)  # a frase da piada pode vir um pouco antes do segundo marcado
     if virada is not None:
         teto = min(teto, virada - ANTES_DA_VIRADA)
     certo = min(b, teto)
@@ -299,7 +302,7 @@ def _efeitos(corte: dict, m: dict, virada, trecho: dict, cfg: dict) -> list:
                   "no_rosto": e.get("foco") == "rosto" or bool(p.get("no_rosto")),
                   "musica": str(e.get("musica") or "segue")}  # fmt: skip
         som = efeitos_video.sons_dos_efeitos(
-            [efeito], [] if congela else palavras, cat, "short"
+            [efeito], [] if congela else palavras, cat, "short", biblioteca.duracao_do_efeito
         )  # nunca em cima de fala
         out.append({**efeito, "som": {"categoria": som[0]["categoria"], "db": som[0]["db"]} if som else None})
     return out
@@ -329,7 +332,8 @@ def montar(corte: dict, m: dict, sinais: dict, cfg: dict) -> dict:
     texto = str(corte.get("texto_tela") or "").strip()
     trecho = {"eventos": eventos, "palavras": palavras, "marcadores": sinais.get("marcadores") or [], "tela": tela,
               "camera": camera}  # fmt: skip
-    efeitos = _efeitos(corte, m, virada, trecho, cfg)
+    grafica = olhar.get("violencia") == "grafica"  # vale para o corte inteiro: nada e realcado
+    efeitos = [] if grafica else _efeitos(corte, m, virada, trecho, cfg)
     gritos = [[round(float(e["inicio"]), 2), round(min(float(e["fim"]), float(e["inicio"]) + 4), 2)]
               for e in eventos if e["tipo"] == "grito" and e["fim"] > ini and e["inicio"] < fim]  # fmt: skip
     reacao_em = _hora_da_reacao(m, virada, eventos, palavras)
@@ -750,7 +754,7 @@ def mudar(pasta: Path, n: int, mudancas: dict, cfg: dict | None = None) -> dict:
     base = m["plano_base"]
     if not base:
         raise ValueError(
-            "Este Short é de uma versão anterior do Studio. Exclua e gere de novo para poder mudar a montagem."
+            "Este Short é de uma versão anterior do Studio. Clique em “Refazer com a montagem nova” para poder mudar."
         )
     if not isinstance(mudancas, dict) or not mudancas:
         raise ValueError("Não entendi o que mudar.")

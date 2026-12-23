@@ -112,7 +112,7 @@ def julgar(finalistas: list, mat: Material, conversa, ao_terminar=None) -> tuple
             conta["respostas"] += 1
             conta["primeiro"] += melhor == a
         for x in resposta["trechos"]:
-            if isinstance(x, dict) and str(x.get("id")) in nomes:
+            if isinstance(x, dict) and str(x.get("id")) in nomes and _resposta(x) in RESPOSTAS:
                 votos[nomes[str(x["id"])]].append((RESPOSTAS.index(_resposta(x)), str(x.get("por_que") or "")))
     for par, (um, *outro) in escolhas.items():
         outro = outro[0] if outro else ""

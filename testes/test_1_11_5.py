@@ -9,7 +9,7 @@ def test_limites_do_corte_contam_gancho_e_final():
 
     ideal, acelerado = tamanho.limites_do_corte(CFG)
     assert ideal == pytest.approx(60 - 3.5 - (5 - 0.45))  # cabe sem acelerar, mesmo com gancho de 5 s
-    assert acelerado == pytest.approx(75 - 3.5 - (5 - 0.45))  # 60 s x 1,25 = 75 s de conteudo
+    assert acelerado == pytest.approx((60 - 0.08) * 1.25 - 3.5 - (5 - 0.45))  # uns 75 s de conteudo
     sem_gancho = tamanho.limites_do_corte({**CFG, "usar_abertura": False})
     assert sem_gancho[0] == pytest.approx(56.5)
     # 0 = o limite do YouTube (3 minutos); velocidade 1 = nunca acelera
@@ -22,7 +22,7 @@ def test_velocidade_para_caber():
 
     assert tamanho.velocidade_para_caber(55, CFG) == 1.0  # ja cabe
     k = tamanho.velocidade_para_caber(66, CFG)
-    assert 66 / k <= 60 and k == pytest.approx(1.1, abs=0.001)
+    assert 66 / k <= 60 and k == pytest.approx(1.1, abs=0.002)  # sobra um tico para o quadro
     assert tamanho.velocidade_para_caber(90, CFG) == 1.25  # nao passa da velocidade maxima
     assert tamanho.velocidade_para_caber(66, {**CFG, "shorts_velocidade_maxima": 1}) == 1.0
 

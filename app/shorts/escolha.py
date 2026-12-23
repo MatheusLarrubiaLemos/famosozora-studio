@@ -23,6 +23,7 @@ CONVERSA_SUGESTOES = "shorts_conversa_sugestoes.json"
 PASSOS = 6
 USADO = {"gerado": "já é o Short {}", "editado": "já é o Short {}, que você editou",
          "na fila": "já está na fila de publicação (Short {})", "publicado": "já foi publicado (Short {})"}  # fmt: skip
+NO_CANAL = ("na fila", "publicado")
 
 
 # ------------------------------------------------------------------ o arquivo dos candidatos
@@ -61,18 +62,52 @@ def sugestoes_para_avaliar(pasta: Path, cortes: list) -> list:
 
 
 def trechos_usados(cortes: list, em_uso: dict) -> list:
-    """[(inicio, fim, porque)] do que nao pode virar Short de novo: o que ja e Short e o que o dono excluiu."""
+    """[(inicio, fim, porque, virada ou None)] do que nao pode virar Short de novo: o que ja e Short e o que o dono excluiu.
+    Publicado e excluido do PC continua no canal: vale como publicado."""
     out = []
     for n, c in enumerate(cortes, 1):
         t = trecho_do(c) if isinstance(c, dict) else None
-        if not t:
+        if not t or t[1] <= t[0]:
             continue
-        if ct.descartado(c):
+        no_canal = em_uso.get(n) in NO_CANAL
+        if ct.descartado(c) and not no_canal:
             if do_dono_excluido(c):
-                out.append((*t, f"você já excluiu este trecho (Short {n})"))
+                out.append((*t, f"você já excluiu este trecho (Short {n})", _virada(c)))
         elif n in em_uso and not ct.esperando(c):
-            out.append((*t, USADO[em_uso[n]].format(n)))
+            out.append((*t, USADO[em_uso[n]].format(n), _virada(c)))
     return out
+
+
+def _virada(c: dict) -> float | None:
+    try:
+        return ler_tempo(c["virada"])
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def _dos_shorts_feitos(pasta: Path, cortes: list, em_uso: dict) -> list:
+    """O trecho dos Shorts em uso que o cortes.json nao tem mais (arquivo estragado ou apagado): cada Short gerado deixou o
+    dele em edicao_shorts\\NN_sugestao.json."""
+    from shorts import edicao
+
+    out = []
+    for n in em_uso:
+        if n <= len(cortes) and isinstance(cortes[n - 1], dict) and (t := trecho_do(cortes[n - 1])) and t[1] > t[0]:
+            continue
+        t = trecho_do((ler_json(edicao.arq_sugestao(pasta, n), {}) or {}).get("corte") or {})
+        if t:
+            out.append((*t, USADO[em_uso[n]].format(n), None))
+    return out
+
+
+def ja_usado(inicio: float, fim: float, virada: float | None, usados: list) -> str:
+    """Por que este trecho nao pode virar Short ("" = pode): e o mesmo lance de outro, ou a piada de um esta no outro."""
+    for a, b, porque, *resto in usados:
+        dele = resto[0] if resto else None
+        repete = (dele is not None and inicio <= dele <= fim) or (virada is not None and a <= virada <= b)
+        if repete or ct.mesmo_trecho(inicio, fim, a, b):
+            return porque
+    return ""
 
 
 def do_dono_excluido(corte) -> bool:
@@ -93,7 +128,11 @@ class Rodada:
         self.avisar = avisar or (lambda *a: None)
         dados = ct.ler_cortes(self.pasta) or {}
         self.cortes = dados.get("cortes") if isinstance(dados.get("cortes"), list) else []
-        self.usados = trechos_usados(self.cortes, ct.em_uso(self.pasta))
+        em_uso = ct.em_uso(self.pasta)
+        self.usados = trechos_usados(self.cortes, em_uso) + _dos_shorts_feitos(self.pasta, self.cortes, em_uso)
+        if not dados and (self.pasta / "cortes.json").exists():
+            self.avisar("[AVISO] O cortes.json deste vídeo estava com erro e não deu para ler. Confira se algum trecho escolhido "
+                        "agora já não virou Short antes.")  # fmt: skip
         self.passo(1, "Ouvindo as risadas e os gritos da live...")
         self.mat = material.carregar(
             self.pasta,
@@ -223,14 +262,11 @@ def _por_que_nao(c: dict, cfg: dict) -> str:
 
 def _sem_repetidos(lista: list) -> list:
     """Acertar as bordas pode juntar dois candidatos no mesmo lance: fica o de nota maior."""
-    out = []
-    for c in sorted(lista, key=lambda c: c["inicio"]):
-        if out and ct.mesmo_trecho(c["inicio"], c["fim"], out[-1]["inicio"], out[-1]["fim"]):
-            if (c["nota100"], bool(c.get("sugestao"))) > (out[-1]["nota100"], bool(out[-1].get("sugestao"))):
-                out[-1] = c
-            continue
-        out.append(c)
-    return out
+    out = []  # do melhor para o pior: cada um so entra se nao repete nenhum que ja entrou (sao poucas dezenas)
+    for c in sorted(lista, key=lambda c: (-c["nota100"], not c.get("sugestao"), c["inicio"])):
+        if not any(ct.mesmo_trecho(c["inicio"], c["fim"], o["inicio"], o["fim"]) for o in out):
+            out.append(c)
+    return sorted(out, key=lambda c: c["inicio"])
 
 
 # ------------------------------------------------------------------ as duas escolhas

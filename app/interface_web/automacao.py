@@ -46,7 +46,7 @@ GUARDAR_RESPOSTAS = 200  # respostas mais antigas que isso vao embora (sao so te
 # login do robo sem ninguem confirmar.
 PERMITIDAS = {
     "estado", "videos_da_pasta", "juntar", "transcrever_videos", "transcrever", "transcrever_longo", "transcrever_tudo",
-    "medir_transcricao", "analisar", "pedido_cortes", "salvar_cortes", "cortes", "gerar", "renderizar", "montagem_abrir",
+    "medir_transcricao", "analisar", "pedido_cortes", "salvar_cortes", "cortes", "gerar", "renderizar", "renderizar_do_zero", "montagem_abrir",
     "montagem_mudar", "pedido_edicao",
     "salvar_edicao", "melhores_momentos_serie", "retrospectiva_do_ano", "serie_abrir", "serie_mudar", "serie_checklist",
     "serie_pasta", "serie_nova", "serie_analisar", "serie_perfil", "serie_duracoes", "serie_escolher", "serie_retencao",
@@ -54,7 +54,7 @@ PERMITIDAS = {
     "episodio_revisar", "episodio_mudar", "episodio_desfazer", "episodio_recapitular",
     "fila", "relacionados", "relacionado_pedir", "relacionado_alvo", "relacionado_feito", "relacionado_dispensar",
     "escolha_ver", "escolha_trocar", "escolha_sugestoes", "efeitos", "efeito_ver", "sons", "estoque", "canal",
-    "canal_video", "canal_aprendido", "canal_atualizar", "canal_correcoes", "embalagem_pedir", "conferir_medir", "conferir_ver",
+    "canal_video", "canal_aprendido", "canal_atualizar", "canal_correcoes", "jogos", "jogos_guardar", "embalagem_pedir", "conferir_medir", "conferir_ver",
     "embalagem_ver", "embalagem_usar", "live_pedir", "live_ver", "acabamento", "tarefa", "parar",
     "responder", "dispensar",
 }  # fmt: skip

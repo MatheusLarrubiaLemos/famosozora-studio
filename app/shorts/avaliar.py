@@ -10,11 +10,12 @@ from datetime import UTC, datetime
 
 from nucleo.comum import ler_tempo
 from shorts import bordas_do_corte
-from shorts import cortes as ct
 from shorts.conversa import exigente_uma_vez
 from shorts.material import Material, hora
 
 PESOS = {"virada": 25, "entende": 20, "prende": 20, "reacao": 20, "celular": 15}
+MARCAS_QUE_PROVAM = {"risada", "grito", "susto"}  # silencio, vozes e a marca do dono nao sao reacao
+PAUSA_DOS_LADOS = 0.4
 VETOS_DO_CLAUDE = ("piada_interna", "desfecho", "crueldade", "ilegivel", "fora_do_jogo")
 POR_PEDIDO = 10  # candidatos por pedido
 ANTES, DEPOIS = 10.0, 8.0  # segundos em volta do trecho que o Claude tambem ve
@@ -119,7 +120,7 @@ def pedido_da_nota(candidatos: list, mat: Material, aviso: str = "") -> str:
         '- "fora_do_jogo": espera, intro, configuração, problema técnico, papo com o jogo parado.\n\n'
         "PROVA: copie do trecho, LETRA POR LETRA, a frase em que a virada acontece (de 3 a 15 palavras seguidas, sem "
         "consertar nada). Um programa vai procurar essa frase no trecho. Se a virada não tem fala, copie a marca (ex.: "
-        '"[GRITO]") ou, se houver a linha NA TELA, escreva "tela: " e o que se vê.\n\n'
+        '"[GRITO]"; só valem RISADA, GRITO e SUSTO) ou, se houver a linha NA TELA, escreva "tela: " e o que se vê.\n\n'
         + (aviso + "\n\n" if aviso else "")
         + "Responda SÓ com um JSON válido, com um item para CADA trecho, na mesma ordem:\n"
         '{"avaliacoes": [{"id": "C01", "inicio": "00:12:05.2", "fim": "00:12:38.0", "virada": "00:12:33.4", '
@@ -161,12 +162,48 @@ def validar_notas(ids: list):
                     ler_tempo(a.get(campo))
                 except (TypeError, ValueError):
                     erros.append(f'{a.get("id")}: "{campo}" precisa ser um tempo como 00:12:03.5')
+            if any(v["tipo"] == "outro" for v in vetos_da_resposta(a)):
+                erros.append(f'{a.get("id")}: cada veto precisa ser {{"tipo": um de {", ".join(VETOS_DO_CLAUDE)}, "por_que": "..."}}')
+            if not isinstance(a.get("explicacao_s"), int | float):
+                erros.append(f'{a.get("id")}: "explicacao_s" precisa ser um número de segundos (0 se não precisa de nenhum)')
         return erros
 
     return exigente_uma_vez(essencial, detalhes)
 
 
 # ------------------------------------------------------------------ conferir e somar
+def vetos_da_resposta(r: dict) -> list:
+    """[{"tipo", "por_que", "quem"}] do jeito que vier: lista, um so, texto solto, maiuscula, com espaco. Veto que o Studio
+    nao reconhece continua sendo veto ("outro"): na duvida, o trecho nao passa."""
+    from autoedit.alucinacao import simples
+
+    vieram = r.get("vetos") or r.get("veto") or []
+    if isinstance(vieram, dict) and not {"tipo", "veto", "nome"} & set(vieram):  # {"crueldade": "por que"}
+        vieram = [{"tipo": k, "por_que": v} for k, v in vieram.items() if v]
+    out = []
+    for v in vieram if isinstance(vieram, list) else [vieram]:
+        tipo, por_que = (v.get("tipo") or v.get("veto") or v.get("nome"), v.get("por_que")) if isinstance(v, dict) else (v, "")
+        chave = "_".join(simples(str(tipo or "")).split())
+        if chave in ("", "nenhum", "nao", "null", "none", "false") and not por_que:
+            continue
+        certo = next((x for x in VETOS_DO_CLAUDE if chave.startswith(x)), "outro")
+        por_que = por_que if isinstance(por_que, str) else ""
+        out.append({"tipo": certo, "por_que": por_que or (str(tipo) if certo == "outro" else ""), "quem": "claude"})
+    return out
+
+
+def segundos_ditos(valor) -> float:
+    """25, "25", "25s", "25 segundos", "25,5" -> 25.0..."""
+    if isinstance(valor, int | float):
+        return max(0.0, float(valor))
+    texto = str(valor or "").strip().replace(",", ".")
+    if ":" in texto:
+        return max(0.0, _tempo(texto, 0.0))
+    achado = re.search(r"\d+(?:\.\d+)?", texto)
+    vezes = 60 if re.search(r"\d\s*min", texto) else 1
+    return float(achado[0]) * vezes if achado else 0.0
+
+
 def _tempo(valor, padrao: float) -> float:
     try:
         return ler_tempo(valor)
@@ -186,9 +223,9 @@ def achar_prova(prova: str, a: float, b: float, virada: float, c: dict, mat: Mat
     risadas, dois "nao acredito"). None = ela nao existe em [a, b]."""
     prova = str(prova or "").strip()
     achou = mat.achar_fala(prova, a, b, virada)
-    if achou:
+    if achou and (len(re.sub(r"\[[^\]]*\]", " ", prova).split()) >= 3 or _fala_sozinha(achou, mat)):
         return (*achou, "fala")
-    pedidas = {_tipo_da_marca(m) for m in re.findall(r"\[[^\]]+\]", prova)} - {""}
+    pedidas = {_tipo_da_marca(m) for m in re.findall(r"\[[^\]]+\]", prova)} & MARCAS_QUE_PROVAM
     iguais = [m for m in mat.marcas_em(a, b) if _tipo_da_marca(m[2]) in pedidas] if pedidas else []
     if iguais:
         i, f, _ = min(iguais, key=lambda m: abs(m[0] - virada))
@@ -196,6 +233,12 @@ def achar_prova(prova: str, a: float, b: float, virada: float, c: dict, mat: Mat
     if prova.lower().startswith("tela") and (c.get("olhar") or {}).get("visivel") in ("sim", "em parte"):
         return c["virada"], c["virada"], "tela"
     return None
+
+
+def _fala_sozinha(achou: tuple, mat: Material) -> bool:
+    """Uma ou duas palavras so provam alguma coisa quando sao a fala inteira ("Morri!"), com pausa dos dois lados."""
+    return not mat.palavras_em(achou[0] - PAUSA_DOS_LADOS, achou[0] - 0.01) and not mat.palavras_em(
+        achou[1] + 0.01, achou[1] + PAUSA_DOS_LADOS)  # fmt: skip
 
 
 def conferir(c: dict, r: dict, mat: Material, usados: list) -> dict:
@@ -216,11 +259,11 @@ def conferir(c: dict, r: dict, mat: Material, usados: list) -> dict:
     peso = pesos(cfg)
     notas = {k: min(10.0, max(0.0, float(r["pontos"][k]))) for k in PESOS}
     pontos = {k: round(peso[k] * notas[k] / 10, 1) for k in PESOS}
-    vetos = [{"tipo": str(v["tipo"]), "por_que": str(v.get("por_que") or ""), "quem": "claude"}
-             for v in r.get("vetos") or [] if isinstance(v, dict) and v.get("tipo") in VETOS_DO_CLAUDE]  # fmt: skip
+    vetos = vetos_da_resposta(r)
     novo = {**c, "inicio": a, "fim": b, "virada": round(virada, 2), "pontos_nota": pontos,
             "nota100": round(sum(pontos.values())), "prova": str(r.get("prova") or ""),
-            "prova_tipo": prova[2] if prova else "", "explicacao_s": max(0.0, _tempo(r.get("explicacao_s"), 0.0)),
+            "prova_tipo": prova[2] if prova else "", "prova_em": round(prova[0], 2) if prova else None,
+            "explicacao_s": segundos_ditos(r.get("explicacao_s")),
             "motivo": str(r.get("motivo") or ""),
             "notas": notas, "avaliado_em": datetime.now(UTC).isoformat(timespec="seconds")}  # fmt: skip
     novo["vetos"] = _vetos_do_codigo(novo, vetos, usados, cfg)
@@ -244,10 +287,10 @@ def _vetos_do_codigo(c: dict, vetos: list, usados: list, cfg: dict) -> list:
         veto("ilegivel", f"é tela de {olhar['tela']} e não dá para ler no celular nem com zoom")
     if olhar.get("tela") in ("area_de_trabalho", "carregando") and not any(v["tipo"] == "fora_do_jogo" for v in vetos):
         veto("fora_do_jogo", "a tela não mostra o jogo")
-    for a, b, porque in usados:
-        if ct.mesmo_trecho(c["inicio"], c["fim"], a, b):
-            veto("ja_usado", porque)
-            break
+    from shorts.escolha import ja_usado
+
+    if porque := ja_usado(c["inicio"], c["fim"], c["virada"], usados):
+        veto("ja_usado", porque)
     return vetos
 
 

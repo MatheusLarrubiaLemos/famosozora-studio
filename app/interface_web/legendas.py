@@ -231,8 +231,8 @@ def montagem(nome: str, n: int) -> dict:
     plano = plano_visual.ler(_pasta(nome), n)
     if plano:
         return {"plano": plano, "motivo": ""}
-    return {"plano": None, "motivo": "Este Short foi gerado numa versão anterior do Studio. Para poder mudar a montagem, exclua "
-                                     "o Short e gere de novo."}  # fmt: skip
+    return {"plano": None, "motivo": "Este Short foi gerado numa versão anterior do Studio. Para mudar a montagem, refaça ele "
+                                     "com a de hoje. O corte continua o mesmo.", "refazer": True}  # fmt: skip
 
 
 def mudar_montagem(nome: str, n: int, mudancas: dict) -> dict:

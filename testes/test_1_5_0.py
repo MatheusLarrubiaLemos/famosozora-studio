@@ -248,7 +248,11 @@ def test_fila_migracao_e_arquivo_estragado(fila_temp):
     arq.write_text(json.dumps([{"id": "x", "status": "na fila"}]))  # formato sem versao
     assert fila.ler()["versao"] == fila.VERSAO and arq.with_suffix(".bak.json").exists()
     arq.write_text("{ quebrado")
-    assert fila.ler()["itens"] == [] and arq.with_suffix(".estragado.json").exists()
+    # estragou: guarda o estragado e volta para a ultima fila gravada (ela diz o que ja foi publicado)
+    assert [x["id"] for x in fila.ler()["itens"]] == ["x"] and arq.with_suffix(".estragado.json").exists()
+    arq.write_text("{ quebrado")
+    arq.with_suffix(".copia.json").unlink()
+    assert fila.ler()["itens"] == []  # sem copia: comeca vazia
 
 
 def test_pacote_de_postagem_e_pedido(fila_temp):

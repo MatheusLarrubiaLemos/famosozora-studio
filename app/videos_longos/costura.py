@@ -442,7 +442,10 @@ def _efeitos(plano: dict, m: dict, conf: dict, escolhas: dict) -> list:
     aceitos, _ = efeitos_video.aprovar(
         pedidos, {"eventos": m["eventos"], "palavras": m["palavras"], "marcadores": m["marcadores"]}, cat
     )
-    sons = {round(s["tempo"], 3): s for s in efeitos_video.sons_dos_efeitos(aceitos, m["palavras"], cat)}
+    from shorts import biblioteca
+
+    sons = {round(s["tempo"], 3): s for s in efeitos_video.sons_dos_efeitos(
+        aceitos, m["palavras"], cat, duracao_som=biblioteca.duracao_do_efeito)}  # fmt: skip
     camera, ultima, out = m.get("camera"), -1e9, []
     pequena = camera and float(camera[2]) * float(camera[3]) <= efeitos_video.CAMERA_GRANDE
     for e in aceitos:

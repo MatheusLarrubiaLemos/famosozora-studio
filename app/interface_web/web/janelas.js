@@ -278,7 +278,7 @@ class Janelas {
       const caixa = el.querySelector("[data-montagem]"), m = est.montagem;
       if (!m) { caixa.innerHTML = '<span class="girando"></span>'; return; }
       const d = m.plano;
-      if (!d) { caixa.innerHTML = `<div class="aviso-amarelo">${esc(m.motivo)}</div>`; return; }
+      if (!d) { caixa.innerHTML = `<div class="aviso-amarelo">${esc(m.motivo)}</div>${m.refazer ? '<button class="botao" data-refazer>Refazer com a montagem nova</button>' : ""}`; return; }
       const chave = (ligado, dados, rotulo) => `<label class="interruptor" title="${esc(rotulo)}"><input type="checkbox" ${ligado ? "checked" : ""} ${dados} aria-label="${esc(rotulo)}"><span class="trilho"><span class="bolinha"></span></span></label>`;
       const escolha = (campo, valor, opcoes) => `<div class="abas">${opcoes.map(([v, t]) => `<button class="aba ${v === valor ? "ativa" : ""}" data-montar="${campo}" data-valor="${v}" aria-pressed="${v === valor}">${t}</button>`).join("")}</div>`;
       const usado = { inscreva: "este sai com o INSCREVA-SE", seco: "este acaba seco, logo depois da reação" }[d.final.usado];
@@ -355,6 +355,10 @@ class Janelas {
       if (aba) return mostrarAba(aba.dataset.aba);
       const montar = e.target.closest("[data-montar]");
       if (montar) return mudarMontagem({ [montar.dataset.montar]: montar.dataset.valor });
+      if (e.target.closest("[data-refazer]")) {
+        if (await api("renderizar_do_zero", { p: nome, n: est.n })) app.avisar("Refazendo este Short com a montagem de hoje. Acompanhe em Rodando agora.");
+        return;
+      }
       const ir = e.target.closest("[data-ir]");
       if (ir) { if (video.src) video.currentTime = Math.max(0, Number(ir.dataset.ir) - 0.5); return; }
       const linha = e.target.closest(".rev-linha");

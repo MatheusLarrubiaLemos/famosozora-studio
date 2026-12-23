@@ -9,7 +9,7 @@ import shutil
 from pathlib import Path
 
 from nucleo import claude_local
-from nucleo.comum import gravar_json, ler_tempo
+from nucleo.comum import gravar_json, ler_json, ler_tempo
 from shorts import cortes as ct
 from shorts import duracao as tamanho
 from shorts import escolha
@@ -144,8 +144,32 @@ def _gravar(pasta: Path, dados: dict, ficam_todos: bool):
     antigo = ct.ler_cortes(pasta) or {}
     motivos = {c["sugestao"]: c.get("por_que_nao") or "" for c in escolha.guardados(pasta).get("candidatos") or []
                if c.get("sugestao") and c.get("situacao") != "aprovado"}  # fmt: skip
-    gravar_json(arq, encaixar(antigo, dados, ct.em_uso(pasta), motivos, ficam_todos))
+    novo = encaixar(antigo, dados, ct.em_uso(pasta), motivos, ficam_todos)
+    gravar_json(arq, novo)
+    _tirar_videos_velhos(pasta, antigo.get("cortes"), novo["cortes"])
     escolha.terminou(pasta)
+
+
+def _tirar_videos_velhos(pasta: Path, antes, depois: list):
+    """Sugestao da serie que ja tinha video (projeto da 1.20.0): se a nota mudou o corte ou reprovou, o video velho vai para a
+    Lixeira. Ficando, haveria dois videos com o mesmo numero."""
+    from nucleo.limpeza import mandar_para_lixeira
+    from nucleo.registro import registrar
+
+    velhos = []
+    for n, (era, ficou) in enumerate(zip(antes if isinstance(antes, list) else [], depois), 1):
+        if ct.esperando(era) and not ct.esperando(ficou) and (
+                ct.descartado(ficou) or (escolha.trecho_do(era), era.get("titulo")) != (escolha.trecho_do(ficou), ficou.get("titulo"))):  # fmt: skip
+            velhos += (pasta / "prontos").glob(f"{n:02d} - *.mp4")
+    if not velhos:
+        return
+    if not mandar_para_lixeira(velhos):
+        registrar(f"não consegui mandar {len(velhos)} Short(s) antigo(s) para a Lixeira ({pasta.name})")
+        return
+    arq = pasta / "prontos" / "publicacao.json"
+    pub, nomes = ler_json(arq, None), {f.name for f in velhos}
+    if isinstance(pub, dict) and isinstance(pub.get("shorts"), list):
+        gravar_json(arq, {**pub, "shorts": [s for s in pub["shorts"] if s.get("arquivo") not in nomes]})
 
 
 def encaixar(antigo: dict, dados: dict, em_uso: dict, motivos: dict, ficam_todos: bool = False) -> dict:
@@ -258,14 +282,17 @@ def lista(pasta: Path) -> list:
     return out
 
 
-def conferir_troca(pasta: Path, n: int, id_: str) -> tuple:
+def conferir_troca(pasta: Path, n: int, id_: str, trecho: tuple | None = None) -> tuple:
     """(os candidatos guardados, o candidato pedido). RuntimeError, com a frase para o dono, quando a troca nao pode ser
-    feita. Rapido (so le): a tela chama antes de comecar a tarefa."""
+    feita. Rapido (so le): a tela chama antes de comecar a tarefa. trecho = (inicio, fim) que estava na tela: numa escolha nova
+    o mesmo codigo pode ser outro lance."""
     pasta = Path(pasta)
     dados = escolha.guardados(pasta)
     c = next((x for x in dados.get("candidatos") or [] if x["id"] == id_), None)
     if c is None:
         raise RuntimeError("Esse candidato não existe mais. Abra a lista de novo.")
+    if trecho and not ct.mesmo_trecho(*trecho, c["inicio"], c["fim"]):
+        raise RuntimeError("Os cortes foram escolhidos de novo e esta lista está velha. Abra a lista outra vez.")
     atual = ct.ler_cortes(pasta, gravar_migracao=False)
     if (pasta / "cortes.json").exists() and not (atual and isinstance(atual["cortes"], list)):
         raise RuntimeError("O cortes.json está com erro de formatação: conserte (ou peça os cortes de novo) antes.")
@@ -278,6 +305,12 @@ def conferir_troca(pasta: Path, n: int, id_: str) -> tuple:
     repetido = next((x["short"] for x in lista(pasta) if x["id"] == id_), None)
     if repetido:
         raise RuntimeError(f"Esse trecho já é o Short {repetido}.")
+    # so o que esta no canal impede: trazer de volta um trecho que voce mesmo tirou pode
+    em_uso = {k: v for k, v in ct.em_uso(pasta).items() if v in escolha.NO_CANAL}
+    no_canal = [x if k in em_uso else None for k, x in enumerate((atual or {}).get("cortes") or [], 1)]
+    porque = escolha.ja_usado(c["inicio"], c["fim"], c.get("virada"), escolha.trechos_usados(no_canal, em_uso))
+    if porque:
+        raise RuntimeError(f"Esse trecho {porque}. Repetir a mesma piada no canal não vale a pena.")
     return dados, c
 
 

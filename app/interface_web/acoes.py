@@ -20,6 +20,7 @@ PY = Path(sys.executable)
 PY_CONSOLE = PY.with_name("python.exe") if PY.name.lower() == "pythonw.exe" else PY
 GUARDAR_LINHAS = 400  # quantas linhas do que a tarefa escreveu ficam na memoria (o "Ver detalhes")
 TESTE_DO_ENVIO = "Enviar o vídeo de teste"
+MEXEM_NOS_CORTES = ("Escolher os cortes", "Trocar o Short", "Dar nota às sugestões")  # (interface_web/escolha.py)
 
 NOMES = {"nucleo.transcrever": "Transcrever", "shorts.gerar_shorts": "Gerar Shorts",
          "videos_longos.editar_episodio": "Gerar o episódio", "nucleo.ativar_gpu": "Ativar a placa de vídeo",
@@ -309,6 +310,8 @@ def pedir_cortes(nome: str) -> Tarefa:
         raise Aviso("Esse vídeo ainda não foi transcrito. Faça a etapa “Transcrito” antes.")
     if any(t.fim is None and t.nome == "Escolher os cortes" and t.projeto == nome for t in _tarefas.values()):
         raise Aviso("O Claude já está escolhendo os cortes desse vídeo.")
+    if any(t.fim is None and t.modulo == "shorts.gerar_shorts" and t.projeto == nome for t in _tarefas.values()):
+        raise Aviso("Os Shorts desse vídeo estão sendo gerados agora. Espere terminar para escolher de novo.")
     if not claude_local.disponivel():
         raise Aviso("Não achei o Claude Code neste computador. Use “Copiar o pedido para o Claude” e cole na "
                     "conversa com ele.")  # fmt: skip
@@ -345,6 +348,18 @@ def texto_pedido_cortes(nome: str) -> str:
     from shorts.pedido_cortes import texto_pedido
 
     return texto_pedido(nome, _pasta(nome), diretrizes(), carregar_config(), categorias_com_arquivos("efeito"))
+
+
+def _cortes_parados(nome: str):
+    """Gerar enquanto os cortes mudam faria o video de um trecho com o numero de outro."""
+    if qual := next((t.nome for t in _tarefas.values() if t.fim is None and t.projeto == nome and t.nome in MEXEM_NOS_CORTES), ""):
+        raise Aviso(f"“{qual}” está rodando neste projeto. Espere terminar para gerar os Shorts.")
+
+
+def refazer_do_zero(nome: str, n: int) -> Tarefa:
+    """O Short n outra vez, com a montagem de hoje (Short feito numa versao antiga do Studio)."""
+    _cortes_parados(nome)
+    return rodar_script("shorts.gerar_shorts", _pasta(nome), "--so", n, "--do-zero", projeto=nome)
 
 
 def gerar_shorts(nome: str, refazer: bool = False, so: int | None = None) -> Tarefa:
@@ -626,6 +641,7 @@ def executar(acao: str, dados: dict) -> dict:
         episodio,
         escolha,
         extras,
+        jogos,
         legendas,
         paginas,
         qualidade,
@@ -634,7 +650,7 @@ def executar(acao: str, dados: dict) -> dict:
     p = str(dados.get("p") or "")
     try:
         telas = (paginas, legendas, extras, abertura, qualidade, efeitos, escolha, episodio, canal, envio, embalagem,
-                 conferencia)
+                 conferencia, jogos)
         for modulo in telas:  # as que tem arquivo proprio
             r = modulo.executar(acao, dados)
             if r is not None:
@@ -669,6 +685,10 @@ def executar(acao: str, dados: dict) -> dict:
             return {"ok": True, "texto": texto, "copiado": copiar(texto)}
         if acao == "copiar":
             return {"ok": copiar(str(dados.get("texto") or ""))}
+        if acao in ("gerar", "renderizar"):
+            _cortes_parados(p)
+        if acao == "renderizar_do_zero":
+            return {"ok": True, "tarefa": refazer_do_zero(p, int(dados.get("n") or 0)).id}
         if acao == "gerar":
             return {"ok": True, "tarefa": gerar_shorts(p, bool(dados.get("refazer"))).id}
         if acao == "renderizar":

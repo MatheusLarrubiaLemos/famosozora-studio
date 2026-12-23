@@ -285,10 +285,10 @@ def aprovar(pedidos: list, contexto: dict, cat: dict, produto: str = "longo") ->
 
 
 def sons_dos_efeitos(
-    aceitos: list, palavras: list, cat: dict, produto: str = "longo", duracao_som: float = 0.7
+    aceitos: list, palavras: list, cat: dict, produto: str = "longo", duracao_som=0.7
 ) -> list:
     """Os sons dos efeitos: [{"tempo", "categoria", "db"}]. Nenhum em cima de fala; o mesmo som so volta depois de
-    "som_repete_s" (60 s); no Short, no maximo "short_sons"."""
+    "som_repete_s" (60 s); no Short, no maximo "short_sons". duracao_som: segundos, ou uma funcao(categoria) que diz."""
     geral = cat["geral"]
     repete, inicios, out = float(geral.get("som_repete_s", 60)), [w[0] for w in palavras], []
     for p in aceitos:
@@ -296,7 +296,7 @@ def sons_dos_efeitos(
         som, t = str(e.get("som") or ""), float(p["tempo"])
         if not som or (produto == "short" and len(out) >= int(geral.get("short_sons", 3))):
             continue
-        k = bisect_left(inicios, t + duracao_som)
+        k = bisect_left(inicios, t + (duracao_som(som) if callable(duracao_som) else duracao_som))
         if k and palavras[k - 1][1] > t + 0.05:  # alguem esta falando em cima do som
             continue
         if any(o["categoria"] == som and t - o["tempo"] < repete for o in out):

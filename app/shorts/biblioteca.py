@@ -104,6 +104,25 @@ def listar(tipo: str) -> dict:
     return {cat: {rel: f for rel, f in sorted(v.values(), key=lambda x: x[0].lower())} for cat, v in achados.items()}
 
 
+_duracoes = {}  # {(arquivo, tamanho, data): segundos}
+
+
+def duracao_do_efeito(categoria: str, padrao: float = 0.7) -> float:
+    """Quanto dura o som mais comprido desta categoria (qualquer um pode ser sorteado). Nao deu para medir: o padrao."""
+    from nucleo.video import duracao_video
+
+    maior = 0.0
+    for f in (listar("efeito").get(str(categoria).lower()) or {}).values():
+        try:
+            chave = (str(f), f.stat().st_size, f.stat().st_mtime)
+            if chave not in _duracoes:
+                _duracoes[chave] = duracao_video(f)
+        except (OSError, SystemExit):
+            continue
+        maior = max(maior, _duracoes[chave])
+    return maior or padrao
+
+
 def categorias_com_arquivos(tipo: str = "efeito") -> list:
     return sorted(cat for cat, arquivos in listar(tipo).items() if arquivos)
 

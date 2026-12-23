@@ -42,6 +42,13 @@ def duracao_video(video: Path) -> float:
         return 0.0
 
 
+def tem_audio(video: Path) -> bool:
+    """O video tem faixa de som? Se nao deu para medir, responde que sim (quem chama segue como sempre)."""
+    r = subprocess.run([achar_programa("ffprobe"), "-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of",
+                        "csv=p=0", str(video)], capture_output=True, text=True, creationflags=SEM_JANELA)  # fmt: skip
+    return bool(r.stdout.strip()) or r.returncode != 0
+
+
 def dimensoes_video(video: Path) -> tuple[int, int]:
     ffprobe = achar_programa("ffprobe")
     r = subprocess.run(

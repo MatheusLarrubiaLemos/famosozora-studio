@@ -1192,4 +1192,4 @@ def test_aba_montagem_explica_o_short_antigo(monkeypatch, tmp_path):
     (pasta / "prontos" / "01 - O castelo caiu.mp4").write_bytes(b"x")  # gerado antes da 1.22.0: sem plano guardado
     monkeypatch.setattr(legendas, "_pasta", lambda nome: pasta)
     r = legendas.executar("montagem_abrir", {"p": "x", "n": 1})
-    assert r["plano"] is None and "gere de novo" in r["motivo"]
+    assert r["plano"] is None and r["refazer"] and "refaça" in r["motivo"]

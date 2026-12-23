@@ -4,7 +4,7 @@
 # serie sugeriram. A tela fica em web/escolha.js.
 from pathlib import Path
 
-from interface_web.acoes import Aviso, _pasta, diretrizes, gerar_shorts, rodar_funcao, tarefas
+from interface_web.acoes import MEXEM_NOS_CORTES, Aviso, _pasta, diretrizes, gerar_shorts, rodar_funcao, tarefas
 from nucleo.comum import ler_json, tempo_txt
 
 NOMES_DOS_PONTOS = {"virada": "Virada ou piada", "entende": "Quem nunca viu entende", "prende": "Prende em 2 segundos",
@@ -65,9 +65,8 @@ def ver(nome: str) -> dict:
 
 def _rodando(nome: str) -> str:
     """A tarefa deste projeto que esta mexendo nos cortes agora ("" = nenhuma): duas ao mesmo tempo se atropelam."""
-    quais = ("Escolher os cortes", TROCAR, AVALIAR)
     return next((t["nome"] for t in tarefas() if t["situacao"] == "rodando" and t["projeto"] == nome
-                 and t["nome"] in quais), "")  # fmt: skip
+                 and (t["nome"] in MEXEM_NOS_CORTES or t["modulo"] == "shorts.gerar_shorts")), "")  # fmt: skip
 
 
 def _livre(nome: str):
@@ -90,14 +89,14 @@ def _ajustes() -> tuple:
     return carregar_config(), categorias_com_arquivos("efeito"), diretrizes()
 
 
-def trocar(nome: str, n: int, id_: str):
+def trocar(nome: str, n: int, id_: str, trecho: tuple | None = None):
     """Troca o Short n pelo candidato (n = 0: so faz mais um) e ja gera o video novo. O que nao pode, avisa na hora."""
     from shorts import cortes_com_claude
 
     pasta = _pasta(nome)
     _livre(nome)
     try:
-        _, c = cortes_com_claude.conferir_troca(pasta, n, id_)
+        _, c = cortes_com_claude.conferir_troca(pasta, n, id_, trecho)
     except RuntimeError as e:
         raise Aviso(str(e)) from None
     _claude_se_precisar(not c.get("corte"))
@@ -148,7 +147,11 @@ def executar(acao: str, dados: dict) -> dict | None:
             n = int(dados.get("n") or 0)
         except (TypeError, ValueError):
             raise Aviso("Diga o número do Short que sai (ou 0, para só fazer mais um).") from None
-        return {"tarefa": trocar(p, n, str(dados.get("id") or "")).id}
+        try:
+            trecho = float(dados["inicio"]), float(dados["fim"])
+        except (KeyError, TypeError, ValueError):
+            trecho = None
+        return {"tarefa": trocar(p, n, str(dados.get("id") or ""), trecho).id}
     if acao == "escolha_sugestoes":
         return {"tarefa": avaliar_sugestoes(p).id}
     return None

@@ -109,13 +109,20 @@ def pedido_dos_textos(nome: str, aprovados: list, mat: Material, categorias: lis
 
 
 # ------------------------------------------------------------------ conferir
+def antes_do_final(c: dict) -> float:
+    """O segundo em que a graca comeca a ser contada."""
+    prova = c.get("prova_em")
+    return min(c["virada"], prova) if prova is not None else c["virada"]
+
+
 def gancho_valido(ab, c: dict) -> dict | None:
-    """O gancho certo ({"inicio", "fim"} em segundos) ou None: dentro do corte, de 1 a 2,5 s, e acaba antes da virada."""
+    """O gancho certo ({"inicio", "fim"} em segundos) ou None: dentro do corte, de 1 a 2,5 s, e acaba antes da virada e da
+    frase dela (que pode ser dita um pouco antes do segundo marcado)."""
     try:
         a, b = ler_tempo(ab["inicio"]), ler_tempo(ab["fim"])
     except (KeyError, TypeError, ValueError):
         return None
-    if not (c["inicio"] - 0.5 <= a and 1.0 <= b - a <= 2.6 and b <= c["virada"] - PERTO_DA_VIRADA):
+    if not (c["inicio"] - 0.5 <= a and 1.0 <= b - a <= 2.6 and b <= antes_do_final(c) - PERTO_DA_VIRADA):
         return None
     return {"inicio": a, "fim": min(b, a + 2.5)}
 
@@ -161,7 +168,7 @@ def validar_textos(aprovados: list):
                 erros.append(f'{x}: "texto_tela" precisa ter de 3 a 7 palavras e não pode repetir a frase da virada')
             if t.get("abertura") and not gancho_valido(t["abertura"], c):
                 erros.append(f'{x}: a "abertura" precisa ter de 1 a 2,5 s, ficar dentro do corte e acabar antes da virada '
-                             f"({hora(c['virada'])}); se não houver um pedaço assim, use null")  # fmt: skip
+                             f"({hora(antes_do_final(c))}); se não houver um pedaço assim, use null")  # fmt: skip
             if not str(t.get("legenda") or "").strip():
                 erros.append(f'{x}: faltou a "legenda"')
             if "{link}" not in str(t.get("youtube_descricao") or ""):
@@ -227,6 +234,8 @@ def _efeitos(lista, c: dict, mat: Material) -> list:
     olhar = c.get("olhar") or {}
     tela = [{"tempo": c["virada"], "visivel": olhar.get("visivel") == "sim",
              "violencia": olhar.get("violencia") == "grafica"}] if olhar else []  # fmt: skip
+    if olhar.get("violencia") == "grafica":  # vale para o corte inteiro, e nao so perto da virada
+        return []
     contexto = {"eventos": mat.eventos, "palavras": mat.palavras_em(c["inicio"] - 5, c["fim"] + 5), "tela": tela,
                 "marcadores": sorted(float(m["t"]) for m in mat.marcas)}  # fmt: skip
     aceitos, _ = efeitos_video.aprovar(pedidos, contexto, efeitos_video.catalogo(), "short")
@@ -244,6 +253,11 @@ def _sem_cortar_palavra(a: float, b: float, mat: Material) -> tuple:
     return a, b
 
 
+def _tags(vieram) -> list:
+    lista = re.split(r"[,;#\n]", vieram) if isinstance(vieram, str) else vieram if isinstance(vieram, list) else []
+    return [str(x).strip() for x in lista if str(x).strip()][:10]
+
+
 def montar_corte(c: dict, t: dict, mat: Material, nome: str, categorias: list) -> dict:
     """O corte pronto para o cortes.json (versao 4): o candidato aprovado + os textos do Claude, ja conferidos."""
     titulo = str(t.get("titulo") or t.get("youtube_titulo")).strip()
@@ -258,7 +272,7 @@ def montar_corte(c: dict, t: dict, mat: Material, nome: str, categorias: list) -
         "titulo": titulo[:100],
         "youtube_titulo": str(t.get("youtube_titulo") or titulo).strip()[:100],
         "youtube_descricao": _descricao(t.get("youtube_descricao"), titulo, mat.jogo),
-        "tags": [str(x).strip() for x in t.get("tags") or [] if str(x).strip()][:10],
+        "tags": _tags(t.get("tags")),
         "legenda": str(t.get("legenda") or "").strip(),
         "clima": ct.clima_do(t),
         "motivo": str(t.get("motivo") or c.get("motivo") or ""),
@@ -269,6 +283,7 @@ def montar_corte(c: dict, t: dict, mat: Material, nome: str, categorias: list) -
         "avaliado_em": c.get("avaliado_em"),
         "prova": c["prova"],
         "virada": _exata(c["virada"]),
+        "prova_em": _exata(c["prova_em"]) if c.get("prova_em") is not None else None,
         "abertura": gancho,
         "texto_tela": texto_de_tela(t.get("texto_tela"), c),
         "enquadramento": t.get("enquadramento") if t.get("enquadramento") in ("reacao", "jogo") else "",
