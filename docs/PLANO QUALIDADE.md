@@ -238,7 +238,9 @@ abrir "Revisar o episódio" numa live com amigos e ver se a lista de conversas f
 Nota de 0 a 100 por jogo com pesos que dá para mudar, previsão guardada e comparada em 28 dias, entrada manual. É a
 primeira a cair se o prazo apertar.
 
-### Fase 7 · "Pronto para publicar?" (1.25.0) ⬜
+### Fase 7 · "Pronto para publicar?" (1.25.0) 🟦
+Pronta no código (`publicacao/conferencia.py`, quadro em Revisar antes de publicar; a live tem a lista dela em Preparar a live).
+**Falta o dono:** usar num vídeo de verdade e dizer o que apitou à toa.
 Uma tela só para os cinco produtos, estendendo `revisao_serie.checklist`: parte técnica bloqueia; edição e política avisam
 e explicam, sem prometer que o YouTube vai aprovar.
 
@@ -302,6 +304,9 @@ e explicam, sem prometer que o YouTube vai aprovar.
 | D51 | A correção das descrições antigas troca só erros de uma lista fixa e põe o link do próximo episódio. Reescrever fica com o dono | mexe em vídeo que já está no ar: só entra o que dá para mostrar inteiro na tela antes do sim |
 
 | D52 | Do chat ficam só a hora, um código sorteado por live e se a mensagem era risada. Faz parte das contas do Studio e vem desligado | a conta dos picos não precisa de nome nem texto, e são dados de outras pessoas |
+
+| D53 | O limite de "já publicado" (50%) vale só entre vídeos do mesmo formato | todo Short sai de uma live que também vira episódio: contar isso pediria motivo sempre |
+| D54 | "Pronto para publicar?" nunca trava de vez: o que está errado pede "Publicar assim mesmo" | a medida pode errar (menu parado, tiro que parece clarão), e quem decide é o dono |
 
 ---
 

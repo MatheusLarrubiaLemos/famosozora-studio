@@ -39,3 +39,4 @@
 .emb-live .linha .campo { flex: 1; min-width: 200px; }
 .emb-live [data-pronto] { display: flex; flex-direction: column; gap: 12px; }
 .emb-texto { white-space: pre-line; }
+.emb-antes { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }

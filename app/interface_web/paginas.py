@@ -461,6 +461,8 @@ def _guardar(it: dict, campos: dict):
             it["serie"] = {"nome": nome, "episodio": numero, "dia": series.dia_do_nome(str(s.get("dia") or ""))}
         else:
             it.pop("serie", None)
+    if campos.get("motivo") is not None:
+        it["motivo_repetido"] = " ".join(str(campos["motivo"]).split())[:200]
     if campos.get("thumb") is not None:
         it["thumb"] = str(campos.get("thumb") or "") or it.get("thumb")
     it.update(titulo=" ".join(str(campos.get("titulo") or "").split()), horario=iso(quando),
@@ -499,7 +501,7 @@ def proximo_da_serie(nome: str) -> dict:
 def confirmar_revisao(id_: str, campos_por_item: dict, so_arquivo: bool = False, assim_mesmo: bool = False) -> dict:
     """Poe na fila e manda. {"erros": [...]} = nao da; {"perguntar": [...]} = so com o dono dizendo que e assim mesmo."""
     from interface_web import embalagem
-    from publicacao import fila, series
+    from publicacao import conferencia, fila, series
     from publicacao.horario import agora, iso
     from publicacao.pacote import problemas_do_item
     from publicacao.rascunhos import ligar_links_dos_shorts
@@ -521,7 +523,7 @@ def confirmar_revisao(id_: str, campos_por_item: dict, so_arquivo: bool = False,
             dias.add(dia)
     if erros:
         return {"erros": erros[:12]}
-    param = [] if assim_mesmo else embalagem.que_param(itens)
+    param = [] if assim_mesmo else embalagem.que_param(itens) + conferencia.que_param(itens)
     if param:
         return {"perguntar": param[:12]}
     for it in itens:
@@ -531,6 +533,7 @@ def confirmar_revisao(id_: str, campos_por_item: dict, so_arquivo: bool = False,
     ligar_links_dos_shorts(itens)
     fila.adicionar(itens)
     embalagem.lembrar_thumbs(itens)
+    conferencia.lembrar_motivos(itens)
     _revisoes.pop(id_, None)
     return {"tarefa": publicar(itens, so_arquivo).id}
 

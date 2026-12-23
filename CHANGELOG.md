@@ -8,6 +8,25 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
+## [1.25.0] - em andamento
+
+**Conferir antes de publicar.** Quinta parte do plano que está em `docs/PLANO QUALIDADE.md`.
+
+### Pronto para publicar?
+- Quadro novo em **Revisar antes de publicar**. Assim que a janela abre, o Studio mede o vídeo pronto e mostra o que está errado, o que
+  só você pode conferir e o que está certo. Vale para Short, episódio, melhores momentos, Top 10 e retrospectiva.
+- **Imagem e som** (pede um “Publicar assim mesmo”): volume fora do padrão, som e imagem separados, tela preta ou congelada, clarões
+  demais e palavra cortada numa emenda. Cartões, imagem parada de propósito e o outro não contam como defeito.
+- **Edição** (só avisa): o título promete algo que ninguém fala no vídeo, desfecho sem a preparação, Short sem virada, som em cima da
+  fala e jogo parado por mais de 30 segundos sem ninguém falar.
+- **Já publicado:** mostra quanto do vídeo já saiu em outro lugar. Se mais da metade já saiu no mesmo formato, pede para você escrever
+  por que este é diferente (e lembra a resposta).
+- **Regras do YouTube** (avisa e explica): palavrão no título, violência gráfica na thumb e nos 7 primeiros segundos, edição própria e
+  história. O Claude olha 4 quadros do começo e a thumb. Se parecer que há criança ou adolescente, o Studio para e pede para você
+  conferir a regra de hoje. Quem aprova ou monetiza é o YouTube: o Studio não promete isso.
+- **Preparar a live** ganhou a lista do que conferir antes de abrir a live.
+- Pelo Claude (automação), publicar também passa por essa conferência: ações `conferir_medir` e `conferir_ver`.
+
 ## [1.24.0] - em andamento
 
 **O Studio ligado ao canal.** Quarta parte do plano que está em `docs/PLANO QUALIDADE.md`: ver o que segurou o público e o que o

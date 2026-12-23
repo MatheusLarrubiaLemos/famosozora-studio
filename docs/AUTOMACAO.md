@@ -184,6 +184,8 @@ Para descobrir qual modelo e quantas threads transcrevem mais rápido aqui, sem 
   Brasília, um por dia). Para ver ou mudar antes: mande `"so_rascunho": true`, leia a `"revisao"` da resposta (cada
   item tem `id`, `titulo`, `horario` como `DD/MM/AAAA HH:MM`, `descricao`, `tags`, `playlist`) e confirme com
   `publicar_confirmar`: `{"id": "<id da revisão>", "campos": {"<id do item>": {"titulo": "..."}}}` (só o que mudar).
+- **O Studio confere a imagem e o som antes.** Se faltar conferir, `publicar` devolve o rascunho e a `tarefa`: espere ela acabar, veja
+  `conferir_ver` e peça `publicar_confirmar`. O que está errado volta como aviso; só mande `"assim_mesmo": true` se a pessoa disser.
 - Confirmado, vira a tarefa "Publicar no YouTube". Quando ela terminar, o `"aviso"` dela diz onde está o **pedido de
   publicação** (em `publicar/pacotes/`): leia e faça o que ele pede no YouTube Studio pelo Chrome. O Studio **não**
   abre o app do Claude nem copia nada quando o pedido vem por aqui.
@@ -260,6 +262,7 @@ Para descobrir qual modelo e quantas threads transcrevem mais rápido aqui, sem 
 | `canal_atualizar` | — | busca os números do YouTube (só lê; precisa do canal ligado) |
 | `embalagem_pedir` / `embalagem_ver` | `id` (da revisão), `item` | faz 5 títulos com prova, o resumo e 3 thumbs para um vídeo longo que está na revisão / mostra o que saiu |
 | `embalagem_usar` | `id`, `item`, `qual` (`titulo`, `thumb` ou `resumo`), `n` (a partir de 0) | põe a sugestão **que a pessoa escolheu** no rascunho |
+| `conferir_medir` / `conferir_ver` | `id` (da revisão), `de_novo` (opcional) / `id`, `item` | mede a imagem e o som dos vídeos da revisão e o Claude olha o começo e a thumb / mostra o quadro "Pronto para publicar?" de um vídeo |
 | `live_pedir` / `live_ver` | `jogo`, `desafio`, `com` (opcional) / — | títulos, descrição e thumbs para uma live que ainda vai acontecer / mostra o que saiu |
 | `canal_correcoes` | — | as descrições de vídeos antigos com erro ou sem o link do próximo episódio (só leitura: quem muda é a pessoa, na tela) |
 | `acabamento` | — | os vídeos no ar sem a tela final ou sem o teste de thumbs (só leitura) |

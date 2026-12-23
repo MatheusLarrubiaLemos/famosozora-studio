@@ -54,7 +54,7 @@ PERMITIDAS = {
     "episodio_revisar", "episodio_mudar", "episodio_desfazer", "episodio_recapitular",
     "fila", "relacionados", "relacionado_pedir", "relacionado_alvo", "relacionado_feito", "relacionado_dispensar",
     "escolha_ver", "escolha_trocar", "escolha_sugestoes", "efeitos", "efeito_ver", "sons", "estoque", "canal",
-    "canal_video", "canal_aprendido", "canal_atualizar", "canal_correcoes", "embalagem_pedir",
+    "canal_video", "canal_aprendido", "canal_atualizar", "canal_correcoes", "embalagem_pedir", "conferir_medir", "conferir_ver",
     "embalagem_ver", "embalagem_usar", "live_pedir", "live_ver", "acabamento", "tarefa", "parar",
     "responder", "dispensar",
 }  # fmt: skip
@@ -421,7 +421,7 @@ def retrospectiva_do_ano(dados: dict) -> dict:
 def publicar(dados: dict) -> dict:
     """Publicar sem a janela de revisao: monta o rascunho (como o botao), muda o que veio em "campos" e confirma.
     O pedido de publicacao fica num arquivo (o Studio nao abre o app do Claude nem copia nada)."""
-    from interface_web import envio, paginas
+    from interface_web import conferencia, envio, paginas
     from interface_web.acoes import Aviso
 
     p = str(dados.get("p") or "")
@@ -432,12 +432,17 @@ def publicar(dados: dict) -> dict:
     id_ = r.get("id")
     if not id_:
         raise Aviso(r.get("aviso") or "Nada para publicar nesse projeto.")
+    conferindo = conferencia.medir(paginas._revisoes[id_])
+    if conferindo:  # a imagem e o som sao medidos antes: confirma depois que a tarefa acabar
+        return {"revisao": r, "tarefa": conferindo, "texto": CONFERINDO.format(id_)}
     falta_o_sim = envio.modo() == envio.DIRETO and dados.get("confirmado_pela_pessoa") is not True
     if dados.get("so_rascunho") or falta_o_sim:  # confirma depois com "publicar_confirmar"
         return {"revisao": r, **({"texto": FALTA_O_SIM} if falta_o_sim else {})}
     return publicar_confirmar(id_, dados)
 
 
+CONFERINDO = ('O Studio está conferindo a imagem e o som antes. Quando a tarefa acabar, veja "conferir_ver" (com "id": "{0}" e o '
+              '"item") e peça "publicar_confirmar" com "id": "{0}".')
 FALTA_O_SIM = ('O envio direto está ligado: confirmar manda o vídeo para o YouTube na hora. Mostre à pessoa o título e o '
                'horário de cada vídeo, espere o sim dela e peça "publicar_confirmar" com "confirmado_pela_pessoa": true.')  # fmt: skip
 
@@ -453,7 +458,7 @@ def publicar_confirmar(id_: str, dados: dict) -> dict:
         raise Aviso('Esse rascunho não existe mais (o Studio fechou?). Peça "publicar" de novo.')
     completos = {}
     for item in paginas._retrato_revisao(id_)["itens"]:  # o que o Claude nao mandou fica como o Studio sugeriu
-        base = {k: item[k] for k in ("titulo", "horario", "descricao", "tags", "playlist", "thumb")}
+        base = {k: item[k] for k in ("titulo", "horario", "descricao", "tags", "playlist", "thumb")}  # e o "motivo", se vier
         if item["tipo"] == "longo" and item["serie"]["nome"]:
             base["serie"] = item["serie"]
         mudou = (campos or {}).get(item["id"]) or {}
@@ -462,8 +467,9 @@ def publicar_confirmar(id_: str, dados: dict) -> dict:
     if r.get("erros"):
         raise Aviso("Não deu para publicar: " + "; ".join(r["erros"]))
     if r.get("perguntar"):
-        raise Aviso("Não publiquei: " + "; ".join(r["perguntar"]) + ' Mude o título em "campos" (o rascunho continua aberto: '
-                    f'"publicar_confirmar" com "id": "{id_}") ou, se a pessoa disser que é assim mesmo, mande "assim_mesmo": true.')  # fmt: skip
+        raise Aviso("Não publiquei: " + "; ".join(r["perguntar"]) + ' Arrume (o título vai em "campos"; a imagem e o som, '
+                    '"conferir_medir"; o motivo de repetir, "motivo" em "campos"). O rascunho continua aberto '
+                    f'("publicar_confirmar" com "id": "{id_}") ou, se a pessoa disser que é assim mesmo, mande "assim_mesmo": true.')  # fmt: skip
     if direto:
         return {**r, "texto": "O Studio está enviando direto para o YouTube (privado, com a hora marcada no fim). Não envie "
                               "nada pelo navegador. Acompanhe com \"fila\"."}  # fmt: skip

@@ -728,6 +728,9 @@ Abra em *Configurações → Configurações avançadas (config.json)* (Bloco de
 | `mm_retro_min` / `mm_retro_max` | Retrospectiva do ano: duração mínima e máxima em minutos (a mínima só se houver material) | `30` / `60` |
 | `mm_retro_fracao` / `mm_retro_teto_jogo` | Retrospectiva do ano: quanto do material bom entra no vídeo / no máximo esta fração do vídeo para um jogo só | `0.5` / `0.30` |
 | `mm_agradecimento_seg` | Retrospectiva do ano: segundos da frase do fim | `2.5` |
+| `conferir_antes` | O quadro “Pronto para publicar?” (`false` = publica sem conferir) | `true` |
+| `conferir_olhar` | O Claude olha o começo e a thumb antes de publicar | `true` |
+| `conferir_repetido_maximo` | % do vídeo que pode já ter saído no mesmo formato antes de pedir um motivo | `50` |
 | `canal_contas` | Usar também as contas do Studio em cima dos números do YouTube (mediana, quedas, aprendizado). Melhor mudar em **Canal > Conta**; vazio = o Studio ainda vai perguntar | vazio |
 | `publicar_limite_mbps` | Velocidade máxima do envio direto, em megabits por segundo, para não atrapalhar uma live. 0 = sem limite | `0` |
 | `canal_atualizar_sozinho` | Com o canal ligado, buscar os números ao abrir o Studio, no máximo uma vez por dia | `true` |
@@ -936,6 +939,10 @@ Opcional. Em **Canal > Conta**, passo 4: **Dar a permissão** (na página do Goo
 link, conferir que está privado e clicar em **Usar o envio direto**. Depois disso, o Confirmar da revisão envia na hora: o vídeo sobe
 privado, recebe a thumb e a playlist e só então ganha a data. Deixe o Studio aberto até terminar (se fechar, ele continua quando
 abrir). Para voltar ao Claude, use o mesmo passo 4 ou Configurações.
+
+### Pronto para publicar?
+Em **Revisar antes de publicar**, o quadro mostra o que está errado, o que só você pode conferir e o que está certo. O vídeo é medido assim que
+a janela abre: num episódio longo, leva alguns minutos. Item vermelho pede um “Publicar assim mesmo”.
 
 ### Preparar a live
 **Canal > Preparar a live.** Escreva o jogo e o que vai acontecer ("zerar sem usar poção"). Vêm 5 títulos, a descrição e até 3 thumbs com

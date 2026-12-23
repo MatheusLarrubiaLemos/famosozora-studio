@@ -348,6 +348,7 @@ def _esperar(id_):
 
 
 def test_da_revisao_ao_envio_sem_passar_pelo_claude(direto, por, monkeypatch, tmp_path):
+    monkeypatch.setattr("publicacao.conferencia.que_param", lambda itens: [])  # a conferencia do video tem teste proprio
     monkeypatch.setattr("publicacao.pacote.PASTA_PUBLICAR", tmp_path / "publicar")
     monkeypatch.setattr(paginas, "enviar_ao_claude", lambda *_a: pytest.fail("foi para o Claude"))
     monkeypatch.setattr("publicacao.rascunhos.marcar_no_projeto", lambda _i: None)
@@ -424,6 +425,8 @@ def test_mudar_a_data_muda_no_youtube(direto, por):
 
 
 def test_a_ponte_so_envia_com_o_sim_da_pessoa(direto, por, monkeypatch):
+    monkeypatch.setattr("publicacao.conferencia.que_param", lambda itens: [])  # a conferencia do video tem teste proprio
+    monkeypatch.setattr("interface_web.conferencia.medir", lambda itens, de_novo=False: "")
     item = por(status="na fila", modo="")
     fila.remover(item["id"])
     monkeypatch.setattr(paginas, "revisar_shorts", lambda *_a: paginas.abrir_revisao([item]))

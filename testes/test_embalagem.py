@@ -168,6 +168,7 @@ def test_sem_o_claude_ainda_faz_as_thumbs(projeto, monkeypatch):
 
 
 def test_confirmar_pergunta_antes_de_palavrao_e_titulo_repetido(projeto, monkeypatch):
+    monkeypatch.setattr("publicacao.conferencia.que_param", lambda itens: [])  # a conferencia do video tem teste proprio
     monkeypatch.setattr(paginas, "publicar", lambda itens, so_arquivo=False: type("T", (), {"id": "t9"}))
     monkeypatch.setattr(paginas, "salvar_ajustes", lambda d: None)
     rev = paginas.abrir_revisao([_item(projeto)])

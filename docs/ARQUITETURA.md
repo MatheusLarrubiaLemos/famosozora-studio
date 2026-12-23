@@ -677,6 +677,17 @@ O plano, as decisões e as medições ficam em `docs/PLANO QUALIDADE.md`. Aqui f
   o claro no foco, porque o filtro `vignette` escurece os cantos, que é onde fica a câmera.
 - Medir: `python testes/medir_zoom.py`. Testes: `testes/test_efeitos_video.py`.
 
+### Pronto para publicar? (1.25.0)
+- `publicacao/medir_video.py` (processo): mede com `qualidade/medidas.py` e pede ao Claude para olhar 4 quadros dos 7 primeiros segundos
+  e a thumb (até 6 vídeos por pedido). Guarda em `configuracoes\conferidos\` com o tamanho e a data do vídeo (60 dias).
+- `publicacao/conferencia.py` junta tudo em itens `{grupo, ok, para, texto, detalhe}`: `ok` None = só o dono sabe; `para` = precisa de
+  “Publicar assim mesmo”. Série e retrospectiva reaproveitam o `revisao_serie.checklist`. O que é parado de propósito vem de
+  `qualidade/lado.py` (Shorts e séries) e do `mapa` do `episodio.json`.
+- “Já publicado” usa a tabela de usos do banco de momentos (`banco_momentos.publicados`, só o que tem link) e separa mesmo formato do
+  outro: Short tirado de um episódio é normal, Short tirado de Short não.
+- Tela: `interface_web/conferencia.py` e `web/conferencia.js`, dentro de Revisar antes de publicar. `paginas.confirmar_revisao` chama
+  `conferencia.que_param`; a ponte mede antes de confirmar. Desligar: `conferir_antes: false`.
+
 ### Studio ligado ao canal (`app/canal/`, 1.24.0)
 - **Login** (`login.py`): OAuth de app instalado. O dono cria a própria chave no Google Cloud (guia `docs/LIGAR O CANAL.html`);
   o Google responde num endereço que só existe neste PC (`127.0.0.1`, porta sorteada) e só quem pediu consegue usar (PKCE +

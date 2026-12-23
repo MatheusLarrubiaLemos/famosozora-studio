@@ -746,6 +746,21 @@ def consultar(ano=None, jogo=None, serie=None, nota_min=None, tipos=None, limite
     return _tentar("consultar", achar, [])
 
 
+def publicados(projetos: list) -> dict:
+    """{projeto da live: [{"inicio", "fim", "tipo", "video", "titulo"}]}: o que ja saiu destas lives (tem link: agendado ou no ar)."""
+
+    def achar() -> dict:
+        _completar()
+        out = {}
+        with _aberto() as con:
+            for p in dict.fromkeys(projetos):
+                linhas = con.execute("SELECT u.* FROM usos u JOIN lives l ON l.id = u.live WHERE l.projeto = ? AND u.link <> ''", (p,))
+                out[p] = [{c: x[c] for c in ("inicio", "fim", "tipo", "video", "titulo")} for x in linhas]
+        return out
+
+    return _tentar("ver o que já foi publicado", achar, {})
+
+
 def _vazio(aviso: str = "") -> dict:
     return {"lives": 0, "horas": 0.0, "momentos": 0, "sem_momentos": 0, "sem_data": 0, "sem_video": 0,
             "por_jogo": [], "por_mes": [], "aviso": aviso}  # fmt: skip

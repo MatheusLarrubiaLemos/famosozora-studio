@@ -74,7 +74,7 @@ class Janelas {
       if (!it || !f.querySelector("[name=titulo]")) return;
       const v = (nome) => (f.querySelector(`[name=${nome}]`) || {}).value;
       estado.campos[it.id] = { titulo: v("titulo"), horario: v("horario"), descricao: v("descricao"), tags: v("tags"), playlist: v("playlist"),
-        thumb: it.thumb, serie: it.tipo === "longo" ? { nome: v("serie_nome"), episodio: v("serie_numero"), dia: v("serie_dia") } : null };
+        thumb: it.thumb, motivo: it.motivo, serie: it.tipo === "longo" ? { nome: v("serie_nome"), episodio: v("serie_numero"), dia: v("serie_dia") } : null };
       Object.assign(it, estado.campos[it.id]);
     };
     const mandar = async (extra = {}) => {
@@ -105,6 +105,7 @@ class Janelas {
             <div class="linha"><input class="campo medio" name="horario" value="${esc(it.horario)}"><span class="sub" data-dia>${esc(it.quando)}</span></div>
           </div></div>
         ${achadosDoRevisor(it)}
+        <section class="conf" data-conferencia aria-label="Pronto para publicar?"></section>
         <label class="rotulo-campo">Descrição</label>
         <textarea class="campo" name="descricao" rows="${short ? 9 : 7}">${esc(it.descricao)}</textarea>
         <div class="duas-colunas"><div><label class="rotulo-campo">Tags (separadas por vírgula)</label><input class="campo" name="tags" value="${esc(it.tags)}"></div>
@@ -120,6 +121,7 @@ class Janelas {
         ${it.relacionado ? `<div class="sub">${esc(it.relacionado)}</div>` : ""}
         ${it.avisos.length ? `<div class="aviso-amarelo">${it.avisos.map(esc).join("<br>")}</div>` : ""}`;
       contar();
+      estado.painel = new ProntoParaPublicar(app, el.querySelector("[data-conferencia]"), { id: estado.rev.id, item: it.id }, (texto) => { it.motivo = texto; });
     };
     const contar = () => {
       const it = estado.rev.itens[estado.atual];
@@ -188,6 +190,7 @@ class Janelas {
       app.mostrarTela("publicacao");
       app.avisar(rev.direto ? "Enviando para o YouTube... Deixe o Studio aberto e acompanhe em Rodando agora." : "Montando os pacotes de publicação... (acompanhe em Rodando agora)", "info");
     };
+    api("conferir_medir", { id: rev.id }, { calado: true }).then(() => { if (estado.painel) estado.painel.carregar(); });
     desenhar();
   }
 

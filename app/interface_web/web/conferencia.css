@@ -1,0 +1,20 @@
+/* PRONTO PARA PUBLICAR?: o quadro da revisao antes de publicar (web/conferencia.js). */
+.conf { border: 1px solid var(--borda); border-radius: var(--raio-g); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.conf:empty { display: none; }
+.conf > * { flex: none; }
+.conf-topo { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.conf-topo .aviso { color: var(--destaque); }
+.conf h4 { margin: 4px 0 0; font-size: 13px; color: var(--texto-2); font-weight: 600; }
+.conf ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
+.conf li { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--borda); font-size: 13px; }
+.conf li:last-child { border-bottom: 0; }
+.conf li > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.conf li small { color: var(--texto-2); font-size: 12px; line-height: 1.45; }
+.conf-marca { width: 18px; flex: none; color: var(--texto-2); }
+.conf-marca svg { width: 16px; height: 16px; }
+.conf li.certo .conf-marca { color: var(--verde); }
+.conf li.para .conf-marca { color: var(--vermelho); }
+.conf li.avisa .conf-marca { color: var(--destaque); }
+.conf-grupo { flex: none; }
+.conf-certos { align-self: flex-start; }
+.conf p { margin: 0; font-size: 12px; }

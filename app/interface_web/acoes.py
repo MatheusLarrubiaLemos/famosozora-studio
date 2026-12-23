@@ -34,7 +34,7 @@ NOMES = {"nucleo.transcrever": "Transcrever", "shorts.gerar_shorts": "Gerar Shor
          "canal.coletar": "Atualizar os números do canal", "canal.envio": "Enviar para o YouTube",
          "publicacao.embalagem": "Sugerir título e thumb",
          "canal.corrigir": "Arrumar as descrições", "publicacao.pacote_live": "Preparar a live",
-         "canal.chat": "Acompanhar o chat"}  # fmt: skip
+         "canal.chat": "Acompanhar o chat", "publicacao.medir_video": "Conferir antes de publicar"}  # fmt: skip
 GERUNDIO = {"Transcrever": "Transcrevendo", "Gerar Shorts": "Gerando os Shorts", "Gerar o episódio": "Gerando o episódio",
             "Ativar a placa de vídeo": "Ativando a placa de vídeo", "Juntar vídeos": "Juntando os vídeos",
             "Montar a retrospectiva": "Montando a retrospectiva", "Gerar a retrospectiva": "Gerando a retrospectiva",
@@ -49,6 +49,7 @@ GERUNDIO = {"Transcrever": "Transcrevendo", "Gerar Shorts": "Gerando os Shorts",
             "Atualizar os números do canal": "Buscando os números do canal",
             "Enviar para o YouTube": "Enviando para o YouTube", TESTE_DO_ENVIO: "Enviando o vídeo de teste (privado)",
             "Acompanhar o chat": "Acompanhando o chat da live",
+            "Conferir antes de publicar": "Conferindo os vídeos antes de publicar",
             "Preparar a live": "Preparando a live",
             "Arrumar as descrições": "Arrumando as descrições no canal",
             "Sugerir título e thumb": "Fazendo as sugestões de título e thumb",
@@ -618,6 +619,7 @@ def executar(acao: str, dados: dict) -> dict:
     from interface_web import (
         abertura,
         canal,
+        conferencia,
         efeitos,
         embalagem,
         envio,
@@ -631,7 +633,8 @@ def executar(acao: str, dados: dict) -> dict:
 
     p = str(dados.get("p") or "")
     try:
-        telas = (paginas, legendas, extras, abertura, qualidade, efeitos, escolha, episodio, canal, envio, embalagem)
+        telas = (paginas, legendas, extras, abertura, qualidade, efeitos, escolha, episodio, canal, envio, embalagem,
+                 conferencia)
         for modulo in telas:  # as que tem arquivo proprio
             r = modulo.executar(acao, dados)
             if r is not None:

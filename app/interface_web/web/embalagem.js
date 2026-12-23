@@ -161,7 +161,8 @@ Object.assign(Janelas.prototype, {
         ${p.titulos.length ? `<h3>Títulos</h3><div class="emb-titulos">${p.titulos.map((t, n) => `<div class="emb-titulo"><div><strong>${esc(t.titulo)}</strong><small>${esc(t.por_que)}</small></div>${copiar("titulo", n)}</div>`).join("")}</div>` : ""}
         ${p.thumbs.length ? `<h3>Thumbs</h3><div class="emb-thumbs">${p.thumbs.map((t) => `<figure class="emb-thumb"><img src="${arq(t.arquivo)}&v=${Date.now()}" alt="${esc(t.texto || "Thumb")}"><figcaption><small>${esc(t.ideia)}</small></figcaption></figure>`).join("")}</div>
           <div class="linha"><button class="botao" data-pasta>${icone("pasta")} Abrir a pasta das thumbs</button></div>` : ""}
-        <h3>Descrição</h3><div class="emb-titulo"><p class="emb-texto">${esc(p.descricao)}</p>${copiar("descricao", 0)}</div>`;
+        <h3>Descrição</h3><div class="emb-titulo"><p class="emb-texto">${esc(p.descricao)}</p>${copiar("descricao", 0)}</div>
+        <h3>Antes de abrir a live</h3><ul class="emb-antes"><li>Ligue o modo streamer do jogo, se ele tiver: música com dono pode calar ou bloquear a gravação.</li><li>Convidado menor de idade? Pare e confira a regra de hoje do YouTube no Brasil.</li><li>O título e a thumb mostram só o que vai acontecer mesmo.</li></ul>`;
     };
     el.onclick = async (e) => {
       const c = e.target.closest("[data-copiar]");
