@@ -229,7 +229,7 @@ def tem_edicao_do_claude(dados) -> bool:
 
 # campos que a "Edicao do Claude" de novo NAO apaga (o separador de episodios tambem: a divisao continua)
 CAMPOS_AUTOEDIT = ("tipo", "video_original", "predefinicao", "introducao", "serie", "trechos", "marcadores",
-                   "historico_versao_app", "episodios")  # fmt: skip
+                   "historico_versao_app", "episodios", "costura", "versao_edicao")  # fmt: skip
 
 
 def campos_novos(dados: dict) -> dict:
@@ -860,14 +860,16 @@ def _cortar_pausas(trechos: list, dados: dict, fps: Fraction, palavras, cfg: dic
 
 
 def original_para_editado(t: float, plano: dict) -> float:
-    """Tempo do video original -> tempo no episodio editado (soma os trechos mantidos antes + a abertura)."""
+    """Tempo do video original -> tempo no episodio editado (soma os trechos mantidos antes + a abertura + o que a costura
+    pos no meio: cartoes e recapitulacao). O que foi cortado cai na emenda, antes do cartao dela."""
     fps = plano["fps"]
     q = _q(t, fps)
     soma = Fraction(plano["abertura"][1] if plano["abertura"] else 0)
-    velocidades = plano.get("velocidades") or {}
+    velocidades, inseridos = plano.get("velocidades") or {}, plano.get("inseridos") or {}
     for k, (a, n) in enumerate(plano["trechos"]):
         if q <= a:
             break
+        soma += inseridos.get(k, 0)
         soma += Fraction(min(n, q - a)) / Fraction(velocidades.get(k, 1)).limit_denominator(100)
     return float(soma / fps)
 

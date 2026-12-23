@@ -249,6 +249,19 @@ def carregar_config() -> dict:
         "episodio_contexto_depois": 1.0,  # segundos que ficam depois de parar de falar
         "episodio_acao_sensibilidade": 8.0,  # dB acima do som normal do jogo que contam como acao
         "episodio_partes_simultaneas": 2,  # trechos do episodio montados ao mesmo tempo (1 = um de cada vez)
+        # costura do episodio (1.23.0, videos_longos/costura.py): o que liga os pedacos. False = como era antes
+        "episodio_costura": True,
+        "episodio_cartoes": True,  # "20 minutos procurando a chave depois..." onde pula tempo ou lugar
+        "episodio_cartao_salto_s": 120,  # a partir de quanto tempo cortado (s) a emenda ganha cartao
+        "episodio_cartao_cada_min": 3.5,  # no maximo 1 cartao a cada tantos minutos do episodio
+        "episodio_jl_cut": 0.4,  # o som atravessa a emenda por ate isso (0,2 a 0,5 s; 0 = desliga)
+        "episodio_montagem": True,  # tentativas repetidas viram montagem com contador
+        "episodio_conversa_pausa": 5.0,  # dentro de uma conversa, so sai pausa a partir disso (s)
+        "episodio_efeitos": True,  # poucos efeitos, so nas grandes reacoes (com dois sinais de acordo)
+        "episodio_recapitulacao": True,  # ate 30 s do episodio anterior, dentro da introducao, quando este depende dele
+        "episodio_promessa_s": 30,  # avisa se o que o titulo promete aparece depois disso (s)
+        "episodio_musica": True,  # musica so na recapitulacao e na montagem das tentativas
+        "episodio_guardar_pedacos_dias": 3,  # pedacos prontos ficam estes dias: mudou um corte, refaz so ele (0 = nao)
         # melhores momentos de serie (1.20.0): modelos do Claude por tarefa e tamanho de cada momento (s)
         "mm_modelo_momentos": "sonnet",  # marca os momentos de cada episodio
         "mm_modelo_roteiro": "opus",  # monta o roteiro da serie (Fase 4)
