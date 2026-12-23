@@ -612,6 +612,7 @@ Abra em *Configurações → Configurações avançadas (config.json)* (Bloco de
 | `outro_transicao` | Transição entre o fim do episódio e o outro, em segundos | `0.6` |
 | `redes` | Onde você publica (um Short conta como publicado quando saiu em todas) | `["youtube"]` |
 | `publicar_shorts_hora` | Horário dos Shorts (Brasília), um por dia | `12:00` |
+| `shorts_seguidos_do_jogo` | Ao publicar vários Shorts, no máximo quantos seguidos do mesmo jogo (0 = não intercala) | `2` |
 | `publicar_longo_hora` / `publicar_longo_daqui_a_dias` | Sugestão de horário para o vídeo longo | `18:00` / `1` |
 | `traducao_ingles` | `true` = o Claude escreve também título e descrição em inglês e põe como tradução em **Idiomas** no YouTube (quem usa o YouTube em inglês vê o vídeo em inglês). Também em Configurações > Claude | `false` |
 | `publicar_limpar_pacotes_dias` | Quantos dias depois de o vídeo entrar no ar o pacote de publicação (pasta `publicar`) vai sozinho para a Lixeira (`0` = nunca) | `7` |

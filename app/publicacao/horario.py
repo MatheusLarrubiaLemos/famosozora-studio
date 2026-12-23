@@ -55,6 +55,25 @@ def proximos_dias_livres(ocupados, quantos: int, hora: str = HORA_SHORTS, refere
     return saida
 
 
+def dias_sem_short(ocupados, hora: str = HORA_SHORTS, referencia: datetime | None = None) -> list:
+    """Os horarios vazios entre agora e o ultimo Short agendado (ex.: voce tirou um da fila), em ordem."""
+    dias = {em_brasilia(o).date() for o in ocupados}
+    dia = proximo_dia_livre([], hora, referencia)  # o primeiro horario que ainda da tempo
+    ultimo = max(dias, default=dia.date())
+    vazios = []
+    while dia.date() < ultimo:
+        if dia.date() not in dias:
+            vazios.append(dia)
+        dia += timedelta(days=1)
+    return vazios
+
+
+def dias_para_o_estoque(ocupados, quantos: int, hora: str = HORA_SHORTS, referencia: datetime | None = None) -> list:
+    """'quantos' horarios, um por dia: primeiro os dias que ficaram sem Short no meio da fila, depois os do fim."""
+    vazios = dias_sem_short(ocupados, hora, referencia)[:quantos]
+    return vazios + proximos_dias_livres(ocupados, quantos - len(vazios), hora, referencia)
+
+
 def sugestao_longo(cfg: dict, referencia: datetime | None = None) -> datetime:
     """Sugestao para o video longo: daqui a N dias (padrao 1) no horario do config (padrao 18:00)."""
     h, m = _hora(cfg.get("publicar_longo_hora") or "18:00")

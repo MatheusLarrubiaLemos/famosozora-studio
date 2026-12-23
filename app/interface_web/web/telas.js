@@ -378,13 +378,14 @@ class TelaPublicacao {
     this.itens = [];
     this.sel = new Set();
     this.ultimo = null;
-    this.relacionadosEm = 0; // quando leu a lista do "Video relacionado" (0 = ler agora)
+    this.relacionadosEm = 0; // quando leu a lista do "Video relacionado" e o estoque (0 = ler agora)
     this.el.innerHTML = `${topoDaTela("Publicação", "a fila do YouTube", `
       <button class="botao" data-b="escondidos">Mostrar os escondidos</button>
       <button class="botao" data-b="limpar">Limpar a lista</button>
       <button class="botao perigo-leve" data-b="apagar">Apagar tudo</button>
       <button class="botao principal" data-b="todos">${icone("enviar")} Publicar todos os Shorts prontos</button>`)}
       <div class="sub linha-modo" data-modo></div>
+      <div class="sub linha-modo escondida" data-estoque></div>
       <div class="linha faixa-relacionado escondida" data-relacionado><span data-frase></span><span class="espaco"></span><button class="botao" data-ver>${icone("link")} <span></span></button></div>
       <section class="bloco tabela-bloco"><table class="tabela"><thead><tr><th>Quando (Brasília)</th><th>Tipo</th><th>Título</th><th>Situação</th><th>Link</th></tr></thead>
         <tbody data-corpo></tbody></table><div class="vazio-tabela escondida" data-vazio>Nada na fila ainda.<br>Revise um Short e clique em Publicar, ou use “Publicar todos os Shorts prontos”.</div></section>
@@ -419,6 +420,7 @@ class TelaPublicacao {
   async _relacionados() {
     if (Date.now() - this.relacionadosEm < 60000) return;
     this.relacionadosEm = Date.now();
+    this._estoque();
     const r = await api("relacionados", {}, { calado: true });
     if (!r) return;
     for (const a of r.avisos) this.app.avisos.mostrar(a.texto, a.tipo, [], 9);
@@ -430,6 +432,21 @@ class TelaPublicacao {
       ? `${r.prontos === 1 ? "1 Short está" : `${r.prontos} Shorts estão`} sem o vídeo relacionado, o link clicável que leva do Short para o vídeo longo.`
       : `Vídeo relacionado dos Shorts: ${partes}.`;
     faixa.querySelector("[data-ver] span").textContent = r.prontos ? "Ver e ligar" : "Ver a lista";
+  }
+
+  /** Quantos Shorts prontos estao sem data e se ficou algum dia sem Short no meio da fila. */
+  async _estoque() {
+    const r = await api("estoque", {}, { calado: true });
+    if (!r) return;
+    const n = r.prontos;
+    const partes = [
+      n ? `Estoque: ${n === 1 ? "1 Short pronto sem data (cobre 1 dia)" : `${n} Shorts prontos sem data (cobrem ${n} dias)`}` : "Estoque: nenhum Short pronto sem data",
+      r.ate ? `agendado até ${r.ate}` : "nenhum Short agendado",
+      r.vazios.length ? `dias sem Short no meio da fila: ${r.vazios.slice(0, 5).join(", ")}${r.vazios.length > 5 ? "…" : ""}${n ? " (“Publicar todos” preenche esses dias primeiro)" : ""}` : "",
+    ].filter(Boolean);
+    const linha = this.el.querySelector("[data-estoque]");
+    linha.textContent = `${partes.join(" · ")}.`;
+    linha.classList.remove("escondida");
   }
 
   desenhar() {

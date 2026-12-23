@@ -325,6 +325,7 @@ def carregar_config() -> dict:
         # publicacao (YouTube, pelo Claude no seu computador)
         "redes": ["youtube"],  # onde voce publica hoje
         "publicar_shorts_hora": "12:00",  # Shorts: horario de Brasilia, um por dia
+        "shorts_seguidos_do_jogo": 2,  # ao publicar varios, no maximo isto seguido do mesmo jogo (0 = nao intercala)
         "publicar_longo_hora": "18:00",  # sugestao para o video longo (voce pode mudar na hora de publicar)
         "publicar_longo_daqui_a_dias": 1,
         "publicar_limpar_pacotes_dias": 7,  # pacote de video no ar ha X dias vai para a Lixeira (0 = nunca)

@@ -531,9 +531,11 @@ class Studio:
         return self.publicar_shorts_de_varios(list(self.projetos.values()))
 
     def publicar_shorts_de_varios(self, projetos: list, parent=None):
-        """Os Shorts prontos de varios projetos numa revisao so, um por dia, a partir do proximo dia livre.
-        Os projetos mais antigos primeiro (a lista de projetos vem do mais novo para o mais antigo)."""
-        from publicacao import fila
+        """Os Shorts prontos de varios projetos numa revisao so, um por dia: primeiro os dias que ficaram sem Short.
+        Os projetos mais antigos primeiro (a lista de projetos vem do mais novo para o mais antigo), intercalando os
+        jogos (publicacao/ordem_shorts.py)."""
+        from publicacao import fila, ordem_shorts
+        from publicacao.horario import dias_para_o_estoque
         from publicacao.rascunhos import rascunhos_de_shorts, shorts_prontos
 
         ordem = {nome: k for k, nome in enumerate(self.projetos)}
@@ -548,7 +550,8 @@ class Studio:
             self.notificar("Nenhum Short pronto para publicar: todos já foram publicados ou estão na fila "
                            "(veja na tela Publicação).", "aviso", 6)  # fmt: skip
             return None
-        return self.janela_publicar(itens, parent)
+        datas = dias_para_o_estoque(ocupados, len(itens), ordem_shorts.hora_dos_shorts())
+        return self.janela_publicar(ordem_shorts.organizar(itens, datas=datas), parent)
 
     def publicar_longo(self, info: dict, parent=None, pedir_textos=True):
         """Abre a revisao para publicar o episodio (video longo) do projeto. Sem titulo no edicao.json (episodio

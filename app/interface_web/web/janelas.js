@@ -84,7 +84,8 @@ class Janelas {
       return !!r;
     };
     const lista = () => {
-      el.querySelector("[data-lista]").innerHTML = estado.rev.itens.map((it, k) => `<button class="pub-item ${k === estado.atual ? "escolhido" : ""} ${it.titulo.length > it.limite ? "grande-demais" : ""}" data-k="${k}">
+      const aviso = estado.rev.aviso ? `<div class="aviso-amarelo pub-aviso">${esc(estado.rev.aviso)}</div>` : "";
+      el.querySelector("[data-lista]").innerHTML = aviso + estado.rev.itens.map((it, k) => `<button class="pub-item ${k === estado.atual ? "escolhido" : ""} ${it.titulo.length > it.limite ? "grande-demais" : ""}" data-k="${k}">
         <small>${esc(it.quando)} · ${it.tipo === "short" ? "Short" : "Vídeo longo"}</small><span>${esc(it.titulo_lista)}</span></button>`).join("");
     };
     const form = () => {

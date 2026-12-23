@@ -109,6 +109,7 @@ testes/                 testes automáticos (pytest)
 | A janela de revisão antes de publicar | `app/interface/janela_publicar.py` |
 | A fila de publicação (situações, retomada) | `app/publicacao/fila.py` |
 | O horário automático (12:00 de Brasília, um por dia) | `app/publicacao/horario.py` |
+| Quantos Shorts seguidos do mesmo jogo, e a conta do estoque | `app/publicacao/ordem_shorts.py` |
 | O pacote de postagem e o pedido ao Claude | `app/publicacao/pacote.py` |
 | O "Vídeo relacionado" dos Shorts (para onde cada um leva, os que faltam, o pedido) | `app/publicacao/relacionado.py` |
 | Como o Studio acha e chama o Claude Code / Cowork | `app/publicacao/claude_pc.py` |

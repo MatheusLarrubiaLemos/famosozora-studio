@@ -260,13 +260,14 @@ def _para_tela(it: dict, todos: list, contexto) -> dict:
 
 
 def _retrato_revisao(id_: str) -> dict:
-    from publicacao import claude_pc, series
+    from publicacao import claude_pc, ordem_shorts, series
     from publicacao.relacionado import Contexto
 
     itens = _revisoes[id_]
     modo = claude_pc.modo_efetivo()
     contexto = Contexto(itens)  # le a fila e os projetos uma vez so, para todos os Shorts da revisao
     return {"id": id_, "itens": [_para_tela(i, itens, contexto) for i in itens], "series": sorted(series.todas()),
+            "aviso": ordem_shorts.aviso_de_sequencia(itens),
             "dias": [series.SEM_DIA, *series.NOMES_DOS_DIAS],
             "modo": "Claude Code + Claude in Chrome (agenda sozinho)" if modo == "claude_code"
             else "Cowork / app do Claude (você cola o pedido)"}  # fmt: skip
@@ -298,8 +299,10 @@ def revisar_shorts(nome: str, numeros=None) -> dict:
 
 
 def revisar_todos_os_shorts() -> dict:
+    """O estoque inteiro: cobre primeiro os dias que ficaram sem Short e intercala os jogos (publicacao/ordem_shorts.py)."""
     from nucleo.projetos import listar_projetos
-    from publicacao import fila
+    from publicacao import fila, ordem_shorts
+    from publicacao.horario import dias_para_o_estoque
     from publicacao.rascunhos import rascunhos_de_shorts, shorts_prontos
 
     ocupados = fila.horarios_de_shorts()
@@ -313,7 +316,8 @@ def revisar_todos_os_shorts() -> dict:
     if not itens:
         raise Aviso("Nenhum Short pronto para publicar: todos já foram publicados ou estão na fila (veja na tela "
                     "Publicação).")  # fmt: skip
-    return abrir_revisao(itens)
+    datas = dias_para_o_estoque(ocupados, len(itens), ordem_shorts.hora_dos_shorts())
+    return abrir_revisao(ordem_shorts.organizar(itens, datas=datas))
 
 
 def precisa_textos_do_episodio(nome: str) -> bool:
@@ -962,6 +966,10 @@ def executar(acao: str, dados: dict) -> dict | None:
     p = str(dados.get("p") or "")
     if acao == "publicar":
         return {"revisao": revisar_shorts(p, dados.get("numeros"))}
+    if acao == "estoque":
+        from publicacao import ordem_shorts
+
+        return ordem_shorts.estoque()
     if acao == "publicar_todos":
         return {"revisao": revisar_todos_os_shorts()}
     if acao == "publicar_episodio":

@@ -8,6 +8,19 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
+## [1.22.0] - em andamento
+
+**Shorts melhores de assistir.** Segunda parte do plano que está em `docs/PLANO QUALIDADE.md`.
+
+### Shorts de jogos diferentes, um dia após o outro
+- **Publicar todos os Shorts prontos** agora intercala os jogos: no máximo **2 seguidos do mesmo jogo**, contando os que já
+  estão agendados, sempre que houver Short pronto de outro jogo. O que já está na fila não muda de dia.
+- Os dias que ficaram **sem Short** no meio da fila são preenchidos primeiro. Antes, os novos iam sempre para depois do último.
+- A tela **Publicação** mostra o estoque: quantos Shorts prontos estão sem data, quantos dias eles cobrem, até que dia a fila
+  vai e quais dias ficaram vazios.
+- Na revisão, um aviso aparece quando vão sair Shorts demais do mesmo jogo, e diz se há de outro jogo para pôr no meio.
+- Para mudar o número: `shorts_seguidos_do_jogo` no `config.json` (0 = não intercala).
+
 ## [1.21.0] - em andamento
 
 **Qualidade de vídeo em primeiro lugar.** Primeira parte do plano que está em `docs/PLANO QUALIDADE.md`.

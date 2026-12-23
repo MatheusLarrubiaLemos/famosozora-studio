@@ -122,7 +122,9 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   `publicar\` = só `ENVIAR ESTES VIDEOS` (`pacote.pasta_enviar`, os vídeos do envio ligados, você arrasta todos; até a
   1.11.2 era `_para_enviar`) e `pacotes\` (`pasta_pacotes`: um pacote por vídeo + `pedido_*.txt`). O Claude Code abre a
   pasta de enviar com `explorer.exe` (liberado por `--allowedTools "Bash(explorer.exe:*)"`, antes do `--add-dir`).
-  Horários sempre de Brasília (`horario.py`): Shorts às 12:00, um por dia.
+  Horários sempre de Brasília (`horario.py`): Shorts às 12:00, um por dia. `ordem_shorts.py` (1.22.0) decide quem vai em cada
+  dia quando vários ganham data juntos: intercala os jogos (`shorts_seguidos_do_jogo`, 2), contando a fila, preenche antes os
+  dias vazios e conta o estoque. O jogo do projeto vem de `retrospectiva.jogo_da_live`.
 - **Série** (`publicacao/series.py`): `ajustes.json` guarda `series` (`{nome: {episodio, dia, hora, playlist}}`, dia
   0 = segunda) e `ultima_serie`. `rascunho_longo` aplica a série quando o `edicao.json` tem `"serie": true` ou o
   `projeto.json` já tem `serie`: "#N" no título (`titulo_com_numero`), próximo dia fixo (`proximo_dia_fixo`) e a
