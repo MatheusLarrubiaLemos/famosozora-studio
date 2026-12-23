@@ -133,6 +133,7 @@ consertados (os primeiros já existiam na 1.20.0):
 - **Montagem das tentativas:** cada pedaço agora começa e termina na ponta de uma palavra.
 - **Final da série:** a última palavra sumia por baixo do outro. Agora o outro só entra depois dela.
 - Cada emenda perdia ou repetia uns milésimos de som, o que dava um estalo quando alguém falava na hora.
+- A cor da imagem dava um pulo quando ela parava, no fim da retrospectiva e nas cartelas.
 - Na retrospectiva, dois jogos com o mesmo começo de nome ("The Legend of Zelda: ...") apareciam com o mesmo nome na tela, e
   jogos com o nome só em japonês viravam um só.
 

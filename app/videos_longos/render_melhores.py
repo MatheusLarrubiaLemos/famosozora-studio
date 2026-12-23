@@ -38,6 +38,7 @@ VERSAO = 5  # muda quando o jeito de montar uma peca mudar (refaz todas)
 TAXA = 48000
 NO_TEMPO = som_no_tempo(TAXA)  # todo som que vem de um video passa por aqui antes de qualquer corte
 FADE = 0.015  # fade de audio nas pontas de uma peca que nao emenda direto na proxima (tira o estalo)
+QUADRO = ".pgmyuv"  # o quadro parado da cartela e do fim, sem trocar de cor (num .png, a cor de gravacao real mudava)
 CAUDA_DO_FIM = 0.6  # o som do ultimo momento some em ate isso, por baixo do agradecimento (s)
 LONGE = 0.05  # o que passa do fim de um momento para isto antes da proxima palavra (ou da zona proibida)
 LCUT_MIN = 0.05  # som que atravessa a emenda menos que isso: corte seco
@@ -389,13 +390,13 @@ def comando(peca: dict, ffmpeg: str, base: Path, ctx: dict) -> list:
                        "-map", "[a]", "-vn", "-c:a", "pcm_f32le", str(wav)]  # fmt: skip
     if peca["tipo"] == "fim":
         return topo + _comando_do_fim(peca, base, ctx, n, amostras)
-    # cartela: o 1o quadro do bloco (extraido antes em <base>.png) parado, desfocado, com o texto
+    # cartela: o 1o quadro do bloco (extraido antes em <base>.pgmyuv) parado, desfocado, com o texto
     from videos_longos import transicoes
 
     legenda = base.with_suffix(".ass").name
     filtros = transicoes.filtro_cartela(L, A, n, fps, ctx["ident"], legenda)
     entradas = ["-loop", "1", "-framerate", str(fps), "-t", f"{peca['dur'] + 0.5:.3f}", "-i",
-                base.with_suffix(".png").name, "-f", "lavfi", "-t", f"{peca['dur'] + 0.5:.3f}", "-i",
+                base.with_suffix(QUADRO).name, "-f", "lavfi", "-t", f"{peca['dur'] + 0.5:.3f}", "-i",
                 f"anullsrc=r={TAXA}:cl=stereo"]  # fmt: skip
     som = ctx.get("som")
     if som:
@@ -422,7 +423,7 @@ def _comando_do_fim(peca: dict, base: Path, ctx: dict, n: int, amostras: int) ->
     filtros = (f"[0:v]split[q0][q1];[q1]setsar=1,fps={fps},format=yuv420p,settb=AVTB[nitido];"
                f"{fundo.replace('[0:v]', '[q0]').replace('[v]', '[desfocado]')};"
                f"[desfocado]setsar=1,settb=AVTB[d1];[nitido][d1]xfade=transition=fade:duration=0.4:offset=0[quadro]")
-    entradas = ["-loop", "1", "-framerate", str(fps), "-t", f"{parado + 0.5:.3f}", "-i", f"{base.name}.png"]
+    entradas = ["-loop", "1", "-framerate", str(fps), "-t", f"{parado + 0.5:.3f}", "-i", f"{base.name}{QUADRO}"]
     if peca["cauda"]:
         entradas += ["-ss", f"{peca['b']:.6f}", "-t", f"{peca['cauda'] + 0.5:.3f}", "-i", peca["video"]]
         filtros += (f";[1:a]{NO_TEMPO},atrim=duration={peca['cauda']:.3f},{_ganho(peca.get('ganho_a'))}"
@@ -452,7 +453,7 @@ def _comando_do_fim(peca: dict, base: Path, ctx: dict, n: int, amostras: int) ->
 def _quadro_da_cartela(ffmpeg: str, peca: dict, base: Path, ctx: dict) -> int:
     cmd = [ffmpeg, "-hide_banner", "-nostdin", "-loglevel", "error", "-y", "-ss", f"{peca['t']:.3f}", "-i",
            peca["video"], "-frames:v", "1", "-vf", _escala(ctx["largura"], ctx["altura"], ctx["fps"]),
-           str(base.with_suffix(".png"))]  # fmt: skip
+           str(base.with_suffix(QUADRO))]  # fmt: skip
     return _rodar(cmd, base.parent)
 
 
