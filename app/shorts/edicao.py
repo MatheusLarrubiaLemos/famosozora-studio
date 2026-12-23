@@ -8,6 +8,8 @@
 # editor de audio le e grava:
 #   sugestao: "plano" = o que o Studio decidiu (abertura, texto, enquadramento, efeitos e final);
 #   edicao: "meu_plano" = so o que voce mudou nisso (com o trecho a que pertence).
+# A edicao tambem pode ter "fora_do_short": sons que voce pos num pedaco que saiu do Short (o gancho desligado, por exemplo).
+# Eles nao tocam e voltam sozinhos se o pedaco voltar.
 # Arquivo da versao 1 continua valendo: sem "plano", o Short e refeito do jeito que era.
 # (O nome "edicao.json" solto na pasta do projeto ja e do video longo; por isso esta pasta separada.)
 import copy
@@ -52,6 +54,11 @@ def normalizar(dados) -> dict:
             ),
             key=lambda x: float(x["tempo"]),
         )
+    guardados = dados.get("fora_do_short")  # sons seus cujo lugar saiu do Short (audio_short.no_tempo_de_agora)
+    guardados = [x for x in guardados if isinstance(x, dict) and x.get("lista") in ("efeitos", "trocas_musica")
+                 and _numero(x.get("no_video")) is not None] if isinstance(guardados, list) else []  # fmt: skip
+    if guardados:
+        out["fora_do_short"] = copy.deepcopy(guardados)
     out["efeitos_ligados"] = bool(out["efeitos_ligados"])
     out["mostrar_nome_falante"] = bool(out["mostrar_nome_falante"])
     return out

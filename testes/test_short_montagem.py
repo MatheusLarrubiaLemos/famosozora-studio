@@ -386,6 +386,127 @@ def test_som_que_o_dono_pos_fica_no_mesmo_momento_do_video(pv, tmp_path):
     assert ed["efeitos"][0]["tempo"] == pytest.approx(14.2)
 
 
+def test_som_do_dono_volta_ao_lugar_quando_a_imagem_parada_e_desligada_e_ligada(pv, tmp_path, monkeypatch):
+    """O arquivo guardava a parada mesmo depois de desligada: ao ligar de novo, o som ficava 0,9 s adiantado."""
+    from shorts import audio_short, edicao, gerar_shorts
+
+    _biblioteca(monkeypatch, tmp_path, "impacto")
+    corte = {**ms.CORTE, "titulo": "Um", "abertura": None, "efeitos_video": [_efeito("falha", 20.6)]}
+    pasta, cfg = _projeto(tmp_path, corte), _cfg(shorts_final="seco")
+    m = _medir(pv, pasta, cfg=cfg)
+    proj = {"pasta": pasta, "video": None, "plano_musicas": {}}
+    ed = gerar_shorts.edicao_do_corte(proj, corte, m, True)
+    (pasta / "prontos" / "01 - Um.mp4").write_bytes(b"x")
+    ed["efeitos"] = [{"tempo": 14.9, "categoria": "impacto", "arquivo": "impacto/a.wav", "volume": 0.5}]  # 22,0 da live
+    edicao.salvar_edicao(pasta, 1, ed)
+    (falha,) = m["plano"]["efeitos"]
+    for ligado, certo in ((False, 14.0), (True, 14.9), (False, 14.0)):
+        pv.mudar(pasta, 1, {"efeito": {"id": falha["id"], "ligado": ligado}}, cfg)
+        m = _medir(pv, pasta, cfg=cfg)
+        agora = gerar_shorts.edicao_do_corte(proj, corte, m, False)
+        assert agora["efeitos"][0]["tempo"] == pytest.approx(certo) and bool(agora["corte"]["congela"]) is ligado
+        assert audio_short.video_do_short(agora["corte"], certo) == pytest.approx(22.0)  # a agulha do editor tambem
+
+
+def test_som_posto_no_gancho_e_do_gancho_e_nunca_se_perde(pv, tmp_path, monkeypatch, capsys):
+    """O gancho repete um momento do corte: o som posto nele ia parar no meio do corte quando algo mudava na montagem."""
+    from shorts import edicao, gerar_shorts
+
+    _biblioteca(monkeypatch, tmp_path, "impacto")
+    corte = {**ms.CORTE, "titulo": "Um", "efeitos_video": [_efeito("falha", 20.6)]}
+    pasta, cfg = _projeto(tmp_path, corte), _cfg(shorts_final="seco")
+    proj, m = {"pasta": pasta, "video": None, "plano_musicas": {}}, _medir(pv, pasta, cfg=cfg)
+    ed = gerar_shorts.edicao_do_corte(proj, corte, m, True)
+    (pasta / "prontos" / "01 - Um.mp4").write_bytes(b"x")
+    meu = {"tempo": 1.0, "categoria": "impacto", "arquivo": "impacto/a.wav", "volume": 0.5, "motivo": "meu"}
+    edicao.salvar_edicao(pasta, 1, {**ed, "efeitos": [meu]})
+    parada = {"id": m["plano"]["efeitos"][0]["id"]}
+
+    def refazer(**mudanca):
+        pv.mudar(pasta, 1, mudanca, cfg)
+        return gerar_shorts.edicao_do_corte(proj, corte, _medir(pv, pasta, cfg=cfg), False)["efeitos"]
+
+    assert refazer(efeito={**parada, "ligado": False}) == [meu]  # a parada e la na frente: o gancho nem mudou
+    assert refazer(abertura=False) == []  # sem gancho, o som dele nao toca (nem vai para o meio do corte)...
+    assert "guardado" in capsys.readouterr().out
+    assert refazer(efeito={**parada, "ligado": True}) == []
+    assert edicao.ler_edicao(pasta, 1)["fora_do_short"][0]["arquivo"] == "impacto/a.wav"  # ...mas continua no arquivo
+    assert refazer(abertura=True) == [meu]  # e volta com o gancho
+    assert "fora_do_short" not in edicao.ler_edicao(pasta, 1)
+    torto = [{"arquivo": "impacto/a.wav"}, "x", {**meu, "lista": "efeitos", "no_video": 12.0}]  # mexido a mao
+    edicao.salvar_edicao(pasta, 1, {**edicao.ler_edicao(pasta, 1), "fora_do_short": torto})
+    assert [x["tempo"] for x in refazer(abertura=False)] == [4.0]
+
+
+def test_som_na_imagem_parada_e_no_final_andam_junto_com_o_corte(pv, tmp_path, monkeypatch):
+    """Desligar o gancho adianta tudo por igual: o som posto no INSCREVA-SE sumia, e o da imagem parada ia para o comeco dela."""
+    from shorts import edicao, gerar_shorts
+
+    _biblioteca(monkeypatch, tmp_path, "impacto")
+    corte = {**ms.CORTE, "titulo": "Um", "efeitos_video": [_efeito("falha", 20.6)]}
+    pasta, cfg = _projeto(tmp_path, corte), _cfg(shorts_final="inscreva")
+    proj, m = {"pasta": pasta, "video": None, "plano_musicas": {}}, _medir(pv, pasta, cfg=cfg)
+    ed = gerar_shorts.edicao_do_corte(proj, corte, m, True)
+    (pasta / "prontos" / "01 - Um.mp4").write_bytes(b"x")
+    gancho = m["abertura"][1] - m["D"]
+    na_parada, no_final = round(gancho + m["congela"][0][0] + 0.4, 3), round(m["total"] - 2, 3)
+    meus = [
+        {"tempo": t, "categoria": "impacto", "arquivo": "impacto/a.wav", "volume": 0.5} for t in (na_parada, no_final)
+    ]
+    edicao.salvar_edicao(pasta, 1, {**ed, "efeitos": meus})
+    for ligada, anda in ((False, gancho), (True, 0.0)):
+        pv.mudar(pasta, 1, {"abertura": ligada}, cfg)
+        agora = gerar_shorts.edicao_do_corte(proj, corte, _medir(pv, pasta, cfg=cfg), False)
+        assert [x["tempo"] for x in agora["efeitos"]] == [
+            pytest.approx(na_parada - anda),
+            pytest.approx(no_final - anda),
+        ]
+
+
+def test_sons_acompanham_o_que_o_editor_corta_de_dentro_do_short(pv, tmp_path, monkeypatch):
+    from shorts import edicao, gerar_shorts
+
+    _biblioteca(monkeypatch, tmp_path, "impacto")
+    tirados = []
+    monkeypatch.setattr("editor.arquivos.cortes_internos", lambda *a: list(tirados))
+    corte = {
+        **ms.CORTE,
+        "titulo": "Um",
+        "abertura": None,
+        "sons": [{"tempo": 16.0, "categoria": "impacto", "motivo": ""}],
+    }
+    pasta, cfg = _projeto(tmp_path, corte), _cfg(shorts_final="seco", shorts_efeitos=False)
+    proj = {"pasta": pasta, "video": None, "plano_musicas": {}}
+    ed = gerar_shorts.edicao_do_corte(proj, corte, _medir(pv, pasta, cfg=cfg), True)
+    (pasta / "prontos" / "01 - Um.mp4").write_bytes(b"x")
+    assert ed["corte"]["internos"] == [] and ed["corte"]["congela"] == [] and ed["efeitos"][0]["tempo"] == 8.0
+    meus = [{"tempo": t, "categoria": "impacto", "arquivo": "impacto/a.wav", "volume": 0.5} for t in (3.5, 14.0)]
+    edicao.salvar_edicao(pasta, 1, {**ed, "efeitos": meus})  # 11,5 e 22,0 da live
+
+    def tempos():
+        ed = gerar_shorts.edicao_do_corte(proj, corte, _medir(pv, pasta, cfg=cfg), False)
+        return [x["tempo"] for x in ed["efeitos"]], [x["tempo"] for x in edicao.ler_sugestao(pasta, 1)["efeitos"]]
+
+    tirados.append((10.0, 13.0))  # "Ajustar corte" no editor: 3 s a menos, com o primeiro som dentro
+    assert tempos() == ([11.0], [5.0])
+    tirados.clear()
+    assert tempos() == ([3.5, 14.0], [8.0])  # desfez: os dois de volta, cada um no seu momento
+
+
+def test_sons_da_sugestao_vem_na_ordem_do_tempo(pv, tmp_path, monkeypatch):
+    """Gerar e refazer devolvem a mesma edicao (o arquivo guardado e lido em ordem)."""
+    from shorts import edicao, gerar_shorts
+
+    _biblioteca(monkeypatch, tmp_path, "falha", "impacto")
+    monkeypatch.setattr(gerar_shorts.audio_short, "pico_da_fala", lambda video, a, b: -12.0)
+    corte = {**ms.CORTE, "titulo": "Um", "abertura": None, "efeitos_video": [_efeito("falha", 20.6)],
+             "sons": [{"tempo": 11.0, "categoria": "impacto", "motivo": ""}]}  # fmt: skip
+    pasta = _projeto(tmp_path, corte)
+    proj, m = {"pasta": pasta, "video": None, "plano_musicas": {}}, _medir(pv, pasta)
+    ed = gerar_shorts.edicao_do_corte(proj, corte, m, True)
+    assert [x["categoria"] for x in ed["efeitos"]] == ["impacto", "falha"] and ed == edicao.ler_sugestao(pasta, 1)
+
+
 def test_tempo_do_video_vira_tempo_do_short_e_volta():
     from shorts import audio_short
 
