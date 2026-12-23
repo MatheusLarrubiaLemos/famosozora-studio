@@ -40,7 +40,7 @@ from shorts.cortes import (
     nota_do,
 )
 from shorts.falantes import Falantes, marcar_palavras
-from shorts.legendas import Retranscritor, montar_ass, palavras_do_trecho, relativas
+from shorts.legendas import Retranscritor, aviso_da_posicao, montar_ass, palavras_do_trecho, relativas
 from shorts.montagem import duracao_transicao, escolher_codificador, montar_comando
 from shorts.pessoas import quem_fala
 from shorts.revisao import editada_do_trecho, salvar_original
@@ -251,7 +251,9 @@ def renderizar_corte(proj: dict, ferr: dict, c: dict, m: dict, blocos, t_final, 
     ed = ed or edicao_short.vazia()
     arq_ass.write_text(
         montar_ass(blocos, c.get("texto_gancho", ""), m["titulo"], m["total"], t_final,
-                   quem=quem_fala(pasta, m["n"], m["ini"], m["fim"]), mostrar_nome=ed["mostrar_nome_falante"]),
+                   quem=quem_fala(pasta, m["n"], m["ini"], m["fim"]), mostrar_nome=ed["mostrar_nome_falante"],
+                   texto_tela={"texto": c.get("texto_tela") if CFG.get("shorts_texto_tela", True) else "",
+                               "dura": CFG.get("shorts_texto_tela_s", 2.6)}),
         encoding="utf-8",
     )  # fmt: skip
     audio = audio_short.para_mixagem(ed, m["total"])
@@ -367,6 +369,8 @@ def main():
     if acima:
         print(f" Maximo de Shorts: {maximo}. Ficam de fora os {acima} de nota mais baixa.")
     print(" Codificando na: " + codificador.nome(ferr["cod"]))
+    if aviso_da_posicao():
+        print(f" [AVISO] {aviso_da_posicao()}")
     if so_este:
         print(f" Renderizando de novo SO o Short {so_este}")
     print(f" Saida:  {saida}")
