@@ -261,6 +261,8 @@ def _efeitos(corte: dict, m: dict, virada, trecho: dict, cfg: dict) -> list:
         t = _tempo(e.get("tempo")) if isinstance(e, dict) else None
         if t is None or not m["ini"] <= t <= m["fim"] or e.get("tipo") not in cat["efeitos"]:
             continue
+        if any(p["tipo"] == e["tipo"] and f"{p['tempo']:.2f}" == f"{t:.2f}" for p in pedidos):
+            continue  # a mesma coisa pedida duas vezes (o "id" do efeito e o tipo com o tempo)
         pedidos.append(
             {"tipo": e["tipo"], "tempo": t, "prova": str(e.get("prova") or ""), "motivo_do_pedido": e.get("motivo")}
         )

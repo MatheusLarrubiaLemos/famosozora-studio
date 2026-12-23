@@ -763,6 +763,15 @@ def test_efeito_so_entra_com_dois_sinais_e_os_outros_dizem_por_que(pv, tmp_path)
     assert raiva["som"] is None  # tem gente falando (gritando) em cima: o efeito vai sem som
 
 
+def test_mesmo_efeito_pedido_duas_vezes_vira_um_so(pv, tmp_path):
+    """Os dois ficavam com o mesmo nome no plano, e o botao de desligar nao fazia nada."""
+    corte = {**ms.CORTE, "titulo": "Um", "efeitos_video": [_efeito("zoom", 20.6), _efeito("zoom", 20.602)]}
+    pasta = _projeto(tmp_path, corte)
+    (efeito,) = _medir(pv, pasta)["plano"]["efeitos"]
+    assert efeito["ligado"]
+    assert not pv.mudar(pasta, 1, {"efeito": {"id": efeito["id"], "ligado": False}}, _cfg())["efeitos"][0]["ligado"]
+
+
 def test_sem_efeito_pedido_so_um_zoom_leve_na_reacao_confirmada(pv, tmp_path):
     m, _, prontos = _com_efeitos(pv, tmp_path)
     assert [(e["tipo"], e["tempo"], e["ligado"]) for e in m["plano"]["efeitos"]] == [("zoom", 20.3, True)]
