@@ -151,7 +151,7 @@ class TelaProjetos {
     }
     return [
       b("editor", "Abrir no editor de vídeo", "editar", i.transcrito),
-      b("gerar_episodio", i.tem_episodio ? "Gerar o episódio de novo" : "Gerar o episódio", "tocar", i.transcrito),
+      b("gerar_episodio", i.tem_episodio ? "Revisar e gerar de novo" : "Revisar e gerar o episódio", "tocar", i.transcrito),
       b("previa_episodio", "Prévia de 10 minutos", "olho", i.transcrito),
       b("publicar_episodio", "Publicar o episódio", "enviar", i.tem_episodio),
       b("pasta_episodio", "Abrir a pasta do episódio", "pasta", i.tem_episodio),
@@ -236,8 +236,9 @@ class TelaProjetos {
     else if (acao === "editor") app.abrirEditor(p);
     else if (acao === "gerar_episodio" || acao === "previa_episodio") {
       const previa = acao === "previa_episodio";
+      if (!previa && (await app.janelas.revisarEpisodio(p))) return; // antes de gerar: as conversas que vao sair, os cartoes...
       if (!(await app.dialogo.confirmar({ titulo: previa ? "Prévia de 10 minutos" : "Gerar o episódio",
-        texto: previa ? "Gera só os 10 primeiros minutos, para conferir o corte e o som antes do episódio inteiro." : "Gera o episódio com a edição salva (o que sai e o que acelera). Uma live longa pode levar um tempo.",
+        texto: previa ? "Gera só os 10 primeiros minutos, para conferir o corte e o som antes do episódio inteiro." : "Não consegui abrir a revisão. Gera o episódio com a edição salva (o que sai e o que acelera). Uma live longa pode levar um tempo.",
         sim: previa ? "Gerar a prévia" : "Gerar" }))) return;
       if (await api(acao, { p })) app.avisar("Gerando. Acompanhe em Rodando agora.");
     } else if (acao === "publicar_episodio") {

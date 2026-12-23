@@ -156,6 +156,7 @@ textarea.campo { resize: vertical; line-height: 1.5; }
 
 /* ------------------------------------------------ avisos do canto */
 .avisos { position: fixed; right: 24px; bottom: 24px; display: flex; flex-direction: column; gap: 10px; z-index: 40; width: min(400px, 90vw); pointer-events: none; }
+body:has(#janela:not(.escondida)) .avisos { bottom: 108px; } /* com uma janela aberta: acima do rodape, para nao tapar o botao principal */
 .aviso-canto { pointer-events: auto; position: relative; background: #2a2a2a; border: 1px solid #444; border-left: 4px solid var(--azul); border-radius: 12px; padding: 12px 40px 12px 14px; box-shadow: var(--sombra); font-size: 13px; animation: avisoEntra .22s ease-out; }
 .aviso-canto.ok { border-left-color: var(--verde); }
 .aviso-canto.aviso { border-left-color: var(--destaque); }

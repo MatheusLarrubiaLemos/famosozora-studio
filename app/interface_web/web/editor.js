@@ -59,6 +59,32 @@ class Editor {
     $("pl-total").textContent = tempoTxt(d.duracao);
     $("ed-dur-original").textContent = tempoTxt(d.duracao);
     this._carregarVersoes();
+    this._cortesDoClaude(d.cortes_do_claude);
+  }
+
+  /** Os cortes da edicao do Claude nao sao trechos daqui (eles contam na faixa Resultado): quem mexe neles e a revisao. */
+  _cortesDoClaude(c) {
+    const caixa = $("ed-claude"), tem = !!(c && c.n);
+    caixa.classList.toggle("escondida", !tem);
+    if (!tem) return;
+    caixa.innerHTML = `<span>A edição do Claude também tira ${c.n === 1 ? "1 trecho" : `${c.n} trechos`} (${tempoTxt(c.segundos, true)}).</span><button class="botao">Ver e mudar</button>`;
+    caixa.querySelector("button").onclick = () => this.app.janelas.revisarEpisodio(this.projeto.nome);
+  }
+
+  /** A revisao do episodio mudou o edicao.json deste projeto: le de novo (senao o Salvar daqui apagaria as escolhas de la). */
+  async recarregarSeForDe(nome) {
+    if (!this.dados || this.projeto.nome !== nome) return;
+    const d = await (await fetch(`/api/editor?${this.q}`)).json().catch(() => null);
+    if (!d || d.erro) return;
+    this.dados = d;
+    this.historico = [];
+    this.futuro = [];
+    this.selecionado = -1;
+    this.versao = d.versao_edicao;
+    this._receber(d);
+    this._marcarSalvo();
+    this._cortesDoClaude(d.cortes_do_claude);
+    this._carregarVersoes();
   }
 
   async _carregarVersoes() {

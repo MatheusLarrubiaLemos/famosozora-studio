@@ -23,6 +23,7 @@ MONTAGEM_SEG = 1.2  # o que fica de cada tentativa do meio (a borda ainda vai pa
 RESPIRO = 0.8  # o que fica depois do fim de uma tentativa inteira, para a reacao respirar
 REACAO_FORTE = 0.5  # forca minima de uma risada ou grito para a tentativa ficar inteira
 FALA_MINIMA = 3.0  # menos fala que isso num corte nao e "conversa"
+FOLGA_DA_FALA = 0.3  # antes da primeira palavra e depois da ultima de uma conversa que sai
 CORTE_QUE_SOBRA = 2.0  # pedaco de corte menor que isso, depois de aparado, nao vale a pena
 CONVERSA_NO_CORTE = 10.0  # um corte do Claude com menos conversa que isso dentro sai inteiro
 
@@ -344,6 +345,8 @@ def conversas_que_saem(saem, palavras: list, leitura: dict) -> dict:
             dita = fala[k1] - fala[k0]
             if dita < FALA_MINIMA:
                 continue
+            # so do comeco da primeira palavra ao fim da ultima: o silencio em volta nao e conversa (nem o que se quer ouvir)
+            x, y = max(x, palavras[k0][0] - FOLGA_DA_FALA), min(y, max(w[1] for w in palavras[k0:k1]) + FOLGA_DA_FALA)
             papel = bloco["papel"] if bloco else ""
             item = {"inicio": round(x, 3), "fim": round(y, 3), "segundos": round(y - x, 1), "fala": round(dita, 1),
                     "papel": papel, "resumo": bloco["resumo"] if bloco else "", "texto": _texto(palavras, k0, k1),

@@ -256,12 +256,15 @@ def test_conversas_que_saem_com_o_total():
     d = leitura(bloco("b1", 0, 100), bloco("b2", 100, 200, "conversa", interesse=7),
                 bloco("b3", 200, 300, "tempo_morto"), bloco("b4", 300, 600))  # fmt: skip
     r = papeis.conversas_que_saem([(100, 300), (400, 401)], palavras, d)
-    assert [(c["inicio"], c["fim"], c["papel"]) for c in r["conversas"]] == [(100, 200, "conversa")]
-    assert r["segundos"] == 100 and r["conversas"][0]["texto"].startswith("fala100 fala101")
-    assert [(c["inicio"], c["fim"]) for c in r["outras"]] == [(200, 300)] and r["segundos_outras"] == 100
+    assert [(c["inicio"], c["fim"], c["papel"]) for c in r["conversas"]] == [(100, 199.7, "conversa")]
+    assert r["segundos"] == 99.7 and r["conversas"][0]["texto"].startswith("fala100 fala101")
+    assert [(c["inicio"], c["fim"]) for c in r["outras"]] == [(200, 299.7)] and r["segundos_outras"] == 99.7
+    # o silencio em volta da fala nao entra na conta (nem no pedaco que o dono ouve)
+    r = papeis.conversas_que_saem([(700, 900)], [(800.0 + t, 800.4 + t, "oi") for t in range(10)], papeis.VAZIO)
+    assert [(c["inicio"], c["fim"]) for c in r["conversas"]] == [(799.7, 809.7)] and r["segundos"] == 10
     # sem a leitura do Claude, o que tem fala aparece inteiro
     r = papeis.conversas_que_saem([(100, 300)], palavras, papeis.VAZIO)
-    assert r["segundos"] == 200 and len(r["conversas"]) == 1
+    assert r["segundos"] == 199.7 and len(r["conversas"]) == 1
 
 
 def test_sugestao_desligada_em_cima_de_um_corte_nao_liga_os_dois():

@@ -85,14 +85,15 @@ def _nas_fronteiras(pasta: Path, ficam: list, duracao: float, zonas: list | None
     return out
 
 
-def duracao_final(sugestoes_da_versao: list, duracao: float, protegidos=()) -> float:
-    return tr.duracao_final(sugestoes_da_versao, duracao, protegidos)
+def duracao_final(sugestoes_da_versao: list, duracao: float, protegidos=(), do_claude=()) -> float:
+    return tr.duracao_final(sugestoes_da_versao, duracao, protegidos, do_claude)
 
 
-def todas(pasta: Path, duracao: float, protegidos=(), sinais=None, palavras=None) -> dict:
+def todas(pasta: Path, duracao: float, protegidos=(), sinais=None, palavras=None, do_claude=()) -> dict:
     """{versao: (sugestoes ou None, duracao final ou None)} de todas as versoes (para a lista do editor).
     sinais / palavras = os que o editor ja leu: monta a linha do tempo UMA vez para todas as versoes (antes cada
-    versao relia os arquivos grandes de som, imagem e transcricao, e a tela travava numa live de 9 h)."""
+    versao relia os arquivos grandes de som, imagem e transcricao, e a tela travava numa live de 9 h).
+    do_claude = [(a, b)] dos cortes ligados da edicao do Claude: eles saem em qualquer versao."""
     from autoedit import analisar
 
     sinais = sinais or analisar.carregar_sinais(Path(pasta))
@@ -106,5 +107,5 @@ def todas(pasta: Path, duracao: float, protegidos=(), sinais=None, palavras=None
         if versao == PADRAO:
             base = s
         prot = tr.protegidos_da_versao(versao, protegidos)
-        out[versao] = (s, duracao_final(s, duracao, prot) if s is not None else None)
+        out[versao] = (s, duracao_final(s, duracao, prot, do_claude) if s is not None else None)
     return out

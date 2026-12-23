@@ -114,7 +114,7 @@ def etapas_shorts(info: dict, numeros: dict) -> list:
 def _resumo_edicao(arq: Path) -> dict:
     """O que o cartao do video longo mostra, tirado do edicao.json (lido uma vez por mudanca no arquivo)."""
     from autoedit import trechos as tr
-    from editor.arquivos import cortes_do_claude, protegidos_do_claude
+    from editor.arquivos import protegidos_do_claude, saem_pelo_claude
 
     dados = ler_json(arq, {}) or {}
     lista = tr.normalizar(dados.get("trechos") or [])
@@ -124,10 +124,10 @@ def _resumo_edicao(arq: Path) -> dict:
     mapa = None
     try:
         if duracao and (lista or dados.get("remover") or dados.get("cortes")):
-            extras = [(a, b) for a, b, ativo, _ in cortes_do_claude(dados) if ativo] if not lista else []
+            extras = saem_pelo_claude(dados)  # a geracao tira os dois: os cortes do Claude e os do editor
             final = tr.duracao_final(lista, float(duracao), protegidos_do_claude(dados), extras)
             res = tr.resolver(lista, float(duracao), protegidos_do_claude(dados))
-            mapa = tr.MapaTempo(tr._sem_sobrepor(res + [(a, b, "cortar", 1.0) for a, b in extras]))
+            mapa = tr.MapaTempo(tr.com_cortes(res, extras))
     except Exception:
         final = None
     from videos_longos import episodios as eps

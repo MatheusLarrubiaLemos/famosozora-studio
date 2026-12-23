@@ -256,6 +256,11 @@ def _chave(ant: dict, por_que: str) -> list:
     return [ant["nome"], ant["episodio"] or 0, int(arq.stat().st_mtime) if arq.exists() else 0, por_que]
 
 
+def vale(guardada: dict, ant: dict, por_que: str) -> bool:
+    """A recapitulacao guardada ainda serve para este anterior?"""
+    return guardada.get("chave") == _chave(ant, por_que)
+
+
 def precisa(dados: dict, leitura: dict, cfg: dict, k: int | None = None, intervalo: tuple = (0.0, 1e9)) -> tuple:
     """(a recapitulacao vai entrar?, por que ela ajuda). Sozinha, so no comeco da live, com introducao (senao ela viraria
     um trailer na abertura) e quando o episodio depende do anterior. O dono pode pedir ou desligar."""
@@ -267,6 +272,22 @@ def precisa(dados: dict, leitura: dict, cfg: dict, k: int | None = None, interva
         return False, por_que
     sozinha = conf["recap"] and por_que and (not k or k == 1) and (dados.get("introducao") or leitura.get("introducao"))
     return bool(quer or sozinha), por_que
+
+
+def por_que_fora(dados: dict, leitura: dict, cfg: dict, k: int | None = None) -> str:
+    """Por que ela nao entra num episodio que depende do anterior (para o dono decidir se liga)."""
+    conf, (quer, _) = costura.config(cfg), costura.escolha_da_recapitulacao(dados)
+    if not conf["ligada"]:
+        return "A ligação entre os trechos está desligada no config.json (episodio_costura): sem ela não tem recapitulação."
+    if quer is False:
+        return "Você desligou para este episódio."
+    if k and k > 1:
+        return "Os episódios da mesma live saem sem ela. Ligue se quiser lembrar o anterior."
+    if not conf["recap"]:
+        return "Está desligada no config.json (episodio_recapitulacao). Dá para ligar só neste episódio."
+    if not (dados.get("introducao") or leitura.get("introducao")):
+        return "Esta live não tem introdução marcada, e sem ela a recapitulação viraria um trailer na abertura."
+    return ""
 
 
 def obter(pasta: Path, dados: dict, cfg: dict | None = None, k: int | None = None, episodios: list | None = None,
@@ -289,7 +310,7 @@ def obter(pasta: Path, dados: dict, cfg: dict | None = None, k: int | None = Non
         return None
     qual, chave = str(ep["id"]) if ep and len(episodios) > 1 else "", _chave(ant, por_que)
     pronta = guardadas(pasta).get(qual)
-    if not pronta or pronta.get("chave") != chave or de_novo:
+    if not pronta or not vale(pronta, ant, por_que) or de_novo:
         if so_guardada:
             return None
         pronta = _montar(pasta, dados, cfg, leitura, ant, por_que, intervalo[0], pedir, avisar)

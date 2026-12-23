@@ -13,6 +13,7 @@
 # viram montagem.
 import math
 
+from autoedit import bordas
 from autoedit.base import PASSO
 
 ORDEM_MOTIVOS = ("sem_jogo", "silencio", "sem_acao")  # desempate: o primeiro vence
@@ -257,8 +258,11 @@ def decidir(linha: Linha, regras: dict, papo_fora=(), papeis=None) -> list:
     if aparados is not prontos:
         out = [t for t in out if t["acao"] != "cortar"] + aparados
     da_montagem = modulo_papeis.Regras(protegidos=[(c["inicio"], c["fim"]) for c in papeis.montagem])
+    pausas = bordas.Pausas([w[:2] for w in linha.palavras]) if papo_fora else None
     for p in papo_fora:  # so sugestao (amarelo): papo pode ser conteudo bom
         a, b = max(linha.inicio, float(p["inicio"])), min(linha.fim, float(p["fim"]))
+        if b > a:  # a hora do Claude e a da linha da transcricao: numa pausa, o corte aceito nao come palavra
+            a, b = bordas.para_dentro(a, b, pausas, a > linha.inicio, b < linha.fim)
         for x, y in da_montagem.fora_dos_protegidos(a, b) if b > a else []:  # um "manter" em cima desfaria a montagem
             if y - x >= 1:
                 out.append({"inicio": round(x, 3), "fim": round(y, 3), "acao": "manter", "motivo": "papo_fora",

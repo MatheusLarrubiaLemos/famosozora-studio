@@ -56,6 +56,11 @@ def cortes_do_claude(dados: dict) -> list:
     return out
 
 
+def saem_pelo_claude(dados: dict) -> list:
+    """[(a, b)] so dos cortes ligados: eles saem do episodio junto com os trechos do editor."""
+    return [(a, b) for a, b, ativo, _ in cortes_do_claude(dados) if ativo and b > a]
+
+
 class GravadorLongo:
     def __init__(self, pasta: Path):
         self.pasta = Path(pasta)

@@ -662,7 +662,7 @@ def ler_argumentos(args):
     """Devolve (pasta, modo, valor). modo = 'episodio' (valor = [K, ...] dos episodios pedidos, ou None = todos),
     'previa' (valor = segundos) ou 'emenda' (valor = corte)."""
     if not args:
-        print("Uso: editar_episodio <pasta do projeto> [--episodio K] [--previa] [--emenda N]")
+        print("Uso: editar_episodio <pasta do projeto> [--episodio K] [--previa [segundos]] [--emenda N]")
         pausar_e_sair(1)
     pasta = Path(args[0])
     if "--previa" in args:
@@ -976,8 +976,17 @@ def som_do_episodio(ctx: dict, bases, limite: float | None = None) -> Path | Non
     return som
 
 
-def modo_previa(ctx: dict, limite: float):
-    """Renderiza so o comeco do episodio (com a costura, a musica e o volume do episodio) e estima o tempo dele inteiro."""
+def episodio_da_previa(args: list) -> int | None:
+    """O K de "--previa 600 --episodio K" (numa live separada em varios). None = o primeiro."""
+    i = args.index("--episodio") + 1 if "--episodio" in args else len(args)
+    return int(args[i]) if i < len(args) and args[i].isdigit() else None
+
+
+def modo_previa(ctx: dict, limite: float, k: int | None = None):
+    """Renderiza so o comeco do episodio (com a costura, a musica e o volume do episodio) e estima o tempo dele inteiro.
+    Live separada em varios: a previa e do episodio k (sem k, do primeiro)."""
+    if len(ctx["episodios"]) > 1:
+        ctx = do_episodio(ctx, min(max(1, k or 1), len(ctx["episodios"])))
     ctx = com_costura(ctx)
     bases, prog = renderizar_partes(ctx, limite)
     vel = prog.velocidade()
@@ -1118,7 +1127,7 @@ def main():
     if modo == "emenda":
         modo_emenda(ctx, valor)
     elif modo == "previa":
-        modo_previa(ctx, valor)
+        modo_previa(ctx, valor, episodio_da_previa(sys.argv[1:]))
     else:
         pedidos = episodios_pedidos(ctx, valor)
         if not pedidos:  # um episodio so: em episodio\\ como sempre (com os textos dele, se a lista tiver)

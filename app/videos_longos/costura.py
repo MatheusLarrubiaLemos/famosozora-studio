@@ -459,6 +459,8 @@ def avisos_do_comeco(plano: dict, m: dict, conf: dict, recap) -> list:
         out.append(f"O que o título promete só começa a aparecer aos {tempo_txt(promessa)} do episódio, e nos primeiros "
                    f"{conf['promessa']:.0f} segundos ninguém fala disso. Deixe o objetivo logo no começo ou escolha outro "
                    "título.")  # fmt: skip
+    if (dados.get("episodio_n") or 1) > 1:  # do segundo em diante da mesma live: o anterior e outro (recapitulacao.depende)
+        return out
     depende = str(leitura.get("depende_do_anterior") or "").strip()
     if m.get("numero") == 1:
         if depende:
@@ -468,7 +470,7 @@ def avisos_do_comeco(plano: dict, m: dict, conf: dict, recap) -> list:
         if objetivo is None or objetivo > 60:
             out.append("Este é o episódio 1 e o objetivo não é dito no primeiro minuto: quem chega agora não sabe do que se "
                        "trata.")  # fmt: skip
-    elif depende and not recap and a0 < 3600:
+    elif depende and not recap:
         out.append(f"Quem não viu o episódio anterior precisa saber disto: {depende} O vídeo está sem recapitulação.")
     return out
 
