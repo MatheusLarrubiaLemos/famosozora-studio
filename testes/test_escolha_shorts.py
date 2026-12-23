@@ -1071,3 +1071,51 @@ def test_resposta_unica_no_formato_novo_e_no_antigo():
     for regra in ("virada (0 a 25)", "celular (0 a 15)", "Menos de 72", "mais de 12 segundos de explicação", '"texto_tela"',
                   "NUNCA mostra a virada", "humilha uma pessoa de verdade"):  # fmt: skip
         assert regra in pedido
+
+
+# ------------------------------------------------------------------ kit ouro: a nota nova separa o bom do ruim?
+def test_calibrar_com_o_kit_ouro(tmp_path, monkeypatch):
+    """4 Shorts marcados: 3 numa live que ainda existe e 1 de um projeto apagado (o kit guardou so a fala)."""
+    from amostra_escolha import ClaudeFalso, falado, lance
+
+    from nucleo import claude_local
+    from qualidade import kit_ouro
+    from shorts import avaliar, calibrar
+
+    shorts = tmp_path / "shorts"
+    monkeypatch.setattr(kit_ouro, "PASTA_SHORTS", shorts)
+    monkeypatch.setattr(kit_ouro, "ARQUIVO", tmp_path / "configuracoes" / "kit_ouro.json")
+    falado(shorts / "Live A", _frases(240))
+
+    def item(projeto, n, k, valor, **mais):
+        a, b = 5.0 * k - 14, 5.0 * k + 4
+        return {"id": f"{projeto}|{n}|{a:.1f}-{b:.1f}", "projeto": projeto, "numero": n, "inicio": a, "fim": b, "porque": "",
+                "valor": valor, "titulo": f"{projeto} {n}", "texto": f"frase numero{k} fala do apagado",
+                "corte": {"nota": 9}, **mais}  # fmt: skip
+
+    # todos com 9 na nota antiga; o 4o ja foi escolhido com a nota nova (nao tem mais a antiga)
+    itens = [item("Live A", 1, 20, "bom"), item("Live A", 2, 60, "ruim"), item("Live A", 3, 100, "ruim"),
+             item("Apagada", 1, 7, "bom", corte={"nota": 8.8, "nota100": 88}), item("Live A", 4, 140, "pulado")]  # fmt: skip
+    _gravar(kit_ouro.ARQUIVO, {"versao": 1, "itens": itens})
+    lances = [*_lances(20, pontos=9), *_lances(60, pontos=5), *_lances(100, vetos=[{"tipo": "piada_interna"}])]
+    falso = ClaudeFalso([*lances, lance(100, 118, 113, "frase numero7 fala", 8)])  # o do apagado, no projeto montado
+    # o trecho 100 a 118 s da Live A nao esta no kit: so o projeto montado do apagado usa esse lance
+    monkeypatch.setattr(claude_local, "pedir_json", falso.pedir_json)
+    avisos = []
+    assert calibrar.avaliar_o_kit(CFG, avisar=avisos.append) == 4 and falso.passos() == ["nota", "nota"]
+    assert "Live A: 3 Short(s)" in avisos[0] and "apagados" in avisos[1]
+    r = calibrar.comparar(CFG)
+    assert (r["nova"]["bons"], r["nova"]["ruins"], r["nova"]["auc"]) == (2, 2, 1.0) and r["vetos"] == {
+        "piada_interna": 1
+    }
+    assert r["antiga"]["auc"] == 0.5 and r["antiga"]["sem_nota"] == 1  # tudo 9: cara ou coroa
+    assert r["nova"]["linha"] == 80
+    texto = calibrar.texto_da_comparacao(r, CFG)
+    assert "NOTA NOVA" in texto and "piada_interna 1" in texto
+    # de novo: nada e pago outra vez. Mudou um peso: a soma muda na hora, tambem sem pedir
+    assert calibrar.avaliar_o_kit(CFG) == 0 and len(falso.pedidos) == 2
+    corte = {**itens[1]["corte"], **{k: itens[1][k] for k in ("projeto", "numero", "inicio", "fim")}}
+    assert calibrar.nota_nova(corte, CFG) == 50 and calibrar.nota_nova({**corte, "numero": 7}, CFG) is None
+    # mudou a regua: as notas de antes nao valem mais
+    monkeypatch.setattr(avaliar, "REGUA", avaliar.REGUA + "\nregra nova")
+    assert calibrar.nota_nova(corte, CFG) is None and calibrar.avaliar_o_kit(CFG) == 4 and len(falso.pedidos) == 4
