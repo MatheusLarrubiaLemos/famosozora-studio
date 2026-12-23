@@ -14,13 +14,13 @@ from collections import Counter
 import numpy as np
 import pytest
 
-from autoedit import eventos, proxy, sinais_audio
+from autoedit import eventos, melhores_momentos, proxy, sinais_audio
 from autoedit import momentos_v2 as mv
 from autoedit import zonas as zn
 from autoedit.base import Cancelado, cache_valido, gravar_cache, pasta_analise
 from nucleo import claude_local, comum, transcrever
 from nucleo.comum import carregar_config, gravar_json, ler_json, ler_tempo
-from videos_longos import outro, triagem
+from videos_longos import outro, preparar_fontes, triagem
 
 CONF = triagem.config_triagem({})
 H = 3600
@@ -312,6 +312,95 @@ def test_sem_o_claude_usa_a_reserva_e_com_ele_refaz(ano, monkeypatch):
     r = marcar(ano, f, [(600, 700), (1450, 1550)], reserva=reserva, pedir=quebrado)
     assert r["fonte"] == "sinais" and "sem internet" in r["aviso"]
     assert [m["fonte"] for m in r["momentos"]] == ["claude", "sinais"]  # o que o Claude ja leu continua dele
+
+
+# --------------------------------------------------------------------------- as marcas do detector nos pedidos
+
+
+AJUSTES_DE_ANTES = {
+    "melhores": {"transcricao"},
+    "serie": {"transcricao", "zonas", "modelo", "jogo", "genero", "limites", "por_hora"},
+}
+
+
+@pytest.mark.parametrize("pedido_de", ["melhores", "serie"])
+def test_marca_nova_entra_no_pedido_e_a_analise_antiga_continua_valendo(ano, monkeypatch, pedido_de):
+    monkeypatch.setattr(mv, "volumes", lambda *_a: [0.1] * 36000)
+    pedidos, arquivo = [], {"melhores": melhores_momentos.ARQUIVO, "serie": mv.ARQUIVO}[pedido_de]
+
+    def pedir(pedido, _validar):
+        pedidos.append(pedido)
+        return {"momentos": [{**arco(600), "inicio": 590, "fim": 610}]}
+
+    def escolher(f):
+        if pedido_de == "serie":
+            mv.marcar(f["pasta"], f["video"], 3600.0, {"ep": 1}, pedir=pedir, avisar=lambda _x: None)
+        else:
+            melhores_momentos.classificar(f["video"], f["pasta"], pasta_analise(f["pasta"]), pedir=pedir)
+        return ler_json(pasta_analise(f["pasta"]) / arquivo)["ajustes"]
+
+    f = ano.live("a", falas=True, risada=[603, 604, 605])
+    texto = (f["pasta"] / "transcricao_para_claude.txt").read_text(encoding="utf-8")
+    # sem o detector: tudo como era (o pedido e o que vale para o guardado continuar servindo)
+    assert set(escolher(f)) == AJUSTES_DE_ANTES[pedido_de]
+    assert pedidos[0].endswith(texto.strip()) and "marcas" not in pedidos[0].split("=== TRANSCRIÇÃO ===")[0]
+    # o detector escutou: pede de novo, uma vez so, com as marcas e a explicacao
+    eventos.detectar(f["video"], f["pasta"])
+    assert set(escolher(f)) == AJUSTES_DE_ANTES[pedido_de] | {"marcas"}
+    assert escolher(f) and len(pedidos) == 2
+    antes, depois = pedidos[1].split("=== TRANSCRIÇÃO ===")
+    assert "[RISADA" in depois and mv.SOBRE_AS_MARCAS in antes
+    # e quando ele nao acha nada, nao pede de novo
+    quieta = ano.live("b", falas=True)
+    escolher(quieta)
+    assert eventos.detectar(quieta["video"], quieta["pasta"])["eventos"] == []
+    escolher(quieta)
+    assert len(pedidos) == 3
+
+
+def test_pedaco_com_marca_leva_a_explicacao(ano):
+    f = ano.live("a", falas=True, risada=[650, 651, 652])
+    eventos.detectar(f["video"], f["pasta"])
+    marcar(ano, f, [(600, 700)], pedir=ano.pedir)
+    marcar(ano, f, [(2000, 2100)], pedir=ano.pedir)
+    assert [mv.SOBRE_AS_MARCAS in p for p in ano.pedidos] == ["[RISADA" in p.split("===")[-1] for p in ano.pedidos]
+    assert [mv.SOBRE_AS_MARCAS in p for p in ano.pedidos] == [True, False]
+
+
+def test_a_explicacao_conhece_todas_as_marcas_do_detector():
+    for marca in [*(m.format(3) for m in eventos.MARCAS.values()), "[2 VOZES]"]:
+        nome = re.search("[A-ZÇÃÊ]{3,}", marca).group()
+        assert mv.sobre_as_marcas(f"[00:00:01-00:00:05] boa {marca} demais") and nome in mv.SOBRE_AS_MARCAS
+    assert mv.sobre_as_marcas("[00:00:01-00:00:05] [Música] [risos] GRITO [...]") == ""
+
+
+def test_preparar_a_fonte_escuta_antes_de_escolher(ano, monkeypatch, capsys):
+    pedidos = []
+
+    def pedir_partes(partes, *_a):
+        pedidos.extend(partes)
+        return [{"momentos": [{"inicio": 590, "fim": 620, "nota": 8, "titulo": "lance"}]} for _ in partes]
+
+    monkeypatch.setattr(claude_local, "disponivel", lambda: True)
+    monkeypatch.setattr(claude_local, "pedir_partes", pedir_partes)
+    f = ano.live("a", falas=True, risada=[603, 604, 605])
+    assert preparar_fontes.preparar_uma(f["pasta"], f["video"]) == []
+    assert ano.ouvidas == ["a"] and len(pedidos) == 1 and "[RISADA" in pedidos[0]
+    # os momentos ja foram escolhidos antes de o detector existir: nem escuta nem pede de novo
+    antiga = ano.live("antiga", falas=True, risada=[603, 604, 605])
+    melhores_momentos.classificar(antiga["video"], antiga["pasta"], pasta_analise(antiga["pasta"]))
+    preparar_fontes.preparar_uma(antiga["pasta"], antiga["video"])
+    assert ano.ouvidas == ["a"] and len(pedidos) == 2
+
+    def sem_modelo():
+        raise RuntimeError("sem internet")
+
+    # o detector falhou: o aviso fica no registro, e nao na lista de avisos da retrospectiva
+    monkeypatch.setattr(eventos, "_carregar_modelo", sem_modelo)
+    b = ano.live("b", falas=True)
+    capsys.readouterr()
+    assert preparar_fontes.preparar_uma(b["pasta"], b["video"]) == [] and len(pedidos) == 3
+    assert "[AVISO] Não consegui procurar risadas e gritos" in capsys.readouterr().out
 
 
 # --------------------------------------------------------------------------- a nota de cada ponto

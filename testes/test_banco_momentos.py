@@ -494,8 +494,10 @@ def test_marcar_os_momentos_ja_guarda_no_banco(trabalho, monkeypatch):
 
 
 def test_preparar_a_fonte_ja_guarda_no_banco(trabalho, monkeypatch):
+    from autoedit import eventos
     from videos_longos import preparar_fontes
 
+    monkeypatch.setattr(eventos, "detectar", lambda *_a: None)
     pasta = live(trabalho, "ep", melhores=[momento(100, 160, 9, titulo="do preparo")])
     monkeypatch.setattr(preparar_fontes, "transcrever_se_falta", lambda *_a: None)
     monkeypatch.setattr(preparar_fontes, "melhores_se_falta", lambda *_a: "")

@@ -4,11 +4,13 @@
 # momentos com o arco completo (setup -> pico -> reacao), nota, tipo, clima, titulo e o porque, e os trechos que
 # nao devem entrar (viram zonas proibidas). O validador confere tudo e o pedir_json pede de novo com os erros.
 # Sem o Claude: nota pelos picos de volume e pela energia da voz (nao pela quantidade de fala), fora das zonas.
+# Se o detector de sons (eventos.py) ja escutou a live, a transcricao do pedido leva as marcas dele ([RISADA 3s]...).
 # Guarda em <projeto do episodio>\analise\momentos_v2.json (cache: video, transcricao, zonas e modelo).
 # marcar_janelas() faz o mesmo lendo so alguns pedacos da live (a triagem do ano: videos_longos/triagem.py) e guarda em
 # analise\momentos_janelas.json.
 import hashlib
 import json
+import re
 import threading
 from bisect import bisect_left
 from pathlib import Path
@@ -37,6 +39,13 @@ ARQUIVO_JANELAS = "momentos_janelas.json"
 CANDIDATO_A_CADA = 75.0  # lendo so pedacos da live: ate um candidato para cada 75 s deles
 FALA_COLADA = 0.5  # fala a menos disso da beirada do pedaco pode ser so o fim (ou o comeco) de uma palavra (s)
 APARAR_MAX = 15.0  # o quanto a beirada pode andar ate achar uma pausa (s)
+MARCA_DE_SOM = re.compile(r"\[(?:RISADA|GRITO|SUSTO|SILÊNCIO|COMEMORAÇÃO|CHORO|\d+ VOZES)\b")
+SOBRE_AS_MARCAS = (
+    "Sobre as marcas: [RISADA 3s], [GRITO], [SUSTO], [COMEMORAÇÃO 2s], [CHORO 2s], [SILÊNCIO 4s] e [2 VOZES] no meio da "
+    "transcrição não são falas. São pistas de um programa que escuta o som da live, e ele erra: confunde barulho do jogo "
+    "com reação e deixa passar muita risada. Use as marcas para achar o pico e o fim da reação, mas decida pelo que "
+    "acontece ali. A falta de marca não quer dizer falta de graça.\n\n"
+)
 MANUAIS = (PASTA_APP / "MANUAL MELHORES MOMENTOS.md", PASTA_APP / "docs" / "MANUAL MELHORES MOMENTOS.md")
 
 FORMATO = """{
@@ -222,6 +231,23 @@ def _linhas_picos(lista: list) -> str:
     return "\n".join(f"- {tempo_txt(t)} ({round(100 * n / maior)}%)" for t, n in lista)
 
 
+def com_marcas(pasta: Path) -> tuple:
+    """(a transcricao do pedido, a assinatura das marcas do detector de sons nela). Sem marca nenhuma: a transcricao
+    como sempre foi e "" (a analise guardada antes de o detector existir continua valendo)."""
+    from autoedit import eventos
+
+    arq = Path(pasta) / "transcricao_para_claude.txt"
+    texto = eventos.transcricao_com_marcas(pasta)
+    if not texto or texto == arq.read_text(encoding="utf-8"):
+        return texto, ""
+    return texto, hashlib.sha1(texto.encode("utf-8")).hexdigest()[:12]
+
+
+def sobre_as_marcas(transcricao: str) -> str:
+    """O aviso do pedido sobre as marcas do detector; vazio se a transcricao nao tem nenhuma."""
+    return SOBRE_AS_MARCAS if MARCA_DE_SOM.search(transcricao) else ""
+
+
 def pedido(transcricao: str, episodio: dict, perfil: dict, zonas: list, lista_picos: list, duracao: float,
            cfg: dict | None = None, parte: int = 1, total: int = 1, janelas: list | None = None) -> str:  # fmt: skip
     """O texto do pedido de um episodio (ou de uma parte dele, se a transcricao for grande demais).
@@ -278,7 +304,7 @@ def pedido(transcricao: str, episodio: dict, perfil: dict, zonas: list, lista_pi
         "(frase inventada pela transcrição) que você achar além das zonas abaixo.\n\n"
         "Zonas proibidas já marcadas pela regra:\n" + _linhas_zonas(zonas) + "\n\n"
         "Os maiores picos de volume do episódio (um clutch silencioso não aparece na fala; olhe estes também):\n"
-        + _linhas_picos(lista_picos) + "\n\n" + so_pedacos + sobre
+        + _linhas_picos(lista_picos) + "\n\n" + sobre_as_marcas(transcricao) + so_pedacos + sobre
         + "Responda SÓ com um JSON válido neste formato (tempos HH:MM:SS do episódio):\n" + FORMATO
         + "\n\n=== TRANSCRIÇÃO ===\n" + transcricao
     )  # fmt: skip
@@ -476,10 +502,13 @@ def marcar(pasta: Path, video: Path, duracao: float, episodio: dict, perfil: dic
     ep = int(episodio.get("ep") or 1)
     zonas_regra = zn.calcular(pasta, duracao, perfil)["zonas"]  # sem as do Claude (elas sao refeitas no fim)
     arq_txt = pasta / "transcricao_para_claude.txt"
+    transcricao, marcas = com_marcas(pasta)
     usar_claude = pedir is not None or claude_local.disponivel()
     ajustes = {"transcricao": int(arq_txt.stat().st_mtime) if arq_txt.exists() else 0, "zonas": _marca(zonas_regra),
                "modelo": conf["modelo"], "jogo": perfil.get("jogo") or "", "genero": perfil.get("genero") or "",
                "limites": [conf["minimo"], conf["maximo"]], "por_hora": conf["por_hora"][1]}  # fmt: skip
+    if marcas:  # so entra quando existe: o que foi guardado sem o detector nao e pedido de novo por nada
+        ajustes["marcas"] = marcas
     arq = pasta_analise(pasta) / ARQUIVO
     pronto = _ainda_vale(cache_valido(arq, video, VERSAO), ajustes)
     if pronto and not (pronto.get("fonte") == "sinais" and usar_claude):  # sem o Claude antes, com ele agora: refaz
@@ -489,7 +518,7 @@ def marcar(pasta: Path, video: Path, duracao: float, episodio: dict, perfil: dic
     aviso, fonte, trechos = "", "claude", []
     if usar_claude and arq_txt.exists():
         lista_picos = picos(vol, max(PICOS_NO_PEDIDO, round(15 * duracao / 3600)), PICOS_SEPARADOS)
-        partes = claude_local.dividir_transcricao(arq_txt.read_text(encoding="utf-8"))
+        partes = claude_local.dividir_transcricao(transcricao)
         pedidos = [pedido(p, episodio, perfil, zonas_regra, lista_picos, duracao, cfg, k, len(partes))
                    for k, p in enumerate(partes, 1)]  # fmt: skip
         validar = validador(duracao, zonas_regra, cfg)
