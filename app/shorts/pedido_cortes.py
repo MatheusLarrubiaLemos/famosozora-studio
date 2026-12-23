@@ -72,7 +72,7 @@ def regras(cfg: dict, categorias: list | None = None) -> str:
 
 
 FORMATO = """{
-  "versao": 3,
+  "versao": 4,
   "correcoes": {"palavra que o Whisper errou": "palavra certa"},
   "cortes": [
     {

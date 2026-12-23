@@ -493,7 +493,7 @@ def test_cortes_do_claude_validar_e_juntar_partes(tmp_path, monkeypatch):
     (tmp_path / "cortes.json").write_text("{}")
     cc.salvar_cortes(tmp_path, dados)
     assert (tmp_path / "cortes_anterior.json").read_text() == "{}"
-    assert json.loads((tmp_path / "cortes.json").read_text())["versao"] == 3
+    assert json.loads((tmp_path / "cortes.json").read_text())["versao"] == 4
 
 
 def test_edicao_longa_formato_novo_e_migracao(tmp_path):

@@ -206,9 +206,10 @@ def precisa_transcrever(pasta: Path) -> bool:
 
 
 def precisa_cortes(pasta: Path) -> bool:
-    from shorts.cortes import ler_cortes
+    """Ainda nao escolheu os cortes (projeto so com sugestoes da serie esperando a nota tambem precisa)."""
+    from shorts.cortes import ja_escolheu, ler_cortes
 
-    return ler_cortes(pasta, gravar_migracao=False) is None
+    return not ja_escolheu(ler_cortes(pasta, gravar_migracao=False))
 
 
 def n_cortes(pasta: Path) -> int:
