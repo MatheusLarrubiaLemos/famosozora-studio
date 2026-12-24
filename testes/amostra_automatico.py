@@ -33,7 +33,7 @@ def main():
     print("Transcrevendo...", flush=True)
     time.sleep(1.5)
     segs, linhas, k = [], [], 0
-    for ini, fim in ((0, 30), (150, dur)):
+    for ini, fim in () if "sem fala" in video.name else ((0, 30), (150, dur)):
         t = ini + 0.5
         while t + 5 < fim:
             ws = [{"i": round(t + j * 0.5, 2), "f": round(t + j * 0.5 + 0.3, 2), "p": f" fala{k + j}"} for j in range(8)]

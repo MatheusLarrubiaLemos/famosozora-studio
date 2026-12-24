@@ -554,6 +554,8 @@ def marcar(pasta: Path, video: Path, duracao: float, episodio: dict, perfil: dic
         except claude_local.Cancelado:
             raise
         except Exception as e:  # noqa: BLE001 - o Claude falhou: fica pelos sinais, com aviso
+            if claude_local.esperar_o_claude(e):
+                raise
             fonte, aviso = "sinais", f"O Claude não conseguiu marcar os momentos ({e}); usei os picos de volume."
     else:
         fonte = "sinais"

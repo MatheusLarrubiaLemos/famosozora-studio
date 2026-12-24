@@ -11,9 +11,10 @@ import threading
 import time
 import uuid
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 
-from automatico import decisoes, diario, momento, partes, passos, vigia
+from automatico import corretor, decisoes, diario, momento, partes, passos, vigia
 from automatico.passos import CLAUDE, PESADO, Precisa
 from interface_web import acoes
 from nucleo import claude_local
@@ -36,11 +37,13 @@ FEITO, FALHOU = "feito", "falhou"
 class Passo:
     """nome, a frase para a tela, a cadeia (a falha numa nao segura a outra), as pistas e o que ele precisa do Claude."""
 
-    def __init__(self, nome, frase, cadeia, pistas, feito, rodar, falta=None, depois=None, claude=False):
+    def __init__(self, nome, frase, cadeia, pistas, feito, rodar, falta=None, depois=None, claude=False,
+                 desistir=None):  # fmt: skip
         self.nome, self.frase, self.cadeia, self.pistas = nome, frase, cadeia, pistas
         self.feito, self.rodar, self.depois = feito, rodar, depois
         self.falta = falta or (lambda item: 0)  # quanto falta: diminuiu = andou, e nao conta como tentativa
         self.claude = claude or CLAUDE in pistas
+        self.desistir = desistir  # passo do corretor: se ele falhar, o video segue como estava, sem chamar o dono
 
 
 def _conferir(nome, frase, cadeia, rascunhos):
@@ -55,6 +58,26 @@ def _embalar(cadeia):
                  passos.embalar, falta=lambda i: len(passos.sem_embalagem(i)), depois=passos.escolher_embalagem)  # fmt: skip
 
 
+def _corrigir(tipo, cadeia, rascunhos, pistas):
+    """O corretor (automatico/corretor.py): olhar, consertar uma vez, medir o que mudou e ficar com a melhor versao."""
+    nome = "shorts" if tipo == corretor.SHORT else "episodio"
+    oque = "os Shorts" if tipo == corretor.SHORT else "o episódio"
+    desistir = partial(corretor.desistir, tipo=tipo)
+    medir = _conferir(f"medir_{nome}", "Conferindo o que foi consertado", cadeia, rascunhos)
+    medir.desistir = desistir
+    return [
+        Passo(f"olhar_{nome}", f"Olhando {oque} como um editor", cadeia, (CLAUDE,), lambda i: not corretor.por_olhar(i, tipo),
+              lambda i: corretor.olhar(i, tipo), falta=lambda i: len(corretor.por_olhar(i, tipo)), desistir=desistir),
+        Passo(f"consertar_{nome}", f"Consertando {oque}", cadeia, pistas, lambda i: not corretor.por_consertar(i, tipo),
+              lambda i: corretor.consertar(i, tipo), falta=lambda i: len(corretor.por_consertar(i, tipo)), desistir=desistir),
+        medir,
+        Passo(f"comparar_{nome}", "Vendo se o conserto ficou melhor", cadeia, (CLAUDE,), lambda i: not corretor.por_comparar(i, tipo),
+              lambda i: corretor.comparar(i, tipo), falta=lambda i: len(corretor.por_comparar(i, tipo)), desistir=desistir),
+        Passo(f"remedir_{nome}", "Conferindo o que voltou", cadeia, (PESADO,), medir.feito, medir.rodar, medir.falta, medir.depois,
+              desistir=desistir),
+    ]  # fmt: skip
+
+
 AS_DUAS = (PESADO, CLAUDE)
 DA_GRAVACAO = [
     Passo("juntar", "Juntando as partes", "base", (PESADO,), passos.juntou, passos.juntar),
@@ -64,12 +87,16 @@ DA_GRAVACAO = [
     Passo("gerar_shorts", "Gerando os Shorts", "shorts", (PESADO,), passos.gerou_shorts, passos.gerar_shorts,
           falta=lambda i: len(passos.shorts_que_faltam(i))),
     _conferir("conferir_shorts", "Conferindo os Shorts", "shorts", passos.rascunhos_shorts),
+    *_corrigir(corretor.SHORT, "shorts", passos.rascunhos_shorts, (PESADO,)),
     Passo("decidir", "Decidindo o episódio", "episodio", (CLAUDE,), passos.decidiu, passos.decidir),
     Passo("gerar_episodio", "Gerando o episódio", "episodio", AS_DUAS, lambda i: not passos.episodios_que_faltam(i),
           passos.gerar_episodio, falta=passos.episodios_que_faltam),
     _conferir("conferir_episodio", "Conferindo o episódio", "episodio", passos.rascunhos_longos),
+    *_corrigir(corretor.LONGO, "episodio", passos.rascunhos_longos, AS_DUAS),
     Passo("textos", "Escrevendo o título e a descrição", "episodio", (CLAUDE,), passos.tem_textos, passos.escrever_textos),
     _embalar("episodio"),
+    Passo("escolher_titulo", "Escolhendo o título", "episodio", (CLAUDE,), lambda i: not corretor.sem_titulo_escolhido(i),
+          corretor.escolher_titulo, falta=lambda i: len(corretor.sem_titulo_escolhido(i)), desistir=lambda i: None),
 ]  # fmt: skip
 DA_SERIE = [
     Passo("analisar_serie", "Analisando a série", "serie", AS_DUAS, passos.analisou_serie, passos.analisar_serie),
@@ -93,7 +120,9 @@ class Motor:
         self.rodando = {}  # (id do item, nome do passo) -> {"tarefa", "pistas", "faltava", "cedeu"}
         self.avisos = []  # o que a janela mostra no Windows: uma frase por gravacao que terminou
         self.segurar = False  # vai atualizar o Studio: nao comeca passo novo
+        self.reservados = {}  # projeto -> ate quando o dono tem a vez, depois de um clique
         self.espera = {}  # id do item -> por que ele esta esperando agora
+        self.corretor = corretor.ligado()  # a chave automatico_corretor, relida a cada volta
         self.dados = self._ler()
 
     # ------------------------------------------------------------------ o arquivo
@@ -127,8 +156,11 @@ class Motor:
     # ------------------------------------------------------------------ os botoes
     def ligar(self, pasta: Path):
         """Liga e anota o que ja estava na pasta: isso NAO entra na fila (senao ele editaria as lives antigas todas)."""
+        cfg = carregar_config()
+        a_mesma = cfg.get("automatico_ligado") and str(cfg.get("automatico_pasta") or "") == str(pasta)
         with self.trava:
-            self._ja_estavam(pasta)
+            if not a_mesma:  # religar na mesma pasta nao pode deixar de fora a gravacao que acabou de chegar
+                self._ja_estavam(pasta)
             self.dados["pausado"], self.dados["ligado_em"] = False, agora()
             self.ultima_olhada = None
             self.salvar()
@@ -153,8 +185,16 @@ class Motor:
             self.dados["pausado"] = True
             self.salvar()
 
+    def vai_fechar(self):
+        """O Studio vai fechar ou atualizar: nada novo comeca, e o que parar agora continua sozinho na proxima vez."""
+        with self.trava:
+            self.segurar = True
+            for r in self.rodando.values():
+                r["cedeu"] = True
+
     def continuar(self):
         with self.trava:
+            self.segurar = False
             self.dados["pausado"], self.dados["claude"] = False, {}
             for item in self.dados["itens"]:
                 item.pop("esperar_ate", None)
@@ -165,6 +205,15 @@ class Motor:
             item = self.item(id_)
             if not item:
                 return False
+            if (item["passos"].get("abrir") or {}).get(
+                "situacao"
+            ) == FALHOU:  # le o arquivo de novo e decide do zero o que fazer
+                self.dados["itens"].remove(item)
+                nome = Path(item["video"]).name
+                self.dados["vistos"] = {k: v for k, v in self.dados["vistos"].items() if k.split("|")[0] != nome}
+                self.ultima_olhada = None
+                self.salvar()
+                return True
             for p in list(item["passos"]):
                 if item["passos"][p].get("situacao") != FEITO:
                     del item["passos"][p]
@@ -192,6 +241,9 @@ class Motor:
         with self.trava:
             if self.dados["vistos"].get(chave) != "ja_estava":
                 return False
+            arq = vigia.pasta_das_gravacoes(carregar_config()) / chave.split("|")[0]
+            if porque := self._do_dono_ja(arq):
+                raise acoes.Aviso(f"Não vou editar esta: {porque}. Abra o projeto dela em Projetos.")
             del self.dados["vistos"][chave]
             self.ultima_olhada = None
             self.salvar()
@@ -202,8 +254,11 @@ class Motor:
 
         with self.trava:
             projeto = pasta_da_serie(serie).name
-            item = next((i for i in self.dados["itens"] if i["projeto"] == projeto and i["situacao"] != "tirado"), None)
+            desta = [i for i in self.dados["itens"] if i["projeto"] == projeto]
+            item = next((i for i in desta if i["situacao"] in ("andando", "parado")), None)
             if not item:
+                for velho in desta:  # ja tinha feito uma vez: o item novo toma o lugar
+                    velho["situacao"] = "tirado"
                 item = self._novo(projeto, serie, tipo="serie", serie=serie)
                 self.salvar()
             return item
@@ -242,6 +297,9 @@ class Motor:
             for a in i["arquivos"]:
                 if Path(a).stem == arq.stem and Path(a) != arq and abs(i.get("duracao", -9) - ficha["duracao"]) < 2:
                     return "é uma cópia de outra gravação em outro formato"
+        return self._do_dono_ja(arq)
+
+    def _do_dono_ja(self, arq: Path) -> str:
         projetos = PASTA_SHORTS.iterdir() if PASTA_SHORTS.exists() else ()
         meus = {i["projeto"] for i in self.dados["itens"]}
         alvo = str(arq.resolve())
@@ -296,7 +354,12 @@ class Motor:
         duracao = sum(g["duracao"] for g in grupo)
         video = arquivos[0]
         if len(arquivos) > 1:
-            video = nome_livre(passos.pasta_das_juntadas(), nome_das_partes(arquivos))
+            nome, k = nome_das_partes(arquivos), 1  # outra live na fila pode ganhar o mesmo nome ("Bully (completa)")
+            reservados = {str(i["video"]).casefold() for i in self.dados["itens"]}
+            video = nome_livre(passos.pasta_das_juntadas(), nome)
+            while str(video).casefold() in reservados:
+                k += 1
+                video = nome_livre(passos.pasta_das_juntadas(), f"{nome} {k}")
         projeto = passos.projeto_livre(video.stem, video, self._nomes())
         faz = decisoes.o_que_fazer({**grupo[0], "duracao": duracao})
         self._novo(projeto, video.stem, arquivos=[str(a) for a in arquivos], video=str(video), duracao=duracao,
@@ -312,18 +375,53 @@ class Motor:
     def tick(self, cfg: dict | None = None):
         cfg = cfg if cfg is not None else carregar_config()
         self._recolher(cfg)
+        self.corretor = corretor.ligado(cfg)
         if not cfg.get("automatico_ligado"):
             return
         if self.ultima_olhada is None or self.monotonico() - self.ultima_olhada >= vigia.A_CADA:
             self.ultima_olhada = self.monotonico()
             self.olhar_pasta(cfg)
+            self._gerados_de_novo()
         if not self.dados["pausado"] and not self.segurar:
             self._comecar(cfg)
+
+    def _gerados_de_novo(self):
+        """O dono gerou um video de novo depois que o automatico terminou: confere de novo, senao ele some de Prontos."""
+        with self.trava:
+            for item in self.dados["itens"]:
+                if item["situacao"] not in ("pronto", "precisa") or not passos.pasta(item).exists():
+                    continue
+                for p in self._passos(item):
+                    if p.nome.startswith("conferir_") and (item["passos"].get(p.nome) or {}).get("situacao") == FEITO:
+                        try:
+                            falta = p.falta(item)
+                        except Exception as e:  # noqa: BLE001 - projeto estragado: os outros seguem
+                            registrar(f"modo automático: não consegui olhar {item['projeto']}", e)
+                            continue
+                        if falta:
+                            del item["passos"][p.nome]
+                            item["situacao"] = "andando"
+
+    def _passo(self, nome: str) -> Passo:
+        return next(p for p in [*DA_GRAVACAO, *DA_SERIE] if p.nome == nome)
 
     def _passos(self, item: dict) -> list:
         if item.get("tipo") == "serie":
             return DA_SERIE
-        return [p for p in DA_GRAVACAO if p.cadeia != "episodio" or item.get("episodio")]
+        return [
+            p
+            for p in DA_GRAVACAO
+            if (p.cadeia != "episodio" or item.get("episodio")) and (self.corretor or not p.desistir)
+        ]
+
+    def corrigindo(self, item: dict, tipo: str) -> bool:
+        """O corretor ainda esta cuidando dos Shorts ("short") ou do episodio ("longo") desta live? Eles nao aparecem em Prontos."""
+        if item["situacao"] != "andando" or not self.corretor:
+            return False
+        cadeia = "shorts" if tipo == corretor.SHORT else "episodio"
+        faltam = [p for p in self._passos(item) if p.cadeia == cadeia and p.desistir
+                  and (item["passos"].get(p.nome) or {}).get("situacao") != FEITO]  # fmt: skip
+        return bool(faltam) and not self._quebrou(item, cadeia)
 
     def _falta(self, item: dict, cadeia: str) -> Passo | None:
         """O proximo passo desta cadeia (None = ela acabou ou parou numa falha)."""
@@ -383,7 +481,7 @@ class Motor:
                     continue
                 if self._sumiu(item):
                     continue
-                if item["projeto"] in projetos_do_dono:
+                if item["projeto"] in projetos_do_dono or self.monotonico() < self.reservados.get(item["projeto"], 0):
                     self.espera[item["id"]] = "Esperando você terminar o que começou neste projeto."
                     continue
                 if self.relogio() < float(item.get("esperar_ate") or 0):
@@ -431,6 +529,8 @@ class Motor:
                 return None  # um passo que ficou de antes (o Studio fechou no tranco) ainda esta acabando
             faltava = passo.falta(item)
             t = passo.rodar(item)
+            if t is None:  # nao precisou rodar nada (o conserto nao pedia video novo): segue na proxima volta
+                return None
         except Precisa as e:
             self._falhou(item, passo.nome, str(e))
             return None
@@ -476,7 +576,7 @@ class Motor:
                 item = self.item(id_)
                 if not item or item["situacao"] == "tirado":
                     continue
-                passo = next(p for p in self._passos(item) if p.nome == nome)
+                passo = self._passo(nome)
                 try:
                     self._terminou(item, passo, t, r)
                 except Precisa as e:
@@ -536,6 +636,11 @@ class Motor:
         estado["tentativas"] = int(estado.get("tentativas") or 0) + 1
         estado["erro"] = " ".join(str(texto).split())[:400]
         if estado["tentativas"] >= TENTATIVAS:
+            if passo.desistir:
+                passo.desistir(item)
+                diario.anotar(f"“{passo.frase}” não deu certo, então os vídeos ficam como estavam.", item["projeto"])
+                registrar(f"modo automático: {passo.nome} de {item['projeto']}: {estado['erro']}")
+                return self._feito(item, passo)
             self._falhou(item, passo.nome, f"{passo.frase} não deu certo nas {TENTATIVAS} tentativas: {estado['erro']}")
         return None
 
@@ -593,9 +698,18 @@ class Motor:
         if not projeto or (modulo.startswith(LEVES) if modulo else nome in NOMES_LEVES):
             return
         with self.trava:
-            item = next((i for i in self.dados["itens"] if i["projeto"] == projeto), None)
-            if item:
-                self._parar_item(item)
+            if nome == "Excluiu":  # acabou de mandar para a Lixeira
+                self.reservados.pop(projeto, None)
+                for item in self.dados["itens"]:
+                    if item["projeto"] == projeto and item["situacao"] != "tirado" and not passos.pasta(item).exists():
+                        item["situacao"] = "tirado"
+                        diario.anotar("Você excluiu o projeto, então tirei da fila.", projeto)
+                return self.salvar()
+            # enquanto a tarefa do dono nao aparece na lista (ou a exclusao nao acaba), nada comeca neste projeto
+            self.reservados[projeto] = self.monotonico() + (600 if nome == "Excluir" else 10)
+            for item in self.dados["itens"]:
+                if item["projeto"] == projeto:
+                    self._parar_item(item)
 
     def _parar_item(self, item: dict):
         meus = [r for (id_, _), r in self.rodando.items() if id_ == item["id"]]
@@ -615,6 +729,8 @@ class Motor:
     # ------------------------------------------------------------------ para a tela e para a ponte
     def trabalhando(self) -> bool:
         """Tem passo rodando ou coisa na fila que anda sozinha (fechar o Studio agora para o trabalho)?"""
+        if self.segurar:  # ja vai fechar ou atualizar: so conta o que ninguem mandou parar
+            return any(not r["cedeu"] for r in self.rodando.values())
         if self.rodando:
             return True
         return bool(carregar_config().get("automatico_ligado")) and not self.dados["pausado"] and any(
@@ -626,7 +742,7 @@ class Motor:
             agora_ = []
             for (id_, nome), r in self.rodando.items():
                 item, t = self.item(id_), r["tarefa"].retrato()
-                passo = next(p for p in self._passos(item) if p.nome == nome)
+                passo = self._passo(nome)
                 agora_.append({"id": id_, "nome": item["nome"], "projeto": item["projeto"], "passo": passo.frase,
                                "frase": t["frase"], "pct": t["pct"], "falta": t["falta"]})  # fmt: skip
             meio = {a["id"] for a in agora_}

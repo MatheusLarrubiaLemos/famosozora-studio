@@ -595,6 +595,8 @@ def montar(pasta: Path, episodios: list, perfil: dict, serie: str, pedir=None, c
         except claude_local.Cancelado:
             raise
         except Exception as e:  # noqa: BLE001 - o Claude falhou: o Studio monta um roteiro simples
+            if claude_local.esperar_o_claude(e):
+                raise
             avisos.append(f"O Claude não conseguiu montar o roteiro ({e}); o Studio montou um mais simples.")
     if roteiro is None:
         fonte = "studio"

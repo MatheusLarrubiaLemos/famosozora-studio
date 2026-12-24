@@ -400,6 +400,7 @@ def carregar_config() -> dict:
         "automatico_pasta": "",  # a pasta das gravacoes ("" = a videos\\ da pasta de trabalho)
         "automatico_papo_respondido": False,
         "automatico_tirar_papo": False,  # papo sem interesse, sem risada e sem reacao sai sozinho (o dono decide)
+        "automatico_corretor": False,  # confere cada video pronto como um editor e conserta sozinho, uma vez
         "automatico_esperar_parte_min": 20,  # depois de uma gravacao acabar, espera isto: pode vir outra parte dela
         "espaco_livre_minimo_gb": 50,  # gerar o episodio de uma live de 9 h precisa de uns 50 GB livres
         # True = o Claude escreve tambem titulo/descricao em ingles e poe como traducao em "Idiomas" do YouTube.

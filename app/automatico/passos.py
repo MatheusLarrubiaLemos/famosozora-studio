@@ -54,12 +54,19 @@ def anotar(p: Path, **novo):
 
 # ------------------------------------------------------------------ juntar, transcrever, analisar
 def juntou(item: dict) -> bool:
-    from videos_longos.juntar import arq_partes
-
     if len(item["arquivos"]) < 2:
         return True
-    saida = Path(item["video"])
-    return saida.is_file() and arq_partes(saida).is_file()  # o .partes.json e gravado so no fim
+    return Path(item["video"]).is_file() and _partes_de(item) == [Path(a).name for a in item["arquivos"]]
+
+
+def _partes_de(item: dict) -> list | None:
+    """Os arquivos que estao no video juntado (o .partes.json so e gravado no fim). None = ainda nao acabou de juntar."""
+    from videos_longos.juntar import arq_partes
+
+    dados = ler_json(arq_partes(Path(item["video"])), None)
+    return (
+        [Path(x["arquivo"]).name for x in dados["partes"]] if isinstance(dados, dict) and dados.get("partes") else None
+    )
 
 
 def juntar(item: dict):
@@ -67,6 +74,10 @@ def juntar(item: dict):
 
     saida = Path(item["video"])
     saida.parent.mkdir(parents=True, exist_ok=True)
+    if saida.exists() and _partes_de(item) is not None:
+        raise Precisa(
+            f"Já existe um vídeo juntado de outra live chamado {saida.name}. Mude o nome dele e tente de novo."
+        )
     if saida.exists() and not mandar_para_lixeira([saida]):  # ficou pela metade quando o Studio fechou
         raise Precisa(
             "O vídeo juntado ficou pela metade e o Windows está segurando ele. Feche o vídeo e tente de novo."
@@ -276,7 +287,8 @@ def _conferir_tamanho(item: dict, p: Path, cfg: dict) -> str:
         diario.anotar(f"Os cortes tiram {100 * (1 - ficou / original):.0f}% da live, já na versão Padrão. Dê uma olhada nesse "
                       "episódio.", nome, "problema")  # fmt: skip
     elif r == "refazer":
-        anotar(p, refez=_agora())
+        anotar(p, refez=_agora(), minha_marca="")  # a analise nova grava outra edicao: ela tambem e do automatico
+        (p / COPIA).unlink(missing_ok=True)  # e a copia para desfazer passa a ser a dela
         (p / "analise" / "analise.json").replace(p / "analise" / "analise.anterior.json")
         diario.anotar("A análise quase não achou o que cortar. Vou analisar de novo uma vez.", nome)
     elif r == "precisa":
@@ -306,6 +318,15 @@ def _conversas(p: Path, nome: str, cfg: dict):
         diario.anotar(m["texto"], nome)
 
 
+def _dono_mexeu_agora(p: Path, nome: str) -> bool:
+    """O Claude levou minutos para responder: se o dono salvou a edicao enquanto isso, vale a dele."""
+    if not mexida_pelo_dono(p):
+        return False
+    diario.anotar("Você mexeu na edição enquanto eu decidia: parei por aqui e vou gerar do seu jeito.", nome)
+    anotar(p, do_dono=True)
+    return True
+
+
 def _dividir(p: Path, nome: str, cfg: dict, cancelar, avisar):
     """Um episodio so, a nao ser que o jogo mude no meio ou que ele passe de 3 horas depois de editado."""
     from autoedit import papeis
@@ -322,7 +343,7 @@ def _dividir(p: Path, nome: str, cfg: dict, cancelar, avisar):
         r = claude_local.pedir_json(decisoes.pedido_dos_jogos(blocos), lambda d: decisoes.erros_dos_jogos(d, dur),
                                     cancelar, avisar, str(cfg.get("modelo_analise") or ""))  # fmt: skip
         divisas = decisoes.divisas_dos_jogos(r, dur)
-    if divisas:
+    if divisas and not _dono_mexeu_agora(p, nome):
         lista, sai = [], eps.cortes_do_plano(base["plano"])
         for k, (t, _) in enumerate(divisas):
             lista = eps.dividir(lista, k, eps.grudar(t, sai, base["palavras"]), base["duracao"])
@@ -330,8 +351,10 @@ def _dividir(p: Path, nome: str, cfg: dict, cancelar, avisar):
         edicao_e_minha(p)
         diario.anotar("A live mudou de jogo no meio, então virou um episódio para cada: "
                       + ", ".join(f"{j} a partir de {tempo_txt(t)}" for t, j in divisas) + ".", nome)  # fmt: skip
-    elif base["plano"]["dur_final"] > decisoes.MAIOR_EPISODIO and claude_local.disponivel():
+    elif not divisas and base["plano"]["dur_final"] > decisoes.MAIOR_EPISODIO and claude_local.disponivel():
         lista, _ = dv.sugerir_com_claude(p, nome, cfg, cancelar, None, avisar)
+        if _dono_mexeu_agora(p, nome):
+            return
         dv.salvar_divisao(p, lista)
         edicao_e_minha(p)
         if len(lista) > 1:
@@ -398,9 +421,15 @@ def escolher_embalagem(item: dict):
     escolhas = item.setdefault("escolhas", {})
     for it in rascunhos_longos(item):
         g = embalagem.guardada(it["projeto"], ident(it))
-        if g and ident(it) not in escolhas:
-            escolhas[ident(it)] = {"titulo": decisoes.melhor_titulo(g.get("titulos") or []),
-                                   "thumb": decisoes.melhor_thumb(g.get("thumbs") or [])}  # fmt: skip
+        qual = escolhas.setdefault(ident(it), {}) if g else {}
+        for chave, lista, melhor in (
+            ("titulo", "titulos", decisoes.melhor_titulo),
+            ("thumb", "thumbs", decisoes.melhor_thumb),
+        ):
+            if (
+                g and int(qual.get(chave, -1)) < 0
+            ):  # -1 = da outra vez ainda nao tinha opcao (o limite do Claude acabou)
+                qual[chave] = melhor(g.get(lista) or [])
 
 
 # ------------------------------------------------------------------ melhores momentos de uma serie (um clique na tela)
@@ -443,7 +472,7 @@ def projeto_livre(nome: str, video: Path, ocupados) -> str:
     """O nome do projeto desta gravacao. Outro video ja usa: ganha " (2)", " (3)"... (nunca escreve por cima)."""
     base, k = nome_seguro(nome), 1
     while True:
-        tenta = base if k == 1 else f"{base} ({k})"
+        tenta = base if k == 1 else f"{nome_seguro(nome, 70)} ({k})"  # (o transcrever corta o nome em 80 letras)
         de_quem = (ler_json(PASTA_SHORTS / tenta / "projeto.json", {}) or {}).get("video")
         livre = not (PASTA_SHORTS / tenta).exists() or (de_quem and Path(de_quem) == Path(video).resolve())
         if livre and tenta.casefold() not in ocupados:

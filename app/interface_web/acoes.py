@@ -262,6 +262,17 @@ def rodando_alguma() -> bool:
     return any(t.fim is None for t in _tarefas.values())
 
 
+def parar_para_fechar():
+    """O Studio vai fechar ou atualizar: a edicao automatica nao comeca nada novo, e o que parar agora nao conta como "voce parou"."""
+    try:
+        from automatico import motor
+
+        motor.motor().vai_fechar()
+    except Exception as e:  # noqa: BLE001 - fechar tem que funcionar de qualquer jeito
+        registrar("modo automático: não consegui avisar que o Studio vai fechar", e)
+    parar_todas()
+
+
 def parar_todas():
     for t in list(_tarefas.values()):
         parar(t.id)
@@ -501,6 +512,8 @@ def excluir(nome: str, modo: str) -> str:
         liberado = excluir_projeto(pasta, modo)
     except OSError as e:
         raise Aviso(str(e)) from None
+    finally:
+        _avisar_o_automatico(nome, nome="Excluiu")
     if pacotes:
         resultado = mandar_pacotes_para_lixeira(pacotes)
         marcar_pacotes_limpos([id_ for id_, ok, _ in resultado if ok])
@@ -743,7 +756,7 @@ def executar(acao: str, dados: dict) -> dict:
                 janela.minimize()
             elif janela is not None:
                 JANELA["pode_fechar"] = True
-                parar_todas()
+                parar_para_fechar()
                 threading.Timer(0.3, janela.destroy).start()
             return {"ok": True}
         if acao == "atualizar":  # o Studio de antes baixa e instala a versao nova; esta janela fecha para liberar
@@ -751,8 +764,8 @@ def executar(acao: str, dados: dict) -> dict:
             if JANELA["webview"] is not None:
                 threading.Timer(1.5, JANELA["webview"].destroy).start()
             return {"ok": True, "texto": "Abrindo a atualização..."}
-        if acao == "parar_todas":
-            parar_todas()
+        if acao == "parar_todas":  # a tela so chama isto antes de atualizar
+            parar_para_fechar()
             return {"ok": True}
         if acao == "studio_classico":
             abrir_studio_classico()

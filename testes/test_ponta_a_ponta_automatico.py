@@ -18,6 +18,7 @@ pytestmark = [
     pytest.mark.lento,
     pytest.mark.skipif(os.name == "nt" or not shutil.which("ffmpeg"), reason='o "claude" de mentira so roda no Linux'),
 ]
+NOME = "Zerei 100% #3, é tetra & fim"  # tudo o que ja deu problema em nome de arquivo
 MATAR_EM = ("transcrever", "analisar", "gerar_shorts", "gerar_episodio", "embalar")
 
 
@@ -44,10 +45,12 @@ def rodou():
     amb = {n: amostra.montar(TEMP / f"automatico_{n}") for n in ("direto", "caindo")}
     video = TEMP / "live da amostra.mp4"
     amostra_autoedit.gerar(video, largura=1280, altura=720)
-    for a in amb.values():
-        shutil.copy2(video, a["gravacoes"] / "Live da amostra.mp4")
+    shutil.copy2(video, amb["caindo"]["gravacoes"] / "Live da amostra.mp4")
+    shutil.copy2(video, amb["direto"]["gravacoes"] / f"{NOME}.mp4")
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(video), "-t", "130", "-c", "copy",
+                    str(amb["direto"]["gravacoes"] / "sem fala.mkv")], check=True)  # fmt: skip
     (amb["direto"]["gravacoes"] / "quebrada.mp4").write_bytes(b"isto nao e um video" * 5000)
-    direto = amostra.studio(amb["direto"], itens=2)
+    direto = amostra.studio(amb["direto"], itens=3)
     matou = _matar_no_meio(amb["caindo"])
     caindo = amostra.terminar(amostra.studio(amb["caindo"]))
     return {"amb": amb, "direto": amostra.terminar(direto), "caindo": caindo, "matou": matou}
@@ -62,14 +65,16 @@ def _duracao(arq) -> float:
 def test_a_gravacao_fica_pronta_sem_nenhum_clique(rodou):
     r, amb = rodou["direto"], rodou["amb"]["direto"]
     por_nome = {i["nome"]: i for i in r["itens"]}
-    assert por_nome["Live da amostra"]["situacao"] == "pronto" and por_nome["quebrada.mp4"]["situacao"] == "precisa"
-    prontos = {v["video"]: v for v in r["prontos"]}
+    assert por_nome[NOME]["situacao"] == "pronto" and por_nome["quebrada.mp4"]["situacao"] == "precisa"
+    muda = por_nome["sem fala"]  # live sem ninguem falando: nao trava a fila, e o que faltar vem explicado
+    assert muda["situacao"] in ("pronto", "precisa"), r["diario"]
+    prontos = {v["video"]: v for v in r["prontos"] if v["live"] == NOME}
     assert set(prontos) == {"short:1", "short:2", "longo:ep1"}
     assert all(_duracao(v["arquivo"]) > 5 and v["titulo"] for v in prontos.values())
     assert len(prontos["longo:ep1"]["titulos"]) == 5 and Path(prontos["longo:ep1"]["thumb"]).is_file()
-    assert len(r["avisos"]) == 2  # um por gravacao
+    assert len(r["avisos"]) == 3  # um por gravacao
     # o original ficou onde estava, sem copia, e nada foi para a publicacao
-    assert (amb["gravacoes"] / "Live da amostra.mp4").is_file()
+    assert (amb["gravacoes"] / f"{NOME}.mp4").is_file()
     assert not list((amb["trabalho"] / "videos").glob("*.mp4"))
     assert not list((amb["trabalho"] / "publicar").glob("*/*")) if (amb["trabalho"] / "publicar").exists() else True
 

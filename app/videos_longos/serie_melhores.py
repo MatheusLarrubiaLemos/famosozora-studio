@@ -254,6 +254,8 @@ def _marcar_momentos(prontos: list, perfil: dict, pedir=None) -> None:
         except claude_local.Cancelado:
             raise
         except Exception as e:  # noqa: BLE001 - um episodio com erro fica sem momentos; os outros seguem
+            if claude_local.esperar_o_claude(e):
+                raise
             registrar(f"melhores momentos de série: momentos do episódio {f['ep']}", e)
             item["aviso_momentos"] = f"não consegui marcar os momentos ({e})"
             return

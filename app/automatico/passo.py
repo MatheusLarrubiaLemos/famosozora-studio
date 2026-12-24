@@ -121,6 +121,7 @@ def _vivo(pid: int) -> bool:
 
 def main():
     arquivo, studio, modulo, argumentos = Path(sys.argv[1]), int(sys.argv[2]), sys.argv[3], sys.argv[4:]
+    os.environ["STUDIO_AUTOMATICO"] = "1"  # nucleo/claude_local.esperar_o_claude
     juntar_os_filhos()
     if os.name != "nt":
         signal.signal(signal.SIGTERM, lambda *_: _acabar())  # "Parar": leva o ffmpeg junto

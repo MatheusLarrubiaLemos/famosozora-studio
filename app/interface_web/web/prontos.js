@@ -71,10 +71,10 @@ class TelaProntos {
   }
 
   _topo(s) {
-    const n = s.prontos.length;
+    const n = s.prontos.length, parado = s.pausado || s.segurando;
     const sub = !s.ligado ? "A edição automática está desligada" : n ? `${n} ${n > 1 ? "vídeos prontos" : "vídeo pronto"}. Nada é postado sem você.` : "Nada é postado sem você.";
     return topoDaTela("Prontos para postar", sub, s.ligado
-      ? `<button class="botao" data-pr="opcoes">Opções</button><button class="botao ${s.pausado ? "principal" : ""}" data-pr="${s.pausado ? "continuar" : "pausar"}">${s.pausado ? `${icone("tocar")} Continuar` : "Pausar"}</button>`
+      ? `<button class="botao" data-pr="opcoes">Opções</button><button class="botao ${parado ? "principal" : ""}" data-pr="${parado ? "continuar" : "pausar"}">${parado ? `${icone("tocar")} Continuar` : "Pausar"}</button>`
       : `<button class="botao principal" data-pr="ligar">Editar sozinho</button>`);
   }
 
@@ -87,10 +87,10 @@ class TelaProntos {
 
   _lista(s) {
     if (!s.prontos.length) return `<div class="nada">${s.ligado ? "Ainda não tem vídeo pronto. Deixe a gravação na pasta e volte mais tarde." : "Quando você liga, o Studio olha a pasta das gravações, edita o que chegar e põe os vídeos prontos aqui."}</div>`;
-    return s.prontos.map((v, k) => `<article class="pr-cartao ${v.tipo}">
-      <button class="pr-capa" data-pr="tocar" data-k="${k}" aria-label="Assistir ${esc(v.titulo)}" style="background-image:url('${esc(v.thumb ? arq(v.thumb) : v.tipo === "short" ? mini(v.arquivo, 270, 480) : mini(v.arquivo, 640, 360))}')"><span>${icone("tocar")}</span></button>
+    return s.prontos.map((v) => { const quem = `data-item="${v.item}" data-video="${esc(v.video)}"`; return `<article class="pr-cartao ${v.tipo}">
+      <button class="pr-capa" data-pr="tocar" ${quem} aria-label="Assistir ${esc(v.titulo)}" style="background-image:url('${esc((v.thumb ? arq(v.thumb) : v.tipo === "short" ? mini(v.arquivo, 270, 480) : mini(v.arquivo, 640, 360)).replaceAll("'", "%27"))}')"><span>${icone("tocar")}</span></button>
       <div class="pr-texto"><small>${v.serie ? "Melhores momentos" : v.tipo === "short" ? "Short" : "Vídeo longo"} · ${esc(v.live)}</small><h3>${esc(v.titulo)}</h3>
-        <div class="linha"><button class="botao principal" data-pr="postar" data-k="${k}">Postar</button><button class="botao fantasma" data-pr="mais" data-k="${k}">Mais opções</button></div></div></article>`).join("");
+        <div class="linha"><button class="botao principal" data-pr="postar" ${quem}>Postar</button><button class="botao fantasma" data-pr="mais" ${quem}>Mais opções</button></div></div></article>`; }).join("");
   }
 
   _agora(s) {
@@ -99,7 +99,7 @@ class TelaProntos {
       <div class="tarefa-nome">${esc(a.passo)}: ${esc(a.nome)}</div><div class="barra"><div class="barra-cheia" style="width:${a.pct == null ? 100 : Math.round(a.pct)}%"></div></div><div class="tarefa-frase">${esc(a.frase || "")}</div></div>`);
     const espera = s.fila.map((f) => `<div class="pr-linha"><div><strong>${esc(f.nome)}</strong><span>${esc(f.situacao === "parado" ? "Você parou esta gravação." : f.espera || "Na fila")}</span></div>
       ${f.situacao === "parado" ? `<button class="botao" data-pr="tentar" data-id="${f.id}">Continuar</button>` : /espaço/i.test(f.espera) ? '<button class="botao" data-pr="espaco">Liberar espaço</button>' : ""}<button class="botao fantasma" data-pr="tirar" data-id="${f.id}">Tirar da fila</button></div>`);
-    const frase = s.outro_studio ? "Tem outra janela do Studio aberta cuidando da fila." : s.pausado ? "Pausado. O passo que já começou termina, e nada novo começa." : linhas.length || espera.length ? "" : "Nada na fila. O Studio está olhando a pasta das gravações.";
+    const frase = s.outro_studio ? "Tem outra janela do Studio aberta cuidando da fila." : s.segurando ? "Esperando para atualizar o Studio: nada novo começa. Clique em Continuar para desistir." : s.pausado ? "Pausado. O passo que já começou termina, e nada novo começa." : linhas.length || espera.length ? "" : "Nada na fila. O Studio está olhando a pasta das gravações.";
     return `<section class="bloco"><div class="bloco-topo"><h2>Agora</h2><button class="botao fantasma" data-pr="diario">Ver o diário</button></div>${frase ? `<div class="nada">${esc(frase)}</div>` : ""}${linhas.join("")}${espera.join("")}</section>`;
   }
 
@@ -121,8 +121,9 @@ class TelaProntos {
   async _clicou(e) {
     const b = e.target.closest("button[data-pr]");
     if (!b) return;
-    const o = b.dataset.pr, v = this.estado.prontos[Number(b.dataset.k)], id = b.dataset.id;
-    if (o === "ligar") this.ligar();
+    const o = b.dataset.pr, v = this.estado.prontos.find((x) => x.item === b.dataset.item && x.video === b.dataset.video), id = b.dataset.id;
+    if (b.dataset.video && !v) this.carregar();  // esse video saiu da lista: nunca age em outro no lugar dele
+    else if (o === "ligar") this.ligar();
     else if (o === "pausar" || o === "continuar") this._fazer(`automatico_${o}`);
     else if (o === "tentar") this._fazer("automatico_tentar", { item: id });
     else if (o === "tirar") {
@@ -195,12 +196,19 @@ class TelaProntos {
   async opcoes() {
     const s = this.estado, o = await this.app.dialogo.escolher({ titulo: "Edição automática", texto: `Pasta das gravações:\n${s.pasta}`, opcoes: [
       { valor: null, texto: "Fechar" }, { valor: "pasta", texto: "Trocar a pasta" }, ...(s.ja_estavam ? [{ valor: "antigas", texto: "Editar uma gravação antiga" }] : []),
-      { valor: "serie", texto: "Melhores momentos de uma série" }, { valor: "papo", texto: "Papo sem graça" }, { valor: "desligar", texto: "Desligar" }] });
+      { valor: "serie", texto: "Melhores momentos de uma série" }, { valor: "papo", texto: "Papo sem graça" }, { valor: "corretor", texto: s.corretor ? "Parar de consertar sozinho" : "Conferir e consertar sozinho" }, { valor: "desligar", texto: "Desligar" }] });
     if (o === "pasta") this.ligar(true);
     else if (o === "papo") this.soVoce("papo");
+    else if (o === "corretor") this._corretor(!s.corretor);
     else if (o === "antigas") this._escolherDaLista("Editar uma gravação antiga", "Estas já estavam na pasta quando você ligou, então ficaram de fora.", (await api("automatico_antigas")).gravacoes.map((g) => ({ nome: g.nome, dados: { chave: g.chave } })), "automatico_incluir", "Editar");
     else if (o === "serie") this._escolherDaLista("Melhores momentos de uma série", "Séries sem episódio novo há 14 dias ou mais. O resto é automático.", (await api("automatico_series")).series.map((x) => ({ nome: x, dados: { serie: x } })), "automatico_serie", "Fazer");
     else if (o === "desligar" && await this.app.dialogo.confirmar({ titulo: "Desligar a edição automática?", texto: "O que está rodando para. Os vídeos prontos continuam nos projetos.", sim: "Desligar" })) this._fazer("automatico_desligar");
+  }
+
+  async _corretor(liga) {
+    if (liga && !await this.app.dialogo.confirmar({ titulo: "Conferir e consertar sozinho?", sim: "Ligar",
+      texto: "Antes de aparecer aqui, cada vídeo passa por uma conferência, com o Claude olhando como quem nunca viu a live. O que estiver errado é consertado uma vez, e fica a melhor das duas versões. Um Short sem graça é descartado. Gasta um pouco mais do seu plano do Claude e do tempo do PC." })) return;
+    this._fazer("automatico_corretor", { sim: liga });
   }
 
   _escolherDaLista(titulo, sub, lista, acao, botao) {

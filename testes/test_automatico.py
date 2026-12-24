@@ -575,3 +575,226 @@ def test_serie_no_automatico_nunca_faz_a_segunda_duracao(tmp_path, monkeypatch):
     lista.append({"ok": False, "texto": "Nenhuma palavra cortada", "detalhe": "momento 3"})
     with pytest.raises(passos.Precisa, match="momento 3"):
         passos.gerar_serie({"projeto": "Zelda - melhores momentos"})
+
+
+def test_duas_janelas_do_studio_so_uma_cuida_da_fila(mundo, monkeypatch):
+    from nucleo.trava import trava
+
+    monkeypatch.setattr(motor, "carregar_config", lambda: {"automatico_ligado": False})
+    monkeypatch.setitem(motor._vivo, "outro", False)  # (no fim do teste, volta a ser o que era)
+    monkeypatch.setitem(motor._vivo, "motor", None)
+    with trava(diario.pasta() / "motor.lock") as minha:
+        assert minha
+        motor.iniciar()
+        for _ in range(100):
+            if motor.outro_studio():
+                break
+            time.sleep(0.02)
+        assert motor.outro_studio() and acoes.ANTES_DO_CLIQUE == []
+        motor.desligar()
+
+
+def test_atualizando_nao_comeca_passo_novo(mundo):
+    _gravar(mundo.pasta / "live.mp4")
+    while not mundo.abertas:
+        mundo.motor.tick(mundo.cfg)
+        mundo.relogio.t += 61
+    mundo.motor.segurar = True
+    mundo.andar(10)
+    assert len(mundo.fez) == 1 and mundo.motor.estado()["livre"]
+
+
+def test_disco_cheio_no_meio_do_render_espera(mundo):
+    _gravar(mundo.pasta / "live.mp4")
+    mundo.erros["gerar_shorts"] = "[Errno 28] No space left on device"
+    mundo.andar(100)
+    assert mundo.situacoes() == {"live": "andando"}
+    mundo.erros.clear()
+    mundo.andar(100)
+    assert mundo.situacoes() == {"live": "pronto"}
+
+
+def test_conta_dos_jogos_aguenta_live_de_9_horas():
+    blocos = [{"inicio": k * 30.0, "resumo": "andando na vila", "lugar": "vila"} for k in range(1080)]
+    inicio = time.perf_counter()
+    assert len(decisoes.pedido_dos_jogos(blocos)) < 80_000 and time.perf_counter() - inicio < 0.5
+
+
+# ------------------------------------------------------------------ o que o revisor de fora achou na 1.28.0
+def _grupo(pasta, nomes, quando):
+    return [{**FICHA, "arquivo": str(a), "chave": vigia.chave(a), "acabou": quando + k}
+            for k, a in enumerate(_gravar(pasta / n, 10 + k) for k, n in enumerate(nomes))]  # fmt: skip
+
+
+def _comecar_um(mundo):
+    _gravar(mundo.pasta / "live.mp4")
+    while not mundo.abertas:
+        mundo.motor.tick(mundo.cfg)
+        mundo.relogio.t += 61
+
+
+def test_duas_lives_em_partes_nunca_dividem_o_mesmo_arquivo(mundo):
+    from videos_longos.juntar import arq_partes
+
+    m = mundo.motor
+    m._novo_da_pasta(_grupo(mundo.pasta, ["Bully 1.mp4", "Bully 2.mp4"], 1))
+    m._novo_da_pasta(_grupo(mundo.pasta, ["Bully 3.mp4", "Bully 4.mp4"], 9))
+    a, b = m.dados["itens"]
+    assert a["video"] != b["video"] and a["projeto"] != b["projeto"]
+    video = Path(a["video"])
+    video.parent.mkdir(parents=True, exist_ok=True)
+    video.write_bytes(b"1")
+    gravar_json(arq_partes(video), {"partes": [{"arquivo": "Bully 3.mp4"}, {"arquivo": "Bully 4.mp4"}]})
+    assert not passos.juntou(a)
+    with pytest.raises(passos.Precisa):  # e nunca joga fora o video da outra
+        passos.juntar(a)
+    gravar_json(arq_partes(video), {"partes": [{"arquivo": "Bully 1.mp4"}, {"arquivo": "Bully 2.mp4"}]})
+    assert passos.juntou(a)
+
+
+def test_fechar_com_passo_rodando_continua_na_proxima_vez(mundo):
+    _comecar_um(mundo)
+    assert mundo.motor.trabalhando()
+    mundo.motor.vai_fechar()
+    assert not mundo.motor.trabalhando()  # a janela nao pergunta de novo no meio da atualizacao
+    for t in list(mundo.abertas):
+        acoes.parar(t.id)
+    mundo.motor.tick(mundo.cfg)
+    assert mundo.situacoes() == {"live": "andando"} and len(mundo.fez) == 1
+    mundo.motor.continuar()  # desistiu de atualizar
+    assert not mundo.motor.segurar
+
+
+def test_excluir_segura_e_tira_da_fila(mundo):
+    _comecar_um(mundo)
+    feitos = len(mundo.fez)
+    mundo.motor.ceder("live", nome="Excluir")
+    for _ in range(3):
+        mundo.motor.tick(mundo.cfg)
+    assert len(mundo.fez) == feitos  # a Lixeira pode demorar: nada recomeca no meio
+    mundo.motor.ceder("live", nome="Excluiu")
+    assert mundo.situacoes() == {"live": "tirado"}
+
+
+def test_clique_do_dono_reserva_o_projeto(mundo):
+    _comecar_um(mundo)
+    feitos = len(mundo.fez)
+    mundo.motor.ceder("live", "shorts.gerar_shorts")
+    mundo.motor.tick(mundo.cfg)
+    assert len(mundo.fez) == feitos
+    mundo.relogio.t += 11
+    mundo.motor.tick(mundo.cfg)
+    mundo.motor.tick(mundo.cfg)
+    assert len(mundo.fez) == feitos + 1
+
+
+def test_gravacao_que_nao_abriu_e_lida_de_novo(mundo):
+    arq = _gravar(mundo.pasta / "corrompida.mkv")
+    mundo.andar(8)
+    item = mundo.motor.dados["itens"][0]
+    assert item["passos"]["abrir"]["situacao"] == "falhou"
+    assert mundo.motor.tentar_de_novo(item["id"])
+    assert mundo.motor.dados["itens"] == [] and vigia.chave(arq) not in mundo.motor.dados["vistos"]
+    mundo.andar(8)
+    assert len(mundo.motor.dados["itens"]) == 1
+
+
+def test_religar_na_mesma_pasta_nao_perde_a_que_acabou_de_chegar(mundo, monkeypatch):
+    arq = _gravar(mundo.pasta / "nova.mp4")
+    monkeypatch.setattr(
+        motor, "carregar_config", lambda: {"automatico_ligado": True, "automatico_pasta": str(mundo.pasta)}
+    )
+    monkeypatch.setattr(motor, "salvar_config", lambda d: None)
+    mundo.motor.ligar(mundo.pasta)
+    assert vigia.chave(arq) not in mundo.motor.dados["vistos"]
+    monkeypatch.setattr(
+        motor, "carregar_config", lambda: {"automatico_ligado": False, "automatico_pasta": str(mundo.pasta)}
+    )
+    mundo.motor.ligar(mundo.pasta)
+    assert mundo.motor.dados["vistos"][vigia.chave(arq)] == "ja_estava"
+
+
+def test_serie_pode_ser_refeita(mundo):
+    m = mundo.motor
+    velho = m.fazer_serie("Bully")
+    assert m.fazer_serie("Bully") is velho
+    velho["situacao"] = "pronto"
+    novo = m.fazer_serie("Bully")
+    assert novo is not velho and velho["situacao"] == "tirado" and novo["situacao"] == "andando"
+
+
+def test_titulo_que_chega_depois_do_limite_e_usado(monkeypatch):
+    from publicacao import embalagem
+
+    g = {"titulos": [], "thumbs": [{"arquivo": "a"}], "aviso": "O limite de uso do seu plano do Claude acabou"}
+    monkeypatch.setattr(passos, "rascunhos_longos", lambda i: [{"projeto": "p", "video": "v"}])
+    monkeypatch.setattr(embalagem, "guardada", lambda p, i: g)
+    item = {}
+    passos.escolher_embalagem(item)
+    g.update(titulos=[{"titulo": "Bom"}], aviso="")
+    passos.escolher_embalagem(item)
+    assert item["escolhas"]["ep"] == {"titulo": 0, "thumb": 0}
+    item["escolhas"]["ep"]["titulo"] = 3  # o dono trocou: fica
+    passos.escolher_embalagem(item)
+    assert item["escolhas"]["ep"]["titulo"] == 3
+
+
+def test_nome_comprido_repetido_nao_perde_o_numero(tmp_path, monkeypatch):
+    from nucleo.comum import nome_seguro
+
+    monkeypatch.setattr(passos, "PASTA_SHORTS", tmp_path)
+    primeiro = passos.projeto_livre("a" * 90, tmp_path / "x.mp4", set())
+    segundo = passos.projeto_livre("a" * 90, tmp_path / "y.mp4", {primeiro.casefold()})
+    assert segundo != primeiro and segundo.endswith("(2)") and nome_seguro(segundo) == segundo
+
+
+def test_analise_refeita_continua_sendo_do_automatico(tmp_path, monkeypatch):
+    monkeypatch.setattr(passos, "PASTA_SHORTS", tmp_path)
+    p = tmp_path / "live"
+    (p / "analise").mkdir(parents=True)
+    gravar_json(p / "edicao.json", {"trechos": [{"inicio": 1, "fim": 2, "origem": "auto"}]})
+    passos.edicao_e_minha(p)
+    (p / passos.COPIA).write_text("{}")
+    (p / "analise" / "analise.json").write_text("{}")
+    monkeypatch.setattr("videos_longos.dividir_com_claude.plano_da_live",
+                        lambda *a: {"duracao": 100.0, "plano": {"dur_final": 100.0}, "dados": {}})  # fmt: skip
+    assert passos._conferir_tamanho({"projeto": "live"}, p, {}) == "refazer" and not (p / passos.COPIA).exists()
+    gravar_json(p / "edicao.json", {"trechos": [{"inicio": 1, "fim": 3, "origem": "auto"}]})
+    m = motor.Motor()
+    m._feito(m._novo("live", "live"), m._passo("analisar"))
+    assert not passos.mexida_pelo_dono(p)
+
+
+def test_video_gerado_de_novo_volta_a_ser_conferido(mundo, monkeypatch):
+    m, faltam = mundo.motor, [0]
+    item = m._novo("live", "live", episodio=False)
+    passos.pasta(item).mkdir(parents=True)
+    for p in m._passos(item):
+        item["passos"][p.nome] = {"situacao": "feito"}
+    item["situacao"] = "pronto"
+    monkeypatch.setattr(m._passo("conferir_shorts"), "falta", lambda i: faltam[0])
+    m._gerados_de_novo()
+    assert item["situacao"] == "pronto"
+    faltam[0] = 1
+    m._gerados_de_novo()
+    assert item["situacao"] == "andando" and "conferir_shorts" not in item["passos"]
+
+
+def test_sem_limite_na_serie_espera_em_vez_de_fazer_pior(monkeypatch):
+    from nucleo import claude_local
+
+    erro = claude_local.ErroLimite("acabou")
+    monkeypatch.delenv("STUDIO_AUTOMATICO", raising=False)
+    assert not claude_local.esperar_o_claude(erro)  # no clique do dono, segue como sempre
+    monkeypatch.setenv("STUDIO_AUTOMATICO", "1")
+    assert claude_local.esperar_o_claude(erro) and not claude_local.esperar_o_claude(ValueError("x"))
+
+
+def test_segunda_janela_so_mostra(monkeypatch):
+    from interface_web import prontos
+
+    monkeypatch.setitem(motor._vivo, "outro", True)
+    for acao in ("automatico_pausar", "automatico_tirar", "prontos_descartar", "automatico_desligar"):
+        with pytest.raises(acoes.Aviso, match="outra janela"):
+            prontos.executar(acao, {})
+    assert "estado" in prontos.executar("automatico_estado", {})

@@ -10,6 +10,7 @@
 # - Live dividida em partes: as partes sao pedidas AO MESMO TEMPO (2 por padrao; "claude_pedidos_simultaneos"
 #   no config.json; 1 = uma de cada vez). Se uma parte der erro, as outras param.
 import json
+import os
 import re
 import subprocess
 import threading
@@ -96,6 +97,12 @@ def falta_login(texto: str) -> bool:
     """A mensagem de erro do Claude Code (em ingles) e de login vencido ou que falta?"""
     texto = texto.lower()
     return any(s in texto for s in SINAIS_SEM_LOGIN)
+
+
+def esperar_o_claude(erro: Exception) -> bool:
+    """Na edicao automatica, sem limite ou sem login o passo para e tenta de novo depois, em vez de seguir com o plano B (os picos
+    de volume, o roteiro simples): ninguem esta olhando para perceber a diferenca. Nos cliques do dono, segue como sempre."""
+    return isinstance(erro, ErroParar) and os.environ.get("STUDIO_AUTOMATICO") == "1"
 
 
 def disponivel() -> bool:

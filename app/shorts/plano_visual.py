@@ -294,6 +294,8 @@ def _efeitos(corte: dict, m: dict, virada, trecho: dict, cfg: dict) -> list:
         if congela:
             t = borda_de_palavra(t, palavras)
             motivo = motivo or ("" if _cabe_parar(t - m["ini"], m) else "cai na ponta do corte")
+        if f"{p['tipo']}-{float(p['tempo']):.2f}" in (corte.get("efeitos_desligados") or []):
+            motivo = motivo or "atrapalhava, na conferência do Short pronto"
         quem = " e ".join(SINAIS[s] for s in p["sinais"] if s in SINAIS)
         por_que = str(p.get("motivo_do_pedido") or "") or e.get("nome", p["tipo"])
         efeito = {"id": f"{p['tipo']}-{float(p['tempo']):.2f}", "tipo": p["tipo"], "nome": e.get("nome", p["tipo"]),

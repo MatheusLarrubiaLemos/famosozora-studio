@@ -89,7 +89,7 @@ def _ao_fechar(janela):
                         "Tem tarefa rodando", "Ainda tem tarefa rodando (veja em Rodando agora).\n\n"
                         "Fechar o Studio PARA essas tarefas (o que já foi feito fica). Fechar assim mesmo?"):  # fmt: skip
                     return
-                acoes.parar_todas()
+                acoes.parar_para_fechar()
             estado["pode"] = True
         except Exception as e:  # um erro aqui nao pode deixar a janela impossivel de fechar
             registrar("interface nova: erro ao fechar", e)

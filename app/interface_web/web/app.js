@@ -92,9 +92,10 @@ class App {
   async atualizar() {
     if (!(await esperarOAutomatico(this))) return;
     if (this.tarefas.rodando().length && !(await this.dialogo.confirmar({ titulo: "Atualizar o Studio", sim: "Atualizar mesmo assim", perigo: true,
-      texto: "Tem tarefa rodando. Para atualizar, o Studio fecha e as tarefas param (o que já foi feito fica).\n\nAtualizar agora?" }))) return;
+      texto: "Tem tarefa rodando. Para atualizar, o Studio fecha e as tarefas param (o que já foi feito fica).\n\nAtualizar agora?" }))) return api("automatico_segurar", { sim: false }, { calado: true });
     await api("parar_todas", {}, { calado: true });
     if (await api("atualizar")) this.avisar("Abrindo a atualização... o Studio vai fechar e abrir de novo.");
+    else api("automatico_segurar", { sim: false }, { calado: true });  // nao abriu: a edicao automatica continua
   }
 
   mostrarTela(nome) {

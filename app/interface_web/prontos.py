@@ -23,6 +23,25 @@ def _motor():
     return motor.motor()
 
 
+SO_LER = ("automatico_estado", "automatico_diario", "automatico_antigas", "automatico_series", "automatico_musicas", "prontos_postar",
+          "automatico_segurar")  # fmt: skip
+
+
+def _na_segunda_janela(acao: str):
+    """Outra janela do Studio cuida da fila: esta so mostra o que esta gravado. Mexer daqui escreveria por cima da outra."""
+    from automatico import motor
+
+    if not motor.outro_studio():
+        return
+    if acao not in SO_LER:
+        raise Aviso(
+            "Tem outra janela do Studio aberta cuidando da edição automática. Faça isso nela, ou feche ela primeiro."
+        )
+    m = motor.motor()
+    with m.trava:
+        m.dados = m._ler()
+
+
 # ------------------------------------------------------------------ a lista de prontos
 def _aprovados(item: dict, itens: list) -> list:
     """So o que foi conferido e nao tem nada que impeca."""
@@ -46,6 +65,8 @@ def _do_item(item: dict) -> list:
     out = []
     for tipo, itens in (("short", [] if item["tipo"] == "serie" else passos.rascunhos_shorts(item)),
                         ("longo", passos.rascunhos_longos(item))):  # fmt: skip
+        if _motor().corrigindo(item, tipo):  # o corretor ainda pode trocar o video: so aparece quando ele terminar
+            continue
         for it in _aprovados(item, itens):
             nome = f"short:{it['n']}" if tipo == "short" else f"longo:{passos.ident(it)}"
             if nome in fora:
@@ -300,7 +321,7 @@ def estado() -> dict:
     if not e["ligado"] and not _motor().dados["itens"]:
         return {**e, "prontos": [], "so_voce": [], "outro_studio": False}
     return {**e, "prontos": lista(), "so_voce": so_voce(cfg), "outro_studio": motor.outro_studio(),
-            "tirar_papo": bool(cfg.get("automatico_tirar_papo"))}  # fmt: skip
+            "tirar_papo": bool(cfg.get("automatico_tirar_papo")), "corretor": bool(cfg.get("automatico_corretor"))}  # fmt: skip
 
 
 def executar(acao: str, dados: dict) -> dict | None:
@@ -346,6 +367,7 @@ def executar(acao: str, dados: dict) -> dict | None:
         "automatico_antigas": antigas,
         "automatico_incluir": lambda: fazer(_motor().incluir(str(dados.get("chave") or ""))),
         "automatico_papo": papo,
+        "automatico_corretor": lambda: salvar_config({"automatico_corretor": bool(dados.get("sim"))}) or {},
         "automatico_musicas": musicas,
         "automatico_segurar": segurar,
         "automatico_series": lambda: {"series": series_paradas()},
@@ -358,6 +380,7 @@ def executar(acao: str, dados: dict) -> dict | None:
     }
     if acao not in botoes:
         return None
+    _na_segunda_janela(acao)
     r = botoes[acao]()
     if acao not in ("automatico_estado", "automatico_diario"):
         with _trava:
