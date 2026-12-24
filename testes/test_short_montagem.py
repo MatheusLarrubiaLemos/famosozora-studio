@@ -750,7 +750,7 @@ def test_o_layout_escolhido_vale_mesmo_sem_a_camera_marcada(pv, tmp_path, monkey
     corte = {**ms.CORTE, "titulo": "Um", "enquadramento": "reacao"}  # (com foco)
     pasta = _projeto(tmp_path, corte, {**corte, "foco": None})
     de_mentira = {"achar_programa": "ffmpeg", "dimensoes_video": (1920, 1080), "duracao_video": 60.0, "Retranscritor": None,
-                  "Falantes": None, "fps_video": "30", "escolher_codificador": "x264"}  # fmt: skip
+                  "Falantes": None, "fps_video": "30", "tem_audio": True, "escolher_codificador": "x264"}  # fmt: skip
     for nome, valor in de_mentira.items():
         monkeypatch.setattr(gs, nome, lambda *a, valor=valor: valor)
     for layout, com_foco, sem_foco in (("recorte",) * 3, ("desfocado",) * 3, ("camera", "jogo", "desfocado")):

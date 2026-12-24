@@ -26,6 +26,8 @@ São cinco produtos, todos feitos das lives do canal: **a live** (só a embalage
 5. Trabalho dividido entre ajudantes (subagentes): cada um numa cópia própria do repositório (`git worktree`), criada a
    partir desta branch, e com arquivos diferentes. No fim de cada fase, um ajudante que **não escreveu** o código tenta
    quebrar o resultado.
+6. **Depois de cada push, olhar o resultado dos testes no GitHub.** Lá não tem ffmpeg nos testes rápidos: teste rápido que precise
+   dele falha só lá e segura a versão.
 
 ### Portões (o que só anda com o "sim" do dono)
 - Nada vai para a `main` nem vira versão sem o dono escrever **"pode lançar"** (depois, `/lancar-versao`).
@@ -403,7 +405,8 @@ e explicam, sem prometer que o YouTube vai aprovar.
 
 **Para lançar a 1.21.0** (Fase 0, detector, zoom, vídeo relacionado, série na duração certa, retrospectiva, banco e triagem,
 marcador, OBS e Intel): o código está pronto e passou pela revisão feita para quebrar (os defeitos e as medidas estão na tabela da
-seção 7 e no `CHANGELOG.md`). Ela termina no commit **`b09306b`**: os commits seguintes desta branch já são da 1.22.0. Falta o
+seção 7 e no `CHANGELOG.md`). Ela termina no commit **`b09306b`**: os commits seguintes desta branch já são da 1.22.0. **Junto com ela vai o commit `3dbe2b7`** (`git cherry-pick`), que só
+mexe nos testes: sem ele, os testes do GitHub (Windows, sem ffmpeg) falham e a versão não sai. Falta o
 **"pode lançar" do dono**, e isto só ele consegue, no PC do canal:
 1. gerar uma série de verdade nas duas durações e escolher assistindo;
 2. criar a retrospectiva de 2026, conferir data e jogo das lives, revisar, assistir e aprovar.
