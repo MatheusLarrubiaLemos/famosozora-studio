@@ -8,55 +8,176 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
-## [1.25.0] - em andamento
+## [1.25.0] - 2026-12-24
 
-**Conferir antes de publicar.** Quinta parte do plano que está em `docs/PLANO QUALIDADE.md`.
+**Shorts melhores de assistir, episódio com cara de programa de TV, o Studio ligado ao canal e a conferência antes de publicar.**
+São quatro partes do plano `docs/PLANO QUALIDADE.md` lançadas juntas (por isso o número pula da 1.21 para a 1.25). As diretrizes do
+canal mudaram junto: abertura, final e nota dos Shorts, e a conversa boa que fica no vídeo longo.
 
-### Que jogo gravar
-Na tela Canal, uma janela nova ajuda a comparar ideias antes de gastar uma tarde gravando.
-- **Nota de 0 a 100 por jogo ou tema**, somada das suas respostas a 9 perguntas curtas: espaço para canal pequeno (peso 30),
-  encaixe com o canal e com os amigos (30), procura (20) e momento (20). Os pesos mudam. Cada pergunta de pesquisa tem o botão que
-  já abre o lugar certo (busca do YouTube, Steam, Google Trends).
-- **O que falta responder aparece**: em vez de inventar, o Studio mostra entre que notas o jogo pode ficar.
-- **A previsão fica guardada.** Clicou em "Vou gravar", a nota não muda mais. 28 dias depois do vídeo, você diz como foi (ou, com o
-  canal ligado e as contas aceitas, o Studio vê pelos números). Com 6 resultados, ele começa a dizer se a nota acerta.
-- Procura e momento mudam rápido: resposta com mais de duas semanas pede para olhar de novo.
-- A pesquisa é sua: as regras da API do YouTube não deixam usar os dados dela para criar uma nota.
+**Shorts melhores de assistir.**
 
-### Pronto para publicar?
-- Quadro novo em **Revisar antes de publicar**. Assim que a janela abre, o Studio mede o vídeo pronto e mostra o que está errado, o que
-  só você pode conferir e o que está certo. Vale para Short, episódio, melhores momentos, Top 10 e retrospectiva.
-- **Imagem e som** (pede um “Publicar assim mesmo”): volume fora do padrão, som e imagem separados, tela preta ou congelada, clarões
-  demais e palavra cortada numa emenda. Cartões, imagem parada de propósito e o outro não contam como defeito.
-- **Edição** (só avisa): o título promete algo que ninguém fala no vídeo, desfecho sem a preparação, Short sem virada, som em cima da
-  fala e jogo parado por mais de 30 segundos sem ninguém falar.
-- **Já publicado:** mostra quanto do vídeo já saiu em outro lugar. Se mais da metade já saiu no mesmo formato, pede para você escrever
-  por que este é diferente (e lembra a resposta).
-- **Regras do YouTube** (avisa e explica): palavrão no título, violência gráfica na thumb e nos 7 primeiros segundos, edição própria e
-  história. O Claude olha 4 quadros do começo e a thumb. Se parecer que há criança ou adolescente, o Studio para e pede para você
-  conferir a regra de hoje. Quem aprova ou monetiza é o YouTube: o Studio não promete isso.
-- **Preparar a live** ganhou a lista do que conferir antes de abrir a live.
-- Pelo Claude (automação), publicar também passa por essa conferência: ações `conferir_medir` e `conferir_ver`.
+### Shorts escolhidos com nota que dá para conferir
+- Antes, o Claude lia só a transcrição, escolhia os cortes e dava nota para si mesmo, tudo de uma vez. Agora são passos
+  separados: o Studio **ouve** a live (risadas, gritos, silêncios), o Claude **lê** a conversa com essas marcas e com as que
+  você fez durante a live, dá a **nota** de cada trecho, um **juiz** compara os finalistas e só os aprovados ganham título e
+  legenda.
+- **O Claude olha a tela dos melhores trechos.** Ele vê 6 quadros de cada um e o momento principal em tamanho grande, e diz se o
+  acontecimento aparece, se dá para ver no celular e onde está a ação, para o zoom mirar no lugar certo. Gasta alguns pedidos a mais
+  da sua assinatura; para desligar, `"olhar_tela": false` no `config.json`.
+- **O Studio percebe quando vocês falam ao mesmo tempo** em volta das risadas e gritos mais fortes, e avisa o Claude. É uma pista: às
+  vezes ele conta gente a menos.
+- A **nota vai de 0 a 100**: virada ou piada (25), quem nunca viu o canal entende (20), prende nos 2 primeiros segundos (20),
+  reação de verdade (20) e dá para ver no celular (15). O Claude copia a frase que prova a graça, e o Studio confere se ela
+  existe naquele trecho.
+- O **juiz** é outra conversa, que não sabe das notas. Ele compara os trechos de dois em dois, duas vezes, em ordens
+  diferentes, e responde “eu mandaria isso para um amigo?”.
+- **A régua nunca baixa.** Menos de 65 não vira Short, mesmo que não sobre nenhum. Também fica de fora: piada interna, mais de
+  15 segundos de explicação, lance sem desfecho, menu que não dá para ler, zoação cruel com pessoa real e trecho que já virou
+  Short. Quando nada passa, a lista mostra **Nenhum trecho passou na nota** e o Início para de cobrar.
+- Janela nova: **Shorts > Ver os trechos e as notas**. Ela mostra todos os trechos avaliados, os que passaram e os que ficaram
+  de fora, com o vídeo já no ponto certo, a nota aberta nos cinco critérios, a frase que prova, o motivo e a opinião do juiz.
+- Dessa janela você **troca um Short por outro trecho** ou **faz um Short com um que ficou de fora**: a escolha final é sua. Se
+  faltar título e legenda, o Claude escreve na hora, e o vídeo já é gerado. Em **Revisar os Shorts** o mesmo botão se chama
+  **Trocar por outro trecho**. Short na fila ou publicado não sai.
+- O **gancho não entrega mais o final**, e o corte não cai no meio de uma palavra nem corta a risada.
+- **Escolher de novo não muda o número** dos Shorts que você já gerou, editou, agendou, publicou ou escolheu na janela.
+- **Parou no meio** (internet, limite do Claude)? Ao pedir de novo, ele continua de onde parou.
+- Os Shorts sugeridos pelos **melhores momentos de série** passam pela mesma nota: botão **Dar nota às sugestões da série**. Os
+  que já existiam ficam esperando por ela, menos os que você editou, agendou ou publicou.
+- Isso custa mais: numa live inventada de 29 minutos, a escolha passou de 43 segundos para pouco mais de 1 minuto e gastou cerca
+  do dobro do limite do Claude.
+- `python -m shorts.calibrar` compara a nota nova com a antiga nos Shorts que você marcou como bons e ruins.
+- O `cortes.json` passou para a versão 4. Projetos antigos são convertidos sozinhos, com cópia.
 
-### Consertos depois da revisão desta parte
-Outro revisor tentou quebrar as duas janelas novas. Os 31 defeitos que ele achou foram consertados, e quase todos viraram teste:
-- **Vídeo estragado não sai mais calado.** Se o arquivo não abre, ou se a lista de cortes ou o roteiro estragou, o Studio para e avisa.
-- **Trocar a thumb confere a thumb nova.** Antes valia o que o Claude viu na antiga. E, se o vídeo for gerado de novo no meio da
-  conferência, o resultado do velho é jogado fora.
-- **Mudou o corte e não gerou o Short de novo? O Studio avisa.** Também confere a palavra cortada dentro do Short, na abertura e no
-  começo e no fim do episódio.
-- **O que não deu para medir aparece como “só você pode conferir”**, não mais como certo: sem transcrição, vídeo longo, projeto antigo.
-- **“Publicar assim mesmo” só vale para o que você leu.** Defeito novo pergunta de novo, e com mais de 12 a lista diz quantos faltam.
-- **O motivo de repetir não se preenche mais sozinho.** A frase da outra vez vira um botão.
-- **Menos alarme à toa:** tela preta curta ou menu parado longe de um corte só avisa (pode ser do jogo), e “10 anos de canal” não é
-  mais idade de criança. Já “ele tem doze anos” agora é.
-- **Sem o Claude**, o Studio não fica tentando olhar as imagens a cada vez: diz para você olhar e tenta de novo depois de 12 horas.
-- **Que jogo gravar:** vídeo que saiu antes da previsão não conta como acerto; 45 dias depois de “Vou gravar”, a lista de hoje
-  pergunta se já saiu; e uma linha estragada no arquivo não derruba mais a janela.
+### O Short bem montado
+- **Começo que prende.** O gancho agora tem de 1 a 2,5 segundos e **para antes da virada**: mostra a tensão sem entregar o
+  final. Se não couber sem cortar uma palavra, o Short abre direto na ação.
+- **Texto curto no começo** (de 3 a 7 palavras), já no primeiro quadro e por 2,6 segundos: quem está passando o feed entende do
+  que se trata antes de ouvir. O texto vem da escolha do corte ou de você; o Studio não inventa.
+- **Cada corte com o enquadramento dele.** Quando a graça está na reação, a câmera fica em cima e o jogo embaixo, como antes.
+  Quando está no que se vê, o jogo ocupa a tela toda e, na hora da reação, corta para o seu rosto. O recorte do jogo vai para
+  onde a coisa acontece (antes ficava sempre no meio), e mapa, placar ou menu pequeno aparece de perto na hora em que importa.
+- **Todo texto fica na parte da tela que o celular não tapa** com os botões e o nome do canal. Antes a legenda descia além
+  dela. Legenda comprida quebra em duas linhas, e palavra enorme diminui a letra em vez de sair da tela.
+- **A palavra gritada aparece maior** na legenda, só enquanto é falada.
+- **Efeitos de vídeo nos Shorts** (zoom no rosto, tremor, imagem parada...): no máximo 2 por Short, e só com dois sinais de
+  acordo (o som e a fala, por exemplo) ou com a sua marca. Quando a imagem para, o som do vídeo para junto, e a música abaixa
+  ou para na hora certa. São os mesmos de **Configurações > Efeitos de vídeo**.
+- **Final alternado.** Um Short acaba com o INSCREVA-SE e outro acaba seco, logo depois da reação, para os números do canal
+  mostrarem qual funciona melhor. Para usar um só: `shorts_final` no `config.json`.
+- **Volume do YouTube** (−14 LUFS). No vídeo de teste, os Shorts saíam uns 8 dB mais baixos que isso.
+- **O Studio confere cada Short pronto** e avisa se o começo saiu preto, liso ou aparecendo aos poucos, ou se o volume ficou
+  fora do padrão.
+- **Os sons que você pôs não saem do lugar.** Ligou ou desligou o gancho ou um efeito, ou cortou um pedaço de dentro do Short?
+  Cada som continua no mesmo momento do vídeo. Se esse momento saiu do Short, o som fica guardado e volta se você desfizer.
+- **Os Shorts que já estavam prontos continuam como eram.** Se você refizer um deles, mudam só a altura da legenda e o volume.
+  Para ter a montagem nova, refaça todos, ou exclua o Short e gere de novo.
 
-## [1.24.0] - em andamento
+- **Você decide a montagem.** Em **Revisar os Shorts**, a aba **Montagem** mostra o texto do começo, o gancho, o que aparece na tela,
+  cada efeito com o motivo e o final. Mude o que quiser e clique em **Renderizar de novo só este**.
 
-**O Studio ligado ao canal.** Quarta parte do plano que está em `docs/PLANO QUALIDADE.md`: ver o que segurou o público e o que o
+### Consertos nos Shorts
+- O som e a imagem do Short acabam exatamente juntos.
+- Depois de cortar um pedaço de dentro do Short, os efeitos sonoros dali em diante saíam atrasados. Consertado.
+- Se o antivírus segura o vídeo por um instante, o Short não falha mais no fim da geração.
+
+### Consertos depois da revisão dos Shorts
+Outro revisor tentou quebrar a escolha e a geração dos Shorts. O que ele achou foi consertado, e cada caso virou teste:
+- **Trecho já publicado não volta como Short novo.** Voltava em quatro situações: pela troca, depois de excluir o Short do PC;
+  com a mesma piada e pontas diferentes; e quando a fila ou a lista de cortes estragava. A fila agora tem uma cópia.
+- **Não dá mais para trocar ou escolher cortes enquanto os Shorts são gerados** (nem gerar enquanto a escolha roda). Antes o
+  vídeo podia sair com um trecho e o número de outro.
+- **Todo veto do Claude vale**, mesmo escrito de outro jeito ("Crueldade", "25 segundos"). Na dúvida, o trecho não passa.
+- **O gancho nunca mostra a frase da piada**, nem quando ela é dita um pouco antes do ponto marcado.
+- **Legenda corrigida que veio pela metade** não apaga mais o resto da fala.
+- **A prova precisa provar:** uma palavra solta, um silêncio ou a sua marca não bastam para dizer que alguém reagiu.
+- **Cena de violência gráfica** não recebe efeito em nenhum ponto do corte.
+- **O som do efeito não cai em cima da fala:** o Studio mede quanto ele dura.
+- **Short antigo ganhou o botão "Refazer com a montagem nova"** (Revisar os Shorts > Montagem). Excluir e gerar de novo, como a
+  tela mandava, tirava o corte da lista.
+- Projeto da 1.20.0 não fica mais com dois vídeos de mesmo número; nenhum Short passa de 60 s nem por centésimos; as tags não
+  viram letras soltas; gerar de novo não esquece o agendamento; vídeo sem som diz o motivo em vez de só falhar.
+
+### Shorts de jogos diferentes, um dia após o outro
+- **Publicar todos os Shorts prontos** agora intercala os jogos: no máximo **2 seguidos do mesmo jogo**, contando os que já
+  estão agendados, sempre que houver Short pronto de outro jogo. O que já está na fila não muda de dia.
+- Os dias que ficaram **sem Short** no meio da fila são preenchidos primeiro. Antes, os novos iam sempre para depois do último.
+- A tela **Publicação** mostra o estoque: quantos Shorts prontos estão sem data, quantos dias eles cobrem, até que dia a fila
+  vai e quais dias ficaram vazios.
+- Na revisão, um aviso aparece quando vão sair Shorts demais do mesmo jogo, e diz se há de outro jogo para pôr no meio.
+- Para mudar o número: `shorts_seguidos_do_jogo` no `config.json` (0 = não intercala).
+
+### Efeitos e sons: você vê, ouve e decide
+- **Configurações > Efeitos de vídeo**: a lista dos 12 efeitos do Studio (raiva, susto, falha, suspense...). Dá para ligar,
+  desligar, mudar a força, a duração e o volume de cada um, e o botão **Ver num vídeo meu** monta 5 segundos de um vídeo seu
+  com o efeito (se alguma live já foi escutada, ele pega um grito para a raiva, uma risada para a risada, e assim por diante).
+- **Configurações > Sons criados pelo Studio**: 11 efeitos sonoros curtos (impacto, ding, deslize, suspense, freada, vitória)
+  feitos por conta matemática no seu PC, sem arquivo de ninguém: não precisam de crédito. **Nenhum entra num vídeo sem você
+  ouvir e aprovar.** Os graves levam notas mais altas junto, porque alto-falante de celular não toca grave.
+- Na mesma janela dá para **anotar de onde veio** cada som que você pôs na pasta. Fica em `efeitos\origem_dos_sons.json`.
+
+**Episódio com cara de programa de TV.** Serve para tirar o tempo morto e
+manter a história.
+
+### Revisar o episódio antes de gerar
+- O botão do projeto agora é **Revisar e gerar o episódio**. Antes de gastar horas gerando, uma janela mostra tudo o que vai sair e
+  tudo o que o Studio vai pôr no vídeo, com a duração do episódio pronto.
+- **Conversas que vão sair**, com o total de minutos. Cada uma tem o assunto, a duração e o vídeo no ponto certo para você ouvir.
+  **Manter** devolve a conversa na hora.
+- **Papo que fica, mas pode sair:** o que o Claude achou sem interesse é só sugestão. Sai se você clicar em **Tirar**.
+- **Todos os cortes do Claude**, cada um com a sua chave, e a chave das pausas daquele vídeo.
+- **Cartões, recapitulação e efeitos:** veja, mude o texto, desligue. **Desfazer** volta a última mudança, e a edição de antes da
+  revisão fica guardada em `edicao.antes_da_revisao.json`.
+- **Avisos** com o botão que resolve: o desfecho ficou e a explicação dele saiu; uma conversa que parece boa vai sair; a introdução
+  saiu; o que o título promete demora mais de 30 segundos; quem não viu o episódio anterior não vai entender; o episódio 1 precisa
+  funcionar sozinho.
+- Quem gera pelo Studio de antes ou pela automação vê a lista das conversas que saem no começo da geração.
+
+### O Claude entende o papel de cada trecho
+- Ao ler a live, ele separa **preparação, progresso, desfecho, contexto, conversa e tempo morto**, e diz qual preparação cada
+  desfecho precisa.
+- **Desfecho não entra sem a preparação dele.** Se um corte tirava a explicação, o Studio encurta esse corte.
+- **Conversa não é silêncio.** Fofoca, história e piada com amigos ficam, mesmo com o jogo parado. Nenhum corte automático tira
+  conversa sem você ver.
+- **Silêncio protegido:** cena do jogo, chefe chegando, terror, furtividade, quebra-cabeça sendo resolvido e os segundos antes de um
+  susto não são cortados como tempo morto.
+- **A introdução fica.** O Claude pode aparar um pedaço dela, mas não tirar mais da metade. Só você tira.
+
+### Os pedaços se ligam
+- **Cartão curto** onde o vídeo pula tempo ou lugar (“20 minutos procurando a chave depois...”), no máximo 1 a cada 3,5 minutos.
+- O **som atravessa a emenda** por 0,4 segundo quando não tem fala no caminho: o próximo trecho entra pelo som, ou o de antes
+  termina por cima da imagem nova. No fim de capítulo, a imagem escurece por um instante.
+- **Tentativas repetidas** viram uma montagem com contador: ficam inteiras a primeira, a que chegou mais perto, a que deu certo e as
+  que tiveram reação forte. Das outras fica só o final.
+- **No episódio anterior:** quando o de hoje depende do que passou, entram até 30 segundos dele, dentro da introdução. O Claude
+  escolhe as falas, sempre de partes que ficaram no vídeo passado, e o Studio deixa o volume igual ao de hoje.
+- **Poucos efeitos**, só nas grandes reações, e só quando dois sinais concordam: a frase que o Claude leu e o som, ou a sua marca.
+- **Música** só na recapitulação e na montagem das tentativas.
+- Melhores momentos e retrospectiva seguem a mesma regra: **câmera em destaque e zoom** só onde o som confirma a reação, ou onde você
+  marcou. Os outros ficam de fora, com aviso, e dá para ligar de volta na revisão.
+
+### Consertos do episódio
+- **Palavra comida na emenda:** o som sumia por 0,2 segundo em cima do fim da palavra que encostava no corte. Num teste com falas
+  sorteadas, acontecia em 30% a 49% das emendas comuns e em 6% a 27% dos fins de capítulo, conforme o ritmo da fala. Agora, em
+  nenhuma.
+- **Duração prevista errada:** o cartão do projeto e o editor não contavam os cortes do Claude quando o vídeo também tinha cortes do
+  editor. O editor agora avisa quantos são e abre a revisão.
+- A **prévia de 10 minutos** de uma live separada em episódios faz o episódio que você está vendo. Antes fazia sempre o primeiro.
+- A edição que entra por **Colar edicao.json** ou pela automação passa pelas mesmas regras, e o Studio conta o que ajustou.
+- Mudou um corte e gerou de novo? Só o pedaço que mudou é refeito. Os pedaços prontos ficam guardados por 3 dias, se houver espaço.
+- **Trecho acelerado:** a imagem ficava 2 quadros atrasada em relação ao som até o fim do trecho. Agora fica na hora certa.
+- **Palavra partida no fim da introdução:** um corte que começava dentro dela era encurtado até o segundo cheio, no meio da fala. Agora
+  vai até a pausa.
+- **Corte começando quase 1 segundo antes:** acontecia com 1 em cada 229 tempos ao guardar a edição (12,997 virava 12).
+- Os avisos do canto não tapam mais os botões de baixo das janelas.
+- **Corte curto do Claude (2 ou 3 segundos)** podia partir uma palavra ao meio. Num teste sorteado, 26% dos cortes de 2 segundos;
+  agora, nenhum.
+- **O que você tira sai inteiro, e o que você mantém fica inteiro.** Na revisão, a ponta do corte fica onde você decidiu, entre duas
+  palavras. Um cartão escrito ou desligado por você continua assim mesmo se você ligar ou desligar as pausas.
+- **Flash e câmera lenta** dos melhores momentos e da retrospectiva também só entram onde o som confirma a reação, como a câmera em
+  destaque e o zoom já faziam.
+
+**O Studio ligado ao canal.** Serve para ver o que segurou o público e o que o
 mandou embora, em cima dos cortes de cada vídeo.
 
 ### Tela Canal
@@ -132,7 +253,7 @@ mandou embora, em cima dos cortes de cada vídeo.
 - **A escolha é sua:** usar também as contas do Studio (mediana, quedas, aprendizado) ou só os números do YouTube. O YouTube tem uma
   regra sobre isso, e o guia explica.
 
-### Consertos depois da revisão desta parte
+### Consertos depois da revisão do canal
 - **Mudar a data** e **Completar o que faltou** voltavam para "agendado" sem fazer nada quando a tela relia a fila. Agora valem.
 - Dois envios nunca rodam ao mesmo tempo, nem com duas janelas do Studio abertas (podia subir o mesmo vídeo duas vezes).
 - Se a resposta do YouTube se perde na hora de marcar a data, o Studio diz que não sabe qual data vale e acerta na próxima vez. A hora é
@@ -143,172 +264,49 @@ mandou embora, em cima dos cortes de cada vídeo.
 - O gráfico de um Short publicado continua no corte com que ele saiu, mesmo que o Short tenha sido refeito.
 - Desligar o chat para a leitura na hora. Sem as contas do Studio ligadas, a tela mostra só os números que o YouTube manda.
 
-## [1.23.0] - em andamento
+**Conferir antes de publicar.**
 
-**Episódio com cara de programa de TV.** Terceira parte do plano que está em `docs/PLANO QUALIDADE.md`: tirar o tempo morto e
-manter a história.
+### Que jogo gravar
+Na tela Canal, uma janela nova ajuda a comparar ideias antes de gastar uma tarde gravando.
+- **Nota de 0 a 100 por jogo ou tema**, somada das suas respostas a 9 perguntas curtas: espaço para canal pequeno (peso 30),
+  encaixe com o canal e com os amigos (30), procura (20) e momento (20). Os pesos mudam. Cada pergunta de pesquisa tem o botão que
+  já abre o lugar certo (busca do YouTube, Steam, Google Trends).
+- **O que falta responder aparece**: em vez de inventar, o Studio mostra entre que notas o jogo pode ficar.
+- **A previsão fica guardada.** Clicou em "Vou gravar", a nota não muda mais. 28 dias depois do vídeo, você diz como foi (ou, com o
+  canal ligado e as contas aceitas, o Studio vê pelos números). Com 6 resultados, ele começa a dizer se a nota acerta.
+- Procura e momento mudam rápido: resposta com mais de duas semanas pede para olhar de novo.
+- A pesquisa é sua: as regras da API do YouTube não deixam usar os dados dela para criar uma nota.
 
-### Revisar o episódio antes de gerar
-- O botão do projeto agora é **Revisar e gerar o episódio**. Antes de gastar horas gerando, uma janela mostra tudo o que vai sair e
-  tudo o que o Studio vai pôr no vídeo, com a duração do episódio pronto.
-- **Conversas que vão sair**, com o total de minutos. Cada uma tem o assunto, a duração e o vídeo no ponto certo para você ouvir.
-  **Manter** devolve a conversa na hora.
-- **Papo que fica, mas pode sair:** o que o Claude achou sem interesse é só sugestão. Sai se você clicar em **Tirar**.
-- **Todos os cortes do Claude**, cada um com a sua chave, e a chave das pausas daquele vídeo.
-- **Cartões, recapitulação e efeitos:** veja, mude o texto, desligue. **Desfazer** volta a última mudança, e a edição de antes da
-  revisão fica guardada em `edicao.antes_da_revisao.json`.
-- **Avisos** com o botão que resolve: o desfecho ficou e a explicação dele saiu; uma conversa que parece boa vai sair; a introdução
-  saiu; o que o título promete demora mais de 30 segundos; quem não viu o episódio anterior não vai entender; o episódio 1 precisa
-  funcionar sozinho.
-- Quem gera pelo Studio de antes ou pela automação vê a lista das conversas que saem no começo da geração.
+### Pronto para publicar?
+- Quadro novo em **Revisar antes de publicar**. Assim que a janela abre, o Studio mede o vídeo pronto e mostra o que está errado, o que
+  só você pode conferir e o que está certo. Vale para Short, episódio, melhores momentos, Top 10 e retrospectiva.
+- **Imagem e som** (pede um “Publicar assim mesmo”): volume fora do padrão, som e imagem separados, tela preta ou congelada, clarões
+  demais e palavra cortada numa emenda. Cartões, imagem parada de propósito e o outro não contam como defeito.
+- **Edição** (só avisa): o título promete algo que ninguém fala no vídeo, desfecho sem a preparação, Short sem virada, som em cima da
+  fala e jogo parado por mais de 30 segundos sem ninguém falar.
+- **Já publicado:** mostra quanto do vídeo já saiu em outro lugar. Se mais da metade já saiu no mesmo formato, pede para você escrever
+  por que este é diferente (e lembra a resposta).
+- **Regras do YouTube** (avisa e explica): palavrão no título, violência gráfica na thumb e nos 7 primeiros segundos, edição própria e
+  história. O Claude olha 4 quadros do começo e a thumb. Se parecer que há criança ou adolescente, o Studio para e pede para você
+  conferir a regra de hoje. Quem aprova ou monetiza é o YouTube: o Studio não promete isso.
+- **Preparar a live** ganhou a lista do que conferir antes de abrir a live.
+- Pelo Claude (automação), publicar também passa por essa conferência: ações `conferir_medir` e `conferir_ver`.
 
-### O Claude entende o papel de cada trecho
-- Ao ler a live, ele separa **preparação, progresso, desfecho, contexto, conversa e tempo morto**, e diz qual preparação cada
-  desfecho precisa.
-- **Desfecho não entra sem a preparação dele.** Se um corte tirava a explicação, o Studio encurta esse corte.
-- **Conversa não é silêncio.** Fofoca, história e piada com amigos ficam, mesmo com o jogo parado. Nenhum corte automático tira
-  conversa sem você ver.
-- **Silêncio protegido:** cena do jogo, chefe chegando, terror, furtividade, quebra-cabeça sendo resolvido e os segundos antes de um
-  susto não são cortados como tempo morto.
-- **A introdução fica.** O Claude pode aparar um pedaço dela, mas não tirar mais da metade. Só você tira.
-
-### Os pedaços se ligam
-- **Cartão curto** onde o vídeo pula tempo ou lugar (“20 minutos procurando a chave depois...”), no máximo 1 a cada 3,5 minutos.
-- O **som atravessa a emenda** por 0,4 segundo quando não tem fala no caminho: o próximo trecho entra pelo som, ou o de antes
-  termina por cima da imagem nova. No fim de capítulo, a imagem escurece por um instante.
-- **Tentativas repetidas** viram uma montagem com contador: ficam inteiras a primeira, a que chegou mais perto, a que deu certo e as
-  que tiveram reação forte. Das outras fica só o final.
-- **No episódio anterior:** quando o de hoje depende do que passou, entram até 30 segundos dele, dentro da introdução. O Claude
-  escolhe as falas, sempre de partes que ficaram no vídeo passado, e o Studio deixa o volume igual ao de hoje.
-- **Poucos efeitos**, só nas grandes reações, e só quando dois sinais concordam: a frase que o Claude leu e o som, ou a sua marca.
-- **Música** só na recapitulação e na montagem das tentativas.
-- Melhores momentos e retrospectiva seguem a mesma regra: **câmera em destaque e zoom** só onde o som confirma a reação, ou onde você
-  marcou. Os outros ficam de fora, com aviso, e dá para ligar de volta na revisão.
-
-### Consertos
-- **Palavra comida na emenda:** o som sumia por 0,2 segundo em cima do fim da palavra que encostava no corte. Num teste com falas
-  sorteadas, acontecia em 30% a 49% das emendas comuns e em 6% a 27% dos fins de capítulo, conforme o ritmo da fala. Agora, em
-  nenhuma.
-- **Duração prevista errada:** o cartão do projeto e o editor não contavam os cortes do Claude quando o vídeo também tinha cortes do
-  editor. O editor agora avisa quantos são e abre a revisão.
-- A **prévia de 10 minutos** de uma live separada em episódios faz o episódio que você está vendo. Antes fazia sempre o primeiro.
-- A edição que entra por **Colar edicao.json** ou pela automação passa pelas mesmas regras, e o Studio conta o que ajustou.
-- Mudou um corte e gerou de novo? Só o pedaço que mudou é refeito. Os pedaços prontos ficam guardados por 3 dias, se houver espaço.
-- **Trecho acelerado:** a imagem ficava 2 quadros atrasada em relação ao som até o fim do trecho. Agora fica na hora certa.
-- **Palavra partida no fim da introdução:** um corte que começava dentro dela era encurtado até o segundo cheio, no meio da fala. Agora
-  vai até a pausa.
-- **Corte começando quase 1 segundo antes:** acontecia com 1 em cada 229 tempos ao guardar a edição (12,997 virava 12).
-- Os avisos do canto não tapam mais os botões de baixo das janelas.
-- **Corte curto do Claude (2 ou 3 segundos)** podia partir uma palavra ao meio. Num teste sorteado, 26% dos cortes de 2 segundos;
-  agora, nenhum.
-- **O que você tira sai inteiro, e o que você mantém fica inteiro.** Na revisão, a ponta do corte fica onde você decidiu, entre duas
-  palavras. Um cartão escrito ou desligado por você continua assim mesmo se você ligar ou desligar as pausas.
-- **Flash e câmera lenta** dos melhores momentos e da retrospectiva também só entram onde o som confirma a reação, como a câmera em
-  destaque e o zoom já faziam.
-
-## [1.22.0] - em andamento
-
-**Shorts melhores de assistir.** Segunda parte do plano que está em `docs/PLANO QUALIDADE.md`.
-
-### Shorts escolhidos com nota que dá para conferir
-- Antes, o Claude lia só a transcrição, escolhia os cortes e dava nota para si mesmo, tudo de uma vez. Agora são passos
-  separados: o Studio **ouve** a live (risadas, gritos, silêncios), o Claude **lê** a conversa com essas marcas e com as que
-  você fez durante a live, dá a **nota** de cada trecho, um **juiz** compara os finalistas e só os aprovados ganham título e
-  legenda.
-- **O Claude olha a tela dos melhores trechos.** Ele vê 6 quadros de cada um e o momento principal em tamanho grande, e diz se o
-  acontecimento aparece, se dá para ver no celular e onde está a ação, para o zoom mirar no lugar certo. Gasta alguns pedidos a mais
-  da sua assinatura; para desligar, `"olhar_tela": false` no `config.json`.
-- **O Studio percebe quando vocês falam ao mesmo tempo** em volta das risadas e gritos mais fortes, e avisa o Claude. É uma pista: às
-  vezes ele conta gente a menos.
-- A **nota vai de 0 a 100**: virada ou piada (25), quem nunca viu o canal entende (20), prende nos 2 primeiros segundos (20),
-  reação de verdade (20) e dá para ver no celular (15). O Claude copia a frase que prova a graça, e o Studio confere se ela
-  existe naquele trecho.
-- O **juiz** é outra conversa, que não sabe das notas. Ele compara os trechos de dois em dois, duas vezes, em ordens
-  diferentes, e responde “eu mandaria isso para um amigo?”.
-- **A régua nunca baixa.** Menos de 65 não vira Short, mesmo que não sobre nenhum. Também fica de fora: piada interna, mais de
-  15 segundos de explicação, lance sem desfecho, menu que não dá para ler, zoação cruel com pessoa real e trecho que já virou
-  Short. Quando nada passa, a lista mostra **Nenhum trecho passou na nota** e o Início para de cobrar.
-- Janela nova: **Shorts > Ver os trechos e as notas**. Ela mostra todos os trechos avaliados, os que passaram e os que ficaram
-  de fora, com o vídeo já no ponto certo, a nota aberta nos cinco critérios, a frase que prova, o motivo e a opinião do juiz.
-- Dessa janela você **troca um Short por outro trecho** ou **faz um Short com um que ficou de fora**: a escolha final é sua. Se
-  faltar título e legenda, o Claude escreve na hora, e o vídeo já é gerado. Em **Revisar os Shorts** o mesmo botão se chama
-  **Trocar por outro trecho**. Short na fila ou publicado não sai.
-- O **gancho não entrega mais o final**, e o corte não cai no meio de uma palavra nem corta a risada.
-- **Escolher de novo não muda o número** dos Shorts que você já gerou, editou, agendou, publicou ou escolheu na janela.
-- **Parou no meio** (internet, limite do Claude)? Ao pedir de novo, ele continua de onde parou.
-- Os Shorts sugeridos pelos **melhores momentos de série** passam pela mesma nota: botão **Dar nota às sugestões da série**. Os
-  que já existiam ficam esperando por ela, menos os que você editou, agendou ou publicou.
-- Isso custa mais: numa live inventada de 29 minutos, a escolha passou de 43 segundos para pouco mais de 1 minuto e gastou cerca
-  do dobro do limite do Claude.
-- `python -m shorts.calibrar` compara a nota nova com a antiga nos Shorts que você marcou como bons e ruins.
-- O `cortes.json` passou para a versão 4. Projetos antigos são convertidos sozinhos, com cópia.
-
-### O Short bem montado
-- **Começo que prende.** O gancho agora tem de 1 a 2,5 segundos e **para antes da virada**: mostra a tensão sem entregar o
-  final. Se não couber sem cortar uma palavra, o Short abre direto na ação.
-- **Texto curto no começo** (de 3 a 7 palavras), já no primeiro quadro e por 2,6 segundos: quem está passando o feed entende do
-  que se trata antes de ouvir. O texto vem da escolha do corte ou de você; o Studio não inventa.
-- **Cada corte com o enquadramento dele.** Quando a graça está na reação, a câmera fica em cima e o jogo embaixo, como antes.
-  Quando está no que se vê, o jogo ocupa a tela toda e, na hora da reação, corta para o seu rosto. O recorte do jogo vai para
-  onde a coisa acontece (antes ficava sempre no meio), e mapa, placar ou menu pequeno aparece de perto na hora em que importa.
-- **Todo texto fica na parte da tela que o celular não tapa** com os botões e o nome do canal. Antes a legenda descia além
-  dela. Legenda comprida quebra em duas linhas, e palavra enorme diminui a letra em vez de sair da tela.
-- **A palavra gritada aparece maior** na legenda, só enquanto é falada.
-- **Efeitos de vídeo nos Shorts** (zoom no rosto, tremor, imagem parada...): no máximo 2 por Short, e só com dois sinais de
-  acordo (o som e a fala, por exemplo) ou com a sua marca. Quando a imagem para, o som do vídeo para junto, e a música abaixa
-  ou para na hora certa. São os mesmos de **Configurações > Efeitos de vídeo**.
-- **Final alternado.** Um Short acaba com o INSCREVA-SE e outro acaba seco, logo depois da reação, para os números do canal
-  mostrarem qual funciona melhor. Para usar um só: `shorts_final` no `config.json`.
-- **Volume do YouTube** (−14 LUFS). No vídeo de teste, os Shorts saíam uns 8 dB mais baixos que isso.
-- **O Studio confere cada Short pronto** e avisa se o começo saiu preto, liso ou aparecendo aos poucos, ou se o volume ficou
-  fora do padrão.
-- **Os sons que você pôs não saem do lugar.** Ligou ou desligou o gancho ou um efeito, ou cortou um pedaço de dentro do Short?
-  Cada som continua no mesmo momento do vídeo. Se esse momento saiu do Short, o som fica guardado e volta se você desfizer.
-- **Os Shorts que já estavam prontos continuam como eram.** Se você refizer um deles, mudam só a altura da legenda e o volume.
-  Para ter a montagem nova, refaça todos, ou exclua o Short e gere de novo.
-
-- **Você decide a montagem.** Em **Revisar os Shorts**, a aba **Montagem** mostra o texto do começo, o gancho, o que aparece na tela,
-  cada efeito com o motivo e o final. Mude o que quiser e clique em **Renderizar de novo só este**.
-
-### Consertos nos Shorts
-- O som e a imagem do Short acabam exatamente juntos.
-- Depois de cortar um pedaço de dentro do Short, os efeitos sonoros dali em diante saíam atrasados. Consertado.
-- Se o antivírus segura o vídeo por um instante, o Short não falha mais no fim da geração.
-
-### Consertos depois da revisão desta parte
-Outro revisor tentou quebrar a escolha e a geração dos Shorts. O que ele achou foi consertado, e cada caso virou teste:
-- **Trecho já publicado não volta como Short novo.** Voltava em quatro situações: pela troca, depois de excluir o Short do PC;
-  com a mesma piada e pontas diferentes; e quando a fila ou a lista de cortes estragava. A fila agora tem uma cópia.
-- **Não dá mais para trocar ou escolher cortes enquanto os Shorts são gerados** (nem gerar enquanto a escolha roda). Antes o
-  vídeo podia sair com um trecho e o número de outro.
-- **Todo veto do Claude vale**, mesmo escrito de outro jeito ("Crueldade", "25 segundos"). Na dúvida, o trecho não passa.
-- **O gancho nunca mostra a frase da piada**, nem quando ela é dita um pouco antes do ponto marcado.
-- **Legenda corrigida que veio pela metade** não apaga mais o resto da fala.
-- **A prova precisa provar:** uma palavra solta, um silêncio ou a sua marca não bastam para dizer que alguém reagiu.
-- **Cena de violência gráfica** não recebe efeito em nenhum ponto do corte.
-- **O som do efeito não cai em cima da fala:** o Studio mede quanto ele dura.
-- **Short antigo ganhou o botão "Refazer com a montagem nova"** (Revisar os Shorts > Montagem). Excluir e gerar de novo, como a
-  tela mandava, tirava o corte da lista.
-- Projeto da 1.20.0 não fica mais com dois vídeos de mesmo número; nenhum Short passa de 60 s nem por centésimos; as tags não
-  viram letras soltas; gerar de novo não esquece o agendamento; vídeo sem som diz o motivo em vez de só falhar.
-
-### Shorts de jogos diferentes, um dia após o outro
-- **Publicar todos os Shorts prontos** agora intercala os jogos: no máximo **2 seguidos do mesmo jogo**, contando os que já
-  estão agendados, sempre que houver Short pronto de outro jogo. O que já está na fila não muda de dia.
-- Os dias que ficaram **sem Short** no meio da fila são preenchidos primeiro. Antes, os novos iam sempre para depois do último.
-- A tela **Publicação** mostra o estoque: quantos Shorts prontos estão sem data, quantos dias eles cobrem, até que dia a fila
-  vai e quais dias ficaram vazios.
-- Na revisão, um aviso aparece quando vão sair Shorts demais do mesmo jogo, e diz se há de outro jogo para pôr no meio.
-- Para mudar o número: `shorts_seguidos_do_jogo` no `config.json` (0 = não intercala).
-
-### Efeitos e sons: você vê, ouve e decide
-- **Configurações > Efeitos de vídeo**: a lista dos 12 efeitos do Studio (raiva, susto, falha, suspense...). Dá para ligar,
-  desligar, mudar a força, a duração e o volume de cada um, e o botão **Ver num vídeo meu** monta 5 segundos de um vídeo seu
-  com o efeito (se alguma live já foi escutada, ele pega um grito para a raiva, uma risada para a risada, e assim por diante).
-- **Configurações > Sons criados pelo Studio**: 11 efeitos sonoros curtos (impacto, ding, deslize, suspense, freada, vitória)
-  feitos por conta matemática no seu PC, sem arquivo de ninguém: não precisam de crédito. **Nenhum entra num vídeo sem você
-  ouvir e aprovar.** Os graves levam notas mais altas junto, porque alto-falante de celular não toca grave.
-- Na mesma janela dá para **anotar de onde veio** cada som que você pôs na pasta. Fica em `efeitos\origem_dos_sons.json`.
+### Consertos depois da revisão das janelas novas
+Outro revisor tentou quebrar as duas janelas novas. Os 31 defeitos que ele achou foram consertados, e quase todos viraram teste:
+- **Vídeo estragado não sai mais calado.** Se o arquivo não abre, ou se a lista de cortes ou o roteiro estragou, o Studio para e avisa.
+- **Trocar a thumb confere a thumb nova.** Antes valia o que o Claude viu na antiga. E, se o vídeo for gerado de novo no meio da
+  conferência, o resultado do velho é jogado fora.
+- **Mudou o corte e não gerou o Short de novo? O Studio avisa.** Também confere a palavra cortada dentro do Short, na abertura e no
+  começo e no fim do episódio.
+- **O que não deu para medir aparece como “só você pode conferir”**, não mais como certo: sem transcrição, vídeo longo, projeto antigo.
+- **“Publicar assim mesmo” só vale para o que você leu.** Defeito novo pergunta de novo, e com mais de 12 a lista diz quantos faltam.
+- **O motivo de repetir não se preenche mais sozinho.** A frase da outra vez vira um botão.
+- **Menos alarme à toa:** tela preta curta ou menu parado longe de um corte só avisa (pode ser do jogo), e “10 anos de canal” não é
+  mais idade de criança. Já “ele tem doze anos” agora é.
+- **Sem o Claude**, o Studio não fica tentando olhar as imagens a cada vez: diz para você olhar e tenta de novo depois de 12 horas.
+- **Que jogo gravar:** vídeo que saiu antes da previsão não conta como acerto; 45 dias depois de “Vou gravar”, a lista de hoje
+  pergunta se já saiu; e uma linha estragada no arquivo não derruba mais a janela.
 
 ## [1.21.0] - 2026-12-24
 

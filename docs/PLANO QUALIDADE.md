@@ -51,7 +51,7 @@ São cinco produtos, todos feitos das lives do canal: **a live** (só a embalage
 Também precisa dele: dizer se há outra sessão do Claude Code aberta neste repositório; 2 lives já transcritas (uma solo e
 uma com amigos) e uma série, no PC dele, para o "antes e depois"; marcar uns 20 Shorts bons e 20 ruins (o **kit ouro**).
 
-### Textos novos para `docs/DIRETRIZES DO CANAL.md` (esperando o "sim" do dono)
+### Textos novos para `docs/DIRETRIZES DO CANAL.md` (aprovados pelo dono em 24/12/2026, já nas diretrizes)
 A 1.22.0 muda três regras dos Shorts que estão escritas nas diretrizes, e a 1.23.0 completa uma dos vídeos longos. Código e
 diretriz não podem se contradizer: os textos abaixo só entram com o "sim" dele, e cada versão só é lançada depois disso.
 
@@ -409,10 +409,9 @@ certa, retrospectiva, banco e triagem, marcador, OBS e Intel). Falta o dono, no 
 1. gerar uma série de verdade nas duas durações e escolher assistindo;
 2. criar a retrospectiva de 2026, conferir data e jogo das lives, revisar, assistir e aprovar.
 
-**Para as versões 1.22.0 a 1.25.0** (saem juntas, D55): todas as fases estão prontas no código e nesta branch, e foram revisadas por
-quem não escreveu. Faltam só coisas do dono: o "sim" para os textos das diretrizes (seção 2), o antes e depois de 10 minutos de um
-episódio, o teste cego dos Shorts, o kit ouro, ligar o canal com um envio privado de teste e usar "Pronto para publicar?" e "Que jogo
-gravar" de verdade.
+**A 1.25.0 foi para a `main` em 24/12/2026** (junta 1.22.0 a 1.25.0, D55), com o "pode lançar" do dono e as diretrizes novas aprovadas.
+Falta o dono usar de verdade: o antes e depois de 10 minutos de um episódio, o teste cego dos Shorts, o kit ouro, ligar o canal com um
+envio privado de teste, "Pronto para publicar?" em 3 ou 4 vídeos (dizer o que apitou à toa) e "Que jogo gravar".
 
 **Ideias guardadas:** separar os melhores pedaços de cada live antes de apagar o vídeo original, para a retrospectiva do ano seguinte
 não depender de guardar tudo.
