@@ -8,7 +8,7 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
-## [1.21.0] - em andamento
+## [1.21.0] - 2026-12-23
 
 **Qualidade de vídeo em primeiro lugar.** Primeira parte do plano que está em `docs/PLANO QUALIDADE.md`.
 
