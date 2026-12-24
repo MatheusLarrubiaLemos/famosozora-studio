@@ -377,7 +377,8 @@ e explicam, sem prometer que o YouTube vai aprovar.
   jogo de verdade: serve para achar erro, não para dizer que ficou bom.
 - **Licença do modelo de sons:** as páginas do modelo dizem Apache-2.0, um terceiro cita CC-BY-4.0 para os pesos originais, e o
   código do projeto original é GPL-3.0. O Studio não usa esse código nem distribui o modelo (cada PC baixa da página oficial).
-  As páginas de origem não abriram neste ambiente: **falta confirmar**. O crédito aos autores fica na documentação.
+  Conferido em 24/12/2026: a página oficial do modelo (`huggingface.co/mispeech/ced-tiny`) diz **Apache-2.0**, que permite usar até
+  em vídeo com ganho. O crédito aos autores fica na documentação.
 - **YouTube:** vídeo relacionado, tela final e Testar e Comparar não existem na API (conferido no documento de descoberta):
   seguem pelo Claude no navegador. Regra do YouTube muda: conferir de novo antes de cada versão que publica.
 - **Vídeo relacionado:** o pedido ainda não foi usado no YouTube Studio de verdade. Falta ver se o campo aparece na tela de envio
