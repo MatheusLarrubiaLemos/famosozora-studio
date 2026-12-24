@@ -11,7 +11,7 @@ Object.assign(Janelas.prototype, {
     if (ed.dados && ed.projeto.nome === nome && ed.temMudancas()) { // senao o que esta no editor e o que esta aqui se apagam
       if (!(await app.dialogo.confirmar({ titulo: "O editor tem mudanças sem salvar", sim: "Salvar e revisar",
         texto: "Você mexeu nos cortes desta live no editor e ainda não salvou. Salvo agora e abro a revisão?" }))) return true;
-      await ed.salvar();
+      await ed.salvar(true);
       if (ed.temMudancas()) return true; // nao salvou (o editor ja disse o motivo)
     }
     const abriu = await api("episodio_revisar", { p: nome, episodio }, { comAviso: true });
@@ -101,7 +101,7 @@ Object.assign(Janelas.prototype, {
     };
     const detalhe = () => {
       const e = atual;
-      if (!e) return '<p class="sub">Clique num item da lista para ver e ouvir o pedaço da live.</p>';
+      if (!e) return `<p class="sub">Este é o vídeo original da live, por isso aparece com ${tempoTxt(d.original, true)}. O episódio vai ter ${tempoTxt(d.duracao, true)}. Clique num item da lista para ver e ouvir o pedaço.</p>`;
       if (e.grupo === "cartoes") return `<h3>${esc(e.x.texto || "Sem texto")}</h3><p class="sub">Toca o fim do trecho antes do pulo. Depois do cartão, a live continua em ${esc(e.x.onde)}.</p>`;
       if (e.grupo === "clipes") return `<h3>“${esc(e.x.frase)}”</h3><p class="sub">Do episódio anterior: ${esc(d.recapitulacao.anterior.titulo)}</p>`;
       if (e.grupo === "efeitos") return `<h3>${esc(e.x.nome)}</h3><p class="sub">Aqui toca a live sem o efeito. Para ver ele pronto, gere a prévia.</p>`;

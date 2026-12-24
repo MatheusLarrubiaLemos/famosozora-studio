@@ -10,12 +10,15 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
 
 ## [1.26.2] - 2026-12-24
 
-**O editor ganhou uma barra de rolagem embaixo da trilha.**
+**O editor ganhou uma barra de rolagem embaixo da trilha e leva direto para a revisão depois de salvar.**
 
 - **Barra de rolagem na trilha do editor.** Aproxime no **+** e arraste a barra para andar pela live. Também dá para clicar num
   ponto dela ou usar a rodinha do mouse em cima.
 - **Consertado: a trilha voltava sozinha.** Com o vídeo tocando, ela pulava de volta para o ponto dele assim que você rolava.
   Agora fica onde você deixou e volta a seguir o vídeo quando você escolhe um ponto.
+- **Salvou, já pode revisar.** O aviso de "Edição salva" diz quanto o episódio vai ter e traz o botão **Revisar e gerar**.
+- **Revisar o episódio: o tempo do player não confunde mais.** Ele toca a live original, então mostra o tempo dela inteira. Agora
+  está escrito ali, junto com o tempo do episódio.
 
 ## [1.26.1] - 2026-12-24
 

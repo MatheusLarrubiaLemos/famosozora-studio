@@ -165,7 +165,8 @@ class Editor {
     b.disabled = !mudou || this.salvando;
   }
 
-  async salvar() {
+  /** calado: quem chamou ja vai abrir a revisao (nao precisa oferecer). */
+  async salvar(calado = false) {
     if (!this.temMudancas() || this.salvando) return;
     this.salvando = true;
     this._botaoSalvar();
@@ -178,7 +179,9 @@ class Editor {
       if (r.erro) throw new Error(r.erro);
       this.salvando = false;
       this._marcarSalvo();
-      this.app.avisar("Edição salva. O episódio vai sair assim quando você gerar.");
+      const nome = this.projeto.nome;
+      if (!calado) this.app.avisos.mostrar(`Edição salva. O episódio vai ter ${tempoTxt(this.duracaoFinal, true)}.`, "ok",
+        [{ texto: "Revisar e gerar", fazer: () => this.app.janelas.revisarEpisodio(nome) }], 12);
     } catch (e) {
       this.salvando = false;
       this._botaoSalvar();

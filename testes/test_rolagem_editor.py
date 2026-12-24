@@ -77,3 +77,21 @@ def test_barra_de_rolagem_da_trilha(editor):
     assert _ini(pag) > ponto
     pag.mouse.click(b["x"] + 2, y)
     assert _ini(pag) == 0
+
+
+@pytest.mark.lento
+def test_salvar_oferece_a_revisao(editor):
+    pag = editor
+    pag.evaluate("window.pediu = null; app.janelas.revisarEpisodio = (nome) => { window.pediu = nome; }")
+    pag.evaluate("app.editor.definirAcao(0, 'manter')")
+    pag.wait_for_function("!document.querySelector('#ed-salvar').disabled")
+    pag.click("#ed-salvar")
+    botao = pag.locator(".aviso-canto.ok button", has_text="Revisar e gerar")
+    botao.click()
+    assert pag.evaluate("window.pediu") == "Live da rolagem"
+    pag.evaluate("app.editor.definirAcao(0, 'cortar')")
+    pag.wait_for_function("!document.querySelector('#ed-salvar').disabled")
+    pag.wait_for_timeout(300)
+    antes = pag.locator(".aviso-canto.ok").count()
+    pag.evaluate("app.editor.salvar(true)")  # a propria revisao mandou salvar: nao oferece de novo
+    assert pag.locator(".aviso-canto.ok").count() == antes and pag.inner_text("#ed-salvar") == "Salvo"
