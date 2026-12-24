@@ -37,6 +37,7 @@ app/
 ├─ nucleo/              base usada por todo mundo (pastas, ffmpeg, Whisper, transcrição, Claude sem janela)
 ├─ publicacao/          publicar no YouTube: fila, horário, pacote e o pedido ao Claude
 ├─ canal/               o canal ligado: login do Google, números, retenção em cima dos cortes, o que fazer hoje
+├─ automatico/          edita sozinho o que cai na pasta das gravações: vigia, fila, decisões e diário (nunca posta)
 ├─ redes_sociais/       aba Reels e TikTok: o robô que posta o Short no TikTok e no Instagram (1.12.0)
 ├─ qualidade/           mede um vídeo pronto, compara a versão anterior com a nova (teste cego) e guarda o kit ouro (1.21.0)
 └─ padrao/              configurações do canal (config.json, pessoas.json, vocabulario.txt, correcoes.txt, censura.txt)
@@ -159,6 +160,10 @@ testes/                 testes automáticos (pytest)
 | O vocabulário, as correções e a marcação de câmera do canal | `app/padrao/` |
 | O que vai no instalador | `build/montar_app.ps1` e `build/instalador.iss` |
 | A tela Canal (lista de hoje, vídeos, gráfico de retenção, janela de ligar) | `app/interface_web/web/canal.js` e `canal.css` (tela), `app/interface_web/canal.py` (motor) |
+| O que a edição automática decide sozinha (tempos, papo, dividir, título e thumb) | `app/automatico/decisoes.py` |
+| A ordem dos passos, as tentativas e as esperas da edição automática | `app/automatico/motor.py` (a fila) e `passos.py` (o que cada passo roda) |
+| Quando uma gravação está pronta e quais são partes da mesma live | `app/automatico/vigia.py` e `partes.py` |
+| A tela Prontos para postar | `app/interface_web/web/prontos.js` e `prontos.css` (tela), `app/interface_web/prontos.py` (motor) |
 | O login do Google e onde a autorização fica guardada | `app/canal/login.py` e `cofre.py` (guia para o dono: `docs/LIGAR O CANAL.html`) |
 | Os números do YouTube (o que buscar, quando, por quanto tempo guardar) | `app/canal/videos.py`, `numeros.py`, `alcance.py`, `coletar.py`, `guarda.py` |
 | Achar onde o público saiu, pulou ou voltou, e o que passava ali | `app/canal/retencao.py` e `partes.py` |

@@ -1,7 +1,7 @@
 # A AMOSTRA do modo automatico: monta um "app instalado" numa pasta temporaria, com o motor de verdade, o ffmpeg de verdade e,
 # de mentira, so o que nao da para ter num teste: o Whisper (nucleo/transcrever.py e trocado na COPIA do app) e o Claude Code
 # (um programa "claude" no PATH que responde a cada pedido). Usado por test_ponta_a_ponta_automatico.py; tambem mede o tempo
-# de cada passo: python testes/amostra_automatico.py
+# de cada passo: python testes/amostra_automatico.py --medir
 import json
 import os
 import re
@@ -193,8 +193,12 @@ if __name__ == "__main__":
     sys.path.insert(0, str(TESTES))
     import amostra_autoedit
 
-    amb = montar(Path(tempfile.mkdtemp(prefix="automatico_")) / "app")
-    amostra_autoedit.gerar(amb["gravacoes"] / "Live de amostra.mp4", largura=1280, altura=720)
+    medir = "--medir" in sys.argv  # 6 minutos em 1080p com a qualidade de verdade, para estimar o tempo de uma live
+    amb = montar(Path(tempfile.mkdtemp(prefix="automatico_")) / "app",
+                 {"episodio_preset": "veryfast", "episodio_crf": 20} if medir else None)  # fmt: skip
+    amostra_autoedit.gerar(
+        amb["gravacoes"] / "Live de amostra.mp4", 2.0 if medir else 1.0, *((1920, 1080) if medir else (1280, 720))
+    )
     inicio = time.time()
     r = terminar(studio(amb))
     print(f"Total: {time.time() - inicio:.0f} s em {amb['base']}")

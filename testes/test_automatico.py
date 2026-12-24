@@ -1,4 +1,4 @@
-# O MODO AUTOMATICO (1.27.0), sem ffmpeg e sem Claude: o vigia, as partes da live, as decisoes e a fila. Os passos pesados sao
+# O MODO AUTOMATICO (1.28.0), sem ffmpeg e sem Claude: o vigia, as partes da live, as decisoes e a fila. Os passos pesados sao
 # de mentira (so gravam no disco o que o de verdade gravaria), entao da para derrubar o Studio em cada um deles.
 import os
 import time
@@ -539,3 +539,39 @@ def test_corte_feito_a_mao_antes_do_automatico(tmp_path):
     gravar_json(tmp_path / "edicao.json", {"trechos": [{"inicio": 1, "fim": 2, "origem": "manual"}]})
     passos.edicao_e_minha(tmp_path)
     assert passos.mexida_pelo_dono(tmp_path)
+
+
+# ------------------------------------------------------------------ o processo de um passo
+def test_passo_nao_fica_esperando_resposta_e_a_trava_segura_o_segundo(tmp_path):
+    """ "Gerar assim mesmo? (s/N)" no meio da noite: sem isto, a fila pararia ali para sempre."""
+    import subprocess
+    import sys
+
+    (tmp_path / "pergunta.py").write_text(
+        "try:\n    input('Gerar assim mesmo? ')\nexcept EOFError:\n    print('segui sozinho')\n", encoding="utf-8"
+    )
+    app = Path(motor.__file__).resolve().parent.parent
+    env = {**os.environ, "PYTHONPATH": f"{app}{os.pathsep}{tmp_path}"}
+    cmd = [sys.executable, "-m", "automatico.passo", str(tmp_path / "t.lock"), str(os.getpid()), "pergunta"]
+    p = subprocess.Popen(
+        cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=env, text=True
+    )  # a entrada fica aberta
+    assert p.wait(20) == 0 and "segui sozinho" in p.stdout.read()
+    p.stdin.close()
+    p.stdout.close()
+
+
+def test_serie_no_automatico_nunca_faz_a_segunda_duracao(tmp_path, monkeypatch):
+    """A segunda duracao travaria a publicacao ate o dono assistir as duas (P9); roteiro com problema vira aviso."""
+    from videos_longos import revisao_serie
+
+    chamou, lista = [], [{"ok": True, "texto": "a", "detalhe": ""}]
+    monkeypatch.setattr(passos, "PASTA_SHORTS", tmp_path)
+    monkeypatch.setattr(passos, "rodar_modulo", lambda m, *a, **k: chamou.append((m, a)))
+    monkeypatch.setattr(revisao_serie, "contexto", lambda p: {})
+    monkeypatch.setattr(revisao_serie, "checklist", lambda rot, c: lista)
+    passos.gerar_serie({"projeto": "Zelda - melhores momentos"})
+    assert chamou == [("videos_longos.render_melhores", (tmp_path / "Zelda - melhores momentos",))]
+    lista.append({"ok": False, "texto": "Nenhuma palavra cortada", "detalhe": "momento 3"})
+    with pytest.raises(passos.Precisa, match="momento 3"):
+        passos.gerar_serie({"projeto": "Zelda - melhores momentos"})

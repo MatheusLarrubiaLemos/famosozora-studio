@@ -641,6 +641,9 @@ Abra em *Configurações → Configurações avançadas (config.json)* (Bloco de
 
 | Ajuste | O que faz | Padrão |
 |---|---|---|
+| `automatico_ligado` / `automatico_pasta` | A edição automática e a pasta das gravações. Melhor mudar pela tela (seção 21) | `false` / vazio |
+| `automatico_tirar_papo` | Na edição automática, papo com interesse até 3, sem risada e sem reação sai sozinho | `false` |
+| `automatico_esperar_parte_min` | Quantos minutos a edição automática espera por outra parte da mesma live | `20` |
 | `codificar_na_gpu` | `auto` usa a placa NVIDIA pra montar os vídeos (mais rápido); `false` usa só o processador | `auto` |
 | `codificador_intel` | Placa da Intel: `medir` = só usa depois que você medir e ela for aprovada neste PC; `sempre` = usa se funcionar, sem medir; `nunca` = não usa | `medir` |
 | `codificador_intel_folga_ssim` / `codificador_intel_folga_tamanho` | O quanto a imagem pode ser pior que a do processador (nota SSIM) / quantas vezes o arquivo pode ser maior, para a placa da Intel ser aprovada | `0.003` / `1.25` |
@@ -994,3 +997,24 @@ O botão fica na tela Canal, em cima da lista de vídeos (só com as contas do S
 ### Dicas
 - **Shorts:** copie do YouTube Studio o número “Assistiram em vez de deslizar”. Bom é 70% ou mais; abaixo de 60%, o começo não
   prendeu. Depois de 30 Shorts anotados, a régua vira a mediana do seu canal.
+
+---
+
+## 21. Editar sozinho (desde a 1.28.0)
+
+1. Em **Início**, clique em **Editar sozinho** e escolha a pasta onde o OBS salva as gravações. É só na primeira vez.
+2. Grave. Quando o arquivo termina de ser gravado, o Studio começa: transcreve, analisa, faz os Shorts e o episódio, confere e escolhe
+   título e thumb. O PC precisa ficar ligado, com o Studio aberto (pode minimizar).
+3. Quando uma gravação fica pronta, o Windows avisa. Abra **Prontos**, assista e clique em **Postar**. Abre a mesma revisão de sempre: só
+   vai para o YouTube depois que você confirma.
+
+- **O que ele faz com cada gravação:** 20 minutos ou mais, Shorts e episódio; de 2 a 20 minutos, só Shorts; menos de 2 minutos ou vídeo em pé
+  já curto, nada. Está tudo no **diário**.
+- **Pausar** segura o próximo passo. O que já começou termina.
+- **Precisa de você** só aparece quando ele não consegue resolver, com o motivo e um botão.
+- **Gravações que já estavam na pasta** não são editadas. Para pedir uma, vá em **Opções > Editar uma gravação antiga**.
+- **Não gostou do que ele tirou?** Em **Mais opções**, use **Mexer na edição** ou **Desfazer as decisões** e gere de novo.
+- **Papo sem graça** fica no vídeo até você responder, na própria tela, se ele pode sair sozinho.
+- **Live em partes:** ele junta quando os nomes têm data e hora em sequência (ou números seguidos), o intervalo é menor que 15 minutos e o
+  formato é igual. Depois da última parte, espera 20 minutos.
+- O Studio nunca apaga nem move a gravação original.

@@ -538,6 +538,28 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   guarda o id (o "juntar e transcrever" usa isso).
 
 
+## Edição automática (`app/automatico/`, 1.28.0)
+Plano, regras e andamento em `docs/PLANO AUTOMATICO.md`. Chave `automatico_ligado` (vem desligada).
+- **Linha do motor** (`motor.py`): roda dentro do Studio (`janela.abrir_studio` liga e desliga), uma por PC (`automatico\motor.lock`). A cada
+  2 s, `tick()` recolhe o que terminou, olha a pasta (de minuto em minuto) e começa o que couber. Estado em
+  `<pasta de trabalho>\automatico\fila.json` (itens, passos, o que já foi visto na pasta, pausa e espera do Claude).
+- **Passos** (`passos.py`): cada um tem "já foi feito?", que olha o **disco** do projeto, e "rodar", que chama o mesmo módulo do botão da
+  tela. Por isso uma queda não repete nada. Duas pistas: `pesado` e `claude`; analisar e gerar o episódio ocupam as duas.
+  Cadeias: base → análise → Shorts e episódio. A falha numa não segura a outra.
+- **Embrulho** (`passo.py`): `python -m automatico.passo <trava> <pid do Studio> <módulo> <args>`. Prioridade baixa, trava por pista, para junto
+  com o Studio (Job Object no Windows, grupo de processos no Linux) e fecha a entrada: uma pergunta como "Gerar assim mesmo?" não
+  prende a fila.
+- **O clique do dono vence**: `acoes.rodar_script` e `rodar_funcao` avisam `acoes.ANTES_DO_CLIQUE` (projeto, módulo, nome), e o motor para o
+  passo dele no mesmo projeto sem contar como falha.
+- **O que não conta como falha**: limite e login do Claude (nova tentativa a cada 30 min, um aviso só), disco cheio, HD desligado.
+- **A edição do dono**: `automatico.json` no projeto guarda a marca do `edicao.json` que o automático deixou. Marca diferente = o dono mexeu, e
+  nada é decidido ali. `edicao.antes_do_automatico.json` é a cópia para desfazer.
+- **Vídeo juntado** fica em `videos\juntadas\` (o vigia só olha a raiz). O original nunca é copiado nem movido.
+- **Tela** (`interface_web/prontos.py`, `web/prontos.js`): só mostra vídeo conferido (`publicacao.medir_video` com `so_medir`, sem o Claude).
+  "Postar" chama `paginas.revisar_*` e abre a revisão. Descartar grava `automatico\sinais.json`.
+- **Regra dura**: nada em `app/automatico/` posta, agenda, dá o sim pelo dono ou mexe em outro programa. `testes/test_automatico_regras.py`
+  lê o código e barra. De ponta a ponta, com quedas no meio: `testes/test_ponta_a_ponta_automatico.py`.
+
 ## Melhores momentos de série (1.20.0)
 Plano completo nas fases da 1.20.0 (CHANGELOG). O diagnóstico do jeito antigo está em
 `docs/relatorios/DIAGNOSTICO-1.20.0-fase0.md`.

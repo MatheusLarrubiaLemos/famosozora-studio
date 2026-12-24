@@ -2,6 +2,8 @@
 #   - com prioridade baixa, para o PC continuar usavel (o ffmpeg que ele abre herda);
 #   - segurando uma trava enquanto vive: se o Studio fechar no tranco e abrir de novo, o motor sabe que o passo de antes
 #     ainda esta acabando e nao comeca outro por cima;
+#   - sem ninguem para responder: uma pergunta ("Gerar assim mesmo?") recebe "nao ha resposta" na hora, em vez de esperar
+#     para sempre com a fila parada;
 #   - se o Studio morrer, ele para junto e leva os programas que abriu.
 # Uso (so pelo motor): python -m automatico.passo <arquivo da trava> <numero do processo do Studio> <modulo> <argumentos...>
 import os
@@ -128,6 +130,7 @@ def main():
         if not minha:
             print("[ERRO] O passo de antes ainda está rodando. Vou tentar de novo daqui a pouco.")
             sys.exit(1)
+        sys.stdin = open(os.devnull, encoding="utf-8")  # noqa: SIM115 - fica aberto ate o fim do processo
         sys.argv = [modulo, *argumentos]
         runpy.run_module(modulo, run_name="__main__", alter_sys=True)
 

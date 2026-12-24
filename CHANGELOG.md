@@ -8,6 +8,27 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
+## [1.28.0] - em andamento
+
+**O Studio edita sozinho: grave, deixe o vídeo na pasta e receba os Shorts e o episódio prontos para postar.**
+
+- **Botão "Editar sozinho" no Início.** Ele pergunta uma vez qual é a pasta das gravações. Daí em diante o Studio olha essa pasta, e
+  cada gravação nova é transcrita, analisada, cortada, conferida e ganha título e thumb. Vem desligado: sem ligar, tudo continua
+  como antes. O que já estava na pasta não é editado (dá para pedir uma por uma em Opções).
+- **Tela "Prontos para postar".** Cada vídeo com player, título, thumb e o botão **Postar**, que abre a revisão de sempre já preenchida.
+  Nada vai para o YouTube nem para as redes sem você confirmar. Em "Mais opções": trocar o título ou a thumb, mexer na edição,
+  desfazer as decisões do Studio ou descartar.
+- **Um passo pesado por vez, com prioridade baixa**, para o PC continuar usável. Os Shorts ficam prontos antes do episódio, e a gravação
+  mais nova passa na frente. O seu clique sempre vence: se você mexer no mesmo projeto, o automático cede a vez.
+- **Fechou o Studio ou faltou luz?** Ele continua do passo em que estava. Ao fechar a janela com ele trabalhando, a primeira opção é
+  **Minimizar e continuar**.
+- **Um vídeo com problema não para a fila.** Depois de 2 tentativas ele vai para "Precisa de você", com o motivo, e o próximo segue.
+  Limite do Claude, disco cheio e HD externo desligado não contam como erro: o Studio espera e tenta de novo.
+- **Live gravada em partes** é juntada sozinha quando os nomes, os horários e o formato batem. Na dúvida, não junta.
+- **Diário.** Tudo o que ele decide sozinho fica escrito, com o motivo. Papo sem graça só sai do vídeo se você autorizar.
+- **Melhores momentos de uma série** com um clique, quando ela está há 14 dias sem episódio novo.
+- **Ponte do Claude:** `automatico_estado`, `automatico_diario`, `automatico_pausar` e `automatico_continuar`.
+
 ## [1.27.0] - 2026-12-24
 
 **As versões "Melhores momentos" e "Resumão" agora saem editadas, e não só com os recortes colados.**

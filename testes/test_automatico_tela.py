@@ -1,4 +1,4 @@
-# A TELA "Prontos para postar" (1.27.0) pelo motor de verdade das telas (/api/acao): a lista so mostra o que foi conferido,
+# A TELA "Prontos para postar" (1.28.0) pelo motor de verdade das telas (/api/acao): a lista so mostra o que foi conferido,
 # Postar so ABRE a revisao (nada vai para a fila), trocar titulo, descartar com volta, ligar e o que a janela pergunta ao fechar.
 import pytest
 from test_1_19_0 import _acao, motor, projeto_com_shorts  # noqa: F401 - o servidor e o projeto de teste

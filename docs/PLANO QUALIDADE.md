@@ -315,6 +315,9 @@ e explicam, sem prometer que o YouTube vai aprovar.
 | D56 | A nota do jogo usa só respostas de gente, com botões que abrem os lugares de pesquisa. Nenhuma API entra na conta | os termos do YouTube (D41), e chave a mais para o dono cuidar, na fase menos urgente |
 | D57 | Tela preta de até 3 s e imagem parada de até 10 s, longe das emendas, só avisam | o próprio jogo faz isso (carregar, morrer, menu); sem vídeo real não dá para medir com que frequência |
 | D54 | "Pronto para publicar?" nunca trava de vez: o que está errado pede "Publicar assim mesmo" | a medida pode errar (menu parado, tiro que parece clarão), e quem decide é o dono |
+| D58 | A edição automática guarda o que já estava na pasta e não edita. O dono pede uma por uma | ligar o modo não pode gastar o plano do Claude com todas as lives antigas |
+| D59 | Limite do Claude, login, disco cheio e HD desligado esperam sem contar como erro | não são defeito do vídeo: marcar "precisa de você" faria o dono clicar por nada |
+| D60 | Todo passo automático roda sem ninguém para responder: pergunta do programa recebe "sem resposta" na hora | "Gerar assim mesmo?" de madrugada prenderia a fila para sempre |
 
 ---
 
