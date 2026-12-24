@@ -25,6 +25,27 @@ FORMATO = """{
 }"""
 
 
+# quando os momentos vao no mesmo pedido da leitura da conversa (classificar_fala.pedido)
+FORMATO_JUNTO = """,
+  "momentos": [{"inicio": "00:07:40", "fim": "00:09:30", "nota": 9, "titulo": "a ponte que caiu"}]
+}"""
+REGRAS = (
+    "Bons momentos: risada de verdade, piada boa, reação forte, susto, raiva, jogada boa ou muito ruim, virada, "
+    "conquista, derrota, final de partida, história engraçada, interação boa com o chat.\n"
+    "Regras:\n"
+    "- Cada momento precisa se entender SOZINHO: comece um pouco antes (quando a situação começa) e termine "
+    "depois do desfecho/da reação. Normalmente de 30 s a 5 min.\n"
+    "- Dê uma nota de 1 a 10 (10 = imperdível). Seja exigente: momento morno é nota baixa.\n"
+    "- Pode marcar bastante coisa: o Studio escolhe pelas notas quantos entram no vídeo.\n"
+    "- Não marque: esperar carregar, menu, silêncio, problema técnico, papo sem graça.\n\n"
+)
+
+
+def regras_no_pedido(pistas: str) -> str:
+    return ("8) momentos: os MELHORES MOMENTOS da live, para um vídeo só com eles. Podem ocupar mais de um bloco. " + REGRAS
+            + pistas)  # fmt: skip
+
+
 def pedido(transcricao: str, parte: int = 1, total: int = 1, pistas: str = "") -> str:
     from autoedit.momentos_v2 import sobre_as_marcas
 
@@ -32,16 +53,8 @@ def pedido(transcricao: str, parte: int = 1, total: int = 1, pistas: str = "") -
              "(tempos do vídeo inteiro).\n\n") if total > 1 else ""  # fmt: skip
     return (
         "Você é editor do canal FamosoZora (gameplay, humor, conversa com o chat). Vai ler a transcrição de uma live "
-        "(formato [início-fim] fala) e marcar os MELHORES MOMENTOS para um vídeo de melhores momentos no YouTube.\n"
-        "Bons momentos: risada de verdade, piada boa, reação forte, susto, raiva, jogada boa ou muito ruim, virada, "
-        "conquista, derrota, final de partida, história engraçada, interação boa com o chat.\n"
-        "Regras:\n"
-        "- Cada momento precisa se entender SOZINHO: comece um pouco antes (quando a situação começa) e termine "
-        "depois do desfecho/da reação. Normalmente de 30 s a 5 min.\n"
-        "- Dê uma nota de 1 a 10 (10 = imperdível). Seja exigente: momento morno é nota baixa.\n"
-        "- Pode marcar bastante coisa: o Studio escolhe pelas notas quantos entram no vídeo.\n"
-        "- Não marque: esperar carregar, menu, silêncio, problema técnico, papo sem graça.\n\n"
-        + pistas + sobre_as_marcas(transcricao) + sobre
+        "(formato [início] fala) e marcar os MELHORES MOMENTOS para um vídeo de melhores momentos no YouTube.\n"
+        + REGRAS + pistas + sobre_as_marcas(transcricao) + sobre
         + "Responda SÓ com um JSON válido neste formato (HH:MM:SS):\n" + FORMATO
         + "\n\n=== TRANSCRIÇÃO ===\n" + transcricao
     )  # fmt: skip
@@ -86,16 +99,12 @@ def pelos_sinais(palavras: list, duracao: float, janela: float = 60.0) -> list:
              "titulo": ""} for k, v in enumerate(falas) if v > 0]  # fmt: skip
 
 
-def classificar(video: Path, pasta_projeto: Path, pasta_analise: Path, cancelar_evento=None, avisar=print,
-                etapa=(1, 1), pedir=None) -> dict:  # fmt: skip
-    """Pede ao Claude (ou le do cache). pedir = funcao de teste no lugar do Claude. Devolve {"momentos", "aviso",
-    "fonte": "claude" | "sinais"}."""
+def _preparar(video: Path, pasta_projeto: Path) -> dict:
+    """O que o pedido usa e a assinatura do que ja foi guardado: {"transcricao", "ajustes", "da_live", "duracao"}."""
     from autoedit import pistas
     from autoedit.analisar import info_projeto
     from autoedit.momentos_v2 import com_marcas
-    from nucleo import claude_local
 
-    arq = Path(pasta_analise) / ARQUIVO
     arq_txt = Path(pasta_projeto) / "transcricao_para_claude.txt"
     transcricao, marcas = com_marcas(pasta_projeto)
     ajustes = {"transcricao": int(arq_txt.stat().st_mtime) if arq_txt.exists() else 0}
@@ -105,37 +114,75 @@ def classificar(video: Path, pasta_projeto: Path, pasta_analise: Path, cancelar_
     da_live = pistas.ler(pasta_projeto, video, dur)  # o que o dono marcou durante a live e os picos do chat
     if sinal := pistas.assinatura(da_live):
         ajustes["pistas"] = sinal
+    return {"transcricao": transcricao, "ajustes": ajustes, "da_live": da_live, "duracao": dur}
+
+
+def _com_as_marcas(momentos: list, da_live: dict) -> list:
+    from autoedit import pistas
+
+    return pistas.completar(momentos, da_live["marcas"],
+                            lambda x, a, b: {"inicio": a, "fim": b, "nota": pistas.NOTA_DA_MARCA, "titulo": x["texto"]})  # fmt: skip
+
+
+def pistas_que_faltam(video: Path, pasta_projeto: Path, pasta_analise: Path) -> str | None:
+    """As pistas para pedir os momentos junto com a leitura da conversa; None = ja estao guardados, nao precisa pedir."""
+    from autoedit import pistas
+
+    p = _preparar(video, pasta_projeto)
+    if cache_valido(Path(pasta_analise) / ARQUIVO, video, VERSAO, p["ajustes"]):
+        return None
+    return pistas.para_o_pedido(p["da_live"])
+
+
+def guardar(video: Path, pasta_projeto: Path, pasta_analise: Path, respostas: list) -> dict:
+    """Grava no melhores.json os momentos das respostas do Claude (daqui ou da leitura da conversa)."""
+    p = _preparar(video, pasta_projeto)
+    dados = {"momentos": _com_as_marcas(juntar_respostas(respostas), p["da_live"]), "fonte": "claude", "aviso": ""}
+    gravar_cache(Path(pasta_analise) / ARQUIVO, video, VERSAO, dados, p["ajustes"])
+    return dados
+
+
+def classificar(video: Path, pasta_projeto: Path, pasta_analise: Path, cancelar_evento=None, avisar=print,
+                etapa=(1, 1), pedir=None) -> dict:  # fmt: skip
+    """Pede ao Claude (ou le do cache). pedir = funcao de teste no lugar do Claude. Devolve {"momentos", "aviso",
+    "fonte": "claude" | "sinais"}."""
+    from autoedit import pistas
+    from nucleo import claude_local
+
+    arq = Path(pasta_analise) / ARQUIVO
+    arq_txt = Path(pasta_projeto) / "transcricao_para_claude.txt"
+    p = _preparar(video, pasta_projeto)
+    transcricao, ajustes, da_live, dur = p["transcricao"], p["ajustes"], p["da_live"], p["duracao"]
     pronto = cache_valido(arq, video, VERSAO, ajustes)
     if pronto:
         return pronto
     if not arq_txt.exists():
         return {"momentos": [], "fonte": "", "aviso": "Sem transcrição: os melhores momentos não foram escolhidos."}
 
-    def com_as_marcas(momentos: list) -> list:
-        return pistas.completar(momentos, da_live["marcas"],
-                                lambda x, a, b: {"inicio": a, "fim": b, "nota": pistas.NOTA_DA_MARCA, "titulo": x["texto"]})  # fmt: skip
-
     if pedir is None and not claude_local.disponivel():
         from autoedit.analisar import palavras_do_projeto
 
-        dados = {"momentos": com_as_marcas(pelos_sinais(palavras_do_projeto(pasta_projeto), dur)), "fonte": "sinais",
+        dados = {"momentos": _com_as_marcas(pelos_sinais(palavras_do_projeto(pasta_projeto), dur), da_live), "fonte": "sinais",
                  "aviso": "Sem o Claude Code: os melhores momentos foram escolhidos só por onde mais se fala."}  # fmt: skip
         gravar_cache(arq, video, VERSAO, dados, ajustes)
         return dados
-    partes = claude_local.dividir_transcricao(transcricao)
+    partes = claude_local.dividir_transcricao(claude_local.compactar(transcricao))
     pedidos = [pedido(p, k, len(partes), pistas.para_o_pedido(da_live)) for k, p in enumerate(partes, 1)]
     progresso(*etapa, "O Claude escolhendo os melhores momentos", 0.0)
     try:
         if pedir:
             respostas = [pedir(p, validar) for p in pedidos]
         else:
-            respostas = claude_local.pedir_partes(pedidos, validar, cancelar_evento or threading.Event(), avisar)
-    except (claude_local.Cancelado, claude_local.ErroLogin):  # sem login: a analise para e avisa
+            from autoedit.classificar_fala import pedir_guardando
+
+            respostas = pedir_guardando(Path(pasta_analise) / "melhores_respostas.json", [(p, validar) for p in pedidos],
+                                        ajustes, cancelar_evento or threading.Event(), avisar)  # fmt: skip
+    except (claude_local.Cancelado, claude_local.ErroParar):  # sem login ou sem limite: a analise para e avisa
         raise
     except Exception as e:
         return {"momentos": [], "fonte": "", "aviso": f"O Claude não conseguiu escolher os melhores momentos ({e})."}
-    dados = {"momentos": com_as_marcas(juntar_respostas(respostas)), "fonte": "claude", "aviso": ""}
-    gravar_cache(arq, video, VERSAO, dados, ajustes)
+    dados = guardar(video, pasta_projeto, pasta_analise, respostas)
+    (Path(pasta_analise) / "melhores_respostas.json").unlink(missing_ok=True)
     progresso(*etapa, "O Claude escolhendo os melhores momentos", 1.0)
     return {"versao": VERSAO, **dados}
 

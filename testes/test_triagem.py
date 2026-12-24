@@ -376,6 +376,8 @@ def test_marca_nova_entra_no_pedido_e_a_analise_antiga_continua_valendo(ano, mon
     texto = (f["pasta"] / "transcricao_para_claude.txt").read_text(encoding="utf-8")
     # sem o detector: tudo como era (o pedido e o que vale para o guardado continuar servindo)
     assert set(escolher(f)) == AJUSTES_DE_ANTES[pedido_de]
+    if pedido_de == "melhores":  # a transcricao vai compacta, para gastar menos
+        texto = claude_local.compactar(texto)
     assert pedidos[0].endswith(texto.strip()) and "marcas" not in pedidos[0].split("=== TRANSCRIÇÃO ===")[0]
     # o detector escutou: pede de novo, uma vez so, com as marcas e a explicacao
     eventos.detectar(f["video"], f["pasta"])
@@ -413,12 +415,12 @@ def test_a_explicacao_conhece_todas_as_marcas_do_detector():
 def test_preparar_a_fonte_escuta_antes_de_escolher(ano, monkeypatch, capsys):
     pedidos = []
 
-    def pedir_partes(partes, *_a):
-        pedidos.extend(partes)
-        return [{"momentos": [{"inicio": 590, "fim": 620, "nota": 8, "titulo": "lance"}]} for _ in partes]
+    def pedir_json(pedido, *_a, **_k):
+        pedidos.append(pedido)
+        return {"momentos": [{"inicio": 590, "fim": 620, "nota": 8, "titulo": "lance"}]}
 
     monkeypatch.setattr(claude_local, "disponivel", lambda: True)
-    monkeypatch.setattr(claude_local, "pedir_partes", pedir_partes)
+    monkeypatch.setattr(claude_local, "pedir_json", pedir_json)
     f = ano.live("a", falas=True, risada=[603, 604, 605])
     assert preparar_fontes.preparar_uma(f["pasta"], f["video"]) == []
     assert ano.ouvidas == ["a"] and len(pedidos) == 1 and "[RISADA" in pedidos[0]

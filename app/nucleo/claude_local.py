@@ -2,18 +2,22 @@
 # ("claude -p"), com a sua assinatura. Manda o pedido + a transcricao e recebe o JSON de volta.
 # - Live grande demais para um pedido so: divide a transcricao em partes e junta as respostas.
 # - Erro de rede (ou o Claude Code falhou): tenta de novo sozinho, ate 3 vezes.
-# - Login do Claude Code vencido (ou nunca feito): para na hora, sem tentar de novo, e explica como entrar.
+# - Login do Claude Code vencido (ou nunca feito) ou limite do plano: para na hora, sem tentar de novo, e explica.
+# - Gastar pouco: cada pedido vai "enxuto" (ENXUTO), a transcricao vai compacta (compactar) e o conserto de um JSON nao
+#   manda a transcricao de novo (conserto=True). O gasto de verdade fica em GASTO (gasto_txt).
 # - JSON quebrado ou com tempos errados: pede de novo UMA vez, explicando o erro; se vier errado de novo, avisa.
 # - Da para cancelar a qualquer momento (o processo do Claude e fechado).
 # - Live dividida em partes: as partes sao pedidas AO MESMO TEMPO (2 por padrao; "claude_pedidos_simultaneos"
 #   no config.json; 1 = uma de cada vez). Se uma parte der erro, as outras param.
 import json
+import re
 import subprocess
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
+from nucleo.comum import DADOS_APP, ler_tempo
 from publicacao import claude_pc
 
 TENTATIVAS = 3
@@ -22,6 +26,14 @@ LIMITE_PARTE = 250_000  # caracteres de transcricao por pedido (uma live de ~3 h
 TEMPO_MAXIMO = 30 * 60  # um pedido nao pode passar de 30 minutos
 SEM_JANELA = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 SIMULTANEOS = 2  # partes pedidas ao Claude ao mesmo tempo (padrao)
+# sem isto cada pedido carrega as instrucoes de programador do Claude Code, os conectores, os plugins e as skills do dono:
+# ~7.800 tokens medidos num PC sem nada instalado, contra ~1.250 assim
+ENXUTO = ["--strict-mcp-config", "--disable-slash-commands", "--system-prompt",
+          "Voce ajuda a editar videos de gameplay em portugues. Faca so o que o pedido diz e responda no formato que ele "
+          "pede, sem explicar nada."]  # fmt: skip
+LINHA_COMPACTA = 12.0  # segundos: falas seguidas ate este tamanho viram uma linha so na transcricao compacta
+GASTO = {"pedidos": 0, "lidos": 0, "escritos": 0}  # tokens deste processo, como o Claude Code contou
+_trava_gasto = threading.Lock()
 
 
 class Cancelado(Exception):
@@ -32,7 +44,15 @@ class ErroClaude(Exception):
     """Algo deu errado conversando com o Claude. A mensagem ja vem em portugues simples."""
 
 
-class ErroLogin(ErroClaude):
+class ErroParar(ErroClaude):
+    """Tentar de novo agora nao adianta, e seguir sem o Claude deixaria o trabalho pela metade: quem pediu tem de parar."""
+
+
+class ErroLimite(ErroParar):
+    """O limite de uso do plano do Claude acabou."""
+
+
+class ErroLogin(ErroParar):
     """O Claude Code esta sem login, ou o login venceu. Tentar de novo nao adianta: so o dono pode entrar na conta."""
 
 
@@ -56,6 +76,22 @@ def sem_login() -> ErroLogin:
                      f"abra o PowerShell e cole  {comando_de_login()} )")  # fmt: skip
 
 
+# "You've hit your session limit", "reached your Sonnet limit", "usage limit reached"... (429 rate_limit nao: passa sozinho)
+LIMITE_DO_PLANO = re.compile(
+    r"(hit|reached) your .{0,40}limit|(usage|session|weekly|5-hour|spend) limit|out of (extra usage|usage credits)", re.I
+)
+
+
+def _erro_de_parar(texto: str) -> ErroParar | None:
+    """O limite do plano ou o login, se for isso que a mensagem do Claude Code diz."""
+    if LIMITE_DO_PLANO.search(texto):
+        return ErroLimite("O limite de uso do seu plano do Claude acabou por enquanto. Espere o limite voltar e rode de "
+                          "novo: na análise da live e na escolha dos Shorts, o que ele já respondeu ficou guardado e "
+                          "continua de onde parou. "
+                          f"(O Claude disse: {' '.join(texto.split())[:200]})")  # fmt: skip
+    return sem_login() if falta_login(texto) else None
+
+
 def falta_login(texto: str) -> bool:
     """A mensagem de erro do Claude Code (em ingles) e de login vencido ou que falta?"""
     texto = texto.lower()
@@ -66,7 +102,7 @@ def disponivel() -> bool:
     return claude_pc.achar_claude_code() is not None
 
 
-def comando(claude: str, modelo: str = "", ler_pasta=None) -> list:
+def comando(claude: str, modelo: str = "", ler_pasta=None, enxuto: bool = True) -> list:
     """claude -p, resposta em JSON, SEM ferramentas (ele so le o pedido e responde) e sem guardar a conversa.
     ler_pasta = pasta com imagens para ele olhar (Auto-Edit): libera SO a ferramenta Read, so nessa pasta.
     O pedido vai pela entrada do programa, por isso as opcoes de varios valores (--add-dir) podem ficar no fim."""
@@ -74,21 +110,36 @@ def comando(claude: str, modelo: str = "", ler_pasta=None) -> list:
         cmd = [claude, "-p", "--output-format", "json", "--tools", "Read", "--no-session-persistence"]
     else:
         cmd = [claude, "-p", "--output-format", "json", "--tools", "", "--no-session-persistence"]
+    if enxuto:
+        cmd += ENXUTO
+    modelo, _, esforco = modelo.partition(":")  # "sonnet:medium" = o modelo e o quanto ele pensa antes de responder
     if modelo:
         cmd += ["--model", modelo]
+    if esforco and enxuto:
+        cmd += ["--effort", esforco]
     if ler_pasta:
         cmd += ["--allowedTools", "Read", "--add-dir", str(ler_pasta)]
     return cmd
 
 
+def _pasta_neutra() -> str | None:
+    """Onde o Claude Code abre: uma pasta vazia, para ele nao ler o CLAUDE.md de projeto nenhum a cada pedido."""
+    pasta = DADOS_APP / "claude"
+    try:
+        pasta.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        return None
+    return str(pasta)
+
+
 def rodar_claude(pedido: str, cancelar: threading.Event, modelo: str = "", tempo_maximo: float = TEMPO_MAXIMO,
-                 ler_pasta=None) -> str:  # fmt: skip
+                 ler_pasta=None, enxuto: bool = True) -> str:  # fmt: skip
     """Manda o pedido (pela entrada do programa, sem limite de tamanho) e devolve o texto da resposta."""
     claude = claude_pc.achar_claude_code()
     if not claude:
         raise ErroClaude("Não achei o Claude Code neste computador.")
     try:
-        proc = subprocess.Popen(comando(claude, modelo, ler_pasta), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        proc = subprocess.Popen(comando(claude, modelo, ler_pasta, enxuto), cwd=_pasta_neutra(), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                 stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace",
                                 creationflags=SEM_JANELA)  # fmt: skip
     except OSError as e:
@@ -106,6 +157,8 @@ def rodar_claude(pedido: str, cancelar: threading.Event, modelo: str = "", tempo
             raise ErroClaude(f"O Claude demorou mais de {tempo_maximo // 60:.0f} minutos e eu parei.")
         leitor.join(0.2)
     saida, erro = caixa.get("saida", ("", ""))
+    if enxuto and proc.returncode and "unknown option" in (erro or "").lower():  # Claude Code antigo: do jeito de antes
+        return rodar_claude(pedido, cancelar, modelo, tempo_maximo, ler_pasta, enxuto=False)
     return ler_resposta(saida, erro, proc.returncode)
 
 
@@ -115,15 +168,36 @@ def ler_resposta(saida: str, erro: str, codigo: int) -> str:
         dados = json.loads(saida)
     except (json.JSONDecodeError, TypeError):
         dica = (erro or saida or "").strip()[-400:]
+        if parar := _erro_de_parar(dica):
+            raise parar from None
         if "login" in dica.lower() or "auth" in dica.lower():
             raise sem_login() from None
         raise ErroClaude(f"O Claude Code não respondeu direito (código {codigo}). {dica}") from None
     if dados.get("is_error") or dados.get("subtype") not in (None, "success"):
         motivo = str(dados.get("result") or dados.get("subtype"))
-        if falta_login(motivo):
-            raise sem_login()
+        if parar := _erro_de_parar(motivo):
+            raise parar
         raise ErroClaude(f"O Claude Code avisou um erro: {motivo[:400]}")
+    _somar_gasto(dados.get("usage"))
     return str(dados.get("result") or "")
+
+
+def _somar_gasto(uso):
+    if not isinstance(uso, dict):
+        return
+    lidos = sum(int(uso.get(c) or 0) for c in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
+    with _trava_gasto:
+        GASTO["pedidos"] += 1
+        GASTO["lidos"] += lidos
+        GASTO["escritos"] += int(uso.get("output_tokens") or 0)
+
+
+def gasto_txt() -> str:
+    """'O Claude gastou: 5 pedidos, 210 mil tokens lidos e 24 mil escritos.' ou vazio (nao pediu nada)."""
+    if not GASTO["pedidos"]:
+        return ""
+    lidos, escritos = (f"{max(1, round(GASTO[c] / 1000))} mil" for c in ("lidos", "escritos"))
+    return f"O Claude gastou: {GASTO['pedidos']} pedido(s), {lidos} tokens lidos e {escritos} escritos."
 
 
 def com_tentativas(pedido: str, cancelar: threading.Event, avisar=None, modelo: str = "", ler_pasta=None) -> str:
@@ -138,7 +212,7 @@ def com_tentativas(pedido: str, cancelar: threading.Event, avisar=None, modelo: 
             if ler_pasta:
                 return rodar_claude(pedido, cancelar, modelo, ler_pasta=ler_pasta)
             return rodar_claude(pedido, cancelar, modelo)
-        except ErroLogin:
+        except ErroParar:
             raise
         except ErroClaude as e:
             ultimo = e
@@ -172,8 +246,11 @@ def extrair_json(texto: str):
     return extrair(texto)
 
 
-def pedir_json(pedido: str, validar, cancelar: threading.Event, avisar=None, modelo: str = "", ler_pasta=None):
-    """Pede, le o JSON e confere com validar(dados) -> lista de erros. Se vier quebrado, pede de novo uma vez."""
+def pedir_json(pedido: str, validar, cancelar: threading.Event, avisar=None, modelo: str = "", ler_pasta=None,
+               conserto=None):  # fmt: skip
+    """Pede, le o JSON e confere com validar(dados) -> lista de erros. Se vier quebrado, pede de novo uma vez.
+    conserto(dados, erros) -> True quando da para consertar so com a resposta: a segunda vez nao manda o pedido todo (a
+    transcricao) outra vez."""
     texto = com_tentativas(pedido, cancelar, avisar, modelo, ler_pasta)
     for vez in (1, 2):
         try:
@@ -188,6 +265,15 @@ def pedir_json(pedido: str, validar, cancelar: threading.Event, avisar=None, mod
             raise ErroClaude("O Claude mandou a resposta com problemas duas vezes:\n- " + "\n- ".join(erros[:8]))
         if avisar:
             avisar("A resposta veio com problemas; pedindo de novo ao Claude...")
+        if conserto and isinstance(dados, dict) and conserto(dados, erros):
+            texto = com_tentativas(
+                "Esta resposta em JSON tem problemas:\n- " + "\n- ".join(erros[:40])
+                + "\n\nConserte SÓ isso, sem inventar nada (se um item não der para consertar, tire o item), e responda só "
+                "com o JSON inteiro consertado, numa linha, sem recuo.\n\n"
+                + json.dumps(dados, ensure_ascii=False, separators=(",", ":")),
+                cancelar, avisar, modelo,
+            )  # fmt: skip
+            continue
         texto = com_tentativas(
             pedido + "\n\nATENÇÃO: a sua resposta anterior veio com estes problemas:\n- " + "\n- ".join(erros[:12])
             + "\nResponda de novo SÓ com o JSON corrigido, completo e válido.",
@@ -282,6 +368,42 @@ def dividir_transcricao(texto: str, limite: int = LIMITE_PARTE) -> list:
     if atual or not partes:
         partes.append(atual)
     return [(topo + "\n\n" if topo else "") + "\n".join(p) for p in partes]
+
+
+_LINHA = re.compile(r"\[(\d+:\d\d:\d\d)-(\d+:\d\d:\d\d)\] ?(.*)")
+
+
+def compactar(texto: str, tamanho: float = LINHA_COMPACTA) -> str:
+    """A transcricao com menos tokens e as mesmas palavras: falas seguidas viram uma linha so, com a hora em que ela
+    comeca ("[00:01:05] ..."). Pausa de mais de 2 s ou linha com mais de 'tamanho' segundos: linha nova. A mesma frase
+    repetida em seguida (o Whisper as vezes emperra) fica uma vez. Linha de outro tipo fica como esta."""
+    out, falas, inicio, fim, hora, ultima = [], [], 0.0, 0.0, "", None
+
+    def fechar():
+        if falas:
+            out.append(f"[{hora}] " + " ".join(falas))
+            falas.clear()
+
+    for linha in texto.splitlines():
+        m = _LINHA.match(linha)
+        if not m:
+            fechar()
+            out.append("Formato: [inicio] fala" if linha.startswith("Formato:") else linha)
+            ultima = None
+            continue
+        a, b, fala = ler_tempo(m[1]), ler_tempo(m[2]), m[3].strip()
+        if falas and fala == ultima and a - fim <= 2 and not fala.startswith("["):
+            fim = b
+            continue
+        ultima = fala
+        if falas and (a - fim > 2 or b - inicio > tamanho):
+            fechar()
+        if not falas:
+            inicio, hora = a, m[1]
+        falas.append(fala)
+        fim = b
+    fechar()
+    return "\n".join(out)
 
 
 def intervalo_da_parte(parte: str) -> tuple:

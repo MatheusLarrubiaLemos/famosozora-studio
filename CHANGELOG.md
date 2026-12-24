@@ -8,8 +8,28 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
-## [Em andamento]
+## [1.26.0] - 2026-12-24
 
+**Analisar a live gasta bem menos do seu plano do Claude, e o login vencido não estraga mais a análise.**
+
+### Analisar gastando menos
+- **A live é lida uma vez só.** Antes o Claude lia a transcrição inteira duas vezes: uma para entender a conversa e outra para
+  escolher os melhores momentos. Agora as duas coisas saem da mesma leitura.
+- **A transcrição vai mais curta**, com as mesmas palavras: falas seguidas viram uma linha só, com uma hora em vez de duas. Num
+  pedaço de teste foram 28% menos tokens.
+- **Menos imagens.** O Claude só recebe as miniaturas em que o Studio ficou em dúvida, a tela parada vai uma vez só, e há um teto de
+  40 mosaicos por live (uma live de 14 horas podia mandar mais de 300). Passou do teto, ficam os trechos mais compridos.
+- **Cada pedido ficou mais leve.** O Claude Code carregava instruções de programador, conectores e plugins que a análise não usa: de
+  uns 7.800 tokens por pedido para uns 1.250. Isso vale também para os Shorts e para os outros pedidos do Studio.
+- **O modelo certo para cada tarefa.** O Sonnet lê a conversa e o Haiku olha as imagens. Antes ia o modelo padrão do seu Claude Code.
+  Para trocar: `modelo_analise` e `modelo_cenas` no `config.json`.
+- **O limite acabou no meio? Nada se perde.** O Studio para e avisa, sem insistir. O que o Claude já respondeu fica guardado, e
+  **Analisar de novo** continua de onde parou. Antes tudo era pedido outra vez.
+- Resposta com erro de formato: o Studio manda consertar só a resposta, sem enviar a transcrição de novo.
+- Consertado: live com `%` no nome ("Zerei 100% do jogo") não terminava a análise.
+- No fim da análise, os **Detalhes** mostram quantos tokens o Claude gastou.
+
+### Login do Claude
 - **Login do Claude vencido: o Studio para e explica.** Antes ele tentava 3 vezes, mostrava o erro em inglês e terminava a
   análise como pronta, mas sem as cenas, a leitura da conversa e os melhores momentos. Agora para na hora e diz o que
   fazer, com o botão para entrar de novo no próprio aviso.

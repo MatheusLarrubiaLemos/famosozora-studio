@@ -17,10 +17,12 @@ GUARDADO = "O que o Claude já respondeu ficou guardado: ao pedir de novo, ele c
 class Conversa:
     """Pede e guarda. arq = None: nao guarda nada (pedido solto)."""
 
-    def __init__(self, arq: Path | None, cfg: dict, cancelar=None, avisar=None, assinatura=None):
+    def __init__(self, arq: Path | None, cfg: dict, cancelar=None, avisar=None, assinatura=None,
+                 modelo: str | None = None, extras: dict | None = None):  # fmt: skip
         self.arq, self.cfg, self.avisar = arq, cfg, avisar
         self.cancelar = cancelar or threading.Event()
-        self.modelo = str(cfg.get("modelo_claude") or "")
+        self.modelo = str(cfg.get("modelo_claude") or "") if modelo is None else modelo
+        self.extras = extras or {}  # o que mais vai para o claude_local.pedir_json (ler_pasta, conserto)
         self.pedidos = self.reaproveitadas = 0  # quantos foram ao Claude agora e quantos ja estavam guardados
         self._trava = threading.Lock()
         guardado = ler_json(arq, None) if arq else None
@@ -37,7 +39,7 @@ class Conversa:
         if chave in self.respostas:
             self.reaproveitadas += 1
             return self.respostas[chave]["dados"]
-        dados = claude_local.pedir_json(pedido, validar, parar or self.cancelar, self.avisar, self.modelo)
+        dados = claude_local.pedir_json(pedido, validar, parar or self.cancelar, self.avisar, self.modelo, **self.extras)
         with self._trava:
             self.pedidos += 1
             self.respostas[chave] = {"passo": passo, "dados": dados}
@@ -69,6 +71,8 @@ class Conversa:
                     ao_terminar(feitas, len(pares))
         if self.cancelar.is_set():
             raise claude_local.Cancelado()
+        if isinstance(erro, claude_local.ErroParar):  # limite ou login: a mensagem ja diz o que fazer
+            raise erro
         if isinstance(erro, claude_local.ErroClaude) and self.arq and self.respostas:
             raise claude_local.ErroClaude(f"{erro}\n\n{GUARDADO}") from erro
         if erro is not None:

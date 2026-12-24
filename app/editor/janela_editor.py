@@ -1379,7 +1379,7 @@ class JanelaEditor(EpisodiosDoEditor):
             return
         if self._processo_cancelar is not None:
             return
-        from autoedit.classificar_cenas import SEGUNDOS_POR_MOSAICO
+        from autoedit.classificar_cenas import MAX_MINIATURAS, POR_MOSAICO, SEGUNDOS_POR_MOSAICO
         from nucleo import claude_local
 
         dur = self.duracao
@@ -1388,7 +1388,7 @@ class JanelaEditor(EpisodiosDoEditor):
                          " (sem o Claude Code neste PC: sem olhar as cenas nem ler a conversa)")
                       + f".\n\nLive de {tempo_txt(dur)}: leva uns {max(1, round(dur / 60 / 6))} a "
                       f"{max(2, round(dur / 60 / 2))} min (sem placa NVIDIA, mais perto do maior), mais até "
-                      f"~{max(1, round(dur / 160 * SEGUNDOS_POR_MOSAICO / 60))} min do Claude.\nA janela não trava; "
+                      f"~{max(1, round(min(dur / 160, MAX_MINIATURAS / POR_MOSAICO) * SEGUNDOS_POR_MOSAICO / 60))} min do Claude.\nA janela não trava; "
                       "dá para cancelar.\n\nComeçar?")  # fmt: skip
         if perguntar and not messagebox.askyesno("Analisar a live", estimativa, parent=self.jan):
             return

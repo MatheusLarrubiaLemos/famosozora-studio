@@ -225,6 +225,11 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   som do jogo (`atividade.json`, medido no "Gerar") e o que o Claude marcou em `manter` no `edicao.json`.
   `plano["secas"]` = emendas de pausa (corte seco, sem fade de vídeo). `"cortar_pausas": false` no `edicao.json`
   desliga só naquele vídeo.
+- **Gasto do Claude na análise** (1.26.0): `classificar_fala.classificar(com_momentos=True)` pede os papéis E os melhores momentos
+  na mesma leitura (`melhores_momentos.guardar`); a transcrição vai por `claude_local.compactar`; as respostas ficam em
+  `analise\fala_respostas.json`, `melhores_respostas.json` e `cenas_respostas.json` (`shorts/conversa.Conversa`) até a etapa
+  terminar. `ErroParar` (`ErroLogin`, `ErroLimite`) para a análise. `claude_local.ENXUTO` = opções que tiram o peso fixo de cada
+  pedido. Modelo e esforço: `modelo:esforço`. Mosaicos: `classificar_cenas.grupos` (repetidas uma vez, teto `MAX_MINIATURAS`).
 - **Papel de cada trecho** (1.23.0, `autoedit/papeis.py`, só contas): `classificar_fala.py` (cache `analise\fala.json`, versão 2)
   pede ao Claude `blocos` (`papel` preparacao/progresso/desfecho/contexto/conversa/tempo_morto, `depende_de`, `interesse`),
   `silencios`, `tentativas`, `efeitos` (com `prova`), `objetivo`, `depende_do_anterior`. Regra dura: desfecho que fica leva a

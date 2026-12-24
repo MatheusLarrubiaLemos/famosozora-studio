@@ -146,13 +146,13 @@ def _analise_falsa(monkeypatch, tmp_path, barreira_234=None, barreira_567=None):
 
 
 def test_analise_roda_os_grupos_ao_mesmo_tempo(monkeypatch, tmp_path):
-    # as barreiras so deixam passar se as 3 etapas de cada grupo estiverem rodando juntas (senao: erro em 5 s)
-    analisar, rodou = _analise_falsa(monkeypatch, tmp_path, threading.Barrier(3, timeout=5),
-                                     threading.Barrier(3, timeout=5))  # fmt: skip
+    # a barreira so deixa passar se as 3 etapas do primeiro grupo estiverem rodando juntas (senao: erro em 5 s)
+    analisar, rodou = _analise_falsa(monkeypatch, tmp_path, threading.Barrier(3, timeout=5))
     r = analisar.analisar_longo(tmp_path)
     nomes = [n for n, _ in rodou]
     assert nomes[0] == "proxy" and set(nomes[1:4]) == {"som", "imagem", "miniaturas"}
     assert set(nomes[4:]) == {"cenas", "fala", "melhores"}
+    assert nomes.index("fala") < nomes.index("melhores")  # a leitura da conversa ja traz os momentos
     assert ("imagem", True) in rodou  # a imagem le so os quadros-chave da versao leve
     assert {"som", "imagem", "miniaturas", "cenas", "fala", "melhores"} <= set(r["tempos"])
 

@@ -141,7 +141,7 @@ def gerar_miniaturas(fonte: Path, video: Path, pasta_analise: Path, duracao: flo
     vf = (f"fps=1/{MINI_A_CADA},scale={MINI_LARG}:{MINI_ALT}:force_original_aspect_ratio=decrease,"
           f"pad={MINI_LARG}:{MINI_ALT}:(ow-iw)/2:(oh-ih)/2,tile={MINI_COLUNAS}x{MINI_LINHAS}")  # fmt: skip
     cmd = [ffmpeg, "-hide_banner", "-nostdin", "-loglevel", "error", "-y", "-skip_frame", "nokey", "-i", str(fonte),
-           "-an", "-vf", vf, str(pasta / "folha_%03d.png")]  # fmt: skip
+           "-an", "-vf", vf, str(pasta).replace("%", "%%") + "/folha_%03d.png"]  # fmt: skip
     if _rodar(cmd, duracao, etapa, "Miniaturas da timeline", cancelar) != 0:
         # sem quadros-chave suficientes (video original com poucos): le todos os quadros
         cmd.remove("-skip_frame")

@@ -228,18 +228,27 @@ def _etapas_longo(pasta, video, dur, pa, cfg, camera, jogo, evento, parar, aviso
     cenas = {"cenas": []}
     fala = dict(classificar_fala.VAZIO)
     if usar_claude:
+        from nucleo import claude_local
+
         if parar():
             raise Cancelado()
         with em_grupo("O Claude olhando a live (cenas, conversa e melhores momentos)", (5, 6, 7)):
+            def conversa() -> dict:
+                """A live e lida UMA vez: os papeis de cada trecho e os melhores momentos vem no mesmo pedido."""
+                uma_so = pedir_fala is None and pedir_melhores is None
+                lida = etapa("fala", lambda: classificar_fala.classificar(
+                    video, pasta, pa, evento, avisar, (6, n), pedir_fala, com_momentos=uma_so))
+                if uma_so and lida.get("aviso") and claude_local.disponivel():  # falhou: nao gasta de novo com a mesma live
+                    return {"fala": lida, "melhores": {}}
+                return {"fala": lida, "melhores": etapa("melhores", lambda: melhores_momentos.classificar(
+                    video, pasta, pa, evento, avisar, (7, n), pedir_melhores))}  # fmt: skip
+
             r = juntas({
                 "cenas": lambda: etapa("cenas", lambda: classificar_cenas.classificar(
                     video, px, pa, dur, linha.sem_certeza, camera, jogo, evento, avisar, (5, n), pedir_cenas)),
-                "fala": lambda: etapa("fala", lambda: classificar_fala.classificar(
-                    video, pasta, pa, evento, avisar, (6, n), pedir_fala)),
-                "melhores": lambda: etapa("melhores", lambda: melhores_momentos.classificar(
-                    video, pasta, pa, evento, avisar, (7, n), pedir_melhores)),
+                "conversa": conversa,
             }, evento)  # fmt: skip
-        cenas, fala, melhores = r["cenas"], r["fala"], r["melhores"]
+        cenas, fala, melhores = r["cenas"], r["conversa"]["fala"], r["conversa"]["melhores"]
         avisos += [a for a in (cenas.get("aviso"), fala.get("aviso"), melhores.get("aviso")) if a]
     else:
         avisos.append("Análise sem o Claude: menu/loading só pela tela preta, sem 'papo fora do jogo' e sem os "
@@ -354,6 +363,10 @@ def main():
           f"{sum(s['fim'] - s['inicio'] for s in cortes) / 60:.1f} min a menos).")  # fmt: skip
     for a in r["avisos"]:
         print(f"[AVISO] {a}")
+    from nucleo import claude_local
+
+    if gasto := claude_local.gasto_txt():
+        print(gasto)
     print("Tempo de cada etapa (s): " + ", ".join(f"{k} {v}" for k, v in r["tempos"].items()))
 
 

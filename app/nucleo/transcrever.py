@@ -331,6 +331,10 @@ def analisar_depois(pasta: Path, adiantada=None):
               f"({sum(s['fim'] - s['inicio'] for s in cortes) / 60:.0f} min a menos). Abra o editor para revisar.")  # fmt: skip
         for a in r["avisos"]:
             print(f"[AVISO] {a}")
+        from nucleo import claude_local
+
+        if gasto := claude_local.gasto_txt():
+            print(gasto)
     except Exception as e:
         from nucleo.registro import registrar
 
