@@ -1440,6 +1440,7 @@ def test_publicacao_seleciona_varios_de_uma_vez(studio, monkeypatch):
     assert str(pag.tree.cget("selectmode")) == "extended"  # Ctrl/Shift + clique escolhem varios
     pag.tree.selection_set(pag.tree.get_children())
     assert len(pag.selecionados()) == 3
+    st.raiz.update()  # (sem desenhar a lista, a linha ainda nao tem posicao)
     evento = SimpleNamespace(y=pag.tree.bbox(itens[0]["id"])[1] + 5)
     rotulos = [r for r, *_ in todos_os_itens(pag.menu_do_item(evento))]
     assert "📤  Mandar para o Claude de novo (3)" in rotulos and "🗑  Tirar da fila (3)" in rotulos
