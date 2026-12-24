@@ -404,11 +404,8 @@ e explicam, sem prometer que o YouTube vai aprovar.
 
 ## 9. Próximo passo
 
-**Para lançar a 1.21.0** (Fase 0, detector, zoom, vídeo relacionado, série na duração certa, retrospectiva, banco e triagem,
-marcador, OBS e Intel): o código está pronto e passou pela revisão feita para quebrar (os defeitos e as medidas estão na tabela da
-seção 7 e no `CHANGELOG.md`). Ela termina no commit **`b09306b`**: os commits seguintes desta branch já são da 1.22.0. **Junto com ela vai o commit `3dbe2b7`** (`git cherry-pick`), que só
-mexe nos testes: sem ele, os testes do GitHub (Windows, sem ffmpeg) falham e a versão não sai. Falta o
-**"pode lançar" do dono**, e isto só ele consegue, no PC do canal:
+**A 1.21.0 foi para a `main` em 24/12/2026**, com o "sim" do dono (Fase 0, detector, zoom, vídeo relacionado, série na duração
+certa, retrospectiva, banco e triagem, marcador, OBS e Intel). Falta o dono, no PC do canal:
 1. gerar uma série de verdade nas duas durações e escolher assistindo;
 2. criar a retrospectiva de 2026, conferir data e jogo das lives, revisar, assistir e aprovar.
 

@@ -8,7 +8,6 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
-<<<<<<< HEAD
 ## [1.25.0] - em andamento
 
 **Conferir antes de publicar.** Quinta parte do plano que está em `docs/PLANO QUALIDADE.md`.
@@ -311,10 +310,7 @@ Outro revisor tentou quebrar a escolha e a geração dos Shorts. O que ele achou
   ouvir e aprovar.** Os graves levam notas mais altas junto, porque alto-falante de celular não toca grave.
 - Na mesma janela dá para **anotar de onde veio** cada som que você pôs na pasta. Fica em `efeitos\origem_dos_sons.json`.
 
-## [1.21.0] - em andamento
-=======
 ## [1.21.0] - 2026-12-24
->>>>>>> local/v121
 
 **Qualidade de vídeo em primeiro lugar.** Primeira parte do plano que está em `docs/PLANO QUALIDADE.md`.
 
