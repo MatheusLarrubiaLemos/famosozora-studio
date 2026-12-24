@@ -5,8 +5,10 @@
 # Fechar com edicao sem salvar, ou com tarefa rodando, pergunta antes. Enquanto a janela esta aberta, a ponte para o
 # Claude (interface_web/automacao.py) atende os pedidos da pasta automacao\.
 import sys
+import threading
 from urllib.parse import quote
 
+from interface_web import acoes
 from nucleo.comum import rodar
 from nucleo.registro import registrar
 
@@ -27,11 +29,64 @@ def _avisar_erro(texto: str):
         print(texto)
 
 
+def _tem_mudancas(janela) -> bool:
+    """Pergunta para a tela se tem edicao sem salvar. Se a tela nao responder em 5 s, segue como se nao tivesse."""
+    resposta = []
+
+    def perguntar():
+        try:
+            resposta.append(janela.evaluate_js("window.temMudancas ? window.temMudancas() : false"))
+        except Exception as e:
+            registrar("interface nova: a tela não respondeu ao fechar", e)
+
+    linha = threading.Thread(target=perguntar, daemon=True)
+    linha.start()
+    linha.join(5)
+    return bool(resposta and resposta[0])
+
+
+def _ao_fechar(janela):
+    """O que roda quando a janela vai fechar (devolver False = ainda nao fecha).
+    O aviso de fechar chega na linha que desenha a janela, e a resposta da tela passa por essa mesma linha: perguntar e
+    esperar ali travava o Studio (era o que acontecia ao clicar em "Atualizar"). Por isso ele segura o fechamento,
+    pergunta em outra linha e, com tudo certo, manda fechar de novo."""
+    estado = {"pode": False, "perguntando": False}
+
+    def conferir():
+        try:
+            if _tem_mudancas(janela) and not janela.create_confirmation_dialog(
+                    "Fechar sem salvar?", "Você mexeu na edição e não salvou. Fechar assim mesmo (perde o que mudou)?"):  # fmt: skip
+                return
+            if acoes.rodando_alguma():
+                if not janela.create_confirmation_dialog(
+                        "Tem tarefa rodando", "Ainda tem tarefa rodando (veja em Rodando agora).\n\n"
+                        "Fechar o Studio PARA essas tarefas (o que já foi feito fica). Fechar assim mesmo?"):  # fmt: skip
+                    return
+                acoes.parar_todas()
+            estado["pode"] = True
+        except Exception as e:  # um erro aqui nao pode deixar a janela impossivel de fechar
+            registrar("interface nova: erro ao fechar", e)
+            estado["pode"] = True
+        finally:
+            estado["perguntando"] = False
+        janela.destroy()
+
+    def ao_fechar():
+        if estado["pode"]:
+            return True
+        if not estado["perguntando"]:  # clicar no X de novo nao pergunta duas vezes
+            estado["perguntando"] = True
+            threading.Thread(target=conferir, daemon=True).start()
+        return False
+
+    return ao_fechar
+
+
 def abrir_studio(projeto: str = "", avisar: bool = False) -> bool:
     """Abre a janela e so volta quando ela fechar. False = nao conseguiu abrir (o main.py abre o Studio de antes).
     avisar=True: explica o erro numa caixinha (quando nao tem o Studio de antes para cair)."""
     from interface.tema import FUNDO
-    from interface_web import acoes, automacao, servidor
+    from interface_web import automacao, servidor
 
     try:
         import webview
@@ -49,24 +104,7 @@ def abrir_studio(projeto: str = "", avisar: bool = False) -> bool:
     janela = webview.create_window(TITULO, url, width=1440, height=900, min_size=(1100, 700), background_color=FUNDO)
     acoes.JANELA["webview"] = janela  # para escolher arquivos (Adicionar live, thumb...) e fechar ao atualizar
 
-    def ao_fechar():
-        """Com edicao sem salvar ou tarefa rodando, pergunta antes de fechar (devolver False = nao fecha)."""
-        try:
-            mudou = janela.evaluate_js("window.temMudancas ? window.temMudancas() : false")
-        except Exception:
-            mudou = False
-        if mudou and not janela.create_confirmation_dialog(
-                "Fechar sem salvar?", "Você mexeu na edição e não salvou. Fechar assim mesmo (perde o que mudou)?"):  # fmt: skip
-            return False
-        if acoes.rodando_alguma():
-            if not janela.create_confirmation_dialog(
-                    "Tem tarefa rodando", "Ainda tem tarefa rodando (veja em Rodando agora).\n\n"
-                    "Fechar o Studio PARA essas tarefas (o que já foi feito fica). Fechar assim mesmo?"):  # fmt: skip
-                return False
-            acoes.parar_todas()
-        return True
-
-    janela.events.closing += ao_fechar
+    janela.events.closing += _ao_fechar(janela)
     abriu = True
     try:
         webview.start()

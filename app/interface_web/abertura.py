@@ -5,30 +5,39 @@
 from nucleo.registro import registrar
 
 
-def procurar_atualizacao() -> dict | None:
-    """{"versao", "texto"} se tem versao nova (ou codigo novo no modo desenvolvedor); None se nao tem."""
+def procurar_atualizacao(manual: bool = False) -> dict:
+    """{"atualizacao": {"versao", "texto"} ou None, "situacao": "nova", "igual", "falhou" ou "desligada", "motivo"}.
+    manual=True (o botao das Configuracoes): procura mesmo com a procura sozinha desligada."""
     from interface.utilidades import achar_git
     from nucleo.atualizacao import buscar_release, eh_mais_nova, situacao_git
     from nucleo.comum import APP_INSTALADO, ler_ajustes
     from versao import VERSAO
 
-    if not ler_ajustes().get("verificar_atualizacoes", True):
-        return None
+    def nova(versao, texto):
+        return {"atualizacao": {"versao": versao, "texto": texto}, "situacao": "nova"}
+
+    def falhou(motivo):
+        return {"atualizacao": None, "situacao": "falhou", "motivo": motivo}
+
+    if not manual and not ler_ajustes().get("verificar_atualizacoes", True):
+        return {"atualizacao": None, "situacao": "desligada"}
     try:
         if APP_INSTALADO:
             r = buscar_release()
-            if r and r.get("versao") and eh_mais_nova(r["versao"], VERSAO):
-                return {
-                    "versao": r["versao"],
-                    "texto": f"Tem versão nova do Studio: {r['versao']} (você está na {VERSAO}).",
-                }
-            return None
-        s = situacao_git(achar_git())
-        if s and s.get("atras"):
-            return {"versao": "código novo", "texto": "Tem código novo no GitHub (de outro PC ou de uma versão nova)."}
+            if not r or not r.get("versao"):
+                return falhou("Não consegui falar com o GitHub. Veja a internet (ou o antivírus) e tente de novo.")
+            if eh_mais_nova(r["versao"], VERSAO):
+                return nova(r["versao"], f"Tem versão nova do Studio: {r['versao']} (você está na {VERSAO}).")
+        else:
+            s = situacao_git(achar_git())
+            if not s:
+                return falhou("Não consegui conferir pelo git. Abra o GitHub Desktop: “Fetch origin” e “Pull origin”.")
+            if s.get("atras"):
+                return nova("código novo", "Tem código novo no GitHub (de outro PC ou de uma versão nova).")
     except Exception as e:
         registrar("interface nova: procurar atualização", e)
-    return None
+        return falhou(f"A procura deu erro: {e}")
+    return {"atualizacao": None, "situacao": "igual"}
 
 
 def _novidades() -> str:
@@ -111,7 +120,7 @@ def abertura() -> dict:
     from nucleo.comum import ler_ajustes
 
     _limpar_pedacos()
-    return {"novidades": _novidades(), "atualizacao": procurar_atualizacao(), "espaco": _aviso_de_espaco(),
+    return {"novidades": _novidades(), "atualizacao": procurar_atualizacao()["atualizacao"], "espaco": _aviso_de_espaco(),
             "pacotes": _limpar_pacotes(), "numeros": canal.ao_abrir(), "envio": envio.ao_abrir(), "sem_pasta": not ler_ajustes().get("pasta_trabalho")}  # fmt: skip
 
 
@@ -119,5 +128,5 @@ def executar(acao: str, dados: dict):
     if acao == "abertura":
         return abertura()
     if acao == "procurar_atualizacao":
-        return {"atualizacao": procurar_atualizacao()}
+        return procurar_atualizacao(manual=bool(dados.get("manual")))
     return None

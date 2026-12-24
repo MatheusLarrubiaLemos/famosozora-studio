@@ -29,6 +29,23 @@ def eh_mais_nova(remota: str, local: str) -> bool:
 
 
 # ------------------------------------------------------------------ app instalado: GitHub Releases
+def _release_pela_pagina() -> dict | None:
+    """Plano B: a consulta do GitHub tem limite por hora para cada internet; a pagina das versoes nao tem. Ela leva
+    para o endereco da versao mais nova (.../tag/v1.2.3), e o nome do instalador e sempre o mesmo."""
+    try:
+        with abrir_url(REPO_URL + "/releases/latest", TEMPO_LIMITE) as resposta:
+            pagina = resposta.geturl()
+    except Exception as e:
+        registrar(f"atualizacao: a pagina das versoes tambem nao respondeu ({e})")
+        return None
+    achado = re.search(r"/releases/tag/v?(\d+\.\d+\.\d+)$", pagina)
+    if not achado:
+        return None
+    nome = f"FamosoZora-Studio-Setup-{achado[1]}.exe"
+    return {"versao": achado[1], "notas": "", "pagina": pagina, "nome_instalador": nome,
+            "url_instalador": f"{REPO_URL}/releases/download/v{achado[1]}/{nome}"}  # fmt: skip
+
+
 def buscar_release() -> dict | None:
     """Dados do Release mais novo: {"versao", "notas", "url_instalador", "nome_instalador", "pagina"} ou None."""
     try:
@@ -37,7 +54,7 @@ def buscar_release() -> dict | None:
     except Exception as e:
         # 404 = repositorio privado (ou sem Release ainda); sem internet tambem cai aqui
         registrar(f"atualizacao: nao consegui consultar o GitHub ({e})")
-        return None
+        return _release_pela_pagina()
     instalador = next((a for a in dados.get("assets", []) if a.get("name", "").lower().endswith(".exe")), None)
     return {
         "versao": str(dados.get("tag_name", "")).lstrip("vV"),

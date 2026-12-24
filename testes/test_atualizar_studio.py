@@ -3,9 +3,13 @@
 import os
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 import pytest
+
+from interface_web import abertura, janela
+from nucleo import atualizacao, comum
 
 APP = Path(__file__).resolve().parents[1] / "app"
 
@@ -42,3 +46,79 @@ def test_a_janela_de_verdade_fecha_sem_travar(tmp_path):
         saida, _ = p.communicate()
         pytest.fail(f"a janela travou ao fechar:\n{saida}")
     assert "ABRIU" in saida and "FECHOU" in saida, saida
+
+
+class _Janela:
+    """Imita a janela do Windows: a resposta da tela só chega depois que o aviso de fechar devolve o controle."""
+
+    def __init__(self, mudou=False, sim=True):
+        self.mudou, self.sim, self.perguntas = mudou, sim, []
+        self.livre, self.fechada = threading.Event(), threading.Event()
+
+    def evaluate_js(self, _js):
+        assert self.livre.wait(3), "perguntou para a tela com a janela presa"
+        return self.mudou
+
+    def create_confirmation_dialog(self, titulo, _texto):
+        self.perguntas.append(titulo)
+        return self.sim
+
+    def destroy(self):
+        self.livre.clear()
+        if self.ao_fechar() is not False:
+            self.fechada.set()
+        self.livre.set()
+
+
+@pytest.mark.parametrize(
+    "mudou, tarefa, sim, fecha, perguntas",
+    [
+        (False, False, True, True, []),
+        (True, False, True, True, ["Fechar sem salvar?"]),
+        (True, False, False, False, ["Fechar sem salvar?"]),
+        (False, True, False, False, ["Tem tarefa rodando"]),
+        (False, True, True, True, ["Tem tarefa rodando"]),
+    ],
+)
+def test_fechar_pergunta_sem_prender_a_janela(monkeypatch, mudou, tarefa, sim, fecha, perguntas):
+    parou = []
+    monkeypatch.setattr(janela.acoes, "rodando_alguma", lambda: tarefa)
+    monkeypatch.setattr(janela.acoes, "parar_todas", lambda: parou.append(1))
+    j = _Janela(mudou, sim)
+    j.ao_fechar = janela._ao_fechar(j)
+    j.destroy()
+    assert j.fechada.wait(4 if fecha else 0.5) is fecha
+    assert j.perguntas == perguntas and bool(parou) is (tarefa and sim)
+
+
+@pytest.fixture
+def instalado(monkeypatch):
+    monkeypatch.setattr(comum, "APP_INSTALADO", True)
+    monkeypatch.setattr(comum, "ler_ajustes", lambda: {"verificar_atualizacoes": False})
+
+
+@pytest.mark.parametrize(
+    "release, situacao", [(None, "falhou"), ({"versao": "0.0.1"}, "igual"), ({"versao": "999.0.0"}, "nova")]
+)
+def test_a_procura_diz_o_que_aconteceu(monkeypatch, instalado, release, situacao):
+    monkeypatch.setattr(atualizacao, "buscar_release", lambda: release)
+    r = abertura.executar("procurar_atualizacao", {"manual": True})
+    assert r["situacao"] == situacao and bool(r["atualizacao"]) is (situacao == "nova")
+    assert bool(r.get("motivo")) is (situacao == "falhou")
+    assert abertura.procurar_atualizacao()["situacao"] == "desligada"  # sozinho, respeita a caixinha
+
+
+def test_consulta_barrada_acha_a_versao_pela_pagina(monkeypatch):
+    class Pagina:
+        __enter__ = lambda self: self  # noqa: E731
+        __exit__ = lambda self, *a: None  # noqa: E731
+        geturl = lambda self: atualizacao.REPO_URL + "/releases/tag/v1.26.0"  # noqa: E731
+
+    def abrir_url(endereco, *a):
+        if "api.github.com" in endereco:
+            raise OSError("HTTP Error 403: rate limit exceeded")
+        return Pagina()
+
+    monkeypatch.setattr(atualizacao, "abrir_url", abrir_url)
+    r = atualizacao.buscar_release()
+    assert r["versao"] == "1.26.0" and r["url_instalador"].endswith("/v1.26.0/FamosoZora-Studio-Setup-1.26.0.exe")

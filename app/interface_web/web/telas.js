@@ -780,9 +780,10 @@ class TelaConfig {
     else if (acao === "atualizacao") {
       const caixa = this.el.querySelector("[data-atualizacao]");
       caixa.innerHTML = '<span class="girando"></span> Procurando...';
-      const r = await api("procurar_atualizacao");
+      const r = await api("procurar_atualizacao", { manual: true });
       if (r && r.atualizacao) { app._mostrarAtualizacao(r.atualizacao); caixa.className = "config-resultado aviso"; caixa.textContent = `${r.atualizacao.texto} Clique em “Atualizar” na barra da esquerda.`; }
-      else { caixa.className = "config-resultado ok"; caixa.textContent = "Você já está com a versão mais nova (ou a procura está desligada)."; }
+      else if (r && r.situacao === "igual") { caixa.className = "config-resultado ok"; caixa.textContent = "Você já está com a versão mais nova."; }
+      else { caixa.className = "config-resultado aviso"; caixa.textContent = (r && r.motivo) || "Não consegui procurar. Tente de novo."; }
     } else if (acao === "maximo") {
       const atual = (b.textContent.match(/\((\d+)\)/) || [])[1] || "";
       const v = await app.dialogo.perguntar({ titulo: "Máximo de Shorts por vídeo", texto: "Teto de Shorts por vídeo (deixe vazio = sem limite).\nÉ só um teto, nunca uma meta: o Claude manda só os cortes que valem a pena.", valor: atual });
