@@ -1,0 +1,365 @@
+# PRONTOS PARA POSTAR nas telas novas (1.27.0): o botao "Editar sozinho" do Inicio, a lista do que o modo automatico terminou,
+# o que ele esta fazendo, Pausar e Continuar, o diario e o que so o dono pode fazer. O motor fica em app/automatico/; a tela,
+# em web/prontos.js. "Postar" so ABRE a revisao antes de publicar de sempre, ja preenchida: quem confirma e o dono.
+import threading
+import time
+from datetime import datetime, timedelta
+from pathlib import Path
+
+from interface_web.acoes import Aviso, escolher_pasta
+from nucleo.comum import carregar_config, gravar_json, ler_json, salvar_config
+from nucleo.registro import registrar
+
+DIAS_PARADA = 14  # serie sem episodio novo ha tantos dias: oferece os melhores momentos
+SERIE_MINIMO = 3  # episodios
+GUARDAR_LISTA = 3.0  # segundos: a tela pergunta sem parar, e montar a lista le varios arquivos
+_lista = {"quando": 0.0, "itens": []}
+_trava = threading.Lock()
+
+
+def _motor():
+    from automatico import motor
+
+    return motor.motor()
+
+
+# ------------------------------------------------------------------ a lista de prontos
+def _aprovados(item: dict, itens: list) -> list:
+    """So o que foi conferido e nao tem nada que impeca."""
+    from automatico import passos
+
+    conferidos = item.get("conferidos") or {}
+    out = []
+    for it in itens:
+        c = conferidos.get(passos.chave_do_video(it["video"]))
+        if c is not None and not c.get("motivos"):
+            out.append(it)
+    return out
+
+
+def _do_item(item: dict) -> list:
+    from automatico import passos
+    from publicacao import embalagem
+
+    fora = set(item.get("descartados") or [])
+    titulos = item.get("titulos") or {}
+    out = []
+    for tipo, itens in (("short", [] if item["tipo"] == "serie" else passos.rascunhos_shorts(item)),
+                        ("longo", passos.rascunhos_longos(item))):  # fmt: skip
+        for it in _aprovados(item, itens):
+            nome = f"short:{it['n']}" if tipo == "short" else f"longo:{passos.ident(it)}"
+            if nome in fora:
+                continue
+            titulo, thumb, opcoes = it["titulo"], str(it.get("thumb") or ""), {"titulos": [], "thumbs": []}
+            if tipo == "longo":
+                g = embalagem.guardada(it["projeto"], passos.ident(it))
+                qual = (item.get("escolhas") or {}).get(passos.ident(it)) or {}
+                opcoes = {"titulos": [t["titulo"] for t in g.get("titulos") or []],
+                          "thumbs": [t["arquivo"] for t in g.get("thumbs") or []]}  # fmt: skip
+                titulo = _na_lista(opcoes["titulos"], qual.get("titulo")) or titulo
+                thumb = _na_lista(opcoes["thumbs"], qual.get("thumb")) or thumb
+            out.append({"item": item["id"], "video": nome, "tipo": tipo, "projeto": item["projeto"], "live": item["nome"],
+                        "serie": item["tipo"] == "serie", "arquivo": it["video"], "titulo": titulos.get(nome) or titulo,
+                        "thumb": thumb, **opcoes, "gravado_em": float(item.get("gravado_em") or 0)})  # fmt: skip
+    return out
+
+
+def _na_lista(lista: list, n):
+    return lista[n] if isinstance(n, int) and 0 <= n < len(lista) else ""
+
+
+def lista(de_novo: bool = False) -> list:
+    """Os videos prontos, da gravacao mais nova para a mais velha."""
+    with _trava:
+        if not de_novo and time.monotonic() - _lista["quando"] < GUARDAR_LISTA:
+            return _lista["itens"]
+        out = []
+        for item in list(_motor().dados["itens"]):
+            if item["situacao"] == "tirado":
+                continue
+            try:
+                out += _do_item(item)
+            except Exception as e:  # noqa: BLE001 - um projeto estragado nao esconde os outros
+                registrar(f"prontos: não consegui ler {item['projeto']}", e)
+        _lista.update(quando=time.monotonic(), itens=sorted(out, key=lambda v: -v["gravado_em"]))
+        return _lista["itens"]
+
+
+def _achar(dados: dict) -> tuple:
+    """(item da fila, o video) que a tela apertou."""
+    id_, video = str(dados.get("item") or ""), str(dados.get("video") or "")
+    v = next((x for x in lista(de_novo=True) if x["item"] == id_ and x["video"] == video), None)
+    item = _motor().item(id_)
+    if not v or not item:
+        raise Aviso("Esse vídeo não está mais na lista: ele já foi para a publicação ou mudou.")
+    return item, v
+
+
+# ------------------------------------------------------------------ os botoes de cada video
+def postar(dados: dict) -> dict:
+    """Abre a revisao antes de publicar deste video, com o titulo e a thumb escolhidos. Nada vai para o YouTube aqui."""
+    from interface_web import embalagem, paginas
+
+    item, v = _achar(dados)
+    if v["tipo"] == "short":
+        rev = paginas.revisar_shorts(v["projeto"], [int(v["video"].split(":")[1])])
+    else:
+        rev = paginas.revisar_longo(v["projeto"], com_shorts=False)
+        itens = paginas._revisoes[rev["id"]]
+        certo = [i for i in itens if embalagem._ident(i) == v["video"].split(":", 1)[1]]
+        itens[:] = certo or itens[:1]  # so o episodio deste cartao
+    it = paginas._revisoes[rev["id"]][0]
+    if v["tipo"] == "longo":
+        qual = (item.get("escolhas") or {}).get(embalagem._ident(it)) or {}
+        for o_que in ("titulo", "thumb", "resumo"):
+            n = qual.get(o_que, 0)
+            if n < 0 or (o_que != "resumo" and not v[f"{o_que}s"]):
+                continue
+            try:
+                embalagem.usar({"id": rev["id"], "item": it["id"], "qual": o_que, "n": n})
+            except Aviso as e:  # a sugestao sumiu: a revisao abre do mesmo jeito, com o que tem
+                registrar(f"prontos: não usei a sugestão de {o_que} em {v['projeto']}", e)
+    if escrito := (item.get("titulos") or {}).get(v["video"]):
+        it["titulo"] = escrito
+    return {"revisao": paginas._retrato_revisao(rev["id"])}
+
+
+def trocar(dados: dict) -> dict:
+    """Outro titulo (texto escrito, ou n = uma das opcoes) ou outra thumb (n)."""
+    m = _motor()
+    item, v = _achar(dados)
+    with m.trava:
+        if dados.get("texto") is not None:
+            texto = " ".join(str(dados["texto"]).split())[:100]
+            if not texto:
+                raise Aviso("Escreva o título.")
+            item.setdefault("titulos", {})[v["video"]] = texto
+        else:
+            qual, n = str(dados.get("qual")), dados.get("n")
+            if v["tipo"] != "longo" or qual not in ("titulo", "thumb") or not _na_lista(v[f"{qual}s"], n):
+                raise Aviso("Essa opção não existe mais.")
+            item.setdefault("escolhas", {}).setdefault(v["video"].split(":", 1)[1], {})[qual] = n
+            if qual == "titulo":
+                (item.get("titulos") or {}).pop(v["video"], None)
+        m.salvar()
+    return {}
+
+
+def descartar(dados: dict) -> dict:
+    """Tira da lista e guarda o sinal de que ficou ruim (o aprendizado usa). O arquivo continua no projeto."""
+    from automatico import diario
+
+    m = _motor()
+    item, v = _achar(dados)
+    with m.trava:
+        item.setdefault("descartados", []).append(v["video"])
+        m.salvar()
+    guardar_sinal({"o_que": "descartou", "projeto": v["projeto"], "video": v["video"], "titulo": v["titulo"]})
+    diario.anotar(f"Você descartou “{v['titulo']}”.", v["projeto"])
+    return {"texto": "Tirei da lista. O vídeo continua no projeto."}
+
+
+def trazer_de_volta(dados: dict) -> dict:
+    m = _motor()
+    item = m.item(str(dados.get("item") or ""))
+    video = str(dados.get("video") or "")
+    if not item or video not in (item.get("descartados") or []):
+        raise Aviso("Esse vídeo não está mais entre os descartados.")
+    with m.trava:
+        item["descartados"].remove(video)
+        m.salvar()
+    tirar_sinal(item["projeto"], video)
+    return {}
+
+
+def _sinais() -> Path:
+    from automatico import diario
+
+    return diario.pasta() / "sinais.json"
+
+
+def guardar_sinal(sinal: dict):
+    dados = ler_json(_sinais(), [])
+    dados = dados if isinstance(dados, list) else []
+    _sinais().parent.mkdir(parents=True, exist_ok=True)
+    gravar_json(_sinais(), [*dados, {**sinal, "em": datetime.now().isoformat(timespec="seconds")}][-2000:])
+
+
+def tirar_sinal(projeto: str, video: str):
+    dados = ler_json(_sinais(), [])
+    if isinstance(dados, list) and dados:
+        gravar_json(_sinais(), [s for s in dados if (s.get("projeto"), s.get("video")) != (projeto, video)])
+
+
+def desfazer_decisoes(dados: dict) -> dict:
+    """Volta a edicao do episodio para como a analise deixou, sem as decisoes do automatico."""
+    import shutil
+
+    from automatico import diario, passos
+
+    m = _motor()
+    item = m.item(str(dados.get("item") or ""))
+    if not item:
+        raise Aviso("Essa gravação não está mais na lista.")
+    p = passos.pasta(item)
+    if not (p / passos.COPIA).exists():
+        raise Aviso("O automático não mudou nada na edição desta live.")
+    if passos.mexida_pelo_dono(p) and not dados.get("mesmo_assim"):
+        return {"pergunta": "Você já mexeu nesta edição depois do automático. Voltar para como a análise deixou também "
+                            "apaga o que você mudou."}  # fmt: skip
+    m.ceder(item["projeto"], nome="Desfazer")
+    shutil.copy2(p / "edicao.json", p / "edicao.antes_de_desfazer.json")
+    shutil.copy2(p / passos.COPIA, p / "edicao.json")
+    with m.trava:
+        passos.anotar(p, decidido_em=passos._agora(), do_dono=True)
+        m.salvar()
+    diario.anotar(
+        "Você desfez as decisões do automático nesta live. Gere o episódio de novo para o vídeo mudar.", item["projeto"]
+    )
+    return {"texto": "Pronto: a edição voltou para como a análise deixou. Gere o episódio de novo para o vídeo mudar."}
+
+
+# ------------------------------------------------------------------ o que so o dono faz (uma vez)
+def so_voce(cfg: dict) -> list:
+    """A lista curta de quando ele liga o modo. Nada aqui trava a edicao."""
+    from interface_web import efeitos
+    from nucleo.comum import PASTA_MUSICAS
+
+    try:
+        ouvir = efeitos.quantos_para_ouvir()
+    except Exception as e:  # noqa: BLE001
+        registrar("prontos: não consegui contar os sons", e)
+        ouvir = 0
+    try:
+        musicas = sum(
+            1 for a in Path(PASTA_MUSICAS).rglob("*") if a.suffix.lower() in (".mp3", ".m4a", ".wav", ".ogg", ".flac")
+        )
+    except OSError:
+        musicas = 0
+    canal = _canal_ligado()
+    return [
+        {"id": "sons", "feito": not ouvir, "texto": "Ouvir e aprovar os sons (uns 10 minutos)",
+         "sem": "Sem isso, os vídeos saem sem efeito sonoro."},
+        {"id": "musicas", "feito": musicas >= 5, "texto": "Colocar músicas da Biblioteca de áudio do YouTube na pasta musicas",
+         "sem": "Sem isso, a trilha fica pobre."},
+        {"id": "canal", "feito": canal and cfg.get("canal_contas") is not None,
+         "texto": "Ligar o canal e dizer se o Studio pode fazer contas com os números",
+         "sem": "Sem isso, ele não aprende com o seu público."},
+        {"id": "papo", "feito": bool(cfg.get("automatico_papo_respondido")),
+         "texto": "Dizer se papo sem interesse, sem risada e sem reação pode sair sozinho",
+         "sem": "Sem a sua resposta, o papo fica no vídeo."},
+    ]  # fmt: skip
+
+
+def _canal_ligado() -> bool:
+    from canal import login
+
+    try:
+        return bool(login.situacao()["ligado"])
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def series_paradas(hoje: datetime | None = None) -> list:
+    """As series sem episodio novo ha 14 dias e sem os melhores momentos: a tela oferece fazer."""
+    from videos_longos import compilacao
+    from videos_longos.serie_melhores import pasta_da_serie
+
+    hoje = hoje or datetime.now()
+    limite, por_serie = (hoje - timedelta(days=DIAS_PARADA)).strftime("%Y-%m-%d"), {}
+    for f in compilacao.todas_as_lives():
+        if f["serie"]:
+            por_serie.setdefault(f["serie"], []).append(str(f["data"] or ""))
+    return sorted(s for s, datas in por_serie.items() if len(datas) >= SERIE_MINIMO and max(datas) and max(datas) <= limite
+                  and not pasta_da_serie(s).exists())  # fmt: skip
+
+
+# ------------------------------------------------------------------ ligar, estado e as acoes
+def ligar(dados: dict) -> dict:
+    from automatico import vigia
+
+    cfg = carregar_config()
+    pasta = str(dados.get("pasta") or "").strip()
+    if not pasta and (dados.get("escolher") or not cfg.get("automatico_pasta")):
+        escolhida = escolher_pasta()
+        if escolhida is None:
+            return {"cancelou": True}
+        pasta = str(escolhida)
+    pasta = Path(pasta or cfg["automatico_pasta"])
+    if porque := vigia.pasta_serve(pasta):
+        raise Aviso(porque)
+    _motor().ligar(pasta)
+    return {"estado": estado()}
+
+
+def estado() -> dict:
+    """Tudo o que a tela Prontos e o quadro do Inicio mostram."""
+    from automatico import motor
+
+    cfg, e = carregar_config(), _motor().estado()
+    if not e["ligado"] and not _motor().dados["itens"]:
+        return {**e, "prontos": [], "so_voce": [], "outro_studio": False}
+    return {**e, "prontos": lista(), "so_voce": so_voce(cfg), "outro_studio": motor.outro_studio(),
+            "tirar_papo": bool(cfg.get("automatico_tirar_papo"))}  # fmt: skip
+
+
+def executar(acao: str, dados: dict) -> dict | None:
+    """As acoes desta tela (chamado pelo acoes.executar). None = nao e daqui."""
+    from automatico import diario
+
+    id_ = str(dados.get("item") or "")
+
+    def fazer(ok) -> dict:
+        if not ok:
+            raise Aviso("Essa gravação não está mais na lista.")
+        return {}
+
+    def papo() -> dict:
+        salvar_config({"automatico_tirar_papo": bool(dados.get("sim")), "automatico_papo_respondido": True})
+        return {}
+
+    def musicas() -> dict:
+        from nucleo import comum
+
+        comum.PASTA_MUSICAS.mkdir(parents=True, exist_ok=True)
+        return {"abriu": comum.abrir(comum.PASTA_MUSICAS)}
+
+    def antigas() -> dict:
+        vistos = _motor().dados["vistos"]
+        return {
+            "gravacoes": [{"chave": k, "nome": k.split("|")[0]} for k, v in vistos.items() if v == "ja_estava"][:300]
+        }
+
+    def segurar() -> dict:
+        _motor().segurar = bool(dados.get("sim"))
+        return {}
+
+    botoes = {
+        "automatico_ligar": lambda: ligar(dados),
+        "automatico_desligar": lambda: _motor().desligar() or {},
+        "automatico_estado": lambda: {"estado": estado()},
+        "automatico_pausar": lambda: _motor().pausar() or {},
+        "automatico_continuar": lambda: _motor().continuar() or {},
+        "automatico_diario": lambda: {"diario": diario.ler(int(dados.get("quantas") or 200))},
+        "automatico_tentar": lambda: fazer(_motor().tentar_de_novo(id_)),
+        "automatico_tirar": lambda: fazer(_motor().tirar_da_fila(id_)),
+        "automatico_antigas": antigas,
+        "automatico_incluir": lambda: fazer(_motor().incluir(str(dados.get("chave") or ""))),
+        "automatico_papo": papo,
+        "automatico_musicas": musicas,
+        "automatico_segurar": segurar,
+        "automatico_series": lambda: {"series": series_paradas()},
+        "automatico_serie": lambda: {"item": _motor().fazer_serie(str(dados.get("serie") or ""))["id"]},
+        "automatico_desfazer": lambda: desfazer_decisoes(dados),
+        "prontos_postar": lambda: postar(dados),
+        "prontos_trocar": lambda: trocar(dados),
+        "prontos_descartar": lambda: descartar(dados),
+        "prontos_voltar": lambda: trazer_de_volta(dados),
+    }
+    if acao not in botoes:
+        return None
+    r = botoes[acao]()
+    if acao not in ("automatico_estado", "automatico_diario"):
+        with _trava:
+            _lista["quando"] = 0.0
+    return r

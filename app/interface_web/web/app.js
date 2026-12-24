@@ -7,7 +7,7 @@
 
 const BOTAO_PASSO = { revisar: "Revisar", gerar: "Gerar os Shorts", cortes: "Escolher os cortes", transcrever: "Transcrever",
   publicar: "Publicar", lote: "Retomar o lote", serie_revisar: "Revisar", serie_escolher: "Assistir e escolher" };
-const TELAS = ["inicio", "canal", "shorts", "longos", "publicacao", "redes", "tarefas", "config", "editor"];
+const TELAS = ["inicio", "prontos", "canal", "shorts", "longos", "publicacao", "redes", "tarefas", "config", "editor"];
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const PASSOS = [["transcrito", "Transcrito"], ["cortes", "Cortes"], ["shorts", "Shorts"], ["publicado", "Publicado"]];
 
@@ -24,6 +24,7 @@ class App {
       shorts: new TelaProjetos(this, "shorts"),
       longos: new TelaProjetos(this, "longos"),
       publicacao: new TelaPublicacao(this),
+      prontos: new TelaProntos(this),
       canal: new TelaCanal(this),
       redes: new TelaRedes(this),
       tarefas: new TelaTarefas(this),
@@ -89,6 +90,7 @@ class App {
   }
 
   async atualizar() {
+    if (!(await esperarOAutomatico(this))) return;
     if (this.tarefas.rodando().length && !(await this.dialogo.confirmar({ titulo: "Atualizar o Studio", sim: "Atualizar mesmo assim", perigo: true,
       texto: "Tem tarefa rodando. Para atualizar, o Studio fecha e as tarefas param (o que já foi feito fica).\n\nAtualizar agora?" }))) return;
     await api("parar_todas", {}, { calado: true });

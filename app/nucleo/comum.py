@@ -394,6 +394,12 @@ def carregar_config() -> dict:
         # espaco em disco (nucleo/espaco.py): passou do limite ou o disco ficou com pouco espaco livre = aviso no
         # Inicio e a tela "Liberar espaco". Limite = projetos + lives originais dos projetos. 0 = desligado.
         "limite_espaco_gb": 150,
+        # o modo automatico (app/automatico/): tudo desligado = o Studio funciona como antes. Liga no Inicio
+        "automatico_ligado": False,
+        "automatico_pasta": "",  # a pasta das gravacoes ("" = a videos\\ da pasta de trabalho)
+        "automatico_papo_respondido": False,
+        "automatico_tirar_papo": False,  # papo sem interesse, sem risada e sem reacao sai sozinho (o dono decide)
+        "automatico_esperar_parte_min": 20,  # depois de uma gravacao acabar, espera isto: pode vir outra parte dela
         "espaco_livre_minimo_gb": 50,  # gerar o episodio de uma live de 9 h precisa de uns 50 GB livres
         # True = o Claude escreve tambem titulo/descricao em ingles e poe como traducao em "Idiomas" do YouTube.
         # Desligado por padrao: com a traducao, quem usa o YouTube em ingles ve o canal todo em ingles.

@@ -31,6 +31,12 @@ if SEM_PERGUNTAS:
 ANALISAR = "--analisar" in sys.argv
 if ANALISAR:
     sys.argv.remove("--analisar")
+# "--projeto NOME" (modo automatico): o nome do projeto, quando ja existe outro video com o mesmo nome do arquivo
+PROJETO = ""
+if "--projeto" in sys.argv[:-1]:
+    _k = sys.argv.index("--projeto")
+    PROJETO = nome_seguro(sys.argv[_k + 1])
+    del sys.argv[_k : _k + 2]
 
 
 def srt_tempo(seg: float) -> str:
@@ -65,7 +71,7 @@ def escolher_videos() -> list:
 
 def pasta_do_projeto(video: Path) -> Path:
     """Pasta do projeto (dentro de shorts). Pergunta antes de substituir uma transcricao que ja existe."""
-    pasta = PASTA_SHORTS / nome_seguro(video.stem)
+    pasta = PASTA_SHORTS / (PROJETO or nome_seguro(video.stem))
     pasta.mkdir(parents=True, exist_ok=True)
     video_anterior = (ler_json(pasta / "projeto.json", {}) or {}).get("video")
     if video_anterior and Path(video_anterior) != video.resolve():

@@ -1,0 +1,456 @@
+# OS PASSOS do modo automatico: para cada um, "ja foi feito?" (olha o DISCO, por isso continua depois de uma queda sem
+# repetir) e "rodar" (o mesmo comando do botao da tela, num processo separado e com prioridade baixa). A ordem, as pistas e as
+# tentativas ficam no motor (automatico/motor.py); as contas, em automatico/decisoes.py.
+# Regra dura: nada aqui posta, agenda ou manda video para lugar nenhum (testes/test_automatico_regras.py confere).
+import hashlib
+import os
+import shutil
+import uuid
+from datetime import datetime
+from pathlib import Path
+
+from automatico import decisoes, diario, vigia
+from interface_web import acoes
+from nucleo import claude_local
+from nucleo.comum import PASTA_SHORTS, PASTA_VIDEOS, carregar_config, gravar_json, ler_json, nome_seguro, tempo_txt
+
+ANOTACAO = "automatico.json"  # na pasta do projeto: o que o automatico ja decidiu nele
+COPIA = "edicao.antes_do_automatico.json"  # a edicao como a analise deixou, para desfazer
+PESADO, CLAUDE = "pesado", "claude"
+
+
+class Precisa(Exception):
+    """So o dono resolve: a frase aparece em "Precisa de você"."""
+
+
+def pasta(item: dict) -> Path:
+    return PASTA_SHORTS / item["projeto"]
+
+
+def trava_da_pista(pista: str) -> Path:
+    return diario.pasta() / f"passo_{pista}.lock"
+
+
+def rodar_modulo(modulo: str, *args, projeto: str = "", pista: str = PESADO):
+    return acoes.rodar_script(modulo, *args, projeto=projeto,
+                              embrulho=("automatico.passo", trava_da_pista(pista), os.getpid()))  # fmt: skip
+
+
+def marca(arq: Path) -> str:
+    try:
+        return hashlib.md5(Path(arq).read_bytes()).hexdigest()  # noqa: S324 - so para saber se o arquivo mudou
+    except OSError:
+        return ""
+
+
+def anotado(p: Path) -> dict:
+    d = ler_json(p / ANOTACAO, {})
+    return d if isinstance(d, dict) else {}
+
+
+def anotar(p: Path, **novo):
+    gravar_json(p / ANOTACAO, {**anotado(p), **novo})
+
+
+# ------------------------------------------------------------------ juntar, transcrever, analisar
+def juntou(item: dict) -> bool:
+    from videos_longos.juntar import arq_partes
+
+    if len(item["arquivos"]) < 2:
+        return True
+    saida = Path(item["video"])
+    return saida.is_file() and arq_partes(saida).is_file()  # o .partes.json e gravado so no fim
+
+
+def juntar(item: dict):
+    from nucleo.limpeza import mandar_para_lixeira
+
+    saida = Path(item["video"])
+    saida.parent.mkdir(parents=True, exist_ok=True)
+    if saida.exists() and not mandar_para_lixeira([saida]):  # ficou pela metade quando o Studio fechou
+        raise Precisa(
+            "O vídeo juntado ficou pela metade e o Windows está segurando ele. Feche o vídeo e tente de novo."
+        )
+    return rodar_modulo("videos_longos.juntar", saida, *item["arquivos"], projeto=item["projeto"])
+
+
+def transcreveu(item: dict) -> bool:
+    p = pasta(item)
+    video = (ler_json(p / "projeto.json", {}) or {}).get("video")
+    return (p / "transcricao.json").exists() and bool(video) and Path(video) == Path(item["video"]).resolve()
+
+
+def transcrever(item: dict):
+    return rodar_modulo("nucleo.transcrever", "--sem-perguntas", "--projeto", item["projeto"], item["video"],
+                        projeto=item["projeto"])  # fmt: skip
+
+
+def analisou(item: dict) -> bool:
+    p = pasta(item)
+    return (p / "analise" / "analise.json").exists() and (p / "edicao.json").exists()
+
+
+def analisar(item: dict):
+    return rodar_modulo("autoedit.analisar", pasta(item), projeto=item["projeto"])
+
+
+# ------------------------------------------------------------------ os Shorts
+def _cortes(item: dict):
+    from shorts.cortes import ler_cortes
+
+    return ler_cortes(pasta(item), gravar_migracao=False)
+
+
+def escolheu(item: dict) -> bool:
+    from shorts.cortes import ja_escolheu
+
+    return (pasta(item) / "cortes.json").exists() and ja_escolheu(_cortes(item))
+
+
+def escolher(item: dict):
+    return acoes.pedir_cortes(item["projeto"], automatico=True)
+
+
+def shorts_que_faltam(item: dict) -> list:
+    """Os cortes escolhidos que ainda nao viraram video."""
+    from shorts.cortes import escolhidos, maximo_de_shorts
+    from shorts.plano_visual import ja_gerado
+
+    dados = _cortes(item) or {}
+    cortes = dados.get("cortes") if isinstance(dados.get("cortes"), list) else []
+    return [n for n in sorted(escolhidos(cortes, maximo_de_shorts(carregar_config()))) if not ja_gerado(pasta(item), n)]
+
+
+def gerou_shorts(item: dict) -> bool:
+    return not shorts_que_faltam(item)
+
+
+def gerar_shorts(item: dict):
+    from shorts.lote import limpar_temporarios
+
+    limpar_temporarios(pasta(item))
+    return rodar_modulo("shorts.gerar_shorts", pasta(item), projeto=item["projeto"])
+
+
+def rascunhos_shorts(item: dict) -> list:
+    from nucleo.projetos import info_projeto
+    from publicacao.rascunhos import rascunhos_de_shorts, shorts_prontos
+
+    if not (pasta(item) / "prontos" / "publicacao.json").exists():
+        return []
+    info = info_projeto(pasta(item))
+    return rascunhos_de_shorts(info, shorts_prontos(info))
+
+
+def rascunhos_longos(item: dict) -> list:
+    """Os episodios prontos (ou os videos da serie), como a revisao antes de publicar abre."""
+    from nucleo.projetos import info_projeto
+    from publicacao import fila, rascunhos
+
+    p = pasta(item)
+    info = info_projeto(p)
+    if item.get("tipo") == "serie":
+        return rascunhos.rascunhos_da_serie(info)
+    lista = rascunhos.episodios_da_live(p)
+    if len(lista) > 1:
+        return rascunhos.rascunhos_de_longos(info)[0]
+    um = rascunhos.rascunho_longo(info)
+    if not um or fila.na_fila(um["video"]) or rascunhos.publicados(info["projeto"], lista):
+        return []
+    return [um]
+
+
+# ------------------------------------------------------------------ conferir (sem o Claude: so numeros)
+def chave_do_video(arq) -> str:
+    try:
+        return vigia.chave(Path(arq))
+    except OSError:
+        return ""
+
+
+def por_conferir(item: dict, itens: list) -> list:
+    feitos = item.get("conferidos") or {}
+    return [i for i in itens if chave_do_video(i["video"]) not in feitos]
+
+
+def medir(item: dict, itens: list):
+    """Mede num processo separado; depois o motor chama conferir()."""
+    arq = diario.pasta() / f"medir_{uuid.uuid4().hex[:8]}.json"
+    arq.parent.mkdir(parents=True, exist_ok=True)
+    gravar_json(arq, {"itens": itens, "so_medir": True})
+    return rodar_modulo("publicacao.medir_video", arq, projeto=item["projeto"])
+
+
+def conferir(item: dict, itens: list):
+    """Le as medidas e guarda, por video, o que impede de aparecer em Prontos."""
+    from publicacao import conferencia, medir_video
+
+    cfg, conferidos = carregar_config(), item.setdefault("conferidos", {})
+    for it in por_conferir(item, itens):
+        if not medir_video.guardado(it["video"]):
+            continue  # nao deu para medir: conta como passo que falhou
+        r = conferencia.conferir(it, cfg)
+        motivos = [x["detalhe"] or x["texto"] for x in r["itens"] if x["para"] and not x["espera"]]
+        if r["pede_motivo"]:
+            motivos.append(f"{r['repetido']['mesmo']}% dele já saiu em outro vídeo do canal.")
+        conferidos[chave_do_video(it["video"])] = {"arquivo": Path(it["video"]).name, "motivos": motivos,
+                                                   "em": datetime.now().isoformat(timespec="seconds")}  # fmt: skip
+        if motivos:
+            diario.anotar(f"Separei “{it['titulo']}”: {' '.join(motivos)}", item["projeto"], "problema")
+
+
+# ------------------------------------------------------------------ decidir o episodio
+def decidiu(item: dict) -> bool:
+    return bool(anotado(pasta(item)).get("decidido_em"))
+
+
+def mexida_pelo_dono(p: Path) -> bool:
+    """O dono ja editou esta live? Um corte feito a mao, ou o arquivo nao e mais o que a analise (ou o proprio automatico)
+    deixou. Sem saber como ele estava, algo revisado tambem conta: na duvida, e do dono."""
+    dados = ler_json(p / "edicao.json", {}) or {}
+    trechos = [t for t in dados.get("trechos") or [] if isinstance(t, dict)]
+    if any(t.get("origem") == "manual" for t in trechos):
+        return True
+    minha = anotado(p).get("minha_marca")
+    if minha:
+        return minha != marca(p / "edicao.json")
+    return any(t.get("revisado") for t in trechos) or bool(dados.get("costura"))
+
+
+def edicao_e_minha(p: Path):
+    """Anota como o edicao.json ficou depois da analise ou de uma decisao do automatico."""
+    anotar(p, minha_marca=marca(p / "edicao.json"))
+
+
+def decidir(item: dict):
+    nome = item["projeto"]
+
+    def trabalho(t):
+        cancelar = t.cancelar
+        t.escrever("Decidindo o que fica e o que sai do episódio...\n")
+        decidir_agora(item, cancelar, lambda texto, *a: t.escrever(f"{texto}\n"))
+
+    return acoes.rodar_funcao("Decidir o episódio", trabalho, nome, automatico=True)
+
+
+def decidir_agora(item: dict, cancelar=None, avisar=print):
+    p, nome = pasta(item), item["projeto"]
+    if mexida_pelo_dono(p):
+        diario.anotar("Você já mexeu na edição desta live: não mudei nada, vou gerar do jeito que você deixou.", nome)
+        anotar(p, decidido_em=_agora(), do_dono=True)
+        return
+    if not (p / COPIA).exists():
+        shutil.copy2(p / "edicao.json", p / COPIA)
+    cfg = carregar_config()
+    if _conferir_tamanho(item, p, cfg) == "refazer":
+        return  # o motor ve que a analise saiu e comeca ela de novo
+    _conversas(p, nome, cfg)
+    _dividir(p, nome, cfg, cancelar, avisar)
+    anotar(p, decidido_em=_agora())
+
+
+def _agora() -> str:
+    return datetime.now().isoformat(timespec="seconds")
+
+
+def _visao(p: Path, cfg: dict) -> dict:
+    from videos_longos import revisao_episodio as rev
+
+    return rev.mostrar(rev.contexto(p, None, cfg))
+
+
+def _conferir_tamanho(item: dict, p: Path, cfg: dict) -> str:
+    from videos_longos.dividir_com_claude import plano_da_live
+
+    base, nome = plano_da_live(p, cfg), item["projeto"]
+    original, ficou = float(base["duracao"]), float(base["plano"]["dur_final"])
+    r = decisoes.tamanho(original, ficou, str(base["dados"].get("versao_edicao") or ""), bool(anotado(p).get("refez")))
+    if r == "padrao":
+        from interface_web.automacao import escolher_versao
+
+        escolher_versao(nome, "padrao")
+        edicao_e_minha(p)
+        diario.anotar(f"Os cortes tiravam {100 * (1 - ficou / original):.0f}% da live. Achei demais e voltei para a versão "
+                      "Padrão, que corta menos.", nome)  # fmt: skip
+    elif r == "anotar":
+        diario.anotar(f"Os cortes tiram {100 * (1 - ficou / original):.0f}% da live, já na versão Padrão. Dê uma olhada nesse "
+                      "episódio.", nome, "problema")  # fmt: skip
+    elif r == "refazer":
+        anotar(p, refez=_agora())
+        (p / "analise" / "analise.json").replace(p / "analise" / "analise.anterior.json")
+        diario.anotar("A análise quase não achou o que cortar. Vou analisar de novo uma vez.", nome)
+    elif r == "precisa":
+        raise Precisa("Analisei duas vezes e quase nada sairia do vídeo: o episódio ficaria do tamanho da live. Abra no "
+                      "editor, corte o que quiser e gere por lá.")  # fmt: skip
+    return r
+
+
+def _conversas(p: Path, nome: str, cfg: dict):
+    from autoedit import eventos
+    from videos_longos import revisao_episodio as rev
+
+    sons = eventos.guardados(p)
+    if sons is None:  # sem os sons nao da para dizer "sem reacao": na duvida, o papo fica
+
+        def tem_reacao(a, b):
+            return True
+
+    else:
+
+        def tem_reacao(a, b):
+            return bool(eventos.na_janela(sons, a, b, eventos.REACOES))
+
+    for m in decisoes.conversas(_visao(p, cfg), tem_reacao, bool(cfg.get("automatico_tirar_papo"))):
+        rev.mudar(p, None, m["o_que"], {"inicio": m["inicio"], "fim": m["fim"], "motivo": m["motivo"]})
+        edicao_e_minha(p)
+        diario.anotar(m["texto"], nome)
+
+
+def _dividir(p: Path, nome: str, cfg: dict, cancelar, avisar):
+    """Um episodio so, a nao ser que o jogo mude no meio ou que ele passe de 3 horas depois de editado."""
+    from autoedit import papeis
+    from videos_longos import dividir_com_claude as dv
+    from videos_longos import episodios as eps
+
+    base = dv.plano_da_live(p, cfg)
+    if len(eps.da_edicao(base["dados"], base["duracao"])) > 1:
+        return
+    blocos = papeis.ler(p)["blocos"]
+    divisas = []
+    if len(blocos) > 1 and claude_local.disponivel():
+        dur = float(base["duracao"])
+        r = claude_local.pedir_json(decisoes.pedido_dos_jogos(blocos), lambda d: decisoes.erros_dos_jogos(d, dur),
+                                    cancelar, avisar, str(cfg.get("modelo_analise") or ""))  # fmt: skip
+        divisas = decisoes.divisas_dos_jogos(r, dur)
+    if divisas:
+        lista, sai = [], eps.cortes_do_plano(base["plano"])
+        for k, (t, _) in enumerate(divisas):
+            lista = eps.dividir(lista, k, eps.grudar(t, sai, base["palavras"]), base["duracao"])
+        dv.salvar_divisao(p, lista)
+        edicao_e_minha(p)
+        diario.anotar("A live mudou de jogo no meio, então virou um episódio para cada: "
+                      + ", ".join(f"{j} a partir de {tempo_txt(t)}" for t, j in divisas) + ".", nome)  # fmt: skip
+    elif base["plano"]["dur_final"] > decisoes.MAIOR_EPISODIO and claude_local.disponivel():
+        lista, _ = dv.sugerir_com_claude(p, nome, cfg, cancelar, None, avisar)
+        dv.salvar_divisao(p, lista)
+        edicao_e_minha(p)
+        if len(lista) > 1:
+            diario.anotar(f"Editado, o vídeo passava de 3 horas. Separei em {len(lista)} episódios.", nome)
+
+
+# ------------------------------------------------------------------ gerar o episodio
+def episodios_que_faltam(item: dict) -> int:
+    from publicacao.rascunhos import episodios_da_live
+    from videos_longos import episodios as eps
+
+    lista = episodios_da_live(pasta(item))
+    return sum(1 for s in eps.situacao_gerados(pasta(item), lista) if s != eps.GERADO)
+
+
+def gerar_episodio(item: dict):
+    return rodar_modulo("videos_longos.editar_episodio", pasta(item), projeto=item["projeto"])
+
+
+# ------------------------------------------------------------------ titulo, descricao e thumb
+def tem_textos(item: dict) -> bool:
+    from interface_web import paginas
+
+    return not paginas.precisa_textos_do_episodio(item["projeto"])
+
+
+def escrever_textos(item: dict):
+    from interface_web import paginas
+
+    return paginas.pedir_textos_do_episodio(item["projeto"], automatico=True)
+
+
+def ident(it: dict) -> str:
+    return str((it.get("episodio") or {}).get("id") or "ep")
+
+
+def sem_embalagem(item: dict) -> list:
+    """Os episodios ainda sem as sugestoes de titulo e thumb."""
+    from publicacao import embalagem
+
+    faltam = []
+    for it in rascunhos_longos(item):
+        g = embalagem.guardada(it["projeto"], ident(it))
+        if not g or (not g.get("titulos") and decisoes.tipo_do_erro(g.get("aviso"))):
+            faltam.append(it)
+    return faltam
+
+
+def embalar(item: dict):
+    from publicacao import embalagem
+
+    it = sem_embalagem(item)[0]
+    destino = embalagem.pasta_de(it["projeto"], ident(it))
+    destino.mkdir(parents=True, exist_ok=True)
+    pedido = destino / f"pedido_{uuid.uuid4().hex[:6]}.json"
+    gravar_json(pedido, it)
+    return rodar_modulo("publicacao.embalagem", it["projeto"], pedido, projeto=it["projeto"], pista=CLAUDE)
+
+
+def escolher_embalagem(item: dict):
+    """Fica com um titulo e uma thumb de cada episodio (as outras opcoes continuam guardadas)."""
+    from publicacao import embalagem
+
+    escolhas = item.setdefault("escolhas", {})
+    for it in rascunhos_longos(item):
+        g = embalagem.guardada(it["projeto"], ident(it))
+        if g and ident(it) not in escolhas:
+            escolhas[ident(it)] = {"titulo": decisoes.melhor_titulo(g.get("titulos") or []),
+                                   "thumb": decisoes.melhor_thumb(g.get("thumbs") or [])}  # fmt: skip
+
+
+# ------------------------------------------------------------------ melhores momentos de uma serie (um clique na tela)
+def _passo_da_serie(item: dict) -> str:
+    from nucleo.projetos import info_projeto
+
+    p = pasta(item)
+    return info_projeto(p)["proximo_longo"] if (p / "projeto.json").exists() else "serie_analisar"
+
+
+def analisou_serie(item: dict) -> bool:
+    return _passo_da_serie(item) != "serie_analisar"
+
+
+def analisar_serie(item: dict):
+    arq = diario.pasta() / f"serie_{uuid.uuid4().hex[:8]}.json"
+    arq.parent.mkdir(parents=True, exist_ok=True)
+    gravar_json(arq, [{"pasta": "", "serie": item["serie"], "perfil": "", "top10": None}])
+    return rodar_modulo("videos_longos.serie_melhores", "--fila", arq, projeto=item["projeto"])
+
+
+def gerou_serie(item: dict) -> bool:
+    return _passo_da_serie(item) in ("publicar", "pronto")
+
+
+def gerar_serie(item: dict):
+    """Sem a segunda duracao (P9): ela pediria para o dono assistir as duas e escolher."""
+    from videos_longos import revisao_serie
+    from videos_longos import roteiro_melhores as rm
+
+    p = pasta(item)
+    erradas = [x for x in revisao_serie.checklist(rm.guardado(p) or {}, revisao_serie.contexto(p)) if not x["ok"]]
+    if erradas:
+        raise Precisa("O roteiro da série precisa de uma olhada antes de gerar: "
+                      + "; ".join(x["detalhe"] or x["texto"] for x in erradas[:3]))  # fmt: skip
+    return rodar_modulo("videos_longos.render_melhores", p, projeto=item["projeto"])
+
+
+def projeto_livre(nome: str, video: Path, ocupados) -> str:
+    """O nome do projeto desta gravacao. Outro video ja usa: ganha " (2)", " (3)"... (nunca escreve por cima)."""
+    base, k = nome_seguro(nome), 1
+    while True:
+        tenta = base if k == 1 else f"{base} ({k})"
+        de_quem = (ler_json(PASTA_SHORTS / tenta / "projeto.json", {}) or {}).get("video")
+        livre = not (PASTA_SHORTS / tenta).exists() or (de_quem and Path(de_quem) == Path(video).resolve())
+        if livre and tenta.casefold() not in ocupados:
+            return tenta
+        k += 1
+
+
+def pasta_das_juntadas() -> Path:
+    """Numa pasta de dentro: o vigia so olha a raiz, entao nunca pega o video que ele mesmo juntou."""
+    return PASTA_VIDEOS / "juntadas"

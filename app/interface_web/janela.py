@@ -45,6 +45,31 @@ def _tem_mudancas(janela) -> bool:
     return bool(resposta and resposta[0])
 
 
+def _oferecer_minimizar(janela) -> bool:
+    """O modo automatico esta trabalhando: a tela pergunta "Minimizar e continuar" ou fechar (a resposta chega em
+    acoes "janela_fechar"). False = nao esta trabalhando, ou a tela nao respondeu (ai vale a pergunta de sempre)."""
+    try:
+        from automatico import motor
+
+        if not motor.motor().trabalhando() or motor.outro_studio():
+            return False
+    except Exception as e:
+        registrar("interface nova: não consegui perguntar ao modo automático", e)
+        return False
+    resposta = []
+
+    def perguntar():
+        try:
+            resposta.append(janela.evaluate_js("window.perguntarFechar ? window.perguntarFechar() : false"))
+        except Exception as e:
+            registrar("interface nova: a tela não mostrou a pergunta de fechar", e)
+
+    linha = threading.Thread(target=perguntar, daemon=True)
+    linha.start()
+    linha.join(5)
+    return bool(resposta and resposta[0])
+
+
 def _ao_fechar(janela):
     """O que roda quando a janela vai fechar (devolver False = ainda nao fecha).
     O aviso de fechar chega na linha que desenha a janela, e a resposta da tela passa por essa mesma linha: perguntar e
@@ -56,6 +81,8 @@ def _ao_fechar(janela):
         try:
             if _tem_mudancas(janela) and not janela.create_confirmation_dialog(
                     "Fechar sem salvar?", "Você mexeu na edição e não salvou. Fechar assim mesmo (perde o que mudou)?"):  # fmt: skip
+                return
+            if _oferecer_minimizar(janela):
                 return
             if acoes.rodando_alguma():
                 if not janela.create_confirmation_dialog(
@@ -72,7 +99,7 @@ def _ao_fechar(janela):
         janela.destroy()
 
     def ao_fechar():
-        if estado["pode"]:
+        if estado["pode"] or acoes.JANELA["pode_fechar"]:
             return True
         if not estado["perguntando"]:  # clicar no X de novo nao pergunta duas vezes
             estado["perguntando"] = True
@@ -98,6 +125,10 @@ def abrir_studio(projeto: str = "", avisar: bool = False) -> bool:
         return False
     motor = servidor.iniciar()
     if not projeto:  # so no Studio (o editor aberto pelo Studio de antes e outro processo: nao atende duas vezes)
+        from automatico import motor as automatico
+        from interface_web import aviso_windows
+
+        automatico.iniciar(aviso_windows.mostrar)  # o modo automatico (desligado, so espera o dono ligar)
         automacao.iniciar()  # a ponte para o Claude (pasta automacao\ na pasta de trabalho; docs/AUTOMACAO.md)
     porta = motor.server_address[1]
     url = f"http://127.0.0.1:{porta}/" + (f"?p={quote(projeto)}" if projeto else "")
@@ -118,6 +149,8 @@ def abrir_studio(projeto: str = "", avisar: bool = False) -> bool:
     finally:
         acoes.JANELA["webview"] = None
         automacao.desligar()
+        if not projeto:
+            automatico.desligar()
         motor.shutdown()
     return abriu
 

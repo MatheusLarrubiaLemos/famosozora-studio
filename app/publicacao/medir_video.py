@@ -223,7 +223,10 @@ def main():
     arq = Path(sys.argv[1])
     dados = json.loads(arq.read_text(encoding="utf-8"))
     arq.unlink(missing_ok=True)
-    conferir(dados["itens"], carregar_config())
+    cfg = carregar_config()
+    if dados.get("so_medir"):  # o modo automatico: so os numeros, sem gastar um pedido ao Claude
+        cfg["conferir_olhar"] = False
+    conferir(dados["itens"], cfg)
     print("Conferido.")
 
 

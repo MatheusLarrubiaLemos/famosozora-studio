@@ -42,6 +42,32 @@ def duracao_video(video: Path) -> float:
         return 0.0
 
 
+def ficha_do_video(video: Path) -> dict | None:
+    """{duracao, largura, altura, fps, faixas_de_som} numa leitura so do ffprobe, ou None se nao da para ler (gravacao pela
+    metade ou estragada). Largura e altura como aparecem na tela (video de celular vem "deitado", com a rotacao)."""
+    import json
+
+    cmd = [achar_programa("ffprobe"), "-v", "error", "-print_format", "json", "-show_streams", "-show_format", str(video)]
+    try:
+        r = subprocess.run(cmd, capture_output=True, creationflags=SEM_JANELA, timeout=120)
+        dados = json.loads(r.stdout.decode("utf-8", "replace") or "{}")
+        v = next(s for s in dados.get("streams") or [] if s.get("codec_type") == "video"
+                 and not (s.get("disposition") or {}).get("attached_pic"))  # fmt: skip
+        duracao = float((dados.get("format") or {}).get("duration") or v.get("duration") or 0)
+        n, d = (v.get("avg_frame_rate") or "0/1").split("/")
+        largura, altura = int(v["width"]), int(v["height"])
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, StopIteration, TypeError):
+        return None
+    giro = next((abs(int(float(x["rotation"]))) for x in v.get("side_data_list") or [] if "rotation" in x), 0)
+    if giro % 180 == 90:
+        largura, altura = altura, largura
+    if duracao <= 0 or largura <= 0:
+        return None
+    return {"duracao": duracao, "largura": largura, "altura": altura,
+            "fps": round(float(n) / float(d), 2) if float(d) else 0.0,
+            "faixas_de_som": sum(1 for s in dados["streams"] if s.get("codec_type") == "audio")}  # fmt: skip
+
+
 def tem_audio(video: Path) -> bool:
     """O video tem faixa de som? Se nao deu para medir, responde que sim (quem chama segue como sempre)."""
     r = subprocess.run([achar_programa("ffprobe"), "-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of",

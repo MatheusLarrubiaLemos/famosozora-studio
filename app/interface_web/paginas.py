@@ -376,7 +376,7 @@ def precisa_textos_do_episodio(nome: str) -> bool:
     return (pasta / "transcricao_para_claude.txt").exists() and claude_local.disponivel()
 
 
-def pedir_textos_do_episodio(nome: str):
+def pedir_textos_do_episodio(nome: str, automatico: bool = False):
     from interface_web import acoes
     from videos_longos.edicao_com_claude import salvar_textos, textos_longo
 
@@ -389,7 +389,9 @@ def pedir_textos_do_episodio(nome: str):
 
         return textos_longo(pasta, nome, cfg, t.cancelar, progresso, lambda texto, *a: t.escrever(str(texto) + "\n"))
 
-    return acoes.rodar_funcao("Título do episódio", trabalho, nome, lambda textos: salvar_textos(pasta, textos))
+    return acoes.rodar_funcao(
+        "Título do episódio", trabalho, nome, lambda textos: salvar_textos(pasta, textos), automatico
+    )
 
 
 def revisar_longo(nome: str, com_shorts: bool | None = None) -> dict:

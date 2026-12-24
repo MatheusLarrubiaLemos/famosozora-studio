@@ -206,6 +206,7 @@ class Tarefas {
     const fazer = this.depois[t.id];
     delete this.depois[t.id];
     if (fazer && fazer(t) === true) return;
+    if (t.automatico) return; // passo da edicao automatica: o aviso e um por gravacao, na tela Prontos
     if (t.situacao === "ok") {
       if (t.aviso) this.app.dialogo.mostrar({ titulo: t.nome, texto: t.aviso });
       else this.app.avisos.mostrar(`${t.nome}${t.projeto ? `: ${t.projeto}` : ""} terminou.`, "ok", acoesDepois(this.app, t), 12);

@@ -100,6 +100,7 @@ class Tarefa:
         self.pergunta = ""
         self.aviso_final = ""  # a frase do fim (ex.: o que fazer depois de mandar para o Claude)
         self.depois = None  # funcao chamada quando o processo termina bem (ex.: juntar -> transcrever); devolve Tarefa
+        self.do_automatico = False  # foi o modo automatico (app/automatico/motor.py) que comecou, e nao um clique
         self.seguinte = ""  # id da tarefa que comecou depois desta (a automacao segue por ele)
 
     def escrever(self, texto: str):
@@ -119,6 +120,7 @@ class Tarefa:
                 "situacao": situacao, "titulo": titulo, "frase": sub, "pct": 100 if self.fim == 0 else r["pct"],
                 "falta": r["texto_falta"] if self.fim is None else "", "erro": self.erro,
                 "pergunta": self.pergunta if self.fim is None else "", "inicio": self.inicio,
+                "automatico": self.do_automatico,
                 "aviso": self.aviso_final if self.fim == 0 else "", "seguinte": self.seguinte}  # fmt: skip
 
 
@@ -148,13 +150,28 @@ def _ler_processo(t: Tarefa):
     _gravar_rodando()
 
 
-def rodar_script(modulo: str, *args, projeto: str = "", depois=None) -> Tarefa:
+# O modo automatico poe aqui uma funcao(projeto, modulo, nome): chamada ANTES de um clique do dono comecar um passo, para ele ceder
+ANTES_DO_CLIQUE = []
+
+
+def _avisar_o_automatico(projeto: str, modulo: str = "", nome: str = ""):
+    for ceder in list(ANTES_DO_CLIQUE):
+        try:
+            ceder(projeto, modulo, nome)
+        except Exception as e:  # noqa: BLE001 - o clique do dono tem que funcionar de qualquer jeito
+            registrar("modo automático: não consegui ceder a vez", e)
+
+
+def rodar_script(modulo: str, *args, projeto: str = "", depois=None, embrulho=()) -> Tarefa:
     """Roda "python -m modulo args" escondido e devolve a Tarefa (o andamento aparece no "Rodando agora").
-    depois() = o passo seguinte, se este terminar bem (devolve a Tarefa nova)."""
+    depois() = o passo seguinte, se este terminar bem (devolve a Tarefa nova).
+    embrulho = ("automatico.passo", trava, processo): o modo automatico roda o mesmo passo por dentro dele (prioridade baixa)."""
     t = Tarefa(nome_da_tarefa(modulo, args), projeto, modulo, args)
-    t.depois = depois
+    t.depois, t.do_automatico = depois, bool(embrulho)
+    if not embrulho:
+        _avisar_o_automatico(projeto, modulo)
     env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1", HF_HUB_DISABLE_SYMLINKS_WARNING="1")
-    cmd = [str(PY_CONSOLE), "-m", modulo, *t.args]
+    cmd = [str(PY_CONSOLE), "-m", *(str(x) for x in embrulho), modulo, *t.args]
     t.proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                               cwd=str(FERRAMENTAS), env=env, creationflags=SEM_JANELA)  # fmt: skip
     _tarefas[t.id] = t
@@ -163,9 +180,12 @@ def rodar_script(modulo: str, *args, projeto: str = "", depois=None) -> Tarefa:
     return t
 
 
-def rodar_funcao(nome: str, trabalho, projeto: str = "", ao_terminar=None) -> Tarefa:
+def rodar_funcao(nome: str, trabalho, projeto: str = "", ao_terminar=None, automatico: bool = False) -> Tarefa:
     """Roda trabalho(tarefa) numa linha separada (ex.: o pedido de cortes ao Claude)."""
     t = Tarefa(nome, projeto)
+    t.do_automatico = automatico
+    if not automatico:
+        _avisar_o_automatico(projeto, nome=nome)
     _tarefas[t.id] = t
 
     def rodar():
@@ -303,7 +323,7 @@ def transcrever(nome: str = "", video: str = "", longo: bool = False) -> Tarefa:
     return rodar_script("nucleo.transcrever", *args, projeto=projeto)
 
 
-def pedir_cortes(nome: str) -> Tarefa:
+def pedir_cortes(nome: str, automatico: bool = False) -> Tarefa:
     from nucleo import claude_local
     from nucleo.comum import carregar_config
     from shorts.biblioteca import categorias_com_arquivos
@@ -333,7 +353,7 @@ def pedir_cortes(nome: str) -> Tarefa:
                              "um Short com o que quiser.")  # fmt: skip
         return dados
 
-    return rodar_funcao("Escolher os cortes", trabalho, nome, lambda dados: salvar_cortes(pasta, dados))
+    return rodar_funcao("Escolher os cortes", trabalho, nome, lambda dados: salvar_cortes(pasta, dados), automatico)
 
 
 def diretrizes() -> Path:
@@ -476,6 +496,7 @@ def excluir(nome: str, modo: str) -> str:
     if not itens:
         raise Aviso("Não tem nada para mandar para a Lixeira.")
     pacotes = pacotes_dos_videos(fila.itens(), itens)
+    _avisar_o_automatico(nome, nome="Excluir")
     try:
         liberado = excluir_projeto(pasta, modo)
     except OSError as e:
@@ -488,7 +509,7 @@ def excluir(nome: str, modo: str) -> str:
 
 
 # ------------------------------------------------------------------ area de transferencia, arquivos e janelas
-JANELA = {"webview": None}  # a janela do pywebview (janela.py poe aqui): as caixas "escolher arquivo" usam ela
+JANELA = {"webview": None, "pode_fechar": False}  # a janela do pywebview (janela.py poe aqui): as caixas "escolher arquivo" usam ela
 
 
 def copiar(texto: str) -> bool:
@@ -648,13 +669,14 @@ def executar(acao: str, dados: dict) -> dict:
         jogos,
         legendas,
         paginas,
+        prontos,
         qualidade,
     )
 
     p = str(dados.get("p") or "")
     try:
         telas = (paginas, legendas, extras, abertura, qualidade, efeitos, escolha, episodio, canal, envio, embalagem,
-                 conferencia, jogos)
+                 conferencia, jogos, prontos)
         for modulo in telas:  # as que tem arquivo proprio
             r = modulo.executar(acao, dados)
             if r is not None:
@@ -715,6 +737,15 @@ def executar(acao: str, dados: dict) -> dict:
             return {"ok": True, **opcoes_de_excluir(p, str(dados.get("tela") or "shorts"))}
         if acao == "excluir":
             return {"ok": True, "texto": excluir(p, str(dados.get("modo") or "shorts"))}
+        if acao == "janela_fechar":  # a resposta da pergunta ao fechar com a edicao automatica rodando
+            janela, minimizar = JANELA["webview"], dados.get("como") != "fechar"
+            if janela is not None and minimizar:
+                janela.minimize()
+            elif janela is not None:
+                JANELA["pode_fechar"] = True
+                parar_todas()
+                threading.Timer(0.3, janela.destroy).start()
+            return {"ok": True}
         if acao == "atualizar":  # o Studio de antes baixa e instala a versao nova; esta janela fecha para liberar
             abrir_studio_classico("--atualizar")
             if JANELA["webview"] is not None:
