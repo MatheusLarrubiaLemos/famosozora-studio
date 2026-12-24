@@ -17,6 +17,8 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
 - **Consertado: a trilha voltava sozinha.** Com o vídeo tocando, ela pulava de volta para o ponto dele assim que você rolava.
   Agora fica onde você deixou e volta a seguir o vídeo quando você escolhe um ponto.
 - **Salvou, já pode revisar.** O aviso de "Edição salva" diz quanto o episódio vai ter e traz o botão **Revisar e gerar**.
+- **Revisar o episódio: veja a conversa antes de decidir.** Os avisos de "Uma conversa que parece boa vai sair" agora mostram a hora
+  na live, quanto ela dura e o botão **Assistir**, que toca o pedaço ali do lado.
 - **Revisar o episódio: o tempo do player não confunde mais.** Ele toca a live original, então mostra o tempo dela inteira. Agora
   está escrito ali, junto com o tempo do episódio.
 

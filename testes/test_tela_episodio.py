@@ -3,9 +3,11 @@
 # que o dono nao pediu, o numero da tela e o mesmo da geracao, desfazer so desfaz o que a tela gravou e a live separada em
 # varios episodios mostra cada um. Live inventada, sem ffmpeg.
 import json
+import os
 import random
 import shutil
 from fractions import Fraction
+from pathlib import Path
 
 import pytest
 from amostra_escolha import falado
@@ -724,3 +726,45 @@ def test_mudar_nao_grava_por_cima_de_edicao_estragada(live, texto):
     with pytest.raises(rev.NaoDa):
         rev.mudar(live, None, "pausas", {"ligado": True})
     assert (live / "edicao.json").read_text(encoding="utf-8") == texto
+
+
+@pytest.mark.lento
+def test_assistir_a_conversa_antes_de_decidir(live, monkeypatch, tmp_path):
+    """No navegador: o aviso mostra a hora e a duração, o "Assistir" toca o pedaço certo e não mexe em nada."""
+    import subprocess
+
+    sync = pytest.importorskip("playwright.sync_api")
+    if not shutil.which("ffmpeg"):
+        pytest.skip("precisa do ffmpeg")
+    from interface_web import acoes, servidor
+    from interface_web import episodio as tela
+
+    filme = tmp_path / "live.webm"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=gray:s=64x36:r=2", "-t", "1200", "-g", "4",
+                    "-c:v", "libvpx", "-deadline", "realtime", str(filme)], check=True)  # fmt: skip
+    monkeypatch.setattr(tela, "_video", lambda _p: str(filme))
+    monkeypatch.setattr(acoes, "_arquivo_permitido", lambda c: filme)
+    editar(live, remover=[corte(155, 200, "história do pão")])
+    antes = (live / "edicao.json").read_bytes()
+    motor = servidor.iniciar()
+    with sync.sync_playwright() as p:
+        chromium = Path("/opt/pw-browsers/chromium")
+        nav = p.chromium.launch(**({"executable_path": str(chromium)} if chromium.exists() else {"channel": "msedge"}))
+        pag = nav.new_page(viewport={"width": 1440, "height": 860})
+        pag.goto(f"http://127.0.0.1:{motor.server_address[1]}/")
+        pag.wait_for_function("window.app && app.janelas")
+        pag.evaluate("(n) => { app.janelas.revisarEpisodio(n); }", live.name)
+        aviso = pag.locator(".epi-aviso", has_text="Uma conversa que parece boa")
+        assert "02:40 da live" in aviso.locator("small").inner_text() and "dura" in aviso.locator("small").inner_text()
+        aviso.locator("[data-ver]").click()
+        pag.wait_for_function("(t => t >= 159 && t < 175)(document.querySelector('[data-video]').currentTime)")
+        assert "ativo" in aviso.get_attribute("class") and "02:40 da live" in pag.inner_text(".epi-detalhe")
+        assert (live / "edicao.json").read_bytes() == antes, "assistir não muda nada"
+        if os.environ.get("FOTO"):
+            pag.wait_for_timeout(400)
+            pag.screenshot(path=os.environ["FOTO"])
+        aviso.locator("[data-aviso]").click()
+        aviso.wait_for(state="detached")
+        assert (live / "edicao.json").read_bytes() != antes
+        nav.close()
+    motor.shutdown()

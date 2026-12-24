@@ -61,6 +61,8 @@ def ver(nome: str, k: int | None = None) -> dict:
         c.update(quando=_tempo(c["no_video"]), tirou=_tempo(c["tirado"]), onde=_tempo(c["tempo"]))
     for e in d["efeitos"]:
         e["quando"] = _tempo(e["tempo"])
+    for b in (a["botao"] for a in d["avisos"] if a["botao"]):  # a hora na live, para o dono ver antes de decidir
+        b.update(tempo=_tempo(b["inicio"]), dura=_tempo(b["fim"] - b["inicio"]))
     r = d["recapitulacao"]
     if r:
         r["segundos"] = round(sum(c["fim"] - c["inicio"] for c in r["clipes"]))

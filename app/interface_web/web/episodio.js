@@ -39,7 +39,9 @@ Object.assign(Janelas.prototype, {
     const chave = (ligado, dados, rotulo) => `<label class="interruptor" title="${esc(rotulo)}"><input type="checkbox" ${ligado ? "checked" : ""} ${dados} aria-label="${esc(rotulo)}"><span class="trilho"><span class="bolinha"></span></span></label>`;
     const partes = {
       episodios: () => d.episodios.length < 2 ? "" : `<div class="epi-abas" role="tablist">${d.episodios.map((e) => `<button class="botao ${e.n === d.episodio ? "ligado" : ""}" role="tab" aria-selected="${e.n === d.episodio}" data-episodio="${e.n}" title="${esc(e.titulo)}">Episódio ${e.n}</button>`).join("")}</div>`,
-      avisos: () => d.avisos.map((a, k) => `<div class="aviso-amarelo epi-aviso"><span>${esc(a.texto)}</span>${a.botao ? `<button class="botao" data-aviso="${k}">${esc(a.botao.texto)}</button>` : ""}</div>`).join(""),
+      avisos: () => d.avisos.map((a, k) => `<div class="aviso-amarelo epi-aviso ${ativo(a)}" ${a.botao ? `data-tocar="avisos:${k}"` : ""}>
+          <span>${esc(a.texto)}${a.botao ? `<small class="mono">${esc(a.botao.tempo)} da live · dura ${esc(a.botao.dura)}</small>` : ""}</span>
+          ${a.botao ? `${d.video ? '<button class="botao" data-ver title="Tocar este pedaço da live aqui do lado">Assistir</button>' : ""}<button class="botao" data-aviso="${k}">${esc(a.botao.texto)}</button>` : ""}</div>`).join(""),
       saem: () => d.so_momentos
         ? `${titulo("Conversas que vão sair")}<p class="sub">Esta live está na versão que só guarda os melhores momentos: quase toda conversa sai (${minutos(d.saem_s)}). Para mudar o que fica, use o editor.</p>`
         : `${titulo("Conversas que vão sair", d.saem.length ? `${d.saem.length} · ${minutos(d.saem_s)}` : "")}
@@ -83,7 +85,7 @@ Object.assign(Janelas.prototype, {
     // ------------------------------------------------------------ o pedaco escolhido, na direita
     const CONVERSAS = ["saem", "podem", "espera"];
     const itens = (grupo) => (grupo === "clipes" ? (d.recapitulacao || {}).clipes : d[grupo]) || [];
-    const quando = (x) => x.inicio ?? x.tempo;
+    const quando = (x) => x.inicio ?? x.tempo ?? (x.botao ? x.botao.inicio : Infinity);
     /** O mesmo pedaco na lista nova: manter ou tirar uma conversa muda ela de grupo (e a borda anda ate a pausa). */
     const achar_de_novo = () => {
       if (!atual) return;
@@ -97,14 +99,16 @@ Object.assign(Janelas.prototype, {
       if (e.grupo === "clipes") return [e.x.video, e.x.inicio, e.x.fim];
       if (e.grupo === "cartoes") return [d.video, Math.max(0, e.x.de - 4), e.x.de];
       if (e.grupo === "efeitos") return [d.video, Math.max(0, e.x.tempo - 3), e.x.tempo + 4];
+      if (e.grupo === "avisos") return [d.video, e.x.botao.inicio, e.x.botao.fim];
       return [d.video, e.x.inicio, e.x.fim];
     };
     const detalhe = () => {
       const e = atual;
-      if (!e) return `<p class="sub">Este é o vídeo original da live, por isso aparece com ${tempoTxt(d.original, true)}. O episódio vai ter ${tempoTxt(d.duracao, true)}. Clique num item da lista para ver e ouvir o pedaço.</p>`;
+      if (!e) return `<p class="sub">Aqui toca a live inteira, por isso aparece com ${tempoTxt(d.original, true)}. O episódio vai ter ${tempoTxt(d.duracao, true)}. Clique num item da lista (ou em “Assistir”) para ver e ouvir o pedaço.</p>`;
       if (e.grupo === "cartoes") return `<h3>${esc(e.x.texto || "Sem texto")}</h3><p class="sub">Toca o fim do trecho antes do pulo. Depois do cartão, a live continua em ${esc(e.x.onde)}.</p>`;
       if (e.grupo === "clipes") return `<h3>“${esc(e.x.frase)}”</h3><p class="sub">Do episódio anterior: ${esc(d.recapitulacao.anterior.titulo)}</p>`;
       if (e.grupo === "efeitos") return `<h3>${esc(e.x.nome)}</h3><p class="sub">Aqui toca a live sem o efeito. Para ver ele pronto, gere a prévia.</p>`;
+      if (e.grupo === "avisos") return `<h3>${esc(e.x.texto)}</h3><p class="sub">${esc(e.x.botao.tempo)} da live · dura ${esc(e.x.botao.dura)} · sai do episódio, a não ser que você clique em “${esc(e.x.botao.texto)}”</p>`;
       if (e.grupo === "cortes") return `<h3>${esc(e.x.motivo || "Corte do Claude")}</h3><p class="sub">${esc(e.x.tempo)} da live · ${esc(e.x.dura)} · ${e.x.ligado ? "sai do episódio" : "fica no episódio"}</p>`;
       const fica = e.grupo === "podem";
       return `<h3>${esc(e.x.resumo || e.x.tipo)}</h3><p class="sub">${esc(e.x.tipo)} · ${esc(e.x.tempo)} da live · ${esc(e.x.dura)}${e.x.interesse ? ` · interesse ${e.x.interesse} de 10` : ""} · ${fica ? "fica no episódio" : "sai do episódio"}</p><p>“${esc(e.x.texto)}”</p>`;
