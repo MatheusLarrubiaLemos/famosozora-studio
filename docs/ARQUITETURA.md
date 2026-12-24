@@ -505,7 +505,7 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   `/api/projetos`, `/api/editor` (lê com `ler_edicao_longo`), `/api/versoes` (`versoes.todas`), `POST /api/resolver`
   (`trechos.resolver`), `POST /api/salvar` (`GravadorLongo`: `edicao.anterior.json` na 1a gravação; marcador de
   capítulo vira capítulo; grava `versao_edicao`), `/midia/video` com Range (o player pula), `/midia/folha`),
-  `web/` (`app.js` Início + `?p=` abre direto no editor, `editor.js` player/lista/salvar, `timeline.js` canvas com
+  `web/` (`app.js` Início + `?p=` abre direto no editor, `editor.js` player/lista/salvar, `timeline.js` canvas (e a barra de rolagem embaixo dele) com
   "andares" da onda e busca binária no resultado). Cores das telas novas: variáveis no começo do `web/estilo.css`
   (mesmos valores do `tema.py`). Testes: `testes/test_1_17_0.py` (servidor de verdade numa porta livre).
 - **Início novo (1.18.0, layout "Grafite + Foco")**: aberto pelo botão "Início novo (em teste)" do Início de hoje

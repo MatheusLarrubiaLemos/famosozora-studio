@@ -27,6 +27,7 @@ class Editor {
       aoPular: (t) => this.pular(t),
       aoSelecionar: (k) => this.selecionar(k, false),
       aoAjustar: () => this.aplicar(this.trechos.map((t) => ({ ...t })), true, this.copiaAntesDoArrasto),
+      barra: $("linha-rolagem"),
       aoZoom: (z) => { $("tl-zoom").value = Math.round(z * 1000); },
     });
     this._ligar();
@@ -248,6 +249,7 @@ class Editor {
     if (!this.dados) return;
     t = Math.max(0, Math.min(this.dados.duracao, t));
     if (this.video.src) this.video.currentTime = t;
+    this.linha.solto = false; // escolheu um ponto: a trilha volta a seguir o video
     this.linha.definirTempo(t, false);
     $("pl-agora").textContent = tempoTxt(t);
   }

@@ -8,6 +8,15 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
+## [1.26.2] - 2026-12-24
+
+**O editor ganhou uma barra de rolagem embaixo da trilha.**
+
+- **Barra de rolagem na trilha do editor.** Aproxime no **+** e arraste a barra para andar pela live. Também dá para clicar num
+  ponto dela ou usar a rodinha do mouse em cima.
+- **Consertado: a trilha voltava sozinha.** Com o vídeo tocando, ela pulava de volta para o ponto dele assim que você rolava.
+  Agora fica onde você deixou e volta a seguir o vídeo quando você escolhe um ponto.
+
 ## [1.26.1] - 2026-12-24
 
 **Conserto da atualização: o Studio não trava mais ao atualizar.**

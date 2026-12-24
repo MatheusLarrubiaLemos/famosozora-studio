@@ -1,7 +1,7 @@
 // LINHA DO TEMPO do editor no prototipo (um <canvas> desenhado pela placa de video do navegador).
 // Faixas, de cima para baixo: regua | miniaturas | onda do som | sugestoes (cortes) | resultado | marcadores.
 // Ctrl + roda = zoom; roda = andar para os lados; clicar = pular para o ponto; clicar num trecho = selecionar;
-// arrastar a borda de um trecho = ajustar. As cores sao as mesmas do app de hoje (app/interface/tema.py).
+// arrastar a borda de um trecho = ajustar. Embaixo tem a barra de rolagem (arrastar = andar pela live). As cores sao as mesmas do app de hoje (app/interface/tema.py).
 "use strict";
 
 const COR = {
@@ -50,9 +50,11 @@ class LinhaDoTempo {
     this.mouse = null;
     this.arrasto = null;
     this.folhas = new Map();
+    this.solto = false; // voce rolou para longe da cabeca de leitura: a trilha para de seguir o video
     this.sujo = true;
     new ResizeObserver(() => this.medir()).observe(canvas.parentElement);
     this._ligarMouse();
+    this._ligarBarra(eventos.barra);
     const quadro = () => { if (this.sujo) this.desenhar(); requestAnimationFrame(quadro); };
     requestAnimationFrame(quadro);
   }
@@ -153,8 +155,9 @@ class LinhaDoTempo {
 
   definirTempo(t, seguir) {
     this.tempo = t;
-    if (seguir && !this.arrasto) {
-      const x = this.x(t);
+    const x = this.x(t);
+    if (x >= CALHA && x <= CALHA + this.util() * 0.88) this.solto = false; // ela voltou para a vista: segue de novo
+    if (seguir && !this.arrasto && !this.solto) {
       if (x > CALHA + this.util() * 0.88 || x < CALHA) { this.ini = t - (this.util() * 0.12) / this.pps; this._limitar(); }
     }
     this.sujo = true;
@@ -243,11 +246,62 @@ class LinhaDoTempo {
         this.definirZoom(this.zoomAtual() - e.deltaY * 0.0005, Math.max(CALHA, p.x));
       } else {
         const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-        this.ini += d / this.pps;
-        this._limitar();
-        this.sujo = true;
+        this.rolarPara(this.ini + d / this.pps);
       }
     }, { passive: false });
+  }
+
+  // ------------------------------------------------ barra de rolagem (embaixo da trilha)
+  rolarPara(ini) {
+    this.ini = ini;
+    this.solto = true;
+    this._limitar();
+    this.sujo = true;
+  }
+
+  _medidasBarra() { // a barra inteira e a live; a "pega" e o pedaco que aparece (nunca menor que 36 px)
+    const larg = this.util(), visivel = larg / this.pps;
+    const pega = Math.min(larg, Math.max(36, (larg * visivel) / this.duracao));
+    return { larg, visivel, pega, sobra: larg - pega, max: Math.max(0, this.duracao - visivel) };
+  }
+
+  _ligarBarra(barra) {
+    this.barra = barra;
+    if (!barra) return;
+    this.pega = barra.firstElementChild;
+    barra.style.marginLeft = `${CALHA}px`;
+    let agarrou = null; // onde, dentro da pega, o mouse segurou
+    const mover = (e) => {
+      const m = this._medidasBarra();
+      if (m.sobra > 0) this.rolarPara(((e.clientX - barra.getBoundingClientRect().left - agarrou) / m.sobra) * m.max);
+    };
+    barra.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      const r = this.pega.getBoundingClientRect();
+      // clicou fora da pega: ela vem para o mouse (e da para continuar arrastando)
+      agarrou = e.clientX >= r.left && e.clientX <= r.right ? e.clientX - r.left : r.width / 2;
+      barra.setPointerCapture(e.pointerId);
+      barra.classList.add("pegando");
+      mover(e);
+    });
+    barra.addEventListener("pointermove", (e) => { if (agarrou !== null) mover(e); });
+    const soltar = () => { agarrou = null; barra.classList.remove("pegando"); };
+    barra.addEventListener("pointerup", soltar);
+    barra.addEventListener("pointercancel", soltar);
+    barra.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      this.rolarPara(this.ini + (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) / this.pps);
+    }, { passive: false });
+  }
+
+  _desenharBarra() {
+    if (!this.barra) return;
+    const m = this._medidasBarra(), inteira = m.max < 0.01;
+    this.pega.style.width = `${m.pega}px`;
+    this.pega.style.transform = `translateX(${inteira ? 0 : (this.ini / m.max) * m.sobra}px)`;
+    this.barra.classList.toggle("inteira", inteira);
+    this.barra.title = inteira ? "A live inteira já aparece. Aproxime no + para rolar." : "Arraste para andar pela live";
   }
 
   _arrastar(p) {
@@ -293,6 +347,7 @@ class LinhaDoTempo {
     this._cabeca(g);
     g.restore();
     this._calha(g);
+    this._desenharBarra();
   }
 
   _calha(g) {
