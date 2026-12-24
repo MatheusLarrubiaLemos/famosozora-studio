@@ -76,6 +76,7 @@ Os vídeos originais **nunca são alterados**: o Studio só lê os vídeos e cri
   - Parou no meio (internet, limite do Claude)? Peça de novo: ele continua de onde parou.
   - Live muito longa: o Studio divide em partes e junta as respostas.
   - Erro de rede: tenta de novo sozinho até 3 vezes. Resposta quebrada: pede de novo uma vez. Se não der, avisa e não muda nada.
+  - **O login do Claude venceu:** o Studio para na hora e avisa. Clique em **Entrar na conta do Claude** (no aviso ou em **Configurações > Claude**), autorize no navegador e confira em **Ver se o Claude está logado**. Depois é só pedir outra vez; para a análise da live, use **Vídeos longos > Analisar de novo** (o que já estava pronto é reaproveitado).
   - Já tinha cortes? O Studio pergunta antes. Os Shorts que você já gerou, editou ou agendou ficam no número deles; os outros dão lugar aos novos, e a lista de antes vai para `cortes_anterior.json`.
   - **Sem o Claude Code instalado:** o botão copia o pedido (jeito antigo). Cole (**Ctrl+V**) na conversa com o Claude e envie; ele salva o `cortes.json` na pasta. Esse jeito também está no botão direito: **Copiar pedido de cortes**.
 - O Claude escolhe **só os momentos que valem a pena** (chamativos e/ou engraçados). **Não tem número fixo:** pode vir 0, 3 ou 15 cortes. **A régua não baixa para preencher o dia:** se nada chegar a 65 de 100, a lista mostra "Nenhum trecho passou na nota" e o melhor é usar um Short que já está pronto.

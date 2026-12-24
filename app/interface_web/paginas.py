@@ -906,6 +906,16 @@ def acao_config(acao: str, dados: dict) -> dict:
         else:
             raise Aviso("Esse ajuste não existe.")
         return {}
+    if acao == "config_login_claude":  # abre a janela do Claude Code para entrar na conta
+        from publicacao import claude_pc
+
+        claude_pc.abrir_login()
+        return {}
+    if acao == "config_conferir_login":
+        from nucleo import claude_local
+
+        r = claude_local.conferir_login()
+        return {"logado": r["ok"], "texto": r["texto"]}
     if acao == "config_testar_claude":
         from publicacao import claude_pc
 

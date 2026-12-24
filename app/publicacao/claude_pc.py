@@ -58,6 +58,16 @@ def versao_claude_code(caminho: str | None = None) -> str | None:
     return saida[0] if r.returncode == 0 and saida else None
 
 
+def abrir_login():
+    """Abre a janela preta do proprio Claude Code para entrar na conta: ele abre o navegador, voce autoriza e a janela
+    fecha sozinha. O Studio nao ve nem guarda a senha. RuntimeError se nao tiver o Claude Code."""
+    claude = exigir_claude_code()
+    try:
+        subprocess.Popen([claude, "auth", "login"], creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0))
+    except OSError as e:
+        raise RuntimeError(f"Não consegui abrir o Claude Code ({e}).") from e
+
+
 def achar_app_claude():
     """O app do Claude para computador (onde fica o Cowork), ou None."""
     local = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local"))

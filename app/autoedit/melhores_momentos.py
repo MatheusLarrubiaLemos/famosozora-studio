@@ -130,7 +130,7 @@ def classificar(video: Path, pasta_projeto: Path, pasta_analise: Path, cancelar_
             respostas = [pedir(p, validar) for p in pedidos]
         else:
             respostas = claude_local.pedir_partes(pedidos, validar, cancelar_evento or threading.Event(), avisar)
-    except claude_local.Cancelado:
+    except (claude_local.Cancelado, claude_local.ErroLogin):  # sem login: a analise para e avisa
         raise
     except Exception as e:
         return {"momentos": [], "fonte": "", "aviso": f"O Claude não conseguiu escolher os melhores momentos ({e})."}

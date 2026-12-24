@@ -158,7 +158,8 @@ Atualize este arquivo quando mudar algo importante na estrutura.
 
 ## Claude no PC
 - **Sem janela** (`nucleo/claude_local.py`): `claude -p --output-format json --tools "" --no-session-persistence`,
-  pedido pela entrada do programa; tenta 3 vezes; JSON errado = pede de novo uma vez; live longa = partes
+  pedido pela entrada do programa; tenta 3 vezes (login vencido = `ErroLogin`: para na hora, e a
+  análise da live também para em vez de seguir sem o Claude); JSON errado = pede de novo uma vez; live longa = partes
   (`dividir_transcricao`) pedidas ao mesmo tempo (`pedir_partes`, 2 por padrão). Usado por
   `shorts/cortes_com_claude.py` e `videos_longos/edicao_com_claude.py`; tela de progresso `janela_claude.py`.
 - **Publicar** (`publicacao/`): `rascunhos.py` (título, descrição, horário) → revisão `janela_publicar.py` →

@@ -337,7 +337,8 @@ def analisar_depois(pasta: Path, adiantada=None):
         registrar(f"analise depois de transcrever: {pasta.name}", e)
         if adiantada is not None:
             adiantada.parar()
-        print(f"\n[AVISO] A análise não terminou ({e}). A transcrição está salva; analise pelo editor.")
+        print(f"\n[AVISO] A análise não terminou ({e}). A transcrição está salva. "
+              "Para analisar depois: Vídeos longos > Analisar de novo.")
 
 
 def transcrever_video(video: Path) -> tuple:

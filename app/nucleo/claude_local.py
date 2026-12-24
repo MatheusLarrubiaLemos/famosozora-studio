@@ -2,6 +2,7 @@
 # ("claude -p"), com a sua assinatura. Manda o pedido + a transcricao e recebe o JSON de volta.
 # - Live grande demais para um pedido so: divide a transcricao em partes e junta as respostas.
 # - Erro de rede (ou o Claude Code falhou): tenta de novo sozinho, ate 3 vezes.
+# - Login do Claude Code vencido (ou nunca feito): para na hora, sem tentar de novo, e explica como entrar.
 # - JSON quebrado ou com tempos errados: pede de novo UMA vez, explicando o erro; se vier errado de novo, avisa.
 # - Da para cancelar a qualquer momento (o processo do Claude e fechado).
 # - Live dividida em partes: as partes sao pedidas AO MESMO TEMPO (2 por padrao; "claude_pedidos_simultaneos"
@@ -11,6 +12,7 @@ import subprocess
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from pathlib import Path
 
 from publicacao import claude_pc
 
@@ -28,6 +30,36 @@ class Cancelado(Exception):
 
 class ErroClaude(Exception):
     """Algo deu errado conversando com o Claude. A mensagem ja vem em portugues simples."""
+
+
+class ErroLogin(ErroClaude):
+    """O Claude Code esta sem login, ou o login venceu. Tentar de novo nao adianta: so o dono pode entrar na conta."""
+
+
+SINAIS_SEM_LOGIN = ("failed to authenticate", "auth login", "run /login", "not logged in", "invalid api key",
+                    "authentication_error", "oauth token has expired", "oauth token revoked")  # fmt: skip
+
+
+def comando_de_login() -> str:
+    """O que digitar no PowerShell para entrar na conta. Com o caminho do programa: em muitos PCs o PowerShell nao
+    acha o "claude" pelo nome. A pasta do usuario vira $HOME (o texto pode ir num relato de bug, que e publico)."""
+    claude = claude_pc.achar_claude_code()
+    if not claude:
+        return "claude auth login"
+    return f'& "{claude.replace(str(Path.home()), "$HOME")}" auth login'
+
+
+def sem_login() -> ErroLogin:
+    """O erro pronto, numa linha so (a tela mostra apenas a linha do "[ERRO]")."""
+    return ErroLogin("O login do Claude neste computador venceu ou não foi feito. Para entrar de novo: "
+                     "Configurações > Claude > Entrar na conta do Claude. Depois, rode de novo. (No Studio de antes: "
+                     f"abra o PowerShell e cole  {comando_de_login()} )")  # fmt: skip
+
+
+def falta_login(texto: str) -> bool:
+    """A mensagem de erro do Claude Code (em ingles) e de login vencido ou que falta?"""
+    texto = texto.lower()
+    return any(s in texto for s in SINAIS_SEM_LOGIN)
 
 
 def disponivel() -> bool:
@@ -84,12 +116,13 @@ def ler_resposta(saida: str, erro: str, codigo: int) -> str:
     except (json.JSONDecodeError, TypeError):
         dica = (erro or saida or "").strip()[-400:]
         if "login" in dica.lower() or "auth" in dica.lower():
-            raise ErroClaude(
-                "O Claude Code não está logado. Abra o terminal, digite claude e entre na sua conta."
-            ) from None
+            raise sem_login() from None
         raise ErroClaude(f"O Claude Code não respondeu direito (código {codigo}). {dica}") from None
     if dados.get("is_error") or dados.get("subtype") not in (None, "success"):
-        raise ErroClaude(f"O Claude Code avisou um erro: {str(dados.get('result') or dados.get('subtype'))[:400]}")
+        motivo = str(dados.get("result") or dados.get("subtype"))
+        if falta_login(motivo):
+            raise sem_login()
+        raise ErroClaude(f"O Claude Code avisou um erro: {motivo[:400]}")
     return str(dados.get("result") or "")
 
 
@@ -105,9 +138,11 @@ def com_tentativas(pedido: str, cancelar: threading.Event, avisar=None, modelo: 
             if ler_pasta:
                 return rodar_claude(pedido, cancelar, modelo, ler_pasta=ler_pasta)
             return rodar_claude(pedido, cancelar, modelo)
+        except ErroLogin:
+            raise
         except ErroClaude as e:
             ultimo = e
-            if "não está logado" in str(e) or "Não achei" in str(e):
+            if "Não achei" in str(e):
                 raise
             if k < TENTATIVAS - 1:
                 fim = time.monotonic() + ESPERA_ENTRE_TENTATIVAS[min(k, len(ESPERA_ENTRE_TENTATIVAS) - 1)]
@@ -116,6 +151,19 @@ def com_tentativas(pedido: str, cancelar: threading.Event, avisar=None, modelo: 
                         raise Cancelado() from None
                     time.sleep(0.2)
     raise ErroClaude(f"Tentei {TENTATIVAS} vezes e não deu. Último erro: {ultimo}")
+
+
+def conferir_login() -> dict:
+    """O Claude responde neste PC? Faz um pedido minusculo de verdade: o "claude auth status" pode dizer que ha uma
+    conta mesmo quando o login ja venceu. Devolve {"ok", "texto"} para a tela."""
+    try:
+        rodar_claude("Responda só: ok", threading.Event(), "haiku", tempo_maximo=90)
+    except ErroLogin:
+        return {"ok": False, "texto": "O Claude NÃO está logado neste computador (ou o login venceu). "
+                                      "Clique em “Entrar na conta do Claude”."}  # fmt: skip
+    except ErroClaude as e:
+        return {"ok": False, "texto": f"Não deu para confirmar o login. {e}"}
+    return {"ok": True, "texto": "Tudo certo: o Claude está logado e respondeu."}
 
 
 def extrair_json(texto: str):

@@ -151,6 +151,7 @@ class TelaProjetos {
     }
     return [
       b("editor", "Abrir no editor de vídeo", "editar", i.transcrito),
+      b("analisar", "Analisar de novo", "de_novo", i.transcrito),
       b("gerar_episodio", i.tem_episodio ? "Revisar e gerar de novo" : "Revisar e gerar o episódio", "tocar", i.transcrito),
       b("previa_episodio", "Prévia de 10 minutos", "olho", i.transcrito),
       b("publicar_episodio", "Publicar o episódio", "enviar", i.tem_episodio),
@@ -234,6 +235,12 @@ class TelaProjetos {
     else if (acao === "pasta_episodio") api("pasta", { p, sub: "episodio" });
     else if (acao === "excluir") app.janelas.excluir(p, this.tipo);
     else if (acao === "editor") app.abrirEditor(p);
+    else if (acao === "analisar") {
+      if (app.tarefas.rodando().some((t) => t.projeto === p && t.modulo === "autoedit.analisar")) return app.avisar("Esta live já está sendo analisada. Acompanhe em Rodando agora.", "info");
+      if (!(await app.dialogo.confirmar({ titulo: "Analisar de novo", sim: "Analisar",
+        texto: `Analisar “${p}” de novo?\n\nO que já estava pronto é reaproveitado: o Studio só refaz o que faltou ou mudou. Os cortes que você fez ou revisou ficam; as outras sugestões são trocadas.` }))) return;
+      if (await api("analisar", { p })) app.avisar("Analisando a live. Acompanhe em Rodando agora.");
+    }
     else if (acao === "gerar_episodio" || acao === "previa_episodio") {
       const previa = acao === "previa_episodio";
       if (!previa && (await app.janelas.revisarEpisodio(p))) return; // antes de gerar: as conversas que vao sair, os cartoes...
@@ -740,7 +747,7 @@ class TelaConfig {
           `<label class="opcao"><input type="radio" name="envio" value="claude" ${c.envio.modo === "claude" ? "checked" : ""}><span>O Claude, pelo seu Chrome</span></label>
           <label class="opcao"><input type="radio" name="envio" value="direto" ${c.envio.modo === "direto" ? "checked" : ""} ${c.envio.pode && c.envio.teste ? "" : "disabled"}><span>Direto pelo Studio (sobe privado e entra no ar na hora marcada)${c.envio.pode && c.envio.teste ? "" : " · antes, dê a permissão e faça o envio de teste"}</span></label>` + b("canal", "Permissão e envio de teste…"))}
         ${secao("Claude", "Como o Claude trabalha quando é ele que publica.",
-          modos + caixa("traducao_ingles", "Pôr título e descrição em inglês como tradução no YouTube", c.ingles) + `<div class="sub config-resultado" data-resultado></div>` + b("testar", "Testar: achar o Claude neste computador") + b("abrir:publicar", "Abrir a pasta dos pacotes de postagem"))}
+          modos + caixa("traducao_ingles", "Pôr título e descrição em inglês como tradução no YouTube", c.ingles) + `<div class="sub config-resultado" data-resultado></div>` + b("login", "Entrar na conta do Claude") + b("logado", "Ver se o Claude está logado") + b("testar", "Testar: achar o Claude neste computador") + b("abrir:publicar", "Abrir a pasta dos pacotes de postagem"))}
         ${secao("Melhores momentos de série", "Vale para todas as séries novas. O que é de uma série só (jogo, música, frases da intro) fica no perfil dela.",
           c.melhores.escolhas.map(([k, t, op, v]) => `<label class="linha-numero"><span>${esc(t)}</span><select class="campo medio" data-chave="${k}">${Object.entries(op).map(([o, n]) => `<option value="${o}" ${o === v ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>`).join("") +
           c.melhores.numeros.map(([k, t, v]) => numero(k, t, v)).join("") + c.melhores.liga.map(([k, t, v]) => caixa(k, t, v)).join(""))}
@@ -780,6 +787,15 @@ class TelaConfig {
       const atual = (b.textContent.match(/\((\d+)\)/) || [])[1] || "";
       const v = await app.dialogo.perguntar({ titulo: "Máximo de Shorts por vídeo", texto: "Teto de Shorts por vídeo (deixe vazio = sem limite).\nÉ só um teto, nunca uma meta: o Claude manda só os cortes que valem a pena.", valor: atual });
       if (v !== null && (await api("config_salvar", { chave: "maximo_shorts", valor: v }))) this.carregar();
+    } else if (acao === "login") {
+      entrarNoClaude(app);
+    } else if (acao === "logado") {
+      const caixa = this.el.querySelector("[data-resultado]");
+      caixa.className = "config-resultado";
+      caixa.innerHTML = '<span class="girando"></span> Perguntando ao Claude... (alguns segundos)';
+      const r = await api("config_conferir_login");
+      caixa.className = `config-resultado ${r && r.logado ? "ok" : "aviso"}`;
+      caixa.textContent = r ? r.texto : "Não consegui conferir agora. Tente de novo.";
     } else if (acao === "testar") {
       const caixa = this.el.querySelector("[data-resultado]");
       caixa.innerHTML = '<span class="girando"></span> Procurando...';

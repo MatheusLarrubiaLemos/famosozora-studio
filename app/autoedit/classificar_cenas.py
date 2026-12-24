@@ -155,7 +155,7 @@ def classificar(video: Path, fonte: Path, pasta_analise: Path, duracao: float, s
             else:
                 resposta = claude_local.pedir_json(texto_pedido, validar, cancelar, avisar,
                                                    ler_pasta=Path(pasta_analise) / "mosaicos")  # fmt: skip
-        except claude_local.Cancelado:
+        except (claude_local.Cancelado, claude_local.ErroLogin):  # sem login: a analise para e avisa
             raise
         except Exception as e:
             return {"cenas": cenas, "aviso": f"O Claude não conseguiu olhar as cenas ({e}). Segui sem essa parte."}

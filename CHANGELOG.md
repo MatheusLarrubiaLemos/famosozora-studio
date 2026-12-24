@@ -8,6 +8,16 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
+## [Em andamento]
+
+- **Login do Claude vencido: o Studio para e explica.** Antes ele tentava 3 vezes, mostrava o erro em inglês e terminava a
+  análise como pronta, mas sem as cenas, a leitura da conversa e os melhores momentos. Agora para na hora e diz o que
+  fazer, com o botão para entrar de novo no próprio aviso.
+- **Entrar no Claude sem digitar comando:** em **Configurações > Claude**, o botão **Entrar na conta do Claude** abre o login no
+  navegador, e **Ver se o Claude está logado** faz um pedido bem pequeno e diz se ele respondeu.
+- **Botão novo: Vídeos longos > Analisar de novo.** Refaz só o que faltou ou mudou. Os cortes que você fez ou revisou ficam.
+  Antes isso só existia no Studio de antes.
+
 ## [1.25.0] - 2026-12-24
 
 **Shorts melhores de assistir, episódio com cara de programa de TV, o Studio ligado ao canal e a conferência antes de publicar.**

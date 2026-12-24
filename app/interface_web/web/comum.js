@@ -210,9 +210,14 @@ class Tarefas {
       if (t.aviso) this.app.dialogo.mostrar({ titulo: t.nome, texto: t.aviso });
       else this.app.avisos.mostrar(`${t.nome}${t.projeto ? `: ${t.projeto}` : ""} terminou.`, "ok", acoesDepois(this.app, t), 12);
     } else if (t.situacao === "erro") {
-      this.app.avisos.mostrar(`${t.nome} parou com erro: ${t.erro}`, "erro", [{ texto: "Ver detalhes", fazer: () => this.app.mostrarTela("tarefas") }], 0);
+      this.app.avisos.mostrar(`${t.nome} parou com erro: ${t.erro}`, "erro", [...(/login do Claude/.test(t.erro || "") ? [{ texto: "Entrar na conta do Claude", fazer: () => entrarNoClaude(this.app) }] : []), { texto: "Ver detalhes", fazer: () => this.app.mostrarTela("tarefas") }], 0);
     }
   }
+}
+
+/** Login do Claude vencido: abre a janela do proprio Claude Code, que leva ao navegador (sem digitar comando). */
+async function entrarNoClaude(app) {
+  if (await api("config_login_claude")) app.avisar("Abri a janela do Claude. Entre na sua conta no navegador e autorize. Depois, confira em Configurações > Claude > Ver se o Claude está logado.", "info");
 }
 
 /** O que oferecer quando uma tarefa termina (a mesma ideia da tela Tarefa do Studio de antes). */
@@ -246,6 +251,7 @@ function acoesDepois(app, t) {
 }
 
 window.api = api;
+window.entrarNoClaude = entrarNoClaude;
 window.Dialogo = Dialogo;
 window.Avisos = Avisos;
 window.Tarefas = Tarefas;
