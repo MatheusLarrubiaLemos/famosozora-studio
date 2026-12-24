@@ -285,7 +285,8 @@ def carregar_config() -> dict:
         "episodio_efeitos": True,  # poucos efeitos, so nas grandes reacoes (com dois sinais de acordo)
         "episodio_recapitulacao": True,  # ate 30 s do episodio anterior, dentro da introducao, quando este depende dele
         "episodio_promessa_s": 30,  # avisa se o que o titulo promete aparece depois disso (s)
-        "episodio_musica": True,  # musica so na recapitulacao e na montagem das tentativas
+        "episodio_musica": True,  # musica na recapitulacao, na montagem das tentativas e nos melhores momentos
+        "episodio_melhores_editado": True,  # "Melhores momentos" e "Resumao" com cartao, zoom nas reacoes e musica
         "episodio_guardar_pedacos_dias": 3,  # pedacos prontos ficam estes dias: mudou um corte, refaz so ele (0 = nao)
         # melhores momentos de serie (1.20.0): modelos do Claude por tarefa e tamanho de cada momento (s)
         "mm_modelo_momentos": "sonnet",  # marca os momentos de cada episodio

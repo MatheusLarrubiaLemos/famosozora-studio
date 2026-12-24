@@ -423,6 +423,8 @@ def resumo(plano: dict) -> str:
                      "emendas com o som atravessando")  # fmt: skip
     partes_ += conta(len(plano.get("efeitos") or []), "efeito", "efeitos")
     partes_ += conta(len(plano.get("contadores") or []), "tentativa numerada", "tentativas numeradas")
+    if plano.get("cheia"):
+        partes_ += conta(len(plano.get("musica") or []), "entrada de música", "entradas de música")
     if plano.get("recap"):
         partes_.append(f"recapitulação de {float(plano['recap']['quadros'] / plano['fps']):.0f} s")
     return " · ".join(partes_)

@@ -9,8 +9,12 @@
 #   efeitos    [{"a", "b", "fx", "som"}] das grandes reacoes, no tempo da live (com dois sinais de acordo)
 #   contadores [{"a", "b", "texto"}]: "tentativa no 5" na montagem das tentativas repetidas
 #   inseridos  {k: quadros} a mais antes do trecho k: os capitulos e a duracao final contam com eles
-#   musica     [{"inicio", "fim", "clima", "motivo"}] no tempo do video final: so na recapitulacao e na montagem
+#   musica     [{"inicio", "fim", "clima", "motivo"}] no tempo do video final: na recapitulacao, na montagem e, nos melhores
+#              momentos, na abertura e em cada cartao
 #   avisos     frases para o dono (introducao comprida, promessa que demora, episodio que depende do anterior...)
+# Versao "Melhores momentos" ou "Resumao" (1.27.0): so ficam pedacos soltos da live, entao eles saem EDITADOS: cartao em cada
+# pulo grande, zoom nas reacoes que o Studio ouviu e nas que o Claude marcou, e musica por baixo de cada comeco. Antes essas
+# versoes saiam quase sem nada. "episodio_melhores_editado": false volta ao jeito antigo.
 # Quem corta e desenha e o editar_episodio.py com o pecas_episodio.py. As escolhas do dono ficam no edicao.json, em
 # "costura": {"cartoes": [{"tempo", "texto", "ativo"}], "efeitos_fora": [tempos], "anterior": "nome do projeto",
 #   "recapitulacao": {id do episodio ("" = a live inteira): true ou false}}. Sem escolha = o Studio decide.
@@ -32,6 +36,12 @@ ADIANTA_MAX = 1.0  # reacao colada no corte: o efeito comeca antes dela para cab
 CAMERA_SEG = 3.0
 CONTADOR_SEG = 2.5
 MONTAGEM_MUSICA = 8.0  # montagem mais curta que isso fica sem musica
+MM_CARTAO_CADA = 45.0  # melhores momentos: no minimo isto entre dois cartoes
+MM_EFEITO_CADA = 20.0  # melhores momentos: no minimo isto entre dois efeitos
+MM_FORCA_MIN = 0.3  # reacao mais fraca que isso pode ser engano do ouvido do Studio
+MM_ZOOM_FORCA = 2.0  # o zoom leve do catalogo (8%) quase nao se ve num momento forte: aqui ele vale o dobro
+MM_MUSICA_SEG = 16.0  # quanto a musica toca na abertura e depois de cada cartao
+MM_DO_SOM = {"risada": "risada", "grito": "zoom", "susto": "zoom", "comemoracao": "zoom"}  # reacao ouvida -> efeito
 INTRO_MAX = 45.0
 RECAP_MAX = 30.0
 RESTO_MIN = 3.0  # entre a recapitulacao e o proximo corte: menos que isso de jogo e so um pisco, e ela vai para depois dele
@@ -62,6 +72,7 @@ def config(cfg: dict | None = None) -> dict:
         "recap": bool(cfg.get("episodio_recapitulacao", True)),
         "promessa": num("episodio_promessa_s", 30, 5, 600),
         "musica": bool(cfg.get("episodio_musica", True)),
+        "melhores_editado": bool(cfg.get("episodio_melhores_editado", True)),
     }
 
 
@@ -423,9 +434,34 @@ def _trecho_de(plano: dict, inicios: list, t: float) -> tuple | None:
     return (a, b, k) if t < b else None
 
 
-def _efeitos(plano: dict, m: dict, conf: dict, escolhas: dict) -> list:
+def _catalogo_dos_melhores(cat: dict) -> dict:
+    """Nos melhores momentos basta um sinal (a frase dita ali ou o som), e cada tipo pode voltar na metade do tempo."""
+    efeitos = {t: {**e, "a_cada_min": float(e.get("a_cada_min") or 0) / 2} for t, e in cat["efeitos"].items()}
+    return {**cat, "geral": {**cat["geral"], "sinais_minimos": 1}, "efeitos": efeitos}
+
+
+def _do_som(plano: dict, m: dict, cat: dict, inicios: list, final, ocupados: list) -> list:
+    """Melhores momentos: um efeito em cada reacao que o Studio ouviu, das mais fortes para as mais fracas, longe uma da
+    outra e longe dos efeitos que o Claude ja marcou (ocupados = os tempos deles no video)."""
+    out, usados = [], sorted(ocupados)
+    fortes = [e for e in m["eventos"] if e.get("tipo") in MM_DO_SOM and float(e.get("forca") or 0) >= MM_FORCA_MIN]
+    for e in sorted(fortes, key=lambda e: (-float(e["forca"]), e["inicio"])):
+        t, tipo = float(e["inicio"]), MM_DO_SOM[e["tipo"]]
+        if not cat["efeitos"][tipo].get("ligado", True) or not _trecho_de(plano, inicios, t):
+            continue
+        no_video = final(t)
+        i = bisect_left(usados, no_video)
+        if any(abs(u - no_video) < MM_EFEITO_CADA for u in usados[max(0, i - 1) : i + 1]):
+            continue
+        usados.insert(i, no_video)
+        out.append({"tipo": tipo, "tempo": t, "tempo_video": no_video, "ouvido": e["tipo"]})
+    return out
+
+
+def _efeitos(plano: dict, m: dict, conf: dict, escolhas: dict, cheia: bool = False) -> list:
     """As grandes reacoes: o Claude marcou (com a frase) E o som confirma, ou o dono marcou. Reacao no rosto com camera
-    pequena: a camera cresce por 3 s (1 a cada 3 min); as outras: o efeito do catalogo."""
+    pequena: a camera cresce por 3 s (1 a cada 3 min); as outras: o efeito do catalogo. cheia = melhores momentos: mais
+    efeitos (_do_som). O que o dono desligou vai para plano["efeitos_desligados"], para a tela poder ligar de novo."""
     from autoedit.eventos import REACOES, na_janela
     from nucleo import efeitos_video
     from videos_longos.episodios import tempo_final
@@ -436,12 +472,20 @@ def _efeitos(plano: dict, m: dict, conf: dict, escolhas: dict) -> list:
     pedidos, final = [], tempo_final(plano)
     inicios = [float(q / plano["fps"]) for q, _ in plano["trechos"]]
     for e in m["leitura"].get("efeitos") or []:
-        if _trecho_de(plano, inicios, e["tempo"]) and not any(abs(e["tempo"] - t) <= DO_DONO for t in fora):
+        if _trecho_de(plano, inicios, e["tempo"]) and (cheia or not any(abs(e["tempo"] - t) <= DO_DONO for t in fora)):
             pedidos.append({**e, "tempo_video": final(e["tempo"])})
     cat = efeitos_video.catalogo()
+    if cheia:
+        cat = _catalogo_dos_melhores(cat)
     aceitos, _ = efeitos_video.aprovar(
         pedidos, {"eventos": m["eventos"], "palavras": m["palavras"], "marcadores": m["marcadores"]}, cat
     )
+    if cheia:  # a escolha do dono sai no fim: desligar um efeito nao pode fazer outro aparecer no lugar
+        aceitos += _do_som(plano, m, cat, inicios, final, [e["tempo_video"] for e in aceitos])
+        aceitos.sort(key=lambda e: e["tempo_video"])
+        desligados = [e for e in aceitos if any(abs(e["tempo"] - t) <= DO_DONO for t in fora)]
+        plano["efeitos_desligados"] = [{c: e.get(c, "") for c in ("tempo", "tipo", "prova", "ouvido")} for e in desligados]
+        aceitos = [e for e in aceitos if e not in desligados]
     from shorts import biblioteca
 
     sons = {round(s["tempo"], 3): s for s in efeitos_video.sons_dos_efeitos(
@@ -454,11 +498,12 @@ def _efeitos(plano: dict, m: dict, conf: dict, escolhas: dict) -> list:
             continue
         forte = any(x.get("forca", 0) >= 0.7 for x in na_janela(m["eventos"], t - 1.5, t + 2.5, REACOES))
         no_rosto = cat["efeitos"][e["tipo"]].get("foco") == "rosto"
-        if no_rosto and forte and pequena and e["tempo_video"] - ultima >= conf["camera"] and b - a >= CAMERA_SEG + 0.5:
+        if no_rosto and forte and pequena and e["tempo_video"] - ultima >= conf["camera"] / (2 if cheia else 1) and b - a >= CAMERA_SEG + 0.5:
             ultima = e["tempo_video"]
             fx = {"tipo": "camera", "a": 0.0, "b": CAMERA_SEG, "area": [round(float(v), 4) for v in camera]}
         else:
-            fx = efeitos_video.montar(e["tipo"], 0.0, cat, None, camera, None, forte)
+            fx = efeitos_video.montar(e["tipo"], 0.0, cat, None, camera, None, forte,
+                                      MM_ZOOM_FORCA if cheia and e["tipo"] == "zoom" else 1.0)  # fmt: skip
         if not fx or b - a < fx["b"] + 0.2:
             continue
         ini = max(a, min(t - 0.2, b - fx["b"]))
@@ -466,7 +511,8 @@ def _efeitos(plano: dict, m: dict, conf: dict, escolhas: dict) -> list:
             continue
         som = sons.get(round(t, 3))
         out.append({"a": round(ini, 3), "b": round(ini + fx["b"], 3), "fx": fx, "tipo": e["tipo"], "tempo": t,
-                    "prova": e.get("prova", ""), "som": {**som, "tempo": t} if som else None})  # fmt: skip
+                    "prova": e.get("prova", ""), "ouvido": e.get("ouvido", ""),
+                    "som": {**som, "tempo": t} if som else None})  # fmt: skip
     return out
 
 
@@ -590,7 +636,8 @@ def avisos_do_comeco(plano: dict, m: dict, conf: dict, recap) -> list:
 
 
 def _musica(plano: dict, conf: dict) -> list:
-    """Onde a musica toca (tempo do video final): na recapitulacao e na montagem das tentativas."""
+    """Onde a musica toca (tempo do video final): na recapitulacao, na montagem das tentativas e, nos melhores momentos, na
+    abertura e em cada cartao (por baixo da fala)."""
     from videos_longos.pedido_edicao import original_para_editado
 
     if not conf["musica"]:
@@ -609,6 +656,13 @@ def _musica(plano: dict, conf: dict) -> list:
         a, b = original_para_editado(tempos[0], plano), original_para_editado(tempos[-1], plano)
         if b - a >= MONTAGEM_MUSICA:
             out.append({"inicio": a, "fim": b, "clima": "engracado", "motivo": "montagem"})
+    if plano.get("cheia"):
+        comecos = [0.0] + [c["no_video"] for c in plano["lugares_de_cartao"] if c["ativo"]]
+        ate = float(plano["dur_final"]) - FINAL_SEG  # o fim e do outro
+        for k, a in enumerate(comecos):
+            b = min([a + MM_MUSICA_SEG, ate, *(c - 1.0 for c in comecos[k + 1 : k + 2])])
+            if b - a >= MONTAGEM_MUSICA:
+                out.append({"inicio": a, "fim": b, "clima": "calmo", "motivo": "abertura" if not k else "cartao"})
     return sorted(out, key=lambda x: x["inicio"])
 
 
@@ -632,14 +686,17 @@ def costurar(plano: dict, m: dict) -> dict:
     escolhas = escolhas_do_dono(dados)
     so_momentos = (
         dados.get("versao_edicao") in VERSOES_SEM_PROTEGIDOS
-    )  # melhores momentos: sem cartao e sem recapitulacao
+    )  # melhores momentos: sem recapitulacao nem os avisos do comeco (nada ali e uma historia em ordem)
+    cheia = so_momentos and conf["melhores_editado"]
+    if cheia:
+        conf = {**conf, "cada": min(conf["cada"], MM_CARTAO_CADA)}
     base, falas = plano["trechos"], Falas(m["palavras"])
     recap = None
     if not so_momentos:
         plano, recap = _recapitulacao(plano, m, conf)
     plano = {**plano, "trechos_base": base, "secas": set(plano.get("secas") or set()),
-             "velocidades": dict(plano.get("velocidades") or {}), "recap": recap}  # fmt: skip
-    lista = [] if so_momentos else escolher_cartoes(plano, leitura, escolhas, conf)
+             "velocidades": dict(plano.get("velocidades") or {}), "recap": recap, "cheia": cheia}  # fmt: skip
+    lista = [] if so_momentos and not cheia else escolher_cartoes(plano, leitura, escolhas, conf)
     cartoes = {}
     for c in lista:
         if c["ativo"]:
@@ -655,7 +712,7 @@ def costurar(plano: dict, m: dict) -> dict:
     if recap and 0 < recap["antes_de"] < len(plano["trechos"]):
         plano["emendas"][recap["antes_de"]] = {"tipo": "recap"}
         plano["secas"].discard(recap["antes_de"])
-    plano["efeitos"] = _efeitos(plano, m, conf, escolhas)
+    plano["efeitos"] = _efeitos(plano, m, conf, escolhas, cheia)
     plano["contadores"] = [] if so_momentos else contadores(plano, leitura)
     plano = _antes_do_outro(plano, float(m.get("outro") or 0))
     plano["inseridos"] = {k: c["quadros"] for k, c in cartoes.items()}

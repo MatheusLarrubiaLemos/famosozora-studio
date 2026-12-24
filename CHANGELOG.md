@@ -8,6 +8,20 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
+## [1.27.0] - 2026-12-24
+
+**As versões "Melhores momentos" e "Resumão" agora saem editadas, e não só com os recortes colados.**
+
+- **Zoom e efeitos nas reações.** Cada grito, susto, risada ou comemoração mais forte que o Studio ouviu ganha um efeito, com pelo
+  menos 20 segundos entre um e outro. As reações que o Claude marcou também entram mais. Antes, uma live de 14 horas podia sair
+  com 4 efeitos no episódio inteiro.
+- **Cartão nos pulos.** Onde o vídeo pula mais de 2 minutos da live aparece "20 minutos depois...". Antes, essas versões
+  não tinham nenhum.
+- **Música nas entradas.** Toca por até 16 segundos na abertura e depois de cada cartão. Antes, essas versões saíam sem música.
+- **Não precisa analisar de novo nem gasta Claude:** é só abrir "Revisar e gerar" e gerar o episódio outra vez.
+- **Você escolhe.** Em "Revisar o episódio" dá para desligar cada efeito e cada cartão; nos efeitos que vieram do som está escrito o
+  que o Studio ouviu. Para voltar ao jeito antigo: `episodio_melhores_editado` como `false` no `config.json`.
+
 ## [1.26.2] - 2026-12-24
 
 **O editor ganhou uma barra de rolagem embaixo da trilha e leva direto para a revisão depois de salvar.**
