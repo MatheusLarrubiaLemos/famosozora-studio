@@ -421,10 +421,53 @@ def test_capitulos_contam_os_cartoes():
     assert [round(c[0]) for c in caps] == [0, round(110 + seg[0]), round(420 + sum(seg))] and avisos == []
 
 
-def test_melhores_momentos_sem_cartao_nem_recapitulacao():
-    dados = {"versao_edicao": "melhores", "introducao": {"inicio": 0, "fim": 30}}
-    r = costurar(plano_de((0, 60), (1300, 1500)), material(dados=dados, recap=_clipes((0, 8))))
-    assert r["cartoes"] == {} and r["recap"] is None and r["avisos"] == []
+MELHORES = {"versao_edicao": "melhores", "introducao": {"inicio": 0, "fim": 30}}
+
+
+def _ouviu(*quais):
+    return [{"tipo": tipo, "inicio": t, "fim": t + 1.5, "forca": forca} for tipo, t, forca in quais]
+
+
+def test_melhores_momentos_no_jeito_antigo_sai_so_com_os_recortes():
+    r = costurar(plano_de((0, 60), (1300, 1500)), material(dados=MELHORES, recap=_clipes((0, 8)),
+                 eventos=_ouviu(("grito", 20, 0.9))), episodio_melhores_editado=False)  # fmt: skip
+    assert r["cartoes"] == {} and r["recap"] is None and r["avisos"] == [] and r["efeitos"] == [] and r["musica"] == []
+
+
+def test_melhores_momentos_saem_editados():
+    """1.27.0: cartao em cada pulo, efeito em cada reacao que o Studio ouviu e musica nas entradas."""
+    sons = _ouviu(("grito", 20, 0.9), ("risada", 28, 0.5), ("risada", 50, 0.6), ("grito", 700, 1.0), ("susto", 1350, 0.7),
+                  ("grito", 1400, 0.1), ("silencio", 1450, 0.9))  # fmt: skip
+    m = material(dados=MELHORES, recap=_clipes((0, 8)), eventos=sons)
+    p = plano_de((0, 60), (1300, 1500), (5000, 5030), (9000, 9200))
+    r = costurar(p, m)
+    assert r["recap"] is None and r["avisos"] == []
+    # 28 fica perto demais do grito mais forte de 20; 700 foi cortado; 1400 e fraco demais; silencio nao e reacao
+    assert [(e["tempo"], e["tipo"], e["ouvido"]) for e in r["efeitos"]] == [
+        (20, "zoom", "grito"), (50, "risada", "risada"), (1350, "zoom", "susto")]  # fmt: skip
+    assert r["efeitos"][0]["fx"]["zoom"] == pytest.approx(1.16)
+    assert sorted(r["cartoes"]) == [1, 3]  # o segundo e o terceiro pulos ficam a 30 s um do outro: vai o maior
+    ativos = [c["no_video"] for c in r["lugares_de_cartao"] if c["ativo"]]
+    assert [x["inicio"] for x in r["musica"]] == [0.0, *ativos]
+    assert all(8 <= x["fim"] - x["inicio"] <= 16 and x["fim"] <= r["dur_final"] - 8 for x in r["musica"])
+
+
+def test_melhores_momentos_o_efeito_desligado_nao_abre_lugar_para_outro():
+    sons = _ouviu(("grito", 20, 0.9), ("risada", 28, 0.5))
+    r = costurar(plano_de((0, 60),), material(dados={**MELHORES, "costura": {"efeitos_fora": [20]}}, eventos=sons))
+    assert r["efeitos"] == [] and [e["tempo"] for e in r["efeitos_desligados"]] == [20]
+
+
+def test_melhores_momentos_com_milhares_de_reacoes_e_rapido():
+    import time
+
+    rnd = random.Random(7)
+    sons = _ouviu(*(("grito", t + rnd.random(), rnd.random()) for t in range(0, 53000, 5)))
+    t0 = time.time()
+    r = costurar(plano_de(*((k * 1000, k * 1000 + 300) for k in range(53))), material(dados=MELHORES, eventos=sons))
+    assert time.time() - t0 < 3
+    tempos = [e["tempo"] for e in r["efeitos"]]
+    assert len(tempos) > 300 and all(b - a >= 19.9 or b // 1000 > a // 1000 for a, b in zip(tempos, tempos[1:]))
 
 
 def test_live_de_9_horas_costurada_rapido():

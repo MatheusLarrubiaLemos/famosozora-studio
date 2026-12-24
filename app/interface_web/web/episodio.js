@@ -77,8 +77,8 @@ Object.assign(Janelas.prototype, {
             <div class="linha">${r.entra && r.anterior ? `<button class="botao" data-b="recapitular" ${d.montando ? "disabled" : ""}>${icone(r.montada ? "de_novo" : "tocar")} ${r.montada ? "Escolher outras falas" : "Montar agora para ouvir"}</button>` : ""}
               ${r.escolha == null ? "" : '<button class="botao fantasma" data-b="recap-auto">Deixar o Studio decidir</button>'}</div></div>`;
       },
-      efeitos: () => !d.efeitos.length ? "" : `${titulo("Efeitos", "só onde o Claude e o som concordam")}${d.efeitos.map((e, k) => `<div class="epi-item ${e.ligado ? "" : "apagado"} ${ativo(e)}" data-tocar="efeitos:${k}">
-          <span class="epi-hora mono">${esc(e.quando)}</span><span class="epi-textos"><strong>${esc(e.nome)}</strong><small>${e.prova ? `“${esc(e.prova)}”` : "marcado por você"}</small></span>
+      efeitos: () => !d.efeitos.length ? "" : `${titulo("Efeitos", d.so_momentos ? `${d.efeitos.filter((e) => e.ligado).length} ligados · nas reações desta live` : "só onde o Claude e o som concordam")}${d.efeitos.map((e, k) => `<div class="epi-item ${e.ligado ? "" : "apagado"} ${ativo(e)}" data-tocar="efeitos:${k}">
+          <span class="epi-hora mono">${esc(e.quando)}</span><span class="epi-textos"><strong>${esc(e.nome)}</strong><small>${e.prova ? `“${esc(e.prova)}”` : e.ouvido ? `o Studio ouviu: ${esc(e.ouvido)}` : "marcado por você"}</small></span>
           ${chave(e.ligado, `data-efeito="${k}"`, "Usar este efeito")}</div>`).join("")}`,
     };
 

@@ -237,6 +237,10 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   `ativo: false`); no Auto-Edit, papo sem interesse = trecho `manter`/`papo_fora`/`revisado: false`. `conferir_edicao(pasta, dados)`
   aplica tudo numa edição que chega (`edicao_com_claude.salvar_edicao`: tela, ponte e "Colar edicao.json") e devolve as frases do
   que mudou. `conversas_que_saem` = a lista com os minutos.
+- **Melhores momentos editado** (1.27.0): em `melhores` e `resumao` o `costurar` liga `plano["cheia"]`: cartões (no mínimo 45 s entre
+  eles), efeito em cada reação de `eventos.json` (`_do_som`, 20 s entre eles, o Claude tem preferência), um sinal basta em vez de dois,
+  música na abertura e depois de cada cartão. Sem recapitulação. Os efeitos que o dono desligou ficam em `plano["efeitos_desligados"]`
+  (a tela lê dali). `episodio_melhores_editado: false` desliga. Medido no vídeo de verdade em `testes/test_melhores_editado.py`.
 - **Costura do episódio** (1.23.0, `videos_longos/costura.py`, só contas): `costurar(plano, material)` devolve o plano com `emendas`
   (`l`, `j`, `escuro`, `recap`), `cartoes`, `recap`, `efeitos`, `contadores`, `musica`, `inseridos {k: quadros}` (capítulos e
   `episodios.tempo_final` contam com eles) e `avisos`. Desligada (`episodio_costura`), o plano volta como veio. As escolhas do dono

@@ -151,16 +151,22 @@ def _pausas(ctx: dict) -> dict:
             "ligadas": pausas.ligado(ctx["cfg"], ctx["live"]), "valem": not autoedit_ativo(ctx["live"])}  # fmt: skip
 
 
+OUVIDOS = {"risada": "risada", "grito": "grito", "susto": "susto", "comemoracao": "comemoração"}  # o que o Studio ouviu
+
+
 def _efeitos(ctx: dict) -> list:
     from nucleo import efeitos_video
 
     nomes = efeitos_video.catalogo()["efeitos"]
     fora = [float(t) for t in costura.escolhas_do_dono(ctx["dados"]).get("efeitos_fora") or []]
-    todos = [(e["tempo"], e["tipo"], e.get("prova", ""), True) for e in ctx["plano"].get("efeitos") or []]
-    todos += [(e["tempo"], e["tipo"], e.get("prova", ""), False) for e in ctx["leitura"].get("efeitos") or []
+    todos = [(e["tempo"], e["tipo"], e.get("prova", ""), True, e.get("ouvido", "")) for e in ctx["plano"].get("efeitos") or []]
+    if ctx["plano"].get("cheia"):  # melhores momentos: a costura ja separou os que o dono desligou
+        todos += [(e["tempo"], e["tipo"], e["prova"], False, e["ouvido"]) for e in ctx["plano"].get("efeitos_desligados") or []]
+        fora = []
+    todos += [(e["tempo"], e["tipo"], e.get("prova", ""), False, "") for e in ctx["leitura"].get("efeitos") or []
               if ctx["inicio"] <= e["tempo"] < ctx["fim"] and any(abs(e["tempo"] - t) <= costura.DO_DONO for t in fora)]  # fmt: skip
-    return [{"tempo": t, "nome": (nomes.get(tipo) or {}).get("nome", tipo), "prova": prova, "ligado": ligado}
-            for t, tipo, prova, ligado in sorted(todos)]  # fmt: skip
+    return [{"tempo": t, "nome": (nomes.get(tipo) or {}).get("nome", tipo), "prova": prova, "ligado": ligado,
+             "ouvido": OUVIDOS.get(ouvido, "")} for t, tipo, prova, ligado, ouvido in sorted(todos)]  # fmt: skip
 
 
 def _recapitulacao(ctx: dict) -> dict:

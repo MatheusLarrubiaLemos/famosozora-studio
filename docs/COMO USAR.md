@@ -661,8 +661,9 @@ Abra em *Configurações → Configurações avançadas (config.json)* (Bloco de
 | `episodio_conversa_pausa` | Dentro de uma conversa, só sai pausa a partir de tantos segundos | `5` |
 | `episodio_recapitulacao` | “No episódio anterior”, até 30 segundos, quando o episódio depende do que passou | `true` |
 | `episodio_promessa_s` | Avisa se o que o título promete aparece depois de tantos segundos | `30` |
-| `episodio_efeitos` | Poucos efeitos, só nas grandes reações | `true` |
-| `episodio_musica` | Música só na recapitulação e na montagem das tentativas | `true` |
+| `episodio_efeitos` | Efeitos nas grandes reações (poucos no episódio completo; mais nos melhores momentos) | `true` |
+| `episodio_musica` | Música na recapitulação, na montagem das tentativas e, nos melhores momentos, na abertura e depois dos cartões | `true` |
+| `episodio_melhores_editado` | “Melhores momentos” e “Resumão” saem com cartões nos pulos, efeitos nas reações e música (`false` = só os recortes, como antes) | `true` |
 | `episodio_guardar_pedacos_dias` | Por quantos dias os pedaços prontos ficam guardados, para gerar de novo só o que mudou (`0` = não guarda) | `3` |
 | `outro_transicao` | Transição entre o fim do episódio e o outro, em segundos | `0.6` |
 | `redes` | Onde você publica (um Short conta como publicado quando saiu em todas) | `["youtube"]` |
