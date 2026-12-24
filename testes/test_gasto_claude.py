@@ -6,7 +6,7 @@ import threading
 
 import pytest
 
-from autoedit import classificar_cenas, classificar_fala, melhores_momentos
+from autoedit import analisar, classificar_cenas, classificar_fala, melhores_momentos
 from nucleo import claude_local
 from publicacao import claude_pc
 
@@ -31,6 +31,7 @@ def projeto(tmp_path, monkeypatch):
         "VIDEO: live.mp4\nFormato: [inicio-fim] fala\n\n" + "\n".join(linhas) + "\n", encoding="utf-8"
     )
     (tmp_path / "analise").mkdir()
+    monkeypatch.setattr(analisar, "info_projeto", lambda _p: (video, 4 * 3600.0))  # o GitHub nao tem o ffprobe
     monkeypatch.setattr(claude_local, "disponivel", lambda: True)
     monkeypatch.setattr(claude_local, "dividir_transcricao", lambda t: [f"PARTE {k}\n{t}" for k in range(3)])
     return tmp_path, video

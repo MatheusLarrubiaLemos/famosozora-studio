@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from autoedit import classificar_fala, melhores_momentos
+from autoedit import analisar, classificar_fala, melhores_momentos
 from nucleo import claude_local
 from publicacao import claude_pc
 
@@ -52,6 +52,7 @@ def test_login_vencido_nao_tenta_de_novo(monkeypatch):
 def test_analise_para_quando_falta_o_login(monkeypatch, tmp_path, modulo):
     video = tmp_path / "live.mp4"
     video.write_bytes(b"x")
+    monkeypatch.setattr(analisar, "info_projeto", lambda _p: (video, 60.0))  # o GitHub nao tem o ffprobe
     (tmp_path / "transcricao_para_claude.txt").write_text("[00:00:01] oi gente\n", encoding="utf-8")
     pa = tmp_path / "analise"
     pa.mkdir()
