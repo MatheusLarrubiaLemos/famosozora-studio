@@ -1,0 +1,54 @@
+/* ESTILO da tela da trilha (revisar a live ou a serie no jeito do editor, mesa.js). So usa as cores do estilo.css. */
+.janela-corpo > .mesa { flex: 1; min-height: 0; padding: 0; gap: 0; display: flex; flex-direction: column; }
+.mesa-ocupada { cursor: progress; }
+.mesa-ocupada .mesa { opacity: .6; pointer-events: none; }
+.mesa-cima { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(330px, 38%); }
+.mesa-tela { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--campo); }
+.mesa-quadro { position: relative; flex: 1; min-height: 0; overflow: hidden; display: grid; place-items: center; }
+.mesa-quadro video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transition: transform .18s ease-out; }
+.mesa-quadro video.com-zoom { transform: scale(1.16); }
+.mesa-cartao { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 20px; background: rgba(0, 0, 0, .72); font: 700 30px var(--fonte-titulo); }
+.mesa-nada { z-index: 1; color: var(--texto-2); }
+.mesa-controles { display: flex; align-items: center; gap: 12px; padding: 8px 16px; background: var(--painel); }
+.mesa-controles svg { fill: currentColor; stroke: none; }
+.mesa-controles [data-tocando] { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mesa-lado { overflow-y: auto; padding: 16px 20px; border-left: 1px solid var(--borda); display: flex; flex-direction: column; gap: 12px; user-select: text; }
+.mesa-lado h3 { font-size: 17px; line-height: 1.3; }
+.mesa-lado p { margin: 0; }
+.mesa-lado .linha { display: flex; flex-wrap: wrap; gap: 8px; }
+.mesa-selo { align-self: flex-start; padding: 2px 10px; border-radius: 20px; font-size: 12.5px; background: var(--selecao); }
+.mesa-selo.dentro { background: var(--destaque); color: var(--texto-escuro); }
+.mesa-fiz { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.mesa-fiz li { display: flex; gap: 10px; }
+.mesa-fiz svg { color: var(--verde); margin-top: 1px; }
+.mesa-onde { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: var(--raio); background: var(--painel); box-shadow: inset 3px 0 0 var(--destaque); }
+.mesa-tirar { color: var(--vermelho); }
+.mesa-ponta { display: flex; align-items: center; gap: 6px; margin-right: 10px; }
+.mesa-grupo { display: flex; flex-direction: column; gap: 6px; }
+.mesa-fichas { display: flex; flex-wrap: wrap; gap: 5px; }
+.mesa-aviso { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--raio); background: var(--painel); }
+.mesa-aviso span { flex: 1; }
+.mesa-aviso .botao { flex: none; }
+.mesa-baixo { flex: none; padding: 10px 16px 12px; border-top: 1px solid var(--borda); display: flex; flex-direction: column; gap: 6px; }
+.mesa-rotulo { display: flex; align-items: center; gap: 10px; }
+.mesa-recado { color: var(--verde); }
+.mesa-rolar { overflow-x: auto; overflow-y: hidden; padding-bottom: 4px; }
+.janela-corpo .mesa-rolar::-webkit-scrollbar { height: 14px; }
+.mesa-trilha { position: relative; height: 92px; min-width: 100%; }
+.mesa-bloco, .mesa-carta { overflow: hidden; border-radius: 8px; cursor: pointer; background: var(--botao); border: 2px solid transparent; }
+.mesa-bloco { position: absolute; top: 0; bottom: 0; border-color: var(--destaque); }
+.mesa-bloco img, .mesa-carta img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .55; pointer-events: none; }
+.mesa-bloco:hover img, .mesa-carta:hover img { opacity: .75; }
+.mesa-bloco.ativo, .mesa-carta.ativo { border-color: var(--texto); box-shadow: 0 0 0 2px var(--texto); z-index: 1; }
+.mesa-bloco.alvo { border-color: var(--azul); box-shadow: inset 5px 0 0 var(--azul); }
+.mesa-nome, .mesa-info { position: absolute; left: 7px; right: 7px; text-shadow: 0 1px 3px #000, 0 0 2px #000; pointer-events: none; }
+.mesa-nome { top: 5px; font-weight: 600; font-size: 12.5px; line-height: 1.25; max-height: 3.75em; overflow: hidden; }
+.mesa-info { bottom: 4px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mesa-tem-cartao { position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--azul); }
+.mesa-vaga { position: absolute; top: 0; bottom: 0; width: 110px; border: 2px dashed var(--destaque); border-radius: 8px; color: var(--destaque); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; cursor: pointer; font-weight: 600; font-size: 13px; }
+.mesa-vaga:hover { background: var(--painel-2); }
+.mesa-agulha { position: absolute; top: 0; bottom: 0; left: 0; width: 2px; background: var(--texto); box-shadow: 0 0 4px #000; pointer-events: none; z-index: 2; }
+.mesa-fora { display: flex; gap: 6px; height: 74px; }
+.mesa-carta { position: relative; flex: none; width: 150px; }
+.mesa-nota { position: absolute; right: 5px; bottom: 4px; padding: 0 6px; border-radius: 6px; font-size: 12px; background: var(--fundo); color: var(--destaque); }
+@media (max-height: 760px) { .mesa-trilha { height: 72px; } .mesa-fora { height: 58px; } .mesa-baixo { gap: 3px; padding-top: 6px; padding-bottom: 6px; } }

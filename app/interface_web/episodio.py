@@ -47,14 +47,27 @@ def _rodando(nome: str) -> list:
     return [t["nome"] for t in tarefas() if t["situacao"] == "rodando" and t["projeto"] == nome]
 
 
-def ver(nome: str, k: int | None = None) -> dict:
-    pasta = _pasta(nome)
+def contexto(pasta: Path, k: int | None = None) -> dict:
+    """O plano do episodio, com o que impede de abrir dito em portugues (usado tambem pela tela da trilha, mesa.py)."""
     try:
-        d = rev.mostrar(rev.contexto(pasta, k))
+        return rev.contexto(pasta, k)
     except rev.NaoDa as e:
         raise Aviso(str(e)) from None
     except SystemExit:
         raise Aviso("Não achei o ffmpeg do Studio. Feche e abra o Studio; se continuar, instale de novo.") from None
+
+
+def estado(nome: str) -> dict:
+    """O que esta rodando nesta live e quantas mudancas da para desfazer."""
+    rodando, pasta = _rodando(nome), _pasta(nome)
+    p = _desfazer.get(str(pasta)) or {}
+    return {"gerando": GERAR in rodando, "montando": RECAPITULAR in rodando,
+            "desfazer": len(p["pilha"]) if p and p["marca"] == _marca(pasta / "edicao.json") else 0}  # fmt: skip
+
+
+def ver(nome: str, k: int | None = None) -> dict:
+    pasta = _pasta(nome)
+    d = rev.mostrar(contexto(pasta, k))
     for grupo in ("saem", "espera", "podem", "cortes"):
         d[grupo] = _com_tempo(d[grupo])
     for c in d["cartoes"]:
@@ -68,14 +81,11 @@ def ver(nome: str, k: int | None = None) -> dict:
         r["segundos"] = round(sum(c["fim"] - c["inicio"] for c in r["clipes"]))
         r["clipes"] = [{**c, "tempo": _tempo(c["inicio"])} for c in r["clipes"]]
         r["opcoes"] = [] if r["da_mesma_live"] else _anteriores(pasta)
-    rodando = _rodando(nome)
-    p = _desfazer.get(str(pasta)) or {}
-    return {**d, "nome": nome, "video": _video(pasta), "gerando": GERAR in rodando, "montando": RECAPITULAR in rodando,
-            "desfazer": len(p["pilha"]) if p and p["marca"] == _marca(pasta / "edicao.json") else 0}  # fmt: skip
+    return {**d, "nome": nome, "video": _video(pasta), **estado(nome)}
 
 
-def mudar(nome: str, k: int | None, o_que: str, pedido: dict) -> dict:
-    """Grava uma decisao do dono e devolve a tela ja refeita."""
+def gravar(nome: str, k: int | None, o_que: str, pedido: dict):
+    """Grava uma decisao do dono (e guarda como estava, para o Desfazer)."""
     pasta = _pasta(nome)
     arq = pasta / "edicao.json"
     with _trava:
@@ -89,10 +99,15 @@ def mudar(nome: str, k: int | None, o_que: str, pedido: dict) -> dict:
         except rev.NaoDa as e:
             raise Aviso(str(e)) from None
         _desfazer[str(pasta)] = {"pilha": [*p["pilha"], antes][-DESFAZER_MAX:], "marca": _marca(arq)}
+
+
+def mudar(nome: str, k: int | None, o_que: str, pedido: dict) -> dict:
+    """Grava uma decisao do dono e devolve a tela ja refeita."""
+    gravar(nome, k, o_que, pedido)
     return ver(nome, k)
 
 
-def desfazer(nome: str, k: int | None) -> dict:
+def voltar_uma(nome: str):
     pasta = _pasta(nome)
     arq = pasta / "edicao.json"
     with _trava:
@@ -104,6 +119,10 @@ def desfazer(nome: str, k: int | None) -> dict:
             raise Aviso("A edição mudou por outro caminho (o editor ou o Claude). Por segurança, não desfiz nada.")
         gravar_json(arq, p["pilha"][-1])
         _desfazer[str(pasta)] = {"pilha": p["pilha"][:-1], "marca": _marca(arq)}
+
+
+def desfazer(nome: str, k: int | None) -> dict:
+    voltar_uma(nome)
     return ver(nome, k)
 
 

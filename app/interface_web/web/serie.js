@@ -1,5 +1,5 @@
 // MELHORES MOMENTOS DE SERIE (1.20.0, Fase 10): as janelas "Nova serie" (uma ou varias, em fila), a revisao do roteiro
-// (ordem, trocar, ajustar, efeitos, zonas proibidas em vermelho), o checklist antes de gerar, o perfil da serie e a
+// em lista (a tela principal e a trilha, mesa.js) (ordem, trocar, ajustar, efeitos, zonas proibidas em vermelho), o checklist antes de gerar, o perfil da serie e a
 // retencao. O motor e interface_web/serie.py. Entra na classe Janelas (janelas.js). A retrospectiva do ano (1.21.0) usa
 // a mesma revisao: cada bloco e um jogo (ou um tema, a abertura, o final) e o selo de um momento e "Jogo · mes".
 "use strict";
@@ -66,7 +66,7 @@ Object.assign(Janelas.prototype, {
   },
 
   // ==================================================================== REVISAR A SERIE
-  async revisarSerie(nome) {
+  async revisarSerieLista(nome) {
     const app = this.app;
     const r = await api("serie_abrir", { p: nome });
     if (!r) return;
@@ -78,7 +78,7 @@ Object.assign(Janelas.prototype, {
     el.innerHTML = `<div class="serie"><div data-topo></div>
       <div class="retro-player escondida" data-player><video controls data-video></video><button class="botao" data-b="fechar_player">Fechar o vídeo</button></div>
       <div data-lista></div></div>
-      <footer class="janela-pe"><button class="botao" data-b="desfazer">${icone("de_novo")} Desfazer</button><button class="botao" data-b="perfil">${doAno ? "Ajustes do vídeo" : "Perfil da série"}</button><button class="botao" data-b="analisar">Analisar de novo</button>
+      <footer class="janela-pe"><button class="botao" data-b="trilha">Voltar para a trilha</button><button class="botao" data-b="desfazer">${icone("de_novo")} Desfazer</button><button class="botao" data-b="perfil">${doAno ? "Ajustes do vídeo" : "Perfil da série"}</button><button class="botao" data-b="analisar">Analisar de novo</button>
         <span class="espaco"></span><button class="botao" data-b="checklist">Conferir</button><button class="botao principal" data-b="gerar">${icone("tocar")} Gerar os vídeos</button></footer>`;
     const video = el.querySelector("[data-video]");
     const pct = (t, total) => `${Math.max(0, Math.min(100, (100 * t) / total)).toFixed(2)}%`;
@@ -199,6 +199,7 @@ Object.assign(Janelas.prototype, {
       if (!x) return;
       const acao = x.dataset.b;
       if (acao === "fechar_player") { video.pause(); el.querySelector("[data-player]").classList.add("escondida"); }
+      else if (acao === "trilha") this.revisarSerie(nome);
       else if (acao === "desfazer") mudar("desfazer", "");
       else if (acao === "perfil") this.perfilDaSerie(nome);
       else if (acao === "analisar") {
