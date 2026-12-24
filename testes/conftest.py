@@ -49,8 +49,10 @@ def config_temporaria(tmp_path, monkeypatch):
 def sem_ffprobe(monkeypatch):
     """Os videos destes testes sao de mentira (e o GitHub nao tem ffmpeg nos testes rapidos): nada de medir."""
     from nucleo import video
+    from videos_longos import pedido_edicao
 
-    monkeypatch.setattr(video, "duracao_video", lambda _arq: 0.0)
+    for modulo in (video, pedido_edicao):  # (o pedido_edicao guarda a funcao com ele)
+        monkeypatch.setattr(modulo, "duracao_video", lambda _arq: 0.0)
 
 
 @pytest.fixture
