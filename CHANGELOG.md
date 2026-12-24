@@ -8,6 +8,18 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
+## [1.26.1] - 2026-12-24
+
+**Conserto da atualização: o Studio não trava mais ao atualizar.**
+
+- **O Studio travava ao fechar para atualizar.** Antes de fechar, ele perguntava à tela se havia edição sem salvar e ficava parado
+  esperando uma resposta que não tinha como chegar. Agora ele pergunta sem parar a janela.
+- **"Procurar atualização agora" diz a verdade.** Se não conseguir falar com o GitHub, ele avisa e diz o que fazer. Antes aparecia
+  "Você já está com a versão mais nova" mesmo quando a procura tinha falhado.
+- **Segundo caminho para achar a versão nova.** O GitHub limita quantas consultas cada internet faz por hora. Se a consulta falhar,
+  o Studio olha a página das versões, que não passa por essa consulta.
+- O botão das Configurações procura mesmo com a procura automática desligada.
+
 ## [1.26.0] - 2026-12-24
 
 **Analisar a live gasta bem menos do seu plano do Claude, e o login vencido não estraga mais a análise.**
