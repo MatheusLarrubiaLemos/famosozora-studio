@@ -217,7 +217,7 @@ def _do_short(p: Path, it: dict, cfg: dict) -> dict:
 def _eventos(p: Path) -> list:
     from autoedit import eventos
 
-    return eventos.guardados(p) or []
+    return eventos.na_janela(eventos.guardados(p) or [], 0, 1e9)  # em lista, na ordem
 
 
 def _linhas(palavras: list) -> str:
@@ -254,7 +254,7 @@ def _do_episodio(p: Path, it: dict, cfg: dict) -> dict:
     for x in cortadas:  # o segundo na live, para devolver a palavra inteira
         x["na_live_em"] = next(t for t, v in pontas if round(max(0.0, v), 2) == x["tempo"])
     parados = (
-        problemas.trechos_parados(mapa, palavras, sons, acao)
+        problemas.trechos_parados(mapa, palavras, _eventos(p), acao)
         if sons is not None and acao is not None and palavras
         else []
     )
@@ -466,13 +466,15 @@ def _copiar_episodio(p: Path, chave: str, lista: list) -> dict:
 
 def _refazer_pedacos(p: Path, k: int | None, tempos: list):
     """Os pedacos com defeito saem da lista de prontos: so eles sao renderizados de novo."""
+    from fractions import Fraction
+
     from nucleo.video import fps_video
     from videos_longos.episodios import pasta_temp
 
     temp = pasta_temp(p, k or 1, 2 if k else 1)
     partes = (ler_json(temp / "plano.json", {}) or {}).get("partes") or []
     if partes:
-        fps = float(fps_video(Path((ler_json(p / "projeto.json", {}) or {})["video"])))
+        fps = float(Fraction(fps_video(Path((ler_json(p / "projeto.json", {}) or {})["video"]))))
         ruins = problemas.pedacos_com(tempos, partes, fps)
         gravar_json(temp / "feitas.json", [x for x in ler_json(temp / "feitas.json", []) or [] if int(x) not in ruins])
 

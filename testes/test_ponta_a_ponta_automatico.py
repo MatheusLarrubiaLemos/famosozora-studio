@@ -1,6 +1,6 @@
 # O MODO AUTOMATICO DE PONTA A PONTA (lento, uns 2 minutos): uma gravacao colocada na pasta vira Shorts e episodio sem nenhum
 # clique, com o motor, a analise e o ffmpeg de verdade (o Whisper e o Claude sao de mentira: testes/amostra_automatico.py).
-# Outro "Studio", ao mesmo tempo, e morto no tranco no meio de varios passos, e o Claude dele comeca sem limite.
+# Outro "Studio", ao mesmo tempo, e morto no tranco no meio de varios passos. (O limite do Claude e testado em testes/test_automatico.py.)
 import json
 import os
 import shutil
@@ -33,8 +33,6 @@ def _matar_no_meio(amb: dict) -> list:
                 proc.send_signal(signal.SIGKILL)
                 matou.append(passo)
                 break
-            if passo == "analisar" and linha.startswith("ESTADO="):
-                (amb["base"] / "sem_limite").unlink(missing_ok=True)
         proc.wait()
         proc.stdout.close()
     return matou

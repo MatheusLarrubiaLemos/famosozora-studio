@@ -259,15 +259,15 @@ O Studio só cuida da própria edição. **Não olha quais programas estão aber
 Ações novas em `automacao.py` e no `docs/AUTOMACAO.md`: `automatico_estado` (só leitura), `automatico_pausar`, `automatico_continuar`, `automatico_diario`. Ligar o modo e escolher pastas ficam só na tela.
 
 ### 5.9 Pronta quando
-- [ ] Uma gravação de amostra colocada na pasta vira Shorts e episódio prontos **sem nenhum clique**, num teste de ponta a ponta.
-- [ ] Matar o processo em cada um dos passos e abrir de novo: continua e não repete o que já foi feito.
-- [ ] Arquivo ainda crescendo nunca é processado.
-- [ ] 3 gravações, a do meio corrompida: as outras duas ficam prontas.
-- [ ] Limite do Claude no meio: a fila espera e termina depois.
-- [ ] Pausar segura o próximo passo, e Continuar retoma do ponto certo.
-- [ ] Um teste prova que `app/automatico/` não abre, não fecha e não procura nenhum programa além das ferramentas do próprio Studio (ffmpeg, ffprobe, Python, Claude Code).
-- [ ] Projeto com edição manual sai igual ao que o dono deixou.
-- [ ] O teste que prova que nada é postado passa.
+- [x] Uma gravação de amostra colocada na pasta vira Shorts e episódio prontos **sem nenhum clique**, num teste de ponta a ponta.
+- [x] Matar o processo em cada um dos passos e abrir de novo: continua e não repete o que já foi feito.
+- [x] Arquivo ainda crescendo nunca é processado.
+- [x] 3 gravações, a do meio corrompida: as outras duas ficam prontas.
+- [x] Limite do Claude no meio: a fila espera e termina depois.
+- [x] Pausar segura o próximo passo, e Continuar retoma do ponto certo.
+- [x] Um teste prova que `app/automatico/` não abre, não fecha e não procura nenhum programa além das ferramentas do próprio Studio (ffmpeg, ffprobe, Python, Claude Code).
+- [x] Projeto com edição manual sai igual ao que o dono deixou.
+- [x] O teste que prova que nada é postado passa.
 
 ---
 
@@ -569,13 +569,39 @@ As fases 1 e 2 já entregam o "só gravar e postar". As fases 3 e 4 fazem a edi�
 
 | Fase | Situação | O que foi provado | O que não foi testado | Falta o dono |
 |---|---|---|---|---|
-| 0 | não começou | | | |
-| 1 | não começou | | | |
-| 2 | não começou | | | |
+| 0 | pronta | linha de base da 1.26.2, paradas conferidas, tempos medidos numa amostra | tempo no PC do dono; gasto real do Claude | nada |
+| 1 (1.28.0) | pronta, sem lançar | de ponta a ponta no Linux com ffmpeg de verdade: gravação vira 2 Shorts e 1 episódio sem clique; morta à força em 5 passos, continua; revisão de fora com 19 defeitos, todos corrigidos | Windows de verdade (aviso, minimizar, fechar junto), Whisper e Claude de verdade, live real de horas | testar com uma live de verdade e escrever "pode lançar" |
+| 2 (1.29.0) | código pronto, **vem desligado** | cada conserto resolve o defeito em conta; com ffmpeg: um Short consertado, outro voltou igual, episódio perdeu um trecho e voltou, volume, tela preta e som fora achados em arquivos estragados | se o Claude de verdade acerta ou dá alarme falso, e quanto gasta: os dois critérios só fecham com vídeos reais | ligar em Prontos > Opções numa live de verdade e dizer se concordou |
 | 3 | não começou | | | |
 | 4 | não começou | | | |
 | 5 | não começou | | | |
 
-**Diferenças encontradas entre o plano e o código:**
+### Fase 0: o que foi medido
 
-**Próximo passo:**
+- **Linha de base (1.26.2):** 1740 testes rápidos passaram. Nos lentos, 1 falha que já existia neste ambiente
+  (`test_episodios::test_live_em_dois_episodios_de_ponta_a_ponta`: sobra a pasta `episodio/_temp`).
+- **Tempo, numa amostra de 6 minutos em 1080p, sem placa, 4 núcleos:** analisar 38 s, 2 Shorts 21 s, episódio 52 s, conferir 18 s. O
+  Whisper e o Claude eram de mentira.
+- **Estimativa para uma live de 3 horas sem placa** (contas em cima disso, com folga de 2 a 4 vezes porque jogo de verdade é mais pesado
+  que imagem de teste): analisar de 20 a 60 min, Shorts de 5 a 20 min, episódio de 30 min a 2 h, conferir até 30 min. **A transcrição não
+  foi medida**: o palpite é de 2 a 6 horas, e ela é o passo que mais pesa. No total, de 3 a 10 horas: abaixo do limite de 12, sem muita
+  sobra num PC fraco. Com placa NVIDIA, bem menos.
+- **Claude, por live:** 11 pedidos na amostra (fala, cenas, 5 da escolha, olhar, jogos, textos, embalagem). O corretor soma de 3 a 4. Uma
+  live de até umas 3 horas cabe em um pedido de leitura. Palpite para o corretor, pelo tamanho dos pedidos: até uns 25 mil tokens por
+  live. O gasto de verdade aparece nos Detalhes da análise e ainda precisa ser anotado aqui.
+
+### Diferenças encontradas entre o plano e o código
+
+- A 1.27.0 já tinha saído com outra coisa: a Fase 1 virou **1.28.0** e as outras andaram uma versão.
+- Confiança baixa e papo fora já viravam só sugestão: parte do P7 já estava pronta.
+- `juntar.info_video` não conta as faixas de som: foi criada `nucleo/video.ficha_do_video`.
+- O erro da análise feita junto com a transcrição é engolido: o automático roda a análise num passo separado.
+- A caixa de fechar da janela só tem OK e Cancelar: a pergunta de minimizar é feita na própria tela.
+- Faltava na tabela 2.2 a pergunta "Gerar assim mesmo? (s/N)" do episódio. Os passos automáticos rodam sem entrada: a pergunta não segura a
+  fila, e o tamanho do episódio já é conferido antes.
+- Em série, sem limite do Claude o Studio seguia com um roteiro mais simples. No automático, agora espera.
+- Os testes do GitHub só rodam na `main` ou em pull request: os desta branch rodaram aqui.
+- Fase 2: a fala que o Claude lê vem da transcrição levada para o tempo do vídeo pronto, sem transcrever de novo. Do episódio, ele lê o
+  começo, o fim e as 8 emendas que mais pulam tempo. "Sobrou intro ou despedida" em série continua com o checklist que já existia.
+
+**Próximo passo:** Fase 3 (a pasta `aprender`).

@@ -318,6 +318,9 @@ e explicam, sem prometer que o YouTube vai aprovar.
 | D58 | A edição automática guarda o que já estava na pasta e não edita. O dono pede uma por uma | ligar o modo não pode gastar o plano do Claude com todas as lives antigas |
 | D59 | Limite do Claude, login, disco cheio e HD desligado esperam sem contar como erro | não são defeito do vídeo: marcar "precisa de você" faria o dono clicar por nada |
 | D60 | Todo passo automático roda sem ninguém para responder: pergunta do programa recebe "sem resposta" na hora | "Gerar assim mesmo?" de madrugada prenderia a fila para sempre |
+| D61 | No corretor, conserto que empata também é desfeito | sem prova de que melhorou, vale a versão que já tinha passado na conferência |
+| D62 | Trecho parado do episódio só sai quando a conta (sem fala, reação nem ação) concorda. Só o Claude achar não basta | cena calma pode ser de propósito, e cortar conversa é o erro que mais incomoda o dono |
+| D63 | Se o próprio corretor falhar, o vídeo segue como estava, sem chamar o dono | ele é uma ajuda: não pode impedir um vídeo bom de sair |
 
 ---
 

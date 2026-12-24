@@ -93,7 +93,8 @@ DA_GRAVACAO = [
           passos.gerar_episodio, falta=passos.episodios_que_faltam),
     _conferir("conferir_episodio", "Conferindo o episódio", "episodio", passos.rascunhos_longos),
     *_corrigir(corretor.LONGO, "episodio", passos.rascunhos_longos, AS_DUAS),
-    Passo("textos", "Escrevendo o título e a descrição", "episodio", (CLAUDE,), passos.tem_textos, passos.escrever_textos),
+    Passo("textos", "Escrevendo o título e a descrição", "episodio", (CLAUDE,), passos.tem_textos, passos.escrever_textos,
+          depois=passos.textos_escritos),
     _embalar("episodio"),
     Passo("escolher_titulo", "Escolhendo o título", "episodio", (CLAUDE,), lambda i: not corretor.sem_titulo_escolhido(i),
           corretor.escolher_titulo, falta=lambda i: len(corretor.sem_titulo_escolhido(i)), desistir=lambda i: None),
@@ -683,8 +684,8 @@ class Motor:
         return out
 
     def _frase_do_fim(self, item: dict, problemas: list) -> str:
-        n = len(item.get("conferidos") or {})
-        bons = sum(1 for c in (item.get("conferidos") or {}).values() if not c.get("motivos"))
+        por_nome = {c.get("arquivo"): c for c in (item.get("conferidos") or {}).values()}  # gerado de novo: conta uma vez so
+        n, bons = len(por_nome), sum(1 for c in por_nome.values() if not c.get("motivos"))
         if bons:
             quantos = "1 vídeo pronto" if bons == 1 else f"{bons} vídeos prontos"
             return f"{item['nome']}: {quantos} para postar." + (" Uma parte precisa de você." if problemas else "")

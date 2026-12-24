@@ -99,7 +99,7 @@ Use o comando **`/lancar-versao`** (`.claude/skills/lancar-versao/SKILL.md`): el
   recapitulação e a tela "Revisar o episódio" (seção "Vídeo longo"); escolhas do dono em `edicao.json["costura"]`.
 - **Studio ligado ao canal (1.24.0)**: `app/canal/` (login no PC do dono, números, retenção em cima dos cortes, lista de hoje) e a
   tela Canal. Chave e autorização só no cofre (`canal/cofre.py`); as regras da API do YouTube que o código segue estão lá.
-- **Edição automática (1.28.0)**: `app/automatico/` (vigia, partes, fila em disco, decisões, diário) e a tela Prontos. Nunca posta nem dá o
+- **Edição automática (1.28.0)**: `app/automatico/` (vigia, partes, fila em disco, decisões, diário, corretor) e a tela Prontos. Nunca posta nem dá o
   sim pelo dono (`testes/test_automatico_regras.py` barra); plano e andamento em `docs/PLANO AUTOMATICO.md`.
 - **Qualidade de vídeo (1.21.0)**: catálogo de efeitos, comparar antes e depois, kit ouro; plano em `docs/PLANO QUALIDADE.md`.
 - **Melhores momentos de série (1.20.0)**: projeto `melhores_serie` (um episódio = uma fonte), perfil por série,

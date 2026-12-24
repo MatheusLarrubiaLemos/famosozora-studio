@@ -557,6 +557,14 @@ Plano, regras e andamento em `docs/PLANO AUTOMATICO.md`. Chave `automatico_ligad
 - **Vídeo juntado** fica em `videos\juntadas\` (o vigia só olha a raiz). O original nunca é copiado nem movido.
 - **Tela** (`interface_web/prontos.py`, `web/prontos.js`): só mostra vídeo conferido (`publicacao.medir_video` com `so_medir`, sem o Claude).
   "Postar" chama `paginas.revisar_*` e abre a revisão. Descartar grava `automatico\sinais.json`.
+- **Corretor** (1.29.0, chave `automatico_corretor`, desligada): `problemas.py` tem as contas, o pedido ao Claude e o conserto de cada problema
+  (funções puras); `corretor.py` mexe nos arquivos. Passos a mais no motor: olhar → consertar → medir → comparar → medir. Estado e versão
+  anterior em `<projeto>\corretor\`. A versão com menos pontos de problema fica; empate volta para a anterior. Se um passo dele falhar duas
+  vezes, o vídeo segue como estava (`Passo.desistir`). Enquanto ele trabalha, o vídeo não aparece em Prontos. `efeitos_desligados` no corte
+  é o que ele desligou. De ponta a ponta: `testes/test_ponta_a_ponta_corretor.py`.
+- **Fechar, atualizar, excluir**: `Motor.vai_fechar()` antes de parar tudo; um clique do dono reserva o projeto por 10 s, e o Excluir até acabar.
+- **Segunda janela do Studio**: só mostra a fila; mexer nela é recusado, para não escrever por cima da primeira.
+- **Sem limite do Claude**: `claude_local.esperar_o_claude` faz o passo automático parar em vez de seguir com o plano B.
 - **Regra dura**: nada em `app/automatico/` posta, agenda, dá o sim pelo dono ou mexe em outro programa. `testes/test_automatico_regras.py`
   lê o código e barra. De ponta a ponta, com quedas no meio: `testes/test_ponta_a_ponta_automatico.py`.
 

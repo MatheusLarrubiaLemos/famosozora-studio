@@ -162,6 +162,7 @@ testes/                 testes automáticos (pytest)
 | A tela Canal (lista de hoje, vídeos, gráfico de retenção, janela de ligar) | `app/interface_web/web/canal.js` e `canal.css` (tela), `app/interface_web/canal.py` (motor) |
 | O que a edição automática decide sozinha (tempos, papo, dividir, título e thumb) | `app/automatico/decisoes.py` |
 | A ordem dos passos, as tentativas e as esperas da edição automática | `app/automatico/motor.py` (a fila) e `passos.py` (o que cada passo roda) |
+| O que o corretor acha e como conserta cada problema | `app/automatico/problemas.py` (contas) e `corretor.py` (arquivos) |
 | Quando uma gravação está pronta e quais são partes da mesma live | `app/automatico/vigia.py` e `partes.py` |
 | A tela Prontos para postar | `app/interface_web/web/prontos.js` e `prontos.css` (tela), `app/interface_web/prontos.py` (motor) |
 | O login do Google e onde a autorização fica guardada | `app/canal/login.py` e `cofre.py` (guia para o dono: `docs/LIGAR O CANAL.html`) |

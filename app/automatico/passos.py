@@ -384,7 +384,14 @@ def tem_textos(item: dict) -> bool:
 def escrever_textos(item: dict):
     from interface_web import paginas
 
+    item["edicao_era_minha"] = not mexida_pelo_dono(pasta(item))
     return paginas.pedir_textos_do_episodio(item["projeto"], automatico=True)
+
+
+def textos_escritos(item: dict):
+    """Os textos entram no edicao.json: sem assinar de novo, o "Desfazer" acharia que foi o dono que mexeu."""
+    if item.pop("edicao_era_minha", False):
+        edicao_e_minha(pasta(item))
 
 
 def ident(it: dict) -> str:

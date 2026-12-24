@@ -8,6 +8,18 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
+## [1.29.0] - em andamento
+
+**O Studio confere e conserta o próprio vídeo antes de mostrar.** Vem desligado: liga em **Prontos > Opções > Conferir e consertar sozinho**.
+
+- **Três conferências:** os números do arquivo (volume, tela preta, som fora), as contas da edição (começo parado, reação cortada, sobra no fim,
+  mais de 20 segundos sem nada no episódio) e o Claude olhando como quem nunca viu a live.
+- **Um conserto por vídeo, uma vez só.** Depois ele confere de novo. Se não melhorou, volta a versão anterior.
+- **Short sem graça é descartado**, só quando a certeza é alta. O vídeo continua no projeto.
+- **No episódio, só o pedaço que mudou é refeito.**
+- **O título é escolhido entre as sugestões**, sem prometer mais do que o vídeo mostra. As outras opções continuam guardadas.
+- O que você mexeu, pôs na fila ou publicou nunca é tocado.
+
 ## [1.28.0] - em andamento
 
 **O Studio edita sozinho: grave, deixe o vídeo na pasta e receba os Shorts e o episódio prontos para postar.**

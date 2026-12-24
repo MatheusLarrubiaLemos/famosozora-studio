@@ -643,6 +643,7 @@ Abra em *Configurações → Configurações avançadas (config.json)* (Bloco de
 |---|---|---|
 | `automatico_ligado` / `automatico_pasta` | A edição automática e a pasta das gravações. Melhor mudar pela tela (seção 21) | `false` / vazio |
 | `automatico_tirar_papo` | Na edição automática, papo com interesse até 3, sem risada e sem reação sai sozinho | `false` |
+| `automatico_corretor` | Conferir cada vídeo pronto e consertar sozinho, uma vez | `false` |
 | `automatico_esperar_parte_min` | Quantos minutos a edição automática espera por outra parte da mesma live | `20` |
 | `codificar_na_gpu` | `auto` usa a placa NVIDIA pra montar os vídeos (mais rápido); `false` usa só o processador | `auto` |
 | `codificador_intel` | Placa da Intel: `medir` = só usa depois que você medir e ela for aprovada neste PC; `sempre` = usa se funcionar, sem medir; `nunca` = não usa | `medir` |
@@ -1017,4 +1018,6 @@ O botão fica na tela Canal, em cima da lista de vídeos (só com as contas do S
 - **Papo sem graça** fica no vídeo até você responder, na própria tela, se ele pode sair sozinho.
 - **Live em partes:** ele junta quando os nomes têm data e hora em sequência (ou números seguidos), o intervalo é menor que 15 minutos e o
   formato é igual. Depois da última parte, espera 20 minutos.
+- **Conferir e consertar sozinho** (em **Opções**, desde a 1.29.0): antes de aparecer em Prontos, cada vídeo é conferido e consertado uma vez. Fica
+  a melhor das duas versões. Gasta um pouco mais do plano do Claude e do tempo do PC.
 - O Studio nunca apaga nem move a gravação original.

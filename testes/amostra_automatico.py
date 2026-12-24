@@ -128,7 +128,27 @@ def _bloco(eid, inicio, fim, papel, interesse=5, depende=()):
             "cartao": "", "depende_de": list(depende), "interesse": interesse}  # fmt: skip
 
 
-def _responder(tipo: str, pedido: str) -> dict:
+def _conferir(pedido: str, base: Path) -> dict:
+    """Os problemas de cada Short vem do texto da tela dele; o de quem ja foi consertado, da segunda lista."""
+    olho = json.loads((base / "olho.json").read_text(encoding="utf-8")) if (base / "olho.json").exists() else {}
+    vezes = (
+        json.loads((base / "olho_vezes.json").read_text(encoding="utf-8"))
+        if (base / "olho_vezes.json").exists()
+        else {}
+    )
+    out = []
+    for ident, texto in re.findall(r"^### Vídeo (\d+) (.*?)(?=^### |\Z)", pedido, re.M | re.S):
+        chave = next((k for k in olho if k in texto), "")
+        lista = olho.get(chave) or [[]]
+        n = vezes.get(chave, 0)
+        vezes[chave] = n + 1
+        out.append({"id": ident, "da_para_entender": True, "tem_graca_ou_tensao": True, "problemas": [
+            {"tempo": 1, "tipo": t, "certeza": "alta", "por_que": f"por causa de {t}"} for t in lista[min(n, len(lista) - 1)]]})  # fmt: skip
+    (base / "olho_vezes.json").write_text(json.dumps(vezes), encoding="utf-8")
+    return {"videos": out}
+
+
+def _responder(tipo: str, pedido: str, base: Path = Path()) -> dict:
     import amostra_escolha as ae
 
     if tipo == "escolha":
@@ -160,13 +180,19 @@ def _responder(tipo: str, pedido: str) -> dict:
                             for m in re.findall(r"^- (M\d+) ", pedido, re.M)]}  # fmt: skip
     if tipo == "cenas":
         return {"cenas": []}
+    if (
+        tipo == "conferir"
+    ):  # o olho de editor: o que o teste mandar em "olho.json" ({tipo de video: [respostas em ordem]})
+        return _conferir(pedido, base)
+    if tipo == "titulo":
+        return {"titulo": 2, "por_que": "é o mais específico"}
     if tipo == "jogos":
         return {"certeza": "alta", "jogos": [{"jogo": "Jogo", "inicio": "00:00:00"}]}
     raise SystemExit(f"pedido que o Claude de mentira não conhece ({tipo}): {pedido[:300]}")
 
 
 def _tipo(pedido: str) -> str:
-    for tipo, chave in (("escolha", r'"dos_sinais"|"avaliacoes"|"mandaria"'), ("fala", r'"blocos"'), ("olhar", r'"olhares"'), ("cenas", r'\{"cenas"'),
+    for tipo, chave in (("conferir", r'"da_para_entender"'), ("titulo", r'"titulo": 0'), ("escolha", r'"dos_sinais"|"avaliacoes"|"mandaria"'), ("fala", r'"blocos"'), ("olhar", r'"olhares"'), ("cenas", r'\{"cenas"'),
                         ("embalagem", r'"thumbs": \['), ("jogos", r'"certeza"'), ("textos", r'"opcoes_titulo"'),
                         ("escolha", r'"textos"')):  # fmt: skip
         if re.search(chave, pedido):
@@ -184,7 +210,7 @@ def claude_de_mentira(base: str):
     if (base / "sem_limite").exists():
         print(json.dumps({"is_error": True, "result": "Claude AI usage limit reached|1700000000"}))
         return
-    print(json.dumps({"subtype": "success", "result": json.dumps(_responder(tipo, pedido), ensure_ascii=False)}))
+    print(json.dumps({"subtype": "success", "result": json.dumps(_responder(tipo, pedido, base), ensure_ascii=False)}))
 
 
 if __name__ == "__main__":
