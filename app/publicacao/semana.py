@@ -1,5 +1,5 @@
 # Os proximos 7 dias da fila de publicacao (o que sai em cada dia), sem nada de tela: usado pelo Inicio do Studio
-# de hoje (interface/pagina_inicio.py) e pelo Inicio da interface nova (interface_web/inicio.py).
+# (interface_web/inicio.py).
 
 
 def dias_da_semana(referencia=None) -> list:

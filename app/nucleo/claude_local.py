@@ -73,8 +73,8 @@ def comando_de_login() -> str:
 def sem_login() -> ErroLogin:
     """O erro pronto, numa linha so (a tela mostra apenas a linha do "[ERRO]")."""
     return ErroLogin("O login do Claude neste computador venceu ou não foi feito. Para entrar de novo: "
-                     "Configurações > Claude > Entrar na conta do Claude. Depois, rode de novo. (No Studio de antes: "
-                     f"abra o PowerShell e cole  {comando_de_login()} )")  # fmt: skip
+                     "Configurações > Claude > Entrar na conta do Claude. Depois, rode de novo. (Se o botão "
+                     f"não abrir nada: no PowerShell, cole  {comando_de_login()} )")  # fmt: skip
 
 
 # "You've hit your session limit", "reached your Sonnet limit", "usage limit reached"... (429 rate_limit nao: passa sozinho)

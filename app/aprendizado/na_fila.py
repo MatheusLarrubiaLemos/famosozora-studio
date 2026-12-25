@@ -1,4 +1,4 @@
-# O ESTUDO NA FILA do modo automatico (1.31.0): estuda um video da pasta aprender por vez, so quando a edicao nao tem nada para fazer, e
+# O ESTUDO NA FILA do modo automatico (1.33.0): estuda um video da pasta aprender por vez, so quando a edicao nao tem nada para fazer, e
 # para na hora se chegar gravacao nova ou se o dono comecar uma tarefa pesada. O motor (automatico/motor.py) chama olhar() a cada volta.
 import time
 

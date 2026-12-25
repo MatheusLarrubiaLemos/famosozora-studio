@@ -2,7 +2,7 @@
 # Para cada video: transcrever (se ainda nao foi) -> pedir os cortes ao Claude (se ainda nao tem) -> gerar os Shorts.
 # Cada video continua sendo um projeto separado (pasta, Shorts e cortes.json proprios): nada se mistura.
 # O estado fica em configuracoes\lote.json (gravado a cada passo): se o app fechar ou o PC desligar,
-# da para continuar de onde parou. Esta parte nao tem tela: a tela do lote (interface/janela_lote.py) so le o estado.
+# da para continuar de onde parou. Esta parte nao tem tela: a tela do lote (interface_web/web/lote.js) so le o estado.
 import copy
 import os
 import queue

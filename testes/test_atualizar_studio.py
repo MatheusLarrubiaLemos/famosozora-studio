@@ -4,6 +4,7 @@ import os
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -13,9 +14,29 @@ from nucleo import atualizacao, comum
 
 APP = Path(__file__).resolve().parents[1] / "app"
 
-ABRIR_E_FECHAR = """
-import threading, time
+ABRIR_E_FECHAR = '''
+import os, threading, time
 from interface_web import acoes, janela
+
+def arrastar(tela):  # um video solto na janela: a tela tem que receber o caminho dele e perguntar para que e
+    from webview.dom import _dnd_state
+    video = os.path.join(os.environ["LOCALAPPDATA"], "solto.mp4")
+    open(video, "wb").close()
+    _dnd_state["paths"].append(("solto.mp4", video))  # o que o Windows avisa quando o arquivo vem do Explorer
+    # as perguntas da primeira vez (placa de video...) saem da frente; e um arquivo de mentira nao passa pelo Windows
+    print(tela.evaluate_js("""(() => {
+        const antes = document.querySelector(".dialogo-caixa"); const texto = antes ? antes.innerText : "";
+        for (const t of [0, 300, 600]) setTimeout(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })), t);
+        let como = "trocado";
+        try { chrome.webview.postMessageWithAdditionalObjects = () => 0; } catch (e) { como = String(e); }
+        window.addEventListener("error", (e) => { window.falhou = String(e.message); });
+        return texto.slice(0, 80) + " | " + como; })()"""), _dnd_state, flush=True)
+    time.sleep(2)
+    tela.evaluate_js("""(() => { const d = new DataTransfer(); d.items.add(new File(["x"], "solto.mp4"));
+        document.body.dispatchEvent(new DragEvent("drop", { dataTransfer: d, bubbles: true, cancelable: true })); })()""")
+    time.sleep(3)
+    print(tela.evaluate_js("window.falhou || 'sem erro'"), _dnd_state, flush=True)
+    print("PERGUNTOU" if "Para vídeo longo" in str(tela.evaluate_js("document.body.innerText")) else "NAO PERGUNTOU", flush=True)
 
 def fechar():
     while acoes.JANELA["webview"] is None:
@@ -23,11 +44,12 @@ def fechar():
     acoes.JANELA["webview"].events.loaded.wait(40)
     time.sleep(2)
     print("ABRIU", flush=True)
+    arrastar(acoes.JANELA["webview"])
     acoes.JANELA["webview"].destroy()  # o mesmo que o botão "Atualizar" faz
 
 threading.Thread(target=fechar, daemon=True).start()
 print("FECHOU" if janela.abrir_studio() else "NAO ABRIU", flush=True)
-"""
+'''
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="a janela de verdade só existe no Windows")
@@ -46,6 +68,55 @@ def test_a_janela_de_verdade_fecha_sem_travar(tmp_path):
         saida, _ = p.communicate()
         pytest.fail(f"a janela travou ao fechar:\n{saida}")
     assert "ABRIU" in saida and "FECHOU" in saida, saida
+    assert "\nPERGUNTOU" in saida.replace("\r", ""), saida
+
+
+CLICAR_NO_X = """
+import ctypes, faulthandler, runpy, sys, threading, time
+faulthandler.enable()
+from interface_web import acoes, janela
+
+def clicar():
+    while acoes.JANELA["webview"] is None:
+        time.sleep(0.2)
+    tela = acoes.JANELA["webview"]
+    tela.events.loaded.wait(40)
+    time.sleep(2)
+    if "ocupada" in sys.argv:  # a tela pedindo coisas ao motor sem parar, como com um video tocando
+        tela.evaluate_js("setInterval(() => fetch('/api/projetos').catch(() => 0), 15); 1")
+        time.sleep(1)
+    print("CLICOU", time.time(), flush=True)
+    ctypes.windll.user32.PostMessageW(ctypes.windll.user32.FindWindowW(None, janela.TITULO), 0x10, 0, 0)
+
+threading.Thread(target=clicar, daemon=True).start()
+runpy.run_path("main.py", run_name="__main__")
+"""
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="a janela de verdade só existe no Windows")
+@pytest.mark.parametrize("como", ["parada", "ocupada"])
+def test_clicar_no_x_fecha_rapido_e_sem_quebrar(tmp_path, como):
+    """O programa inteiro, do jeito que o dono fecha: o processo some logo e termina sem erro (código 0)."""
+    env = dict(os.environ, LOCALAPPDATA=str(tmp_path / "dados"), PYTHONPATH=str(APP), PYTHONIOENCODING="utf-8")
+    trabalho = tmp_path / "trabalho"
+    trabalho.mkdir()
+    ajustar = f"from nucleo.comum import salvar_ajustes; salvar_ajustes({{'pasta_trabalho': {str(trabalho)!r}}})"
+    subprocess.run([sys.executable, "-c", ajustar], env=env, cwd=APP, check=True, timeout=60)
+    medidas = []
+    for _ in range(3):  # quebrar ao fechar pode ser de vez em quando
+        p = subprocess.Popen([sys.executable, "-c", CLICAR_NO_X, como], env=env, cwd=APP, text=True, encoding="utf-8",
+                             errors="replace", stdout=subprocess.PIPE, stderr=subprocess.STDOUT)  # fmt: skip
+        try:
+            saida, _ = p.communicate(timeout=60)
+        except subprocess.TimeoutExpired:
+            p.kill()
+            saida, _ = p.communicate()
+            saida += "\nTRAVOU"
+        fim = time.time()
+        clicou = [float(x.split()[1]) for x in saida.splitlines() if x.startswith("CLICOU")]
+        medidas.append((p.returncode, round(fim - clicou[0], 1) if clicou else None, saida[-1500:]))
+    print(medidas)
+    assert all(codigo == 0 and seg is not None and seg < 8 for codigo, seg, _ in medidas), medidas
 
 
 class _Janela:
@@ -83,7 +154,7 @@ class _Janela:
 def test_fechar_pergunta_sem_prender_a_janela(monkeypatch, mudou, tarefa, sim, fecha, perguntas):
     parou = []
     monkeypatch.setattr(janela.acoes, "rodando_alguma", lambda: tarefa)
-    monkeypatch.setattr(janela.acoes, "parar_todas", lambda: parou.append(1))
+    monkeypatch.setattr(janela.acoes, "parar_todas", lambda _menos="": parou.append(1))
     j = _Janela(mudou, sim)
     j.ao_fechar = janela._ao_fechar(j)
     j.destroy()

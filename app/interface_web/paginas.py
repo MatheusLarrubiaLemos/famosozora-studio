@@ -1,8 +1,6 @@
 # DADOS E BOTOES das telas Publicacao, Reels e TikTok, Configuracoes e Liberar espaco da interface nova (telas em
-# HTML, docs/INTERFACE_NOVA.md). Usa as mesmas funcoes do Studio de antes (publicacao/fila.py, publicacao/claude_pc.py,
-# redes_sociais/*, nucleo/espaco.py); aqui so transforma em texto pronto para a tela e faz o que cada botao fazia
-# nas telas antigas (interface/pagina_publicacao.py, janela_publicar.py, pagina_redes_sociais.py,
-# pagina_configuracoes.py e janela_espaco.py). Os textos das perguntas sao os mesmos de la.
+# HTML, docs/INTERFACE_NOVA.md). Usa os motores (publicacao/fila.py, publicacao/claude_pc.py,
+# redes_sociais/*, nucleo/espaco.py); aqui so transforma em texto pronto para a tela e faz o que cada botao pede.
 import os
 import uuid
 from pathlib import Path
@@ -841,14 +839,13 @@ def config_da_tela() -> dict:
             "modo_claude": claude_pc.modo_escolhido(), "modos": claude_pc.MODOS, "ingles": com_ingles(),
             "envio": envio.tela(),
             "verificar_atualizacoes": bool(ler_ajustes().get("verificar_atualizacoes", True)),
-            "interface_classica": bool(ler_ajustes().get("interface_classica")),
             "maximo_shorts": maximo_de_shorts(cfg) or "", "whisper_threads": cfg.get("whisper_threads", 0), "modelo_cpu": cfg.get("modelo_cpu"),
             "modelos_cpu": MODELOS_CPU, "melhores": _melhores(cfg), "intel": codificador.resumo(cfg),
             "nucleos_fisicos": nucleos_fisicos(), "nucleos_logicos": os.cpu_count() or 1}  # fmt: skip
 
 
 # os guias que os botoes abrem (docs\ no codigo; no app instalado, o montar_app.ps1 copia para a pasta do app)
-GUIAS = {"como_usar": "COMO USAR.md", "publicar": "PUBLICAR.md", "diretrizes": "DIRETRIZES DO CANAL.md",
+GUIAS = {"novidades": "CHANGELOG.md", "como_usar": "COMO USAR.md", "publicar": "PUBLICAR.md", "diretrizes": "DIRETRIZES DO CANAL.md",
          "redes": "REDES SOCIAIS.md", "obs": "GRAVAR NO OBS.md", "canal": "LIGAR O CANAL.html"}  # fmt: skip
 
 
@@ -917,8 +914,6 @@ def acao_config(acao: str, dados: dict) -> dict:
             salvar_config({"whisper_threads": int(texto)})
         elif chave == "verificar_atualizacoes":
             salvar_ajustes({"verificar_atualizacoes": bool(valor)})
-        elif chave == "interface_classica":
-            salvar_ajustes({"interface_classica": bool(valor)})
         elif chave.startswith("mm_"):
             _salvar_melhores(chave, valor)
         else:
@@ -957,9 +952,9 @@ _espaco = {"retrato": None}
 
 
 def espaco_da_tela() -> dict:
-    from interface.janela_espaco import ORDEM
     from interface_web import acoes
     from nucleo import espaco, limpeza
+    from nucleo.espaco import ORDEM
     from nucleo.projetos import listar_projetos
 
     pastas = [i["pasta"] for i in listar_projetos()]
@@ -1008,9 +1003,9 @@ def espaco_conta(marcados: list) -> dict:
 
 
 def espaco_mandar(marcados: list):
-    from interface.janela_espaco import ORDEM, mandar
     from interface_web import acoes
     from nucleo import espaco
+    from nucleo.espaco import ORDEM, mandar
 
     r = _espaco["retrato"]
     if not r:

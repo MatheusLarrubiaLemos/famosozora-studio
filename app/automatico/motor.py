@@ -32,6 +32,8 @@ ESPERAR_DISCO = 10 * 60.0
 LEVES = ("publicacao.", "canal.", "redes_sociais.", "nucleo.amostra_efeito")
 NOMES_LEVES = ("Publicar no YouTube", "Ligar o canal", "Aprender com os números", "Liberar espaço")
 
+NOMES_PESADOS = ("Analisar várias lives",)  # rodam dentro do Studio, mas pesam no PC
+
 FEITO, FALHOU = "feito", "falhou"
 
 
@@ -408,8 +410,7 @@ class Motor:
         if pode:
             self._comecar(cfg)
         with self.trava:
-            pesada = any(t.modulo and self._do_dono(t) for t in list(acoes._tarefas.values()))
-            self.estudo.olhar(cfg, pode, pesada)
+            self.estudo.olhar(cfg, pode, self._o_que_o_dono_roda()[0])
 
     def _gerados_de_novo(self):
         """O dono gerou um video de novo depois que o automatico terminou: confere de novo, senao ele some de Prontos."""
@@ -537,12 +538,19 @@ class Motor:
         leve = t.modulo.startswith(LEVES) if t.modulo else t.nome in NOMES_LEVES
         return t.fim is None and not t.do_automatico and not leve
 
+    def _o_que_o_dono_roda(self) -> tuple:
+        """(tem trabalho pesado do dono rodando?, os projetos em que ele esta mexendo), contando o lote de Shorts."""
+        from interface_web import lote
+
+        do_dono = [t for t in list(acoes._tarefas.values()) if self._do_dono(t)]
+        pesada = lote.rodando() or any(t.modulo or t.nome in NOMES_PESADOS for t in do_dono)
+        varios = [getattr(t, "projetos", None) or {t.projeto} for t in do_dono]
+        return pesada, set().union(*varios) | lote.projetos()
+
     def _comecar(self, cfg: dict):
         with self.trava:
             self.espera = {}
-            do_dono = [t for t in list(acoes._tarefas.values()) if self._do_dono(t)]
-            pesada = any(t.modulo for t in do_dono)
-            projetos_do_dono = {t.projeto for t in do_dono}
+            pesada, projetos_do_dono = self._o_que_o_dono_roda()
             for item in sorted(self.dados["itens"], key=lambda i: -float(i.get("gravado_em") or 0)):
                 if item["situacao"] != "andando":
                     continue

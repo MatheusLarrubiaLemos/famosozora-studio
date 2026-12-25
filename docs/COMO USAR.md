@@ -29,12 +29,12 @@ Os vídeos originais **nunca são alterados**: o Studio só lê os vídeos e cri
 
 ## 2. A janela do Studio
 
-- Abre **sempre maximizada**, no monitor onde estava da última vez. **F11** = tela cheia sem bordas; **Esc** sai da tela cheia.
-- **Barra lateral** (à esquerda): **Início · Canal · Shorts · Vídeos longos · Publicação · Reels e TikTok · Configurações** (a tela **Canal** é da 1.24.0: veja a seção 20). Atalhos: `Ctrl+1` a `Ctrl+6` (**Reels e TikTok = `Ctrl+5`**, Configurações = `Ctrl+6`; desde a 1.12.0). Sem a aba Reels e TikTok (desligada), Configurações volta a ser `Ctrl+5`.
+- Abre **sempre maximizada**, no monitor onde estava da última vez. **F11** = tela cheia; **F11** de novo volta.
+- **Barra lateral** (à esquerda): **Início · Canal · Shorts · Vídeos longos · Publicação · Reels e TikTok · Configurações** (a tela **Canal** é da 1.24.0: veja a seção 20). Atalhos: `Ctrl+1`, `Ctrl+2`... abrem as telas, na ordem do menu. `Ctrl+K` procura qualquer coisa.
 - **Início (desde a 1.13.0):** em cima, o que dá para **continuar** (versão nova do Studio, lote de Shorts parado, episódio pela metade), cada um com o seu botão; depois **Rodando agora** (o que está trabalhando, com a % e quanto falta); a faixa dos **próximos 7 dias** com a miniatura e a hora de cada Short (dia sem Short aparece vazio, com borda tracejada; clicar abre a Publicação) e, embaixo, os cartões do que está pendente (vídeos para transcrever, Shorts para fazer e revisar, vídeos longos em andamento). Clique num item para ir direto para ele.
 - **Tela da tarefa (desde a 1.13.0):** transcrever, gerar os Shorts, gerar o episódio, juntar vídeos... rodam escondidos e aparecem em **Abertas agora**. A tela mostra em letra grande o que está fazendo ("Transcrevendo — parte 2 de 3"), a %, a barra e quanto falta. O texto do programa fica recolhido em **Ver detalhes ▸** (abre sozinho quando dá erro). No fim: ✓ verde e os botões do que fazer depois (Revisar os Shorts, Assistir o episódio, Abrir a pasta...), ou ✗ vermelho com a frase do erro e **Reportar bug**. A tarefa que deu certo sai sozinha de "Abertas agora" depois de 10 minutos.
 - **🔔 Avisos (desde a 1.13.0):** embaixo de "Abertas agora", com quantos avisos novos (vermelho se algum for erro). Clique para ver os últimos 30 avisos, com a hora. A lista some quando o Studio fecha.
-- **Arrastar e soltar:** arraste um ou vários vídeos para a janela. Cada um vira um projeto e o Studio já começa a transcrever. Ou use **+ Adicionar vídeo** no Início.
+- **Arrastar e soltar:** arraste um ou vários vídeos para a janela. O Studio pergunta se é para Shorts ou para vídeo longo e já começa a transcrever. Ou use **+ Adicionar live**.
 - **Menu da esquerda:** o botão **☰** (ou `Ctrl+B`) fecha e abre a barra lateral. Fechada, fica só a coluna dos símbolos e a tela ganha o espaço; o Studio lembra como você deixou.
 - **Telas Shorts e Vídeos longos:** à esquerda, a lista dos projetos (com a coluna **Situação**: o que falta fazer). À direita, o projeto selecionado: os números de verdade (Shorts: "2 gerados · 1 revisado · 1 agendado" e o próximo dia no ar; vídeo longo: a duração antes → depois, quantas sugestões de corte você já revisou, se o outro foi encontrado e quando o episódio foi gerado ou agendado), a **trilha de etapas** (✓ verde = feito, ● branco = a de agora, ○ cinza = falta; clicar numa feita faz ela de novo) e **um botão claro**: o próximo passo. Duplo clique no projeto faz o mesmo. O resto fica no botão direito.
 - **Avisos discretos** aparecem no canto de baixo ("Agendado: ... qua 18/11 às 12:00") e somem sozinhos.
@@ -51,7 +51,7 @@ Os vídeos originais **nunca são alterados**: o Studio só lê os vídeos e cri
 | Trecho do vídeo longo (revisão) | Ouvir o trecho que sai · Ouvir a emenda · Manter · Remover | `Espaço` manter/remover; duplo clique ouve |
 | Item da fila (Publicação) | Abrir no YouTube · Abrir o pacote · Copiar pedido · Mandar de novo · Marcar como agendado/publicado · Tirar da fila | duplo clique abre o link; `Delete` tira da fila |
 | Short da lista (Reels e TikTok) | Postar no TikTok e Reels / só num · Ver / mudar a legenda · Abrir no YouTube · Ver o print · Já está lá · Postar de novo · Não postar numa rede · Esconder | duplo clique mostra a legenda |
-| Janela principal | — | `F11` tela cheia · `Esc` sai · `Ctrl+1..6` telas |
+| Janela principal | — | `F11` tela cheia · `Ctrl+1`, `Ctrl+2`... telas · `Ctrl+K` busca |
 
 ---
 
@@ -245,7 +245,7 @@ O jeito novo de editar a live, sem precisar do CapCut para cortar. O vídeo orig
 - **Resumão (~15 min)** — só os melhores dos melhores.
 
 Trocar de versão é na hora (os cortes que você marcou à mão ficam; **Ctrl+Z** desfaz). A versão com que o editor abre fica em **Configurações → Cortes automáticos**. Live analisada antes da 1.11.0: ao escolher "Melhores momentos", o Studio pergunta se pode pedir ao Claude agora.
-   - **Várias lives de uma vez:** selecione várias na lista → **Analisar as N lives**. Depois revise uma por uma.
+   - **Várias lives de uma vez:** no alto de Vídeos longos, clique em **Analisar várias** e marque as lives (dá para ir **sem o Claude**, mais rápido). Depois revise uma por uma.
 
 **3. Revisar assistindo (até 4x).**
 - **Em cima, o vídeo.** Botões **0,5x · 1x · 1,5x · 2x · 3x · 4x** (a voz continua normal).
@@ -271,6 +271,7 @@ Trocar de versão é na hora (os cortes que você marcou à mão ficam; **Ctrl+Z
 
 **A revisão em lista (desde a 1.23.0).** No cartão do projeto, **Revisar e gerar o episódio** mostra, antes de gastar horas gerando, o que vai sair e o que o Studio vai pôr no vídeo:
 - **Conversas que vão sair**, com o total de minutos. Clique numa para ouvir. **Manter** devolve a conversa ao vídeo.
+- **Pôr o outro no fim:** ligado por padrão. Desligue se este episódio não leva o outro.
 - **Papo que fica, mas pode sair:** só sugestão. Sai se você clicar em **Tirar**.
 - **Cartões** (“20 minutos procurando a chave depois...”): mude o texto ou desligue.
 - **No episódio anterior:** até 30 segundos do episódio passado, dentro da introdução. O Studio decide se entra, e você pode pôr, tirar ou dizer qual é o episódio anterior. **Montar agora para ouvir** pede ao Claude para escolher as falas.
@@ -279,29 +280,16 @@ Trocar de versão é na hora (os cortes que você marcou à mão ficam; **Ctrl+Z
 
 > O que muda sozinho nos episódios: conversa boa fica mesmo com o jogo parado; desfecho só entra com a explicação dele; o som atravessa a emenda quando não tem fala no caminho; tentativas repetidas viram uma montagem com contador. Para voltar ao jeito antigo de ligar os trechos: `episodio_costura` = `false` no `config.json` (seção 11).
 
-**Gerar direto do editor (no Studio de antes).** **Gerar o episódio** (botão claro, no topo do editor): gera a partir do vídeo **original**, com os cortes, o fade de áudio em cada emenda e o **outro** no final. Se o app fechar no meio, na próxima vez ele **continua de onde parou**.
+**Gerar o episódio** gera a partir do vídeo **original**, com os cortes, o fade de áudio em cada emenda e o **outro** no final. Se o app fechar no meio, na próxima vez ele **continua de onde parou**.
 
-> Tudo é salvo sozinho (no máximo 1 s depois de cada mudança). A primeira versão do `edicao.json` de cada vez que você abre o editor fica guardada em `edicao.anterior.json`.
-
-> **Sem o player** (faltou o arquivo `libmpv-2.dll`): o editor abre do mesmo jeito, mostrando só as miniaturas, sem som. Dá para cortar normalmente. Reinstalar o Studio costuma resolver.
+> Clique em **Salvar** (ou `Ctrl+S`); se fechar sem salvar, o Studio avisa. A primeira versão do `edicao.json` de cada vez que você abre o editor fica guardada em `edicao.anterior.json`.
 
 ### Passo 3 (outro jeito) — Edição do Claude: título, capítulos e cortes grandes
-1. **Editar com o Claude.** Selecione o vídeo e clique em **Edição do Claude** na lateral (ou no botão direito). O Studio manda a transcrição para o Claude Code e recebe o `edicao.json` sozinho (com progresso, Cancelar, novas tentativas e conferência, como nos cortes). O Claude marca só o que **realmente não tem nada acontecendo** (espera, menu, tela parada, papo sem nada), os capítulos, o título, a descrição e as tags.
-   - **Sem o Claude Code:** o pedido sai copiado (jeito antigo). Se a conversa não tiver acesso ao PC, copie o JSON que o Claude mandar e use **Colar edicao.json** (botão direito no projeto ou *Mais opções* na revisão).
-2. **Revisar.** Abre a janela de revisão:
-   - no topo, a duração original → a duração do episódio;
-   - a **linha do tempo** do vídeo inteiro: em **cinza claro** o que sai, em **cinza escuro** o que você mandou manter, e os **capítulos**. Clique num trecho para achar na lista;
-   - a lista do que vai **SAIR**, com início, fim, duração e o motivo que o Claude deu; **caixinha** (ou `Espaço`) para manter/remover;
-   - **botão direito** num trecho (na lista ou na linha do tempo): ▶ **Ouvir o trecho que sai** (abre o primeiro minuto dele) · ▶ **Ouvir a emenda** (5 s antes + 5 s depois, já emendados) · **Manter este trecho** · **Remover este trecho**;
-   - ⚠ nos trechos com menos de 30 s;
-   - **Incluir o outro no final** (ligado por padrão) e a situação da pasta `outro\` (seção 5);
-   - **Gerar prévia (10 min):** gera só os primeiros 10 minutos e mostra quanto tempo o episódio inteiro vai levar;
-   - **Mais opções ▾:** ouvir emenda, pedir de novo ao Claude, colar edicao.json, abrir a pasta do episódio.
-   > O Claude só vê a transcrição, não a tela. Por isso a revisão é obrigatória: ouça os trechos duvidosos antes de gerar.
-3. **Gerar.** Clique em **Gerar episódio** (botão claro). Uma janela preta mostra o progresso e o tempo que falta.
-   - Um episódio de 1h30 leva uns 25 a 40 minutos, conforme o PC.
-   - Se o vídeo já tiver episódio, o anterior vai para `episodio\antigos\<data>`. Nada é apagado.
-   - Tudo fica em `shorts\<nome do vídeo>\episodio`: o `.mp4` e o `textos_episodio.txt` (título, descrição **com os capítulos**, inglês, 3 opções de título, ideia da miniatura e tags).
+Para uma live que só foi transcrita. O Claude lê a transcrição e marca o que **não tem nada acontecendo** (espera, menu, tela parada), os capítulos, o título e a descrição.
+1. Na live, **Mais ações → Pedir os cortes grandes ao Claude**. Acompanhe em **Rodando agora**. Se já havia uma edição, ela fica guardada em `edicao_anterior.json`.
+   - **Sem o Claude Code no PC:** **Copiar o pedido da edição**, cole na conversa com o Claude, copie a resposta e clique em **Colar a resposta do Claude**.
+2. **Editar a live**: confira os cortes. O Claude só vê a transcrição, não a tela, então ouça os trechos duvidosos.
+3. **Revisar e gerar o episódio.** Um episódio de 1h30 leva uns 25 a 40 minutos, conforme o PC. O anterior vai para `episodio\antigos\<data>`; nada é apagado. O `.mp4` e o `textos_episodio.txt` ficam em `shorts\<nome do vídeo>\episodio`.
 
 ### Passo 4 — Publicar o episódio
 Botão **Publicar** (na revisão, no botão claro ou no botão direito do projeto). Abre a mesma revisão dos Shorts, com a descrição **já com os capítulos**, as tags, a sugestão de horário (padrão: amanhã às 18:00, ajustável) e **Escolher thumb...** (senão vai um quadro do vídeo). Depois de agendado, o projeto mostra "✓ Publicado".
@@ -384,38 +372,8 @@ de tema no meio, o melhor momento no fim, uma frase de agradecimento e o seu out
 
 **Antes de apagar lives antigas:** depois de apagada, a live só entra na retrospectiva se for baixada de novo.
 
-### Retrospectiva antiga (só no Studio de antes)
-As retrospectivas criadas até a 1.20.0 continuam abrindo na lista de Vídeos longos. Para criar uma do jeito antigo, abra
-o **Studio de antes** (canto de baixo da tela). Ela junta os melhores momentos de **várias lives** (uma série inteira, as
-lives que você escolher ou as de um período) num vídeo só, sem blocos nem etiquetas.
-- Cada live precisa dos **melhores momentos** (o "Analisar a live" já faz; as notas de 1 a 10 do Claude). A
-  retrospectiva não transcreve nem analisa de novo; se faltar, o Studio prepara sozinho antes.
-- **Começar:** no Studio de antes, aba **Vídeos longos > Nova retrospectiva**. Dê um nome, escolha a duração (20, 40 ou 60 min, ou
-  escreva outra) e de onde vêm os momentos:
-  - **Uma série:** todas as lives da série, em ordem de episódio.
-  - **Lives que eu marcar:** marque na lista (Ctrl + clique para várias).
-  - **Um período:** de/até (AAAA-MM-DD) e clique em Procurar.
-  - **Vídeos baixados do YouTube** (lives antigas que não estão mais no PC; o Studio não baixa nada): baixe pelo
-    YouTube Studio > Baixar e clique em **Adicionar vídeos...** ou **Adicionar uma pasta...**. O número do episódio
-    vem do nome do arquivo ("GTA SA #12" = 12); para trocar, selecione o vídeo, escreva o número e clique em
-    **Trocar**. Cada vídeo só é transcrito e ganha os melhores momentos (bem mais rápido que analisar). Depois eles
-    aparecem em Vídeos longos como **"Fonte de retrospectiva"** (não vão para a aba Shorts).
-- **Montar:** o Studio prepara o que falta e o Claude escolhe os momentos, em ordem cronológica, com pelo menos um de
-  cada live, e escreve título, descrição, tags e capítulos. Sem o Claude, vai pelas notas. Acompanhe em "Abertas
-  agora"; no fim, clique em **Revisar a retrospectiva**.
-- **Revisar** (botão claro da retrospectiva): a lista de clipes, com a miniatura, o episódio, a nota e a duração,
-  e a **duração total** em cima.
-  - **▶** assiste o clipe. **≡** (segure e arraste) ou **↑ ↓** mudam a ordem. **✕** tira o clipe (ele vira reserva).
-  - **−2 / +2** do **começo** e do **fim** mexem 2 segundos por clique.
-  - **Botão direito num clipe:** dar nome ao capítulo que começa nele (ou tirar), **trocar por** um momento de
-    reserva, assistir, tirar.
-  - Tudo é gravado na hora. **Montar de novo (Claude)** pede uma lista nova (a de agora é trocada).
-- **Gerar a retrospectiva:** o vídeo sai em `episodio\` da retrospectiva: tudo no mesmo tamanho (barras pretas se
-  uma live for menor), sem os silêncios de dentro dos clipes, transição curta entre eles, sem nada escrito na tela,
-  com o outro no fim e os capítulos. Se fechar no meio, gerar de novo continua de onde parou. Se mexer na lista
-  depois de gerar, a trilha pede para gerar de novo. Ajuste: `compilacao_transicao` (seção 11).
-- **Publicar:** como um episódio (botão claro **Publicar**). O título, a descrição e as tags já vêm do Claude e dá
-  para mudar na revisão de agendar.
+### Retrospectiva antiga
+As retrospectivas criadas até a 1.20.0 continuam na lista de Vídeos longos: dá para abrir, assistir os clipes, mudar a ordem, trocar por um de reserva, tirar, montar de novo com o Claude, gerar e publicar. Para criar uma nova, use a **Retrospectiva do ano** (acima).
 
 ---
 
@@ -425,7 +383,7 @@ Uma playlist de episódios **já publicados** vira um vídeo com os melhores mom
 para isso: cada episódio tem intro, despedida e outro, e ia tudo junto.
 
 1. Ponha o vídeo do seu outro na pasta do outro (seção 5): é por ele que o Studio acha e tira o outro de cada episódio.
-2. Em **Vídeos longos > Melhores de uma série**, escolha a pasta da playlist (`01 - título.mp4`, `02 - ...`). Pode
+2. Em **Vídeos longos > Melhores da série**, escolha a pasta da playlist (`01 - título.mp4`, `02 - ...`). Pode
    escolher uma pasta com várias playlists: elas entram na fila.
 3. Clique em **Analisar** e deixe rodando. Ele transcreve o que falta, marca os momentos e monta o roteiro.
 4. Abra a série e clique em **Revisar a série**: ouça, arraste, troque por um de reserva, ajuste o começo e o fim, tire
@@ -729,6 +687,7 @@ Abra em *Configurações → Configurações avançadas (config.json)* (Bloco de
 | `mm_nota_minima` / `mm_piso_min` / `mm_teto_parte` | Nota mínima do "material bom" / duração mínima em minutos (só se houver material) / acima de tantos minutos o vídeo vira Parte 1 e Parte 2 | `7` / `60` / `150` |
 | `mm_por_ep_max` / `mm_teto_por_ep` | Na pré-seleção: até tantos momentos por episódio (`0` = o Studio calcula pelo tamanho do episódio) / no máximo esta fração do vídeo para um episódio só | `0` / `0.25` |
 | `mm_abertura` / `mm_ordem_por_episodio` | `direto` (começa no 1º momento forte) ou `trailer` (as diretrizes dizem que vídeo longo não tem gancho) / episódios em ordem, um bloco por episódio | `direto` / `true` |
+| `mm_video_inteiro` | Série sai como um vídeo só: na ordem em que aconteceu, sem cartela nem texto, com corte e música pelo ritmo de cada cena (`false` = blocos separados por cartela) | `true` |
 | `mm_cartela_duracao` / `mm_respiro` / `mm_jl_cut` | Segundos da cartela "EP 3 · título" / do respiro entre dois momentos / do som de um momento que continua por cima do próximo (L-cut) | `1.2` / `0.7` / `0.3` |
 | `mm_teto_flash_min` / `mm_teto_camera_min` / `mm_teto_zoom_min` | Efeitos: 1 flash a cada tantos minutos (série de terror: livre) / câmera em destaque / zoom | `15` / `3` / `1` |
 | `mm_texto_impacto` / `mm_top10` / `mm_shorts_nota` | Texto grande de impacto ("NOCAUTE!") / Top 10 da série (o perfil da série manda) / nota para um momento virar Short | `false` / `true` / `9` |
@@ -832,30 +791,16 @@ O Studio junta sozinho o que ajuda a achar o problema (versão, tela, vídeos se
 
 ---
 
-## 15. A tela de edição do Short (desde a 1.9.1, estilo CapCut)
-A janela **Revisar legendas** é uma tela de edição como a do CapCut. Ela já abre com tudo montado:
+## 15. A tela de revisar os Shorts
+Em **Shorts → Revisar os Shorts**: à esquerda a lista, no meio o vídeo pronto, à direita as abas.
+- **Legenda:** clique numa fala e corrija o texto; o vídeo vai até ela. Botão direito na fala: ouvir, mudar o tempo, trocar quem fala, censurar, inserir, excluir.
+- **Quem fala:** a cor e o dono de cada voz.
+- **Som:** música (trocar, ouvir, volume) e efeitos (pôr, tirar, mudar o tempo e o volume).
+- **Montagem:** gancho, texto do começo, enquadramento, efeitos e final.
+- **Ajustar o corte:** abre o pedaço da live com a linha do tempo. Arraste as bordas para mudar o começo e o fim; **I**, **O** e **X** cortam no meio. A legenda acompanha: as palavras do pedaço cortado somem.
+- **Renderizar** gera o Short com as mudanças. Em **Mais opções** ficam voltar ao original, abrir a pasta e excluir.
 
-```
-┌──────────┬────────────────────┬──────────────────────┐
-│ SHORTS   │   VÍDEO DO SHORT   │ Legenda│Falantes│Áudio│
-│ 01 ...   │   (vertical)       │ falas + caixa        │
-│ 02 ...   │ ▶ 1x 1,5x 2x 4x    │ Salvar Renderizar    │
-├──────────┴────────────────────┴──────────────────────┤
-│ VÍDEO    miniaturas, som, cortes (fica / sai)         │
-│ LEGENDA  [fala 1] [fala 2] [fala 3]                   │
-│ MÚSICA   ~~~~~~~~ ♪ efeitos                           │
-└───────────────────────────────────────────────────────┘
-```
-
-1. **Clique num Short** na lista da esquerda: o vídeo, as falas e a timeline dele já carregam.
-2. **Clique numa fala** (na lista da direita ou num bloco da faixa LEGENDA): o vídeo vai até ela. **Espaço** toca o vídeo dali (e pausa). A fala que está tocando fica azul.
-3. **1x · 1,5x · 2x · 4x** mudam a velocidade (a voz continua normal). **Prévia** toca o Short já sem os pedaços cortados. **Vertical** (no topo do vídeo) mostra o Short como ele vai sair: câmera em cima, jogo embaixo.
-4. **Na timeline**, as **bordas claras** são o começo e o fim do Short: arraste para mudar. O que fica fora aparece escuro.
-5. **Cortar dentro do Short:** clique na timeline (para o foco ir para ela) e use **I** (início), **O** (fim) e **X** (cortar). As **sugestões** (respiros e silêncios) aparecem coloridas: **◀ ▶** passam por elas, **✔** aceita, **✖** recusa, **Todas** aceita todas. **Sugerir** (em cima do vídeo) refaz as sugestões.
-6. **Renderizar** gera o Short com os cortes. **A legenda acompanha:** as palavras de um pedaço cortado somem, e o resto entra no lugar certo (a cor de cada pessoa também).
-- Tudo é salvo sozinho em `edicao_shorts\NN_autoedit.json`. Se o Claude refizer os cortes do vídeo (outro trecho), essa edição deixa de valer.
-- Mudou o começo ou o fim? Uma legenda que você revisou a mão para o trecho antigo deixa de valer (como acontecia quando o corte mudava).
-- Sem o player de vídeo, o meio mostra só a miniatura, e o Espaço toca o áudio da fala.
+Mudou o começo ou o fim? Uma legenda que você revisou a mão para o trecho antigo deixa de valer.
 
 ## 16. Atalhos do editor de vídeo
 Aperte **?** dentro do editor para ver esta lista.
@@ -880,7 +825,7 @@ Aperte **?** dentro do editor para ver esta lista.
 | **Ctrl + Z** / **Ctrl + Shift + Z** | desfazer / refazer (sem limite) |
 | **Ctrl + roda do mouse** | zoom na timeline |
 | **Alt + arrastar a borda** | ajustar sem grudar em palavra ou troca de cena |
-| **Ctrl + S** | salvar agora (ele já salva sozinho) |
+| **Ctrl + S** | salvar |
 
 Botão direito num trecho: **Manter · Cortar · Acelerar 2x · Ouvir só este trecho · Mandar para Shorts · Virar capítulo · Nota**.
 
@@ -1007,7 +952,7 @@ O botão fica na tela Canal, em cima da lista de vídeos (só com as contas do S
 
 ---
 
-## 21. Editar sozinho (desde a 1.29.0)
+## 21. Editar sozinho (desde a 1.31.0)
 
 1. Em **Início**, clique em **Editar sozinho** e escolha a pasta onde o OBS salva as gravações. É só na primeira vez.
 2. Grave. Quando o arquivo termina de ser gravado, o Studio começa: transcreve, analisa, faz os Shorts e o episódio, confere e escolhe
@@ -1024,12 +969,12 @@ O botão fica na tela Canal, em cima da lista de vídeos (só com as contas do S
 - **Papo sem graça** fica no vídeo até você responder, na própria tela, se ele pode sair sozinho.
 - **Live em partes:** ele junta quando os nomes têm data e hora em sequência (ou números seguidos), o intervalo é menor que 15 minutos e o
   formato é igual. Depois da última parte, espera 20 minutos.
-- **Conferir e consertar sozinho** (em **Opções**, desde a 1.30.0): antes de aparecer em Prontos, cada vídeo é conferido e consertado uma vez. Fica
+- **Conferir e consertar sozinho** (em **Opções**, desde a 1.32.0): antes de aparecer em Prontos, cada vídeo é conferido e consertado uma vez. Fica
   a melhor das duas versões. Gasta um pouco mais do plano do Claude e do tempo do PC.
-- **Aprender com vídeos de referência** (em **Opções**, desde a 1.31.0): o Studio abre a pasta `aprender`. Ponha nela vídeos editados do
+- **Aprender com vídeos de referência** (em **Opções**, desde a 1.33.0): o Studio abre a pasta `aprender`. Ponha nela vídeos editados do
   jeito que você gosta. Ele estuda um por vez, quando não tem nada para editar, e guarda só números. Com 5 vídeos de um tipo ele começa a
   tirar conclusões, que aparecem na tela Prontos.
-- **O que ele aprendeu** (desde a 1.32.0): abre a lista do que o Studio aprendeu, uma linha por coisa, com **Desfazer**. **Usar na edição** põe isso
+- **O que ele aprendeu** (desde a 1.34.0): abre a lista do que o Studio aprendeu, uma linha por coisa, com **Desfazer**. **Usar na edição** põe isso
   nos próximos vídeos. **Testar nos Shorts** deixa os números do canal decidirem o que fica; precisa do canal ligado e leva meses. O que você
   mexe num vídeo e o que você mudou nas configurações sempre mandam mais. Para ver a diferença com os seus olhos:
   `python -m qualidade.comparar --conhecimento --projeto "nome"`.

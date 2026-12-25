@@ -113,12 +113,10 @@ respeita o limite do dia.
 `"redes_sociais_ativo": false` e abra o Studio de novo. A aba some e nada do robô roda.
 
 **Remover de vez (no código):**
-1. Apague a pasta `app/redes_sociais/` e o arquivo `app/interface/pagina_redes_sociais.py`.
-2. Procure `redes sociais (1.12.0)` no código e desfaça cada linha marcada:
-   `app/interface/janela_principal.py` (importação, `TELA_REDES`, `telas_da_barra`, `_montar_aba_redes`, rodapé dos
-   atalhos), `app/interface/tela_tarefa.py` (nomes das tarefas), `app/nucleo/comum.py` (os ajustes `redes_sociais_*`),
-   `app/requirements.txt` (`patchright`), `build/montar_app.ps1` (a pasta, o teste dos módulos e este documento) e
-   `testes/test_telas.py` (a aba no teste botão por botão e os 2 testes do fim). Apague também `testes/test_1_12_0.py`.
+1. Apague a pasta `app/redes_sociais/`.
+2. Procure `redes_sociais` e `redes sociais (1.12.0)` no código e desfaça: `app/interface_web/paginas.py`, `web/telas.js` (`TelaRedes`),
+   `web/janelas.js` (Contas do robô), `web/index.html` (o item do menu), `app/nucleo/comum.py` (os ajustes `redes_sociais_*`),
+   `app/requirements.txt` (`patchright`) e `build/montar_app.ps1`. Apague também `testes/test_1_12_0.py`.
 3. Tire este arquivo e as seções "Reels e TikTok" do `COMO USAR.md`, do `PUBLICAR.md`, do `README.md` e do
    `CLAUDE.md`.
 4. No PC: apague a pasta `%LOCALAPPDATA%\FamosoZora Studio\redes_sociais` (login do robô, prints) e, se quiser, o

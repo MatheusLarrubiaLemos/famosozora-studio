@@ -1,4 +1,4 @@
-# PRONTOS PARA POSTAR nas telas novas (1.29.0): o botao "Editar sozinho" do Inicio, a lista do que o modo automatico terminou,
+# PRONTOS PARA POSTAR nas telas novas (1.31.0): o botao "Editar sozinho" do Inicio, a lista do que o modo automatico terminou,
 # o que ele esta fazendo, Pausar e Continuar, o diario e o que so o dono pode fazer. O motor fica em app/automatico/; a tela,
 # em web/prontos.js. "Postar" so ABRE a revisao antes de publicar de sempre, ja preenchida: quem confirma e o dono.
 import threading

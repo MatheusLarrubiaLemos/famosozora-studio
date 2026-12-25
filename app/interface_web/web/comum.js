@@ -221,11 +221,12 @@ async function entrarNoClaude(app) {
   if (await api("config_login_claude")) app.avisar("Abri a janela do Claude. Entre na sua conta no navegador e autorize. Depois, confira em Configurações > Claude > Ver se o Claude está logado.", "info");
 }
 
-/** O que oferecer quando uma tarefa termina (a mesma ideia da tela Tarefa do Studio de antes). */
+/** O que oferecer quando uma tarefa termina. */
 function acoesDepois(app, t) {
   const p = t.projeto;
   const m = t.modulo;
   const lista = [];
+  if (t.id === "lote") lista.push({ texto: "Ver o lote", fazer: async () => { const e = await api("lote_estado"); if (e && e.lote) app.janelas.acompanharLote(e.lote); } });
   if (m === "shorts.gerar_shorts" && p) {
     lista.push({ texto: "Revisar os Shorts", fazer: () => app.janelas.revisarShorts(p) });
     lista.push({ texto: "Abrir a pasta", fazer: () => api("pasta", { p, sub: "prontos" }) });

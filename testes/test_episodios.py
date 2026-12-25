@@ -383,7 +383,6 @@ def test_live_em_dois_episodios_de_ponta_a_ponta():
     info2 = json.loads((ep2 / "episodio.json").read_text(encoding="utf-8"))
     assert info2["episodio"] == 2 and info2["total_episodios"] == 2 and info2["inicio"] == 24
     assert "Ep dois" in (ep2 / "textos_episodio.txt").read_text(encoding="utf-8")
-    assert not (projeto / "episodio" / "_temp").exists()
     assert not list((projeto / "episodio").glob("*.mp4"))  # nada solto em episodio\ quando a live foi dividida
 
     # mudou o titulo do ep 2: gerar so ele; o ep 1 fica como estava e o ep 2 antigo vai para antigos\

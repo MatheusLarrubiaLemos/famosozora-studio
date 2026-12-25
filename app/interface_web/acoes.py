@@ -1,7 +1,7 @@
 # O que os BOTOES da interface nova fazem (telas em HTML, docs/INTERFACE_NOVA.md).
-# Mesma ideia do Studio de antes: cada passo pesado (transcrever, gerar Shorts, gerar o episodio...) roda como
+# Cada passo pesado (transcrever, gerar Shorts, gerar o episodio...) roda como
 # PROCESSO SEPARADO com o mesmo comando ("python -m shorts.gerar_shorts <pasta>"); aqui so acompanhamos o que ele
-# escreve para mostrar a etapa, a % e o tempo que falta (nucleo/progresso.py), como a tela "Tarefa" do Tkinter.
+# escreve para mostrar a etapa, a % e o tempo que falta (nucleo/progresso.py).
 # O pedido de cortes ao Claude roda numa linha separada (shorts/cortes_com_claude.py), igual a janela do Claude.
 import os
 import subprocess
@@ -32,7 +32,7 @@ NOMES = {"nucleo.transcrever": "Transcrever", "shorts.gerar_shorts": "Gerar Shor
          "nucleo.medir_transcricao": "Medir a transcrição", "qualidade.comparar": "Comparar as versões",
          "nucleo.codificador": "Medir a placa Intel", "nucleo.amostra_efeito": "Amostra do efeito",
          "videos_longos.recapitulacao": "Montar a recapitulação",
-         "canal.coletar": "Atualizar os números do canal", "canal.envio": "Enviar para o YouTube",
+         "autoedit.proxy": "Refazer a cópia leve", "canal.coletar": "Atualizar os números do canal", "canal.envio": "Enviar para o YouTube",
          "publicacao.embalagem": "Sugerir título e thumb",
          "canal.corrigir": "Arrumar as descrições", "publicacao.pacote_live": "Preparar a live",
          "canal.chat": "Acompanhar o chat", "publicacao.medir_video": "Conferir antes de publicar"}  # fmt: skip
@@ -55,7 +55,10 @@ GERUNDIO = {"Transcrever": "Transcrevendo", "Gerar Shorts": "Gerando os Shorts",
             "Arrumar as descrições": "Arrumando as descrições no canal",
             "Sugerir título e thumb": "Fazendo as sugestões de título e thumb",
             "Aprender com os números": "Aprendendo com os números",
-            "Ligar o canal": "Esperando você entrar no Google"}  # fmt: skip
+            "Atualizar o Studio": "Atualizando o Studio", "Refazer a cópia leve": "Refazendo a cópia leve do editor",
+            "Editar com o Claude": "O Claude está marcando o que sai", "Analisar várias lives": "Analisando as lives",
+            "Separar em episódios": "O Claude está separando a live em episódios",
+            "Escolher os melhores momentos": "O Claude está escolhendo os melhores momentos", "Ligar o canal": "Esperando você entrar no Google"}  # fmt: skip
 
 _tarefas = {}  # id -> Tarefa (as que terminaram ficam ate a tela dispensar ou o Studio fechar)
 _trava = threading.Lock()
@@ -70,16 +73,32 @@ def nome_da_tarefa(modulo: str, args) -> str:
     return TESTE_DO_ENVIO if modulo == "canal.envio" and "--teste" in args else nome
 
 
+TRADUCOES = [("No such file or directory", "arquivo ou pasta não encontrado"),
+             ("Permission denied", "o Windows não deixou mexer no arquivo (ele está aberto em outro programa?)"),
+             ("No space left on device", "o disco está cheio"),
+             ("CUDA out of memory", "faltou memória na placa de vídeo"),
+             ("MemoryError", "faltou memória no PC"),
+             ("Invalid data found when processing input", "o vídeo parece estragado (o ffmpeg não conseguiu ler)")]  # fmt: skip
+
+
+def _traduzir(frase: str) -> str:
+    """Os erros mais comuns em portugues, com o texto original entre parenteses."""
+    for ingles, portugues in TRADUCOES:
+        if ingles in frase:
+            return f"{portugues[0].upper()}{portugues[1:]}.  ({frase[:160]})"
+    return frase
+
+
 def frase_do_erro(texto: str, codigo) -> str:
     """A linha "[ERRO] ..." que o programa escreveu, ou a ultima linha que diz algo."""
     linhas = [x.strip() for x in texto.replace("\r", "\n").splitlines() if x.strip()]
     for linha in reversed(linhas):
         if linha.startswith("[ERRO]"):
-            return linha[6:].strip()
+            return _traduzir(linha[6:].strip())
     ignorar = ("Traceback", "File ", "Tire um print", "(detalhes em", "Pressione ENTER", "^")
     for linha in reversed(linhas):
         if not linha.startswith(ignorar):
-            return linha[:300]
+            return _traduzir(linha)[:300]
     return f"O programa parou com erro (código {codigo})."
 
 
@@ -208,7 +227,11 @@ def rodar_funcao(nome: str, trabalho, projeto: str = "", ao_terminar=None, autom
 
 
 def tarefas() -> list:
-    return [t.retrato() for t in sorted(_tarefas.values(), key=lambda t: t.inicio, reverse=True)]
+    from interface_web import lote
+
+    do_lote = lote.tarefa()  # o lote de Shorts tem motor proprio, mas aparece junto com as outras
+    lista = [t.retrato() for t in list(_tarefas.values())] + ([do_lote] if do_lote else [])
+    return sorted(lista, key=lambda t: t["inicio"], reverse=True)
 
 
 def tarefa(id_: str) -> Tarefa | None:
@@ -216,6 +239,10 @@ def tarefa(id_: str) -> Tarefa | None:
 
 
 def detalhes(id_: str) -> dict:
+    from interface_web import lote
+
+    if id_ == lote.ID and lote.tarefa():
+        return {**lote.tarefa(), "linhas": lote.linhas()}
     t = _tarefas.get(id_)
     if not t:
         return {"erro": "tarefa não encontrada"}
@@ -225,6 +252,10 @@ def detalhes(id_: str) -> dict:
 
 
 def parar(id_: str) -> bool:
+    from interface_web import lote
+
+    if id_ == lote.ID:
+        return lote.cancelar()
     t = _tarefas.get(id_)
     if not t or t.fim is not None:
         return False
@@ -253,29 +284,52 @@ def responder(id_: str, texto: str) -> bool:
 
 
 def dispensar(id_: str):
+    from interface_web import lote
+
+    if id_ == lote.ID:
+        lote.dispensar()
     t = _tarefas.get(id_)
     if t and t.fim is not None:
         _tarefas.pop(id_, None)
 
 
 def rodando_alguma() -> bool:
-    return any(t.fim is None for t in _tarefas.values())
+    from interface_web import lote
+
+    return any(t.fim is None for t in _tarefas.values()) or lote.rodando()
 
 
-def parar_para_fechar():
+def parar_para_fechar(menos: str = ""):
     """O Studio vai fechar ou atualizar: a edicao automatica nao comeca nada novo, e o que parar agora nao conta como "voce parou"."""
+    _segurar_o_automatico(True)
+    parar_todas(menos)
+
+
+def desistiu_de_fechar():
+    """A atualizacao deu errado e o Studio continua aberto: a edicao automatica volta a andar."""
+    _segurar_o_automatico(False)
+
+
+def _segurar_o_automatico(sim: bool):
     try:
         from automatico import motor
 
-        motor.motor().vai_fechar()
+        if sim:
+            motor.motor().vai_fechar()
+        else:
+            motor.motor().segurar = False
     except Exception as e:  # noqa: BLE001 - fechar tem que funcionar de qualquer jeito
         registrar("modo automático: não consegui avisar que o Studio vai fechar", e)
-    parar_todas()
 
 
-def parar_todas():
+def parar_todas(menos: str = ""):
+    """Para tudo (menos a tarefa com esse id: a propria atualizacao). O lote fica guardado para continuar depois."""
+    from interface_web import lote
+
     for t in list(_tarefas.values()):
-        parar(t.id)
+        if t.id != menos:
+            parar(t.id)
+    lote.parar_para_fechar()
 
 
 def _gravar_rodando():
@@ -326,8 +380,9 @@ def transcrever(nome: str = "", video: str = "", longo: bool = False) -> Tarefa:
         projeto = nome_seguro(Path(video).stem)
     elif nome:
         v = video_do_projeto(_pasta(nome))
-        if v:
-            args.append(str(v))
+        if not v:
+            raise Aviso("Não achei o vídeo desta live (foi movido, renomeado ou apagado?).")
+        args.append(str(v))
         projeto = nome
     else:
         projeto = ""
@@ -368,7 +423,7 @@ def pedir_cortes(nome: str, automatico: bool = False) -> Tarefa:
 
 
 def diretrizes() -> Path:
-    """As diretrizes do canal (o mesmo arquivo que o Studio de antes manda para o Claude)."""
+    """As diretrizes do canal (o arquivo que vai junto nos pedidos ao Claude)."""
     from nucleo.comum import PASTA_APP
 
     for arq in (PASTA_APP / "DIRETRIZES DO CANAL.md", PASTA_APP / "docs" / "DIRETRIZES DO CANAL.md"):
@@ -465,7 +520,7 @@ EXPLICA_EXCLUIR = {
 
 
 def opcoes_de_excluir(nome: str, tela: str = "shorts") -> dict:
-    """As opcoes da janela Excluir (a mesma da tela antiga interface/janela_excluir.py), com quanto cada uma libera."""
+    """As opcoes da janela Excluir, com quanto cada uma libera."""
     from nucleo.limpeza import MODOS, itens_para_excluir, tamanho_dos_itens, tamanho_txt, video_original
     from publicacao import fila
     from publicacao.pacote import pacotes_dos_videos
@@ -625,25 +680,25 @@ def escolher_pasta_de_videos(titulo: str = "Escolha a pasta com as partes") -> l
     return [str(v) for v in videos]
 
 
-def abrir_studio_classico(*extra: str):
-    """Abre o Studio de antes (Tkinter), para o que ainda so existe la. "--atualizar": ja procura a versao nova."""
-    from nucleo.comum import FERRAMENTAS
-
-    pyw = PY.with_name("pythonw.exe") if PY.with_name("pythonw.exe").exists() else PY
-    subprocess.Popen([str(pyw), str(FERRAMENTAS / "main.py"), "--classico", *extra], cwd=str(FERRAMENTAS),
-                     creationflags=SEM_JANELA)  # fmt: skip
-
-
 def _arquivo_permitido(caminho: str) -> Path | None:
     """So arquivos da pasta de trabalho e os efeitos sonoros (ou o video original de um projeto ou de uma live da
     retrospectiva), nada de caminho de fora."""
-    from nucleo.comum import DADOS_APP, PASTA_CANAL, PASTA_EFEITOS, PASTA_EFEITOS_APP, PASTA_PUBLICAR
+    from nucleo.comum import (
+        DADOS_APP,
+        PASTA_CANAL,
+        PASTA_EFEITOS,
+        PASTA_EFEITOS_APP,
+        PASTA_MUSICAS,
+        PASTA_MUSICAS_APP,
+        PASTA_PUBLICAR,
+    )
     from nucleo.etapas import lido
 
     if not caminho:
         return None
     arq = Path(caminho).resolve()
-    sons = [PASTA_EFEITOS, PASTA_EFEITOS_APP, DADOS_APP / "sons_para_ouvir"]  # tocar um som antes de aprovar
+    sons = [PASTA_EFEITOS, PASTA_EFEITOS_APP, PASTA_MUSICAS, PASTA_MUSICAS_APP, DADOS_APP / "sons_para_ouvir",
+            DADOS_APP / "temp" / "ouvir"]  # tocar um som antes de escolher  # fmt: skip
     raizes = [p.resolve() for p in (PASTA_CANAL, PASTA_PUBLICAR, *sons)]
     if any(r == arq or r in arq.parents for r in raizes):
         return arq if arq.exists() else None
@@ -673,6 +728,8 @@ def executar(acao: str, dados: dict) -> dict:
         abertura,
         canal,
         conferencia,
+        cortes,
+        do_claude,
         efeitos,
         embalagem,
         envio,
@@ -681,16 +738,19 @@ def executar(acao: str, dados: dict) -> dict:
         extras,
         jogos,
         legendas,
+        lote,
         mesa,
         paginas,
+        programa,
         prontos,
         qualidade,
+        som_do_short,
     )
 
     p = str(dados.get("p") or "")
     try:
-        telas = (paginas, legendas, extras, abertura, qualidade, efeitos, escolha, episodio, canal, envio, embalagem,
-                 conferencia, jogos, mesa, prontos)
+        telas = (programa, paginas, legendas, extras, abertura, qualidade, efeitos, escolha, episodio, canal, envio, embalagem,
+                 conferencia, jogos, mesa, lote, cortes, som_do_short, do_claude, prontos)  # (programa antes: as acoes "config_" dele)
         for modulo in telas:  # as que tem arquivo proprio
             r = modulo.executar(acao, dados)
             if r is not None:
@@ -760,17 +820,9 @@ def executar(acao: str, dados: dict) -> dict:
                 parar_para_fechar()
                 threading.Timer(0.3, janela.destroy).start()
             return {"ok": True}
-        if acao == "atualizar":  # o Studio de antes baixa e instala a versao nova; esta janela fecha para liberar
-            abrir_studio_classico("--atualizar")
-            if JANELA["webview"] is not None:
-                threading.Timer(1.5, JANELA["webview"].destroy).start()
-            return {"ok": True, "texto": "Abrindo a atualização..."}
-        if acao == "parar_todas":  # a tela so chama isto antes de atualizar
+        if acao == "parar_todas":
             parar_para_fechar()
             return {"ok": True}
-        if acao == "studio_classico":
-            abrir_studio_classico()
-            return {"ok": True, "texto": "Abrindo o Studio de antes..."}
         if acao == "parar":
             return {"ok": parar(str(dados.get("id") or ""))}
         if acao == "responder":

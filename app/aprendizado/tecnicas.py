@@ -1,4 +1,4 @@
-# A LISTA FECHADA do que da para aprender com um video de referencia (1.31.0). Cada tecnica tem uma medida e a faixa em que o canal
+# A LISTA FECHADA do que da para aprender com um video de referencia (1.33.0). Cada tecnica tem uma medida e a faixa em que o canal
 # aceita trabalhar (docs/DIRETRIZES DO CANAL.md e os tetos do config.json): o aprendizado anda dentro dela e nunca passa.
 # ocorrencias() tira as medidas de um video; conferir() so aceita o que o Claude viu se a medida concorda; valores() vira numero.
 from bisect import bisect_left, bisect_right

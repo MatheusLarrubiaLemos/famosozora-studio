@@ -1,7 +1,7 @@
 # Abre a INTERFACE do Studio (telas em HTML, desenho "Grafite + Foco") numa janela do pywebview, que usa o Edge
-# WebView2 que ja vem no Windows. Desde a 1.19.0 e assim que o Studio abre (main.py chama abrir_studio()); o
+# WebView2 que ja vem no Windows. E assim que o Studio abre (main.py chama abrir_studio()); o
 # motor (servidor.py) liga dentro deste processo e desliga junto com a janela. Tambem da para abrir direto no editor
-# de um projeto (o Studio de antes chama):   python -m interface_web.janela [nome do projeto]
+# de um projeto:   python -m interface_web.janela [nome do projeto]
 # Fechar com edicao sem salvar, ou com tarefa rodando, pergunta antes. Enquanto a janela esta aberta, a ponte para o
 # Claude (interface_web/automacao.py) atende os pedidos da pasta automacao\.
 import sys
@@ -13,19 +13,16 @@ from nucleo.comum import rodar
 from nucleo.registro import registrar
 
 TITULO = "FamosoZora Studio"
+FUNDO = "#161616"  # a cor da janela antes de a tela carregar (a mesma --fundo do web/estilo.css)
 
 
 def _avisar_erro(texto: str):
-    """Sem o pywebview ou o WebView2, avisa numa caixinha (a janela nova nem chegou a abrir)."""
+    """Sem o pywebview ou o WebView2 a janela nem chega a abrir: o aviso sai numa caixinha do proprio Windows."""
     try:
-        import tkinter as tk
-        from tkinter import messagebox
+        import ctypes
 
-        raiz = tk.Tk()
-        raiz.withdraw()
-        messagebox.showerror("FamosoZora Studio", texto)
-        raiz.destroy()
-    except Exception:
+        ctypes.windll.user32.MessageBoxW(0, texto, TITULO, 0x10)  # 0x10 = o icone de erro
+    except (AttributeError, OSError):  # (fora do Windows)
         print(texto)
 
 
@@ -99,7 +96,7 @@ def _ao_fechar(janela):
         janela.destroy()
 
     def ao_fechar():
-        if estado["pode"] or acoes.JANELA["pode_fechar"]:
+        if estado["pode"] or acoes.JANELA.get("pode_fechar"):  # (pode_fechar: atualizar e trocar de pasta)
             return True
         if not estado["perguntando"]:  # clicar no X de novo nao pergunta duas vezes
             estado["perguntando"] = True
@@ -109,22 +106,45 @@ def _ao_fechar(janela):
     return ao_fechar
 
 
-def abrir_studio(projeto: str = "", avisar: bool = False) -> bool:
-    """Abre a janela e so volta quando ela fechar. False = nao conseguiu abrir (o main.py abre o Studio de antes).
-    avisar=True: explica o erro numa caixinha (quando nao tem o Studio de antes para cair)."""
-    from interface.tema import FUNDO
+def _aceitar_arquivos(janela):
+    """Arrastar um video do Explorer para dentro da janela: a tela pergunta se e para Shorts ou para video longo.
+    So a janela sabe o caminho do arquivo (a pagina so recebe o nome)."""
+    import json
+
+    from webview.dom import DOMEventHandler
+
+    def soltou(evento):
+        arquivos = (evento.get("dataTransfer") or {}).get("files") or []
+        caminhos = [a["pywebviewFullPath"] for a in arquivos if a.get("pywebviewFullPath")]
+        if caminhos:
+            janela.evaluate_js(f"window.app.soltou({json.dumps(caminhos)}); 1")  # (o "1": nao espera a pessoa responder)
+
+    try:
+        janela.dom.document.events.drop += DOMEventHandler(soltou)
+    except Exception as e:  # noqa: BLE001 - sem isto o "Adicionar live" continua funcionando
+        registrar("interface nova: não consegui ligar o arrastar de vídeos", e)
+
+
+def abrir_studio(projeto: str = "") -> bool:
+    """Abre a janela e so volta quando ela fechar. False = nao conseguiu abrir (ja avisou o porque)."""
     from interface_web import automacao, servidor
+    from nucleo.comum import ler_ajustes, preparar_pasta_trabalho
 
     try:
         import webview
     except ImportError as e:
         registrar("interface nova: pywebview não instalado", e)
-        if avisar:
-            _avisar_erro("A interface nova precisa da biblioteca pywebview, que não está instalada.\n\n"
-                         "No modo desenvolvedor, abra o “Studio (modo desenvolvedor).bat” de novo para instalar.")  # fmt: skip
+        _avisar_erro("O Studio precisa da biblioteca pywebview, que não está instalada.\n\n"
+                     "App instalado: instale o Studio de novo por cima (nada seu se perde).\n"
+                     "Modo desenvolvedor: abra o “Studio (modo desenvolvedor).bat” de novo.")  # fmt: skip
         return False
+    if ler_ajustes().get("pasta_trabalho"):  # (na primeira vez a tela pergunta qual pasta usar: programa.py)
+        try:
+            preparar_pasta_trabalho()
+        except OSError as e:
+            registrar("não consegui preparar a pasta de trabalho", e)
     motor = servidor.iniciar()
-    if not projeto:  # so no Studio (o editor aberto pelo Studio de antes e outro processo: nao atende duas vezes)
+    if not projeto:  # so no Studio (o editor aberto direto num projeto e outro processo: nao atende duas vezes)
         from automatico import motor as automatico
         from interface_web import aviso_windows
 
@@ -136,16 +156,16 @@ def abrir_studio(projeto: str = "", avisar: bool = False) -> bool:
     acoes.JANELA["webview"] = janela  # para escolher arquivos (Adicionar live, thumb...) e fechar ao atualizar
 
     janela.events.closing += _ao_fechar(janela)
+    janela.events.loaded += lambda: _aceitar_arquivos(janela)
     abriu = True
     try:
         webview.start()
     except Exception as e:
         abriu = False
         registrar("interface nova: a janela não abriu", e)
-        if avisar:
-            _avisar_erro("Não consegui abrir a janela nova. Ela usa o “Microsoft Edge WebView2”, que vem no "
-                         "Windows 10 e 11; se ele foi removido, instale de novo pelo site da Microsoft.\n\n"
-                         f"Detalhe: {e}")  # fmt: skip
+        _avisar_erro("Não consegui abrir a janela do Studio. Ela usa o “Microsoft Edge WebView2”, que vem no "
+                     "Windows 10 e 11; se ele foi removido, instale de novo pelo site da Microsoft.\n\n"
+                     f"Detalhe: {e}")  # fmt: skip
     finally:
         acoes.JANELA["webview"] = None
         automacao.desligar()
@@ -156,7 +176,7 @@ def abrir_studio(projeto: str = "", avisar: bool = False) -> bool:
 
 
 def main():
-    abrir_studio(sys.argv[1] if len(sys.argv) > 1 else "", avisar=True)
+    abrir_studio(sys.argv[1] if len(sys.argv) > 1 else "")
 
 
 if __name__ == "__main__":

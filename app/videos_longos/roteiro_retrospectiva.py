@@ -138,7 +138,7 @@ def config_retrospectiva(cfg: dict | None = None, perfil: dict | None = None) ->
             return float(padrao)
 
     minimo = num("mm_retro_min", 30, 5, 240) * 60
-    return {**rm.config_roteiro(cfg, perfil), "modo": MODO, "retro_min": minimo,
+    return {**rm.config_roteiro({**cfg, "mm_video_inteiro": False}, perfil), "modo": MODO, "retro_min": minimo,
             "retro_max": max(minimo, num("mm_retro_max", 60, 5, 300) * 60),
             "retro_fracao": num("mm_retro_fracao", 0.5, 0.1, 1), "teto_jogo": num("mm_retro_teto_jogo", 0.30, 0.1, 1)}  # fmt: skip
 

@@ -1,4 +1,4 @@
-# O APRENDIZADO COM VIDEOS DE REFERENCIA (app/aprendizado/, 1.31.0): o que conta como tecnica, as contas de quando vira conhecimento,
+# O APRENDIZADO COM VIDEOS DE REFERENCIA (app/aprendizado/, 1.33.0): o que conta como tecnica, as contas de quando vira conhecimento,
 # a fala maliciosa que nao muda nada, e o estudo na fila, sempre depois da edicao. O Claude e o Whisper sao de mentira.
 import json
 import random

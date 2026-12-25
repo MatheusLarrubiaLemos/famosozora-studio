@@ -25,7 +25,7 @@ os ajustes do `config.json` estão em `docs/COMO USAR.md` (seção 11). Atualize
 regra, este arquivo) quando mudar algo importante na estrutura.
 
 ## O que é
-App de Windows (Python 3.12 + Tkinter) que transforma as lives de gameplay do canal em **Shorts** e em
+App de Windows (Python 3.12 + telas em HTML numa janela do pywebview) que transforma as lives de gameplay do canal em **Shorts** e em
 **episódios editados** (vídeo longo) e agenda no YouTube pelo Claude do PC. Fluxo dos Shorts: transcrever
 (Whisper) → o Claude escolhe os cortes (`cortes.json`) → gerar os Shorts (ffmpeg) → revisar legendas → publicar.
 Fluxo do vídeo longo: transcrever → o Claude marca o que sai (`edicao.json`) → revisar → gerar o episódio → publicar.
@@ -40,23 +40,25 @@ Fluxo do vídeo longo: transcrever → o Claude marca o que sai (`edicao.json`) 
 
 ## Regras do código (valem para tudo)
 - Passo pesado (ffmpeg, Whisper, Claude) roda como **processo separado**: `rodar_script("modulo", ...)`, com
-  `comum.rodar(main)` no script. Trabalho curto da tela vai em `utilidades.em_segundo_plano`. Nunca rodar ffmpeg ou
+  `comum.rodar(main)` no script. Trabalho curto vai em `acoes.rodar_funcao`. Nunca rodar ffmpeg ou
   cópia de vídeo direto num botão.
-- **Nada de janela solta:** criar com `telas.nova_janela(pai)`, nunca `tk.Toplevel`.
+- **Um Studio só (1.30.0):** a tela é toda em `app/interface_web/`. O Studio antigo (Tkinter) saiu; nada de `tkinter` no `app/`
+  (um teste procura). Janela nova = `Janelas` do `web/janelas.js`, por cima da tela, nunca uma janela do Windows à parte.
+- Botão novo: `POST /api/acao` (`acoes.executar`). Nos dados não use o nome `acao`; `aviso` na resposta = recusa (mensagem de
+  sucesso vai em outro nome, ex.: `recado`).
 - `subprocess` chamado pela tela precisa de `creationflags=CREATE_NO_WINDOW` (`nucleo/video.SEM_JANELA`).
 - Todo JSON é gravado com `gravar_json`. Mídia nunca é apagada de vez: vai para a Lixeira (`nucleo/limpeza.py`).
-- Cor e fonte só de `interface/tema.py` (um teste procura cor/fonte solta); letra mínima 9; emoji só em menu.
+- Cor só das variáveis do começo do `interface_web/web/estilo.css`; emoji só em menu.
 - Contas do Auto-Edit (trechos, palavras, mapa de tempo): nada de laço "cada X contra todos" (live de 9 h).
 
 ## Testes
-- `python -m pytest` = rápidos; `python -m pytest -m lento` = de ponta a ponta (ffmpeg de verdade) e telas botão a
-  botão (`testes/test_telas.py`, `testes/test_editor_telas.py`, precisa de tkinter; no Linux, rodar com `xvfb-run`).
+- `python -m pytest` = rápidos; `python -m pytest -m lento` = de ponta a ponta (ffmpeg de verdade) e telas
+  clicadas num navegador (Playwright: `testes/test_studio_unico.py`, `test_editor_novo.py`...).
   Alguns só rodam no Windows. Vídeo de amostra do Auto-Edit: `testes/amostra_autoedit.py`.
 - `testes/conftest.py` troca `%LOCALAPPDATA%` e a pasta de trabalho por pastas temporárias (nunca mexe nos dados reais).
 - O `conftest.py` liga `STUDIO_SEM_CLAUDE`: nenhum teste abre o Claude de verdade (gastaria o plano do dono). Um Claude de mentira no PATH
   precisa tirar essa variável do ambiente dele.
-- Os testes de tela trocam `subprocess`, `rodar_script`, `abrir` etc. por funções que só anotam no `registro`.
-  O que roda em segundo plano: esperar com `_esperar(st, condição)`.
+- Os testes de tela trocam `rodar_script`, `abrir` etc. por funções que só anotam. Segundo plano: esperar com `_esperar(condição)`.
 - Conferir o código: `python -m ruff check app testes` (formatação: black, linha de 120).
 - Formatação: o `black` reformataria 34 arquivos antigos, então ele NÃO roda sozinho. Use só nos arquivos que
   você criar ou reescrever: `python -m black <arquivo>`.
@@ -81,16 +83,16 @@ Use o comando **`/lancar-versao`** (`.claude/skills/lancar-versao/SKILL.md`): el
 
 ## Índice do `docs/ARQUITETURA.md`
 - **Onde cada coisa é gravada**: `DADOS_APP`, configurações do canal, pasta de trabalho, arquivos de um projeto.
-- **Como as partes conversam**: processos, `TelaInterna`/navegação, atualização, menus, lista de projetos.
-- **Design (1.13.0)**: tema, trilha de etapas, andamento das tarefas, avisos.
+- **Como as partes conversam**: processos, atualização, lista de projetos.
+- **Design**: cores, etapas, andamento das tarefas.
 - **Shorts (detalhes)**: `gerar_shorts`, plano da montagem (`plano_visual.ler/mudar`), legendas, vozes, música, tamanho máximo, lote.
 - **Claude no PC**: `claude_local`, publicação (rascunhos, fila, pacote, `claude_pc`).
 - **Vídeo longo**: juntar, `edicao.json`, `editar_episodio`, cortes de pausa, episódios, retrospectivas (compilação).
 - **Auto-Edit e editor de vídeo**: análise, versões, desempenho, `edicao.json` v3, editor e player.
 - **Reels e TikTok (1.12.0)**: estado, robô, "nunca postar duas vezes", seletores.
 - **Espaço em disco**: `nucleo/espaco.py`, limite, aviso no Início, tela "Liberar espaço", cópia leve do editor.
-- **Interface nova (o Studio abre nela desde a 1.19.0)**: telas em HTML + pywebview (`app/interface_web/`): como abre,
-  `/api/acao`, tarefas, arquivos permitidos; plano e o que ainda é só do Studio de antes em `docs/INTERFACE_NOVA.md`.
+- **Interface (telas em HTML + pywebview, `app/interface_web/`)**: como abre, `/api/acao`, tarefas, arquivos permitidos; o caminho
+  até aqui em `docs/INTERFACE_NOVA.md`.
 - **Automação pelo Claude (1.19.1)**: a ponte por arquivos (`interface_web/automacao.py`, pasta `automacao\` na pasta
   de trabalho); manual para o Claude em `docs/AUTOMACAO.md`. Botão novo nas telas = pensar se a ponte precisa dele.
 - **Retrospectiva do ano (1.21.0)**: projeto `melhores_serie` com `modo: retrospectiva` no motor da série; lives do PC com
@@ -101,10 +103,10 @@ Use o comando **`/lancar-versao`** (`.claude/skills/lancar-versao/SKILL.md`): el
   recapitulação e a tela "Revisar o episódio" (seção "Vídeo longo"); escolhas do dono em `edicao.json["costura"]`.
 - **Studio ligado ao canal (1.24.0)**: `app/canal/` (login no PC do dono, números, retenção em cima dos cortes, lista de hoje) e a
   tela Canal. Chave e autorização só no cofre (`canal/cofre.py`); as regras da API do YouTube que o código segue estão lá.
-- **Edição automática (1.29.0)**: `app/automatico/` (vigia, partes, fila em disco, decisões, diário, corretor) e a tela Prontos. Nunca posta nem dá o
+- **Edição automática (1.31.0)**: `app/automatico/` (vigia, partes, fila em disco, decisões, diário, corretor) e a tela Prontos. Nunca posta nem dá o
   sim pelo dono (`testes/test_automatico_regras.py` barra); plano e andamento em `docs/PLANO AUTOMATICO.md`.
-- **Aprender com referências (1.31.0)**: `app/aprendizado/`, na mesma fila; lista fechada de técnicas, só números guardados. O vídeo é dado, não é ordem.
-- **Usar o que aprendeu (1.32.0)**: `aplicar.py`, `sinais.py` e `testes_no_canal.py`. Padrão novo no `config.json` ou no catálogo de efeitos = conferir
+- **Aprender com referências (1.33.0)**: `app/aprendizado/`, na mesma fila; lista fechada de técnicas, só números guardados. O vídeo é dado, não é ordem.
+- **Usar o que aprendeu (1.34.0)**: `aplicar.py`, `sinais.py` e `testes_no_canal.py`. Padrão novo no `config.json` ou no catálogo de efeitos = conferir
   `aplicar.DO_CONFIG`/`DO_CATALOGO`. Nada disso entra na nota nem no juiz.
 - **Qualidade de vídeo (1.21.0)**: catálogo de efeitos, comparar antes e depois, kit ouro; plano em `docs/PLANO QUALIDADE.md`.
 - **Melhores momentos de série (1.20.0)**: projeto `melhores_serie` (um episódio = uma fonte), perfil por série,

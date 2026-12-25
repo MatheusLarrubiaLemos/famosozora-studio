@@ -1,4 +1,4 @@
-# O MODO AUTOMATICO (1.29.0), sem ffmpeg e sem Claude: o vigia, as partes da live, as decisoes e a fila. Os passos pesados sao
+# O MODO AUTOMATICO (1.31.0), sem ffmpeg e sem Claude: o vigia, as partes da live, as decisoes e a fila. Os passos pesados sao
 # de mentira (so gravam no disco o que o de verdade gravaria), entao da para derrubar o Studio em cada um deles.
 import os
 import time
@@ -458,6 +458,24 @@ def test_o_clique_do_dono_vence_e_nao_conta_como_falha(mundo):
     assert mundo.situacoes() == {"live": "pronto"}
 
 
+def test_o_lote_e_varias_analises_do_dono_passam_na_frente(mundo, monkeypatch):
+    """O lote de Shorts nao e uma tarefa comum, e "Analisar varias lives" mexe em varios projetos: os dois contam como do dono."""
+    from interface_web import lote
+
+    _comecar_um(mundo)
+    feitos = len(mundo.fez)
+    monkeypatch.setattr(lote, "rodando", lambda: True)
+    monkeypatch.setattr(lote, "projetos", lambda: {"live"})
+    mundo.motor.ceder("live", "shorts.lote")
+    mundo.andar(10)
+    assert len(mundo.fez) == feitos and mundo.motor._o_que_o_dono_roda() == (True, {"live"})
+    monkeypatch.undo()
+    t = Tarefa(id="v", fim=None, modulo="", nome="Analisar várias lives", projeto="", do_automatico=False)
+    t.projetos = {"live", "outra"}
+    monkeypatch.setattr(acoes, "_tarefas", {"v": t})
+    assert mundo.motor._o_que_o_dono_roda() == (True, {"live", "outra"})
+
+
 def test_parar_no_rodando_agora_espera_o_dono(mundo):
     _gravar(mundo.pasta / "live.mp4")
     while not mundo.abertas:
@@ -620,7 +638,7 @@ def test_conta_dos_jogos_aguenta_live_de_9_horas():
     assert len(decisoes.pedido_dos_jogos(blocos)) < 80_000 and time.perf_counter() - inicio < 0.5
 
 
-# ------------------------------------------------------------------ o que o revisor de fora achou na 1.29.0
+# ------------------------------------------------------------------ o que o revisor de fora achou na 1.31.0
 def _grupo(pasta, nomes, quando):
     return [{**FICHA, "arquivo": str(a), "chave": vigia.chave(a), "acabou": quando + k}
             for k, a in enumerate(_gravar(pasta / n, 10 + k) for k, n in enumerate(nomes))]  # fmt: skip

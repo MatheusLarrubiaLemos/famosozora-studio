@@ -91,9 +91,9 @@ def test_nao_sai_da_pasta_de_trabalho(motor, projeto):
 
 
 def test_conta_dos_cortes_manual_vence_sugestao(motor, projeto):
-    r = _post(motor + "/api/resolver", {"p": "Live de teste 1.17", "trechos": [
+    r = _post(motor + "/api/acao", {"acao": "editor_mudar", "op": "trechos", "p": "Live de teste 1.17", "estado": {"trechos": [
         {"inicio": 100, "fim": 200, "acao": "cortar", "motivo": "silencio", "origem": "auto"},
-        {"inicio": 150, "fim": 250, "acao": "acelerar", "velocidade": 2, "origem": "manual"}]})  # fmt: skip
+        {"inicio": 150, "fim": 250, "acao": "acelerar", "velocidade": 2, "origem": "manual"}]}})  # fmt: skip
     assert [(x["inicio"], x["fim"], x["acao"]) for x in r["resultado"]] == [
         (100, 150, "cortar"),
         (150, 250, "acelerar"),

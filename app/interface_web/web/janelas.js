@@ -1,9 +1,7 @@
 // AS JANELAS do Studio (1.19.0, desenho "Grafite + Foco"), abertas por cima da tela: revisar os Shorts (legenda),
 // publicar no YouTube (a revisao antes de publicar), ligar o "Video relacionado" dos Shorts, juntar partes, excluir,
-// liberar espaco, revisar uma retrospectiva antiga e as contas do robo (Reels e TikTok). Fora a do video relacionado
-// (1.21.0), fazem o mesmo que as janelas do Studio de antes (interface/editor_legendas.py, janela_publicar.py,
-// janela_juntar.py, janela_excluir.py, janela_espaco.py, janela_retrospectiva.py e pagina_redes_sociais.py), com o
-// motor em Python (interface_web/legendas.py, paginas.py e extras.py). As janelas da serie ficam em serie.js e a de
+// liberar espaco, revisar uma retrospectiva antiga e as contas do robo (Reels e TikTok). O
+// motor fica em Python (interface_web/legendas.py, paginas.py e extras.py). As janelas da serie ficam em serie.js e a de
 // criar a retrospectiva do ano, em retrospectiva.js. Uma janela aberta de cada vez.
 "use strict";
 
@@ -195,15 +193,16 @@ class Janelas {
     desenhar();
   }
 
-  // ==================================================================== REVISAR OS SHORTS (legenda)
-  async revisarShorts(nome, abrirN = null) {
+  // ==================================================================== REVISAR OS SHORTS (legenda, quem fala, som e montagem)
+  async revisarShorts(nome, abrirN = null, abaInicial = "legenda") {
     const app = this.app;
     const lista = await api("shorts_do_projeto", { p: nome });
     if (!lista) return;
     if (!lista.shorts.length) return app.avisar("Este projeto ainda não tem Shorts gerados.", "aviso");
-    const est = { shorts: lista.shorts, n: null, palavras: [], censurar: false, linhas: [], k: 0, desfazer: [], mudou: false };
+    const est = { shorts: lista.shorts, n: null, palavras: [], censurar: false, linhas: [], k: 0, desfazer: [], mudou: false, aba: "legenda", ligacoes: {}, pessoas: [], edicao: null, som: null, vozes: null };
     const el = this.abrir({ titulo: `Revisar os Shorts · ${nome}`, tamanho: "g",
-      antesDeFechar: async () => !est.mudou || app.dialogo.confirmar({ titulo: "Fechar sem salvar?", texto: "Você mudou a legenda e não salvou. Fechar e perder as mudanças?", sim: "Fechar sem salvar", perigo: true }),
+      antesDeFechar: async () => !est.mudou || app.dialogo.confirmar({ titulo: "Fechar sem salvar?", texto: "Você mudou este Short e não salvou. Fechar e perder as mudanças?", sim: "Fechar sem salvar", perigo: true }),
+      aoFechar: () => abas.parar(),
       tecla: (e) => {
         if (e.ctrlKey && e.key.toLowerCase() === "s") { e.preventDefault(); salvar(); }
         else if (e.ctrlKey && e.key.toLowerCase() === "z" && e.target.tagName !== "TEXTAREA") { e.preventDefault(); desfazer(); }
@@ -214,19 +213,22 @@ class Janelas {
       <section class="rev-video"><div class="rev-tela"><video data-video controls preload="auto"></video></div>
         <div class="rev-video-info sub" data-info></div></section>
       <section class="rev-legenda">
-        <div class="bloco-topo"><div class="abas" role="tablist"><button class="aba ativa" role="tab" data-aba="legenda">Legenda</button><button class="aba" role="tab" data-aba="montagem">Montagem</button></div><span class="sub" data-estado></span></div>
+        <div class="bloco-topo"><div class="abas" role="tablist"><button class="aba ativa" role="tab" data-aba="legenda">Legenda</button><button class="aba" role="tab" data-aba="quem">Quem fala</button><button class="aba" role="tab" data-aba="som">Som</button><button class="aba" role="tab" data-aba="montagem">Montagem</button></div><span class="sub" data-estado></span></div>
         <div class="rev-montagem escondida" data-montagem></div>
+        <div class="rev-montagem escondida" data-quem></div>
+        <div class="rev-montagem escondida" data-aba-som></div>
         <div class="rev-linhas" data-linhas></div>
         <div class="rev-editar" data-editar>
           <textarea class="campo" rows="2" data-caixa placeholder="Clique numa fala para editar. Enter salva a linha."></textarea>
           <div class="rev-palavras" data-palavras></div>
+          <div class="linha"><span class="sub">Quem fala</span><select class="campo medio" data-quem-linha aria-label="Quem fala nesta linha"></select><button class="botao" data-ouvir-fala title="Ouvir só esta fala, da live">${icone("tocar")} Ouvir a fala</button></div>
           <div class="linha rev-tempos"><span class="sub">Início</span><input class="campo curto" data-ini><span class="sub">Fim</span><input class="campo curto" data-fim>
             <span class="espaco"></span><button class="botao" data-op="inserir">${icone("mais")} Linha depois</button><button class="botao perigo-leve" data-op="excluir">${icone("lixo")} Excluir linha</button></div>
           <label class="opcao"><input type="checkbox" data-censura><span>Censurar as palavras da lista (censura.txt)</span></label>
         </div>
       </section></div>
-      <footer class="janela-pe"><button class="botao" data-b="desfazer">${icone("de_novo")} Desfazer</button><button class="botao" data-b="original">Voltar ao original</button>
-        <span class="espaco"></span>${lista.tem_escolha ? `<button class="botao" data-b="trocar">${icone("comparar")} Trocar por outro trecho</button>` : ""}<button class="botao" data-b="renderizar">${icone("de_novo")} Renderizar de novo só este</button>
+      <footer class="janela-pe"><button class="botao" data-b="desfazer">${icone("de_novo")} Desfazer</button><button class="botao" data-b="mais">Mais opções</button>
+        <span class="espaco"></span>${lista.tem_escolha ? `<button class="botao" data-b="trocar">${icone("comparar")} Trocar por outro trecho</button>` : ""}<button class="botao" data-b="ajustar">${icone("cortes")} Ajustar o corte</button><button class="botao" data-b="renderizar">${icone("de_novo")} Renderizar de novo</button>
         <button class="botao" data-b="publicar">${icone("enviar")} Publicar este Short</button><button class="botao principal" data-b="salvar">${icone("feito")} Salvar (Ctrl+S)</button></footer>`;
     const video = el.querySelector("[data-video]");
     const short = () => est.shorts.find((s) => s.n === est.n);
@@ -239,7 +241,7 @@ class Janelas {
     const desenharLinhas = (rolar = true) => {
       const caixa = el.querySelector("[data-linhas]");
       if (!est.palavras.length) {
-        caixa.innerHTML = '<div class="aviso-amarelo">Esse Short foi gerado numa versão antiga e não tem a legenda guardada. Clique em “Renderizar de novo só este” uma vez; depois dá para revisar.</div>';
+        caixa.innerHTML = '<div class="aviso-amarelo">Esse Short foi gerado numa versão antiga e não tem a legenda guardada. Clique em “Renderizar de novo” uma vez; depois dá para revisar.</div>';
       } else {
         caixa.innerHTML = est.linhas.map((l, k) => `<div class="rev-linha ${k === est.k ? "escolhida" : ""} ${l.incerta ? "incerta" : l.erro ? "erro" : ""}" data-k="${k}">
           <span class="mono">${esc(l.inicio)}</span><span class="mono">${esc(l.fim)}</span>
@@ -254,11 +256,14 @@ class Janelas {
       el.querySelector("[data-caixa]").value = l ? l.texto : "";
       el.querySelector("[data-ini]").value = l ? l.inicio : "";
       el.querySelector("[data-fim]").value = l ? l.fim : "";
-      el.querySelector("[data-palavras]").innerHTML = l ? l.palavras.map((w, j) => `<button class="palavra ${w.cx ? "censurada" : ""}" data-j="${j}" title="Clique para censurar / tirar a censura">${esc(w.p)}</button>`).join("") : "";
+      el.querySelector("[data-palavras]").innerHTML = l ? l.palavras.map((w, j) => `<button class="palavra ${w.cx ? "censurada" : ""}" data-j="${j}" title="Clique para censurar ou tirar a censura. Botão direito: censurar em todos os Shorts">${esc(w.p)}</button>`).join("") : "";
+      const quem = el.querySelector("[data-quem-linha]");
+      quem.disabled = !l;
+      quem.innerHTML = l ? `${l.tem_voz ? `<option value="">${l.pela_voz ? `${esc(l.quem)} (pela voz)` : "Quem a voz diz"}</option>` : ""}${est.pessoas.map((p) => `<option value="${esc(p)}" ${!l.pela_voz && p === l.quem ? "selected" : ""}>${esc(p)}</option>`).join("")}` : "";
       if (rolar) { const sel = el.querySelector(".rev-linha.escolhida"); if (sel) sel.scrollIntoView({ block: "nearest" }); }
     };
     const receber = (r, k) => {
-      est.palavras = r.palavras; est.censurar = r.censurar; est.linhas = r.linhas;
+      est.palavras = r.palavras; est.censurar = r.censurar; est.linhas = r.linhas; est.ligacoes = r.ligacoes || {};
       est.k = Math.max(0, Math.min(k != null ? k : r.k != null ? r.k : est.k, est.linhas.length - 1));
       desenharLinhas();
     };
@@ -266,10 +271,12 @@ class Janelas {
       if (est.mudou && !(await app.dialogo.confirmar({ titulo: "Revisar legendas", texto: "Você mudou este Short e não salvou.\nTrocar de Short e perder as mudanças?", sim: "Trocar", perigo: true }))) return;
       const r = await api("legenda_abrir", { p: nome, n });
       if (!r) return;
-      est.n = n; est.desfazer = []; est.mudou = false; est.inicio = r.trecho[0];
+      abas.parar();
+      Object.assign(est, { n, desfazer: [], mudou: false, inicio: r.trecho[0], pessoas: r.pessoas, edicao: null, som: null, vozes: null });
       receber(r, 0);
       desenharShorts();
       if (est.aba === "montagem") abrirMontagem();
+      else if (est.aba !== "legenda") { abas.desenhar(); abas.abrir(); }
       const s = short();
       video.src = s && s.existe ? arq(s.video) : "";
       el.querySelector("[data-info]").textContent = s ? [s.nota != null ? `nota ${s.nota} de ${s.nota_de}` : "", s.clima ? `clima: ${s.clima}` : "", s.motivo ? `por que prende: ${s.motivo}` : ""].filter(Boolean).join(" · ") : "";
@@ -306,26 +313,30 @@ class Janelas {
     const mostrarAba = (aba) => {
       est.aba = aba;
       el.querySelectorAll("[data-aba]").forEach((b) => { b.classList.toggle("ativa", b.dataset.aba === aba); b.setAttribute("aria-selected", b.dataset.aba === aba); });
-      el.querySelector("[data-montagem]").classList.toggle("escondida", aba !== "montagem");
-      for (const q of ["[data-linhas]", "[data-editar]", "[data-estado]"]) el.querySelector(q).classList.toggle("escondida", aba === "montagem");
-      for (const q of ["desfazer", "original", "salvar"]) el.querySelector(`[data-b="${q}"]`).classList.toggle("escondida", aba === "montagem");
+      for (const [q, dela] of [["[data-montagem]", "montagem"], ["[data-quem]", "quem"], ["[data-aba-som]", "som"], ["[data-linhas]", "legenda"], ["[data-editar]", "legenda"], ["[data-estado]", "legenda"]])
+        el.querySelector(q).classList.toggle("escondida", aba !== dela);
+      for (const q of ["desfazer", "salvar"]) el.querySelector(`[data-b="${q}"]`).classList.toggle("escondida", aba === "montagem");
+      abas.parar();
       if (aba === "montagem") abrirMontagem();
+      else if (aba !== "legenda" && est.n != null) { abas.desenhar(); abas.abrir(); }
     };
+    const foto = () => ({ palavras: est.palavras, censurar: est.censurar, k: est.k, ligacoes: est.ligacoes, edicao: est.edicao });
+    const mexeu = (antes) => { est.desfazer.push(antes); est.mudou = true; };
     const mudar = async (op, valor, k = est.k) => {
-      const antes = { palavras: est.palavras, censurar: est.censurar, k: est.k };
-      const r = await api("legenda_mudar", { p: nome, n: est.n, palavras: est.palavras, censurar: est.censurar, op, k, valor });
+      const antes = foto();
+      const r = await api("legenda_mudar", { p: nome, n: est.n, palavras: est.palavras, censurar: est.censurar, ligacoes: est.ligacoes, op, k, valor });
       if (!r) { desenharLinhas(false); return false; }
-      est.desfazer.push(antes);
-      est.mudou = true;
+      mexeu(antes);
       receber(r);
       return true;
     };
     const desfazer = async () => {
       const antes = est.desfazer.pop();
       if (!antes) return app.avisar("Nada para desfazer.");
-      const r = await api("legenda_mudar", { p: nome, n: est.n, palavras: antes.palavras, censurar: antes.censurar, op: "censura_lista", k: 0, valor: antes.censurar });
-      if (r) { est.mudou = est.desfazer.length > 0; receber(r, antes.k); }
+      const r = await api("legenda_mudar", { p: nome, n: est.n, palavras: antes.palavras, censurar: antes.censurar, ligacoes: antes.ligacoes, op: "censura_lista", k: 0, valor: antes.censurar });
+      if (r) { est.mudou = est.desfazer.length > 0; est.edicao = antes.edicao; receber(r, antes.k); if (["quem", "som"].includes(est.aba)) abas.abrir(); }
     };
+    const abas = this.abasDeSom({ est, el, nome, mexeu, foto, aplicar: mudar });
     const aplicarCaixa = async () => {
       const l = est.linhas[est.k];
       const novo = el.querySelector("[data-caixa]").value.split(/\s+/).filter(Boolean).join(" ");
@@ -335,12 +346,12 @@ class Janelas {
     const salvar = async () => {
       if (est.n == null) return false;
       await aplicarCaixa();
-      const r = await api("legenda_salvar", { p: nome, n: est.n, palavras: est.palavras, censurar: est.censurar });
+      const r = await api("legenda_salvar", { p: nome, n: est.n, palavras: est.palavras, censurar: est.censurar, ligacoes: est.ligacoes, edicao: est.edicao });
       if (!r) return false;
       est.mudou = false; est.desfazer = [];
       const s = short(); if (s) { s.editado = true; s.mudou = s.existe; }
       desenharShorts(); desenharLinhas(false);
-      app.avisar("Legenda salva. Renderize de novo para o Short sair com ela.", "ok");
+      app.avisar("Salvo. Renderize de novo para o Short sair com ela.", "ok");
       if (r.correcoes && r.correcoes.length) {
         const ok = await app.dialogo.confirmar({ titulo: "Correções automáticas", sim: "Gravar no correcoes.txt", nao: "Agora não",
           texto: "Você corrigiu estas palavras à mão. Quer gravar no correcoes.txt, para o erro não se repetir nos próximos vídeos?",
@@ -349,7 +360,32 @@ class Janelas {
       }
       return true;
     };
+    /** Sai para outra janela (ajustar o corte, pessoas) e volta para este Short e esta aba. */
+    const irEVoltar = async (abrir) => {
+      if (est.mudou && !(await salvar())) return;
+      const { n, aba } = est;
+      abrir(n, () => this.revisarShorts(nome, n, aba));
+    };
+    const excluirShort = async () => {
+      const n = est.n, r = await api("short_excluir", { p: nome, n });
+      if (!r || !(await app.dialogo.confirmar({ titulo: "Excluir este Short?", sim: "Excluir", perigo: true,
+        texto: `${r.arquivo} vai para a Lixeira do Windows e o corte não é gerado de novo.${r.aviso_fila ? `\n\n${r.aviso_fila}` : ""}` }))) return;
+      const video = el.querySelector("video"); // o Windows nao apaga um video que esta aberto
+      video.removeAttribute("src"); video.load();
+      const f = await api("short_excluir", { p: nome, n, fazer: true });
+      if (!f) { const s = short(); if (s && s.existe) video.src = arq(s.video); return; }
+      app.avisar(f.texto, "ok");
+      est.mudou = false;
+      est.shorts = est.shorts.filter((x) => x.n !== n);
+      if (est.shorts.length) abrirShort(est.shorts[0].n); else this.fechar();
+    };
+    const voltarAoOriginal = async () => {
+      if (!(await app.dialogo.confirmar({ titulo: "Voltar ao original", texto: "A legenda volta a ser a que saiu da geração (o que você mudou nela some quando salvar).", sim: "Voltar ao original" }))) return;
+      const antes = foto(), r = await api("legenda_original", { p: nome, n: est.n, ligacoes: est.ligacoes });
+      if (r) { mexeu(antes); receber(r, 0); }
+    };
     el.onclick = async (e) => {
+      if (await abas.clique(e)) return;
       const s = e.target.closest(".rev-short");
       if (s) return abrirShort(Number(s.dataset.n));
       const aba = e.target.closest("[data-aba]");
@@ -382,10 +418,11 @@ class Janelas {
       if (!b) return;
       if (b.dataset.b === "salvar") salvar();
       else if (b.dataset.b === "desfazer") desfazer();
-      else if (b.dataset.b === "original") {
-        if (!(await app.dialogo.confirmar({ titulo: "Voltar ao original", texto: "A legenda volta a ser a que saiu da geração (o que você mudou neste Short some quando salvar).", sim: "Voltar ao original" }))) return;
-        const r = await api("legenda_original", { p: nome, n: est.n });
-        if (r) { est.desfazer.push({ palavras: est.palavras, censurar: est.censurar, k: est.k }); est.mudou = true; receber(r, 0); }
+      else if (b.dataset.b === "pessoas") irEVoltar((n, voltar) => this.pessoas(voltar));
+      else if (b.dataset.b === "ajustar") irEVoltar((n, voltar) => this.ajustarCorte(nome, n, voltar));
+      else if (b.dataset.b === "mais") {
+        const q = b.getBoundingClientRect();
+        abrirMenu(q.left, q.top - 8, [{ texto: "Voltar a legenda ao original", fazer: voltarAoOriginal }, null, { texto: "Excluir este Short…", fazer: excluirShort }]);
       } else if (b.dataset.b === "renderizar") {
         if (est.mudou && !(await salvar())) return;
         if (await api("renderizar", { p: nome, n: est.n })) app.avisar("Renderizando este Short de novo (só ele). Acompanhe em Rodando agora.");
@@ -410,6 +447,16 @@ class Janelas {
     el.querySelector("[data-ini]").onchange = (e) => mudar("inicio", e.target.value);
     el.querySelector("[data-fim]").onchange = (e) => mudar("fim", e.target.value);
     el.querySelector("[data-censura]").onchange = (e) => mudar("censura_lista", e.target.checked);
+    el.querySelector("[data-quem-linha]").onchange = (e) => mudar("quem", e.target.value);
+    el.querySelector("[data-quem]").onchange = el.querySelector("[data-aba-som]").onchange = (e) => abas.mudou(e);
+    el.querySelector("[data-aba-som]").oninput = (e) => abas.arrastou(e);
+    el.querySelector("[data-palavras]").oncontextmenu = (e) => {
+      const p = e.target.closest(".palavra");
+      if (!p) return;
+      e.preventDefault();
+      e.stopPropagation();
+      abrirMenu(e.clientX, e.clientY, [{ texto: "Censurar só aqui", fazer: () => mudar("censurar", Number(p.dataset.j)) }, { texto: `Censurar “${p.textContent}” em todos os Shorts`, fazer: () => mudar("censurar_sempre", Number(p.dataset.j)) }]);
+    };
     el.querySelector("[data-montagem]").onchange = (e) => {
       const x = e.target.dataset;
       if ("montarTexto" in x) mudarMontagem({ texto_tela: e.target.value });
@@ -426,7 +473,8 @@ class Janelas {
       if (x) x.classList.add("tocando");
     };
     desenharShorts();
-    abrirShort(abrirN || est.shorts[0].n);
+    await abrirShort(est.shorts.some((s) => s.n === abrirN) ? abrirN : est.shorts[0].n);
+    if (abaInicial !== "legenda") mostrarAba(abaInicial);
   }
 
   // ==================================================================== JUNTAR PARTES

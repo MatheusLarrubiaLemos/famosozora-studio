@@ -1,8 +1,7 @@
 # DADOS das telas Shorts e Videos longos da interface nova (telas em HTML, docs/INTERFACE_NOVA.md).
-# Usa a mesma conta do Studio de antes (nucleo/projetos.info_projeto: etapas, numeros e o proximo passo) e so
+# Usa a conta de nucleo/projetos.info_projeto (etapas, numeros e o proximo passo) e so
 # transforma em texto pronto para a tela: a coluna "Situacao", a trilha de etapas, as linhas do cartao do projeto e
-# o botao laranja (qual acao ele faz). As frases sao as mesmas das abas antigas (interface/aba_shorts.py e
-# interface/aba_videos_longos.py).
+# o botao laranja (qual acao ele faz).
 from datetime import datetime
 
 from nucleo import etapas

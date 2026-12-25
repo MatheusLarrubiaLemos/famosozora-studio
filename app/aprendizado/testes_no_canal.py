@@ -1,4 +1,4 @@
-# OS TESTES NO CANAL (1.32.0; chave aprender_testar, desligada): o que as referencias ensinaram ajuda ESTE canal? Nos Shorts, ate 3
+# OS TESTES NO CANAL (1.34.0; chave aprender_testar, desligada): o que as referencias ensinaram ajuda ESTE canal? Nos Shorts, ate 3
 # tecnicas ao mesmo tempo, que nao mexem na mesma coisa: cada Short sorteia cada uma (com ou sem) antes de ser feito, e os numeros
 # de 7 dias decidem, com a mesma conta do canal/aprender.py. No video longo nao ha quantidade: vale onde o publico sai ou volta.
 #

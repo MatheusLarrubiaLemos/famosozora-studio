@@ -6,8 +6,8 @@
 .tela-rolar { overflow-y: auto; padding: 28px 40px 48px; display: flex; flex-direction: column; gap: 20px; }
 .tela-rolar::-webkit-scrollbar, .janela-corpo ::-webkit-scrollbar, .janela-corpo::-webkit-scrollbar { width: 10px; height: 10px; }
 .tela-rolar::-webkit-scrollbar-thumb, .janela-corpo ::-webkit-scrollbar-thumb, .janela-corpo::-webkit-scrollbar-thumb { background: var(--botao-hover); border-radius: 10px; border: 3px solid var(--fundo); }
-.tela-topo { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; }
-.tela-topo > div:first-child { flex: 1; min-width: 260px; }
+.tela-topo { display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; }
+.tela-topo > div:first-child { flex: 1; min-width: 206px; }
 .tela-topo h1 { font-size: 30px; font-weight: 700; letter-spacing: -.02em; }
 .tela-topo .sub { margin-top: 2px; }
 .tela-topo .botao { height: 40px; border-radius: 10px; }

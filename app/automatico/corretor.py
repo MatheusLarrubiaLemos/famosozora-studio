@@ -1,4 +1,4 @@
-# O CORRETOR, a parte que mexe nos arquivos (1.30.0): sem o dono revisando, alguem precisa revisar. Para cada Short e episodio
+# O CORRETOR, a parte que mexe nos arquivos (1.32.0): sem o dono revisando, alguem precisa revisar. Para cada Short e episodio
 # pronto: olhar (os numeros, as contas e um "olho de editor" do Claude), consertar no maximo UMA vez, conferir de novo e ficar
 # com a melhor das duas versoes. As contas e os consertos ficam em automatico/problemas.py; a ordem, no motor.
 # Estado e versao anterior de cada video: <projeto>\corretor\ (estado.json, NN\ de cada Short, ep_ID\ de cada episodio).

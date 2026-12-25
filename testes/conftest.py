@@ -1,12 +1,10 @@
 # Preparacao dos testes: antes de abrir qualquer parte do Studio, troca a pasta do app
 # (%LOCALAPPDATA%\FamosoZora Studio) e a pasta de trabalho por pastas temporarias.
 # Assim os testes nunca mexem nos seus videos, projetos, ajustes ou configuracoes de verdade.
-import gc
 import json
 import os
 import sys
 import tempfile
-import threading
 from pathlib import Path
 
 import pytest
@@ -22,27 +20,13 @@ PASTA_TRABALHO = TEMP / "pasta_de_trabalho"
     encoding="utf-8",
 )
 sys.path.insert(0, str(RAIZ / "app"))
+# carrega ja, com a pasta de trabalho certa: aberto pela primeira vez no meio de um teste que troca a pasta, ele ficava
+# com a pasta trocada ate o fim e derrubava os testes seguintes
+import videos_longos.serie_melhores  # noqa: E402, F401
 
 
 def pytest_configure(config):
     config.addinivalue_line("markers", "lento: teste demorado (usa ffmpeg e Whisper; rode com -m lento)")
-
-
-JANELAS = []  # a tela de teste que acabou de fechar (test_telas.studio)
-
-
-def pytest_runtest_logfinish(nodeid, location):
-    """Depois de um teste de tela: recolhe a janela dele aqui, na linha principal, e espera o que ela deixou rodando em
-    segundo plano. Se o Python recolher a janela em outra linha, o Tcl derruba todos os testes de uma vez ("Aborted",
-    "Tcl_AsyncDelete: async handler deleted by the wrong thread")."""
-    if not JANELAS:
-        return
-    JANELAS.clear()
-    gc.collect()
-    for linha in threading.enumerate():
-        if linha.daemon and "MPV" not in linha.name:  # (a do player vive ate o fim)
-            linha.join(15)
-    gc.collect()
 
 
 @pytest.fixture
@@ -55,11 +39,11 @@ def config_temporaria(tmp_path, monkeypatch):
     """Faz as listas (correcoes, censura) deste "PC" ficarem numa pasta temporaria."""
     from autoedit import predefinicoes
     from nucleo import comum
-    from shorts import censura, revisao
+    from shorts import censura, pessoas, revisao
 
     pasta = tmp_path / "configuracoes"
     pasta.mkdir()
-    for modulo in (comum, censura, revisao, predefinicoes):
+    for modulo in (comum, censura, pessoas, revisao, predefinicoes):
         monkeypatch.setattr(modulo, "PASTA_CONFIG", pasta)
     return pasta
 

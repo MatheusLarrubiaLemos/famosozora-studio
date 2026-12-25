@@ -19,7 +19,6 @@ PASTA_PADRAO = FERRAMENTAS / "padrao"  # configuracoes iniciais (config.json etc
 DADOS_APP = Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".local" / "share") / "FamosoZora Studio"
 ARQ_AJUSTES = DADOS_APP / "ajustes.json"
 # o "Juntar videos" anota aqui o caminho do ultimo video que juntou (o "Transcrever" abre nessa pasta)
-ARQ_ULTIMO_JUNTADO = DADOS_APP / "ultimo_video_juntado.txt"
 REPO_URL = "https://github.com/MatheusLarrubiaLemos/famosozora-studio"
 
 
@@ -301,6 +300,7 @@ def carregar_config() -> dict:
         "mm_teto_por_ep": 0.25,  # no maximo 25% do video de um episodio so
         "mm_abertura": "direto",  # direto (padrao) ou trailer (as diretrizes dizem que video longo nao tem gancho)
         "mm_ordem_por_episodio": True,
+        "mm_video_inteiro": True,  # serie: um video so, na ordem, sem cartela nem texto (false = blocos com cartela)
         "mm_cartela_duracao": 1.2,
         "mm_respiro": 0.7,  # segundos de respiro entre dois momentos
         "mm_jl_cut": 0.3,  # o som do momento anterior entra 0,3 s por cima do proximo (L-cut; render da Fase 6)
@@ -634,58 +634,6 @@ def ler_correcoes() -> dict:
                 if a.strip():
                     out[a.strip().lower()] = b.strip()
     return out
-
-
-# ------------------------------------------------------------------ janelas simples
-def escolher_arquivo(titulo: str, pasta_inicial: Path) -> Path | None:
-    import tkinter as tk
-    from tkinter import filedialog
-
-    raiz = tk.Tk()
-    raiz.withdraw()
-    raiz.attributes("-topmost", True)
-    tipos = [("Videos", " ".join(f"*{e}" for e in sorted(EXTENSOES_VIDEO))), ("Todos", "*.*")]
-    arq = filedialog.askopenfilename(title=titulo, initialdir=str(pasta_inicial), filetypes=tipos)
-    raiz.destroy()
-    return Path(arq) if arq else None
-
-
-def escolher_arquivos(titulo: str, pasta_inicial: Path, arquivo_inicial: str = "") -> list:
-    """Janela para escolher UM OU VARIOS videos (Ctrl + clique, Shift + clique ou Ctrl + A). Devolve a lista.
-    arquivo_inicial = nome que ja vem escrito na caixa (basta clicar em Abrir)."""
-    import tkinter as tk
-    from tkinter import filedialog
-
-    raiz = tk.Tk()
-    raiz.withdraw()
-    raiz.attributes("-topmost", True)
-    tipos = [("Videos", " ".join(f"*{e}" for e in sorted(EXTENSOES_VIDEO))), ("Todos", "*.*")]
-    arqs = filedialog.askopenfilenames(
-        title=titulo, initialdir=str(pasta_inicial), initialfile=arquivo_inicial, filetypes=tipos
-    )
-    raiz.destroy()
-    return [Path(a) for a in arqs]
-
-
-def ultimo_video_juntado() -> Path | None:
-    """O ultimo video criado pelo "Juntar videos" (se ainda existir no PC)."""
-    try:
-        video = Path(ARQ_ULTIMO_JUNTADO.read_text(encoding="utf-8-sig").strip())
-    except Exception:
-        return None
-    return video if video.is_file() else None
-
-
-def escolher_pasta(titulo: str, pasta_inicial: Path) -> Path | None:
-    import tkinter as tk
-    from tkinter import filedialog
-
-    raiz = tk.Tk()
-    raiz.withdraw()
-    raiz.attributes("-topmost", True)
-    p = filedialog.askdirectory(title=titulo, initialdir=str(pasta_inicial))
-    raiz.destroy()
-    return Path(p) if p else None
 
 
 def pausar_e_sair(codigo: int = 0):

@@ -1,7 +1,8 @@
 // LINHA DO TEMPO do editor no prototipo (um <canvas> desenhado pela placa de video do navegador).
-// Faixas, de cima para baixo: regua | miniaturas | onda do som | sugestoes (cortes) | resultado | marcadores.
+// Faixas, de cima para baixo: regua | miniaturas | onda do som | sugestoes (cortes) | resultado | marcadores | episodios.
+// O "Ajustar o corte" do Short (ajustar.js) usa a mesma linha com outras faixas (FAIXAS_SHORT) e o comeco e o fim do corte.
 // Ctrl + roda = zoom; roda = andar para os lados; clicar = pular para o ponto; clicar num trecho = selecionar;
-// arrastar a borda de um trecho = ajustar. Embaixo tem a barra de rolagem (arrastar = andar pela live). As cores sao as mesmas do app de hoje (app/interface/tema.py).
+// arrastar a borda de um trecho = ajustar. Embaixo tem a barra de rolagem (arrastar = andar pela live). Botao direito = o que da para fazer ali.
 "use strict";
 
 const COR = {
@@ -18,9 +19,9 @@ const NOMES_MOTIVO = { silencio: "Silêncio", sem_jogo: "Sem jogo", sem_acao: "S
 const CALHA = 88; // coluna da esquerda, com o nome de cada faixa
 const FAIXAS = [
   ["regua", "Tempo", 0, 22], ["mini", "Imagens", 24, 54], ["onda", "Som", 80, 44],
-  ["sugestoes", "Sugestões", 128, 22], ["resultado", "Resultado", 154, 18], ["marcadores", "Marcadores", 177, 26],
+  ["sugestoes", "Sugestões", 128, 22], ["resultado", "Resultado", 154, 18], ["marcadores", "Marcadores", 176, 24], ["episodios", "Episódios", 204, 22],
 ];
-const FAIXA = Object.fromEntries(FAIXAS.map(([k, , y, h]) => [k, { y, h }]));
+const FAIXAS_SHORT = [["regua", "Tempo", 0, 22], ["onda", "Som", 24, 62], ["sugestoes", "Sugestões", 90, 26], ["resultado", "Resultado", 120, 20], ["falas", "Falas", 144, 26]];
 const PEGA = 6; // pixels perto da borda que contam como "pegar a borda"
 const PASSOS_REGUA = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200];
 
@@ -33,10 +34,13 @@ function tempoTxt(s, curto) {
 }
 
 class LinhaDoTempo {
-  constructor(canvas, eventos) {
+  constructor(canvas, eventos, opcoes = {}) {
+    this.faixas = opcoes.faixas || FAIXAS;
+    this.faixa = Object.fromEntries(this.faixas.map(([k, , y, h]) => [k, { y, h }]));
+    this.pixelsMax = opcoes.pixelsMax || 60; // o zoom mais de perto (pixels por segundo)
     this.canvas = canvas;
     this.ctx = canvas.getContext("2d");
-    this.ev = eventos; // {aoPular(t), aoSelecionar(k), aoAjustar(k, inicio, fim)}
+    this.ev = eventos; // {aoPular(t), aoSelecionar(k), aoAjustar(k, lado, livre), aoEpisodio(k), aoDivisa(k, t, livre), aoLimite(lado, t, livre), aoMenu(ponto)}
     this.duracao = 1;
     this.ini = 0; // segundo que aparece na borda esquerda
     this.pps = 1; // pixels por segundo
@@ -45,6 +49,11 @@ class LinhaDoTempo {
     this.resultado = [];
     this.protegidos = [];
     this.marcadores = [];
+    this.episodios = []; // a live separada em varios (vazio = um episodio so)
+    this.lugares = []; // lugares bons para dividir (sem o Claude)
+    this.limites = null; // Short: [comeco, fim] do corte
+    this.falas = [];
+    this.marcas = {}; // I e O: { a, b }
     this.selecionado = -1;
     this.andares = [];
     this.mouse = null;
@@ -65,12 +74,26 @@ class LinhaDoTempo {
     this.urlFolha = urlFolha;
     this.mini = d.miniaturas;
     this.folhas = new Map();
-    this.marcadores = (d.marcadores || []).concat((d.capitulos || []).map((c) => ({ ...c, tipo: "capitulo" })));
-    this.protegidos = d.protegidos || [];
+    this.capitulos = d.capitulos || [];
+    this.marcas = {};
+    this.lugares = [];
+    this.falas = d.falas || [];
+    this.definirResto(d);
     this._montarOnda(d.onda, d.onda_ms);
     this.definirTrechos(d.trechos, d.resultado);
     this.medir();
     this.definirZoom(0);
+  }
+
+  /** Marcadores, partes protegidas, episodios e (no Short) o comeco e o fim do corte. */
+  definirResto(d) {
+    const meus = d.marcadores || [];
+    const repetido = (c) => meus.some((m) => m.tipo === "capitulo" && Math.abs(m.tempo - c.tempo) < 10);
+    this.marcadores = meus.concat((this.capitulos || []).filter((c) => !repetido(c)).map((c) => ({ ...c, tipo: "capitulo", fixo: true })));
+    this.protegidos = d.protegidos || [];
+    this.episodios = (d.lista_episodios || []).length > 1 ? d.lista_episodios.map((e) => ({ ...e })) : [];
+    this.limites = d.limites ? [...d.limites] : null;
+    this.sujo = true;
   }
 
   definirTrechos(trechos, resultado) {
@@ -126,7 +149,7 @@ class LinhaDoTempo {
   }
 
   util() { return Math.max(50, (this.larg || 800) - CALHA); }
-  ppsMax() { return 60; }
+  ppsMax() { return Math.max(this.pixelsMax, this.ppsMin * 1.01); }
   x(t) { return CALHA + (t - this.ini) * this.pps; }
   t(x) { return this.ini + (x - CALHA) / this.pps; }
   fimVisivel() { return this.ini + this.util() / this.pps; }
@@ -175,7 +198,7 @@ class LinhaDoTempo {
 
   // ------------------------------------------------ mouse
   _faixaEm(y) {
-    for (const [k, , fy, fh] of FAIXAS) if (y >= fy - 2 && y < fy + fh + 2) return k;
+    for (const [k, , fy, fh] of this.faixas) if (y >= fy - 2 && y < fy + fh + 2) return k;
     return null;
   }
 
@@ -184,6 +207,15 @@ class LinhaDoTempo {
     let melhor = -1;
     this.trechos.forEach((tr, k) => { if (t >= tr.inicio && t <= tr.fim && (melhor < 0 || tr.fim - tr.inicio < this.trechos[melhor].fim - this.trechos[melhor].inicio)) melhor = k; });
     return melhor;
+  }
+
+  _divisaEm(x) { return this.episodios.findIndex((e, k) => k + 1 < this.episodios.length && Math.abs(this.x(e.fim) - x) <= PEGA); }
+
+  _limiteEm(x) {
+    if (!this.limites) return null;
+    const perto = this.limites.map((t) => Math.abs(this.x(t) - x));
+    if (Math.min(...perto) > PEGA + 2) return null;
+    return perto[0] <= perto[1] ? "inicio" : "fim";
   }
 
   _bordaEm(x) {
@@ -201,7 +233,8 @@ class LinhaDoTempo {
     c.addEventListener("mousemove", (e) => {
       this.mouse = pos(e);
       if (this.arrasto) return this._arrastar(this.mouse);
-      const borda = this._faixaEm(this.mouse.y) === "sugestoes" && this._bordaEm(this.mouse.x);
+      const f = this._faixaEm(this.mouse.y), mx = this.mouse.x;
+      const borda = f === "sugestoes" ? this._bordaEm(mx) || this._limiteEm(mx) : f === "episodios" ? this._divisaEm(mx) >= 0 : this._limiteEm(mx);
       c.style.cursor = borda ? "ew-resize" : this.mouse.x < CALHA ? "default" : "pointer";
       this.sujo = true;
     });
@@ -214,7 +247,7 @@ class LinhaDoTempo {
         const borda = this._bordaEm(p.x);
         if (borda) {
           const tr = this.trechos[borda.k];
-          this.arrasto = { tipo: "borda", ...borda, original: { inicio: tr.inicio, fim: tr.fim } };
+          this.arrasto = { tipo: "borda", livre: e.altKey, ...borda, original: { inicio: tr.inicio, fim: tr.fim } };
           this.selecionado = borda.k;
           this.ev.aoSelecionar(borda.k);
           return;
@@ -228,16 +261,33 @@ class LinhaDoTempo {
           return;
         }
       }
+      if (faixa === "episodios" && this.episodios.length) {
+        const divisa = this._divisaEm(p.x);
+        if (divisa >= 0) { this.arrasto = { tipo: "divisa", k: divisa, t: this.episodios[divisa].fim }; return; }
+        this.ev.aoEpisodio?.(this.episodios.findIndex((ep) => this.t(p.x) < ep.fim));
+        return;
+      }
+      const lado = this._limiteEm(p.x);
+      if (lado) { this.arrasto = { tipo: "limite", lado }; return; }
       this.arrasto = { tipo: "pular" };
       this._arrastar(p);
     });
-    window.addEventListener("mouseup", () => {
+    c.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const p = pos(e), t = Math.min(this.duracao, Math.max(0, this.t(Math.max(CALHA, p.x))));
+      const naFaixa = ["sugestoes", "resultado"].includes(this._faixaEm(p.y));
+      const marca = this.marcadores.find((m) => !m.fixo && Math.abs(this.x(m.tempo) - p.x) <= 9 && this._faixaEm(p.y) === "marcadores");
+      this.ev.aoMenu?.({ t, k: naFaixa ? this._trechoEm(p.x) : -1, marcador: marca || null, x: e.clientX, y: e.clientY });
+    });
+    window.addEventListener("mouseup", (e) => {
       const a = this.arrasto;
       this.arrasto = null;
       if (a?.tipo === "borda") {
         const tr = this.trechos[a.k];
-        if (tr.inicio !== a.original.inicio || tr.fim !== a.original.fim) this.ev.aoAjustar(a.k, tr.inicio, tr.fim);
-      }
+        if (tr.inicio !== a.original.inicio || tr.fim !== a.original.fim) this.ev.aoAjustar(a.k, a.lado, e.altKey);
+      } else if (a?.tipo === "divisa" && a.mudou) this.ev.aoDivisa?.(a.k, a.t, e.altKey);
+      else if (a?.tipo === "limite" && a.mudou) this.ev.aoLimite?.(a.lado, this.limites[a.lado === "inicio" ? 0 : 1], e.altKey);
     });
     c.addEventListener("wheel", (e) => {
       e.preventDefault();
@@ -307,6 +357,18 @@ class LinhaDoTempo {
   _arrastar(p) {
     const t = Math.min(this.duracao, Math.max(0, this.t(Math.max(CALHA, p.x))));
     if (this.arrasto.tipo === "pular") { this.ev.aoPular(t); return; }
+    if (this.arrasto.tipo === "divisa") {
+      const a = this.episodios[this.arrasto.k], b = this.episodios[this.arrasto.k + 1];
+      this.arrasto.t = a.fim = b.inicio = Math.max(a.inicio + 1, Math.min(b.fim - 1, t));
+      this.arrasto.mudou = this.sujo = true;
+      return;
+    }
+    if (this.arrasto.tipo === "limite") {
+      if (this.arrasto.lado === "inicio") this.limites[0] = Math.min(t, this.limites[1] - 1);
+      else this.limites[1] = Math.max(t, this.limites[0] + 1);
+      this.arrasto.mudou = this.sujo = true;
+      return;
+    }
     const tr = this.trechos[this.arrasto.k];
     if (this.arrasto.lado === "inicio") tr.inicio = Math.min(t, tr.fim - 0.2);
     else tr.fim = Math.max(t, tr.inicio + 0.2);
@@ -339,11 +401,15 @@ class LinhaDoTempo {
     g.rect(CALHA, 0, W - CALHA, H);
     g.clip();
     this._regua(g);
-    this._miniaturas(g);
+    if (this.faixa.mini) this._miniaturas(g);
     this._onda(g);
     this._sugestoes(g);
     this._resultado(g);
-    this._marcadores(g);
+    if (this.faixa.marcadores) this._marcadores(g);
+    if (this.faixa.episodios) this._episodios(g);
+    if (this.faixa.falas) this._falas(g);
+    this._limites(g);
+    this._marcas(g);
     this._cabeca(g);
     g.restore();
     this._calha(g);
@@ -357,14 +423,14 @@ class LinhaDoTempo {
     g.fillRect(CALHA - 1, 0, 1, this.alt);
     g.font = "11px 'Segoe UI', system-ui, sans-serif";
     g.textBaseline = "middle";
-    for (const [k, nome, y, h] of FAIXAS) {
+    for (const [k, nome, y, h] of this.faixas) {
       g.fillStyle = k === "regua" ? "#777" : COR.texto;
       g.fillText(nome, 12, y + h / 2);
     }
   }
 
   _regua(g) {
-    const { y, h } = FAIXA.regua;
+    const { y, h } = this.faixa.regua;
     g.fillStyle = COR.regua;
     g.fillRect(CALHA, y, this.larg, h);
     const passo = PASSOS_REGUA.find((p) => p * this.pps >= 90) || 7200;
@@ -383,7 +449,7 @@ class LinhaDoTempo {
   }
 
   _miniaturas(g) {
-    const { y, h } = FAIXA.mini;
+    const { y, h } = this.faixa.mini;
     const info = this.mini;
     g.fillStyle = "#111";
     g.fillRect(CALHA, y, this.larg, h);
@@ -416,7 +482,7 @@ class LinhaDoTempo {
   }
 
   _onda(g) {
-    const { y, h } = FAIXA.onda;
+    const { y, h } = this.faixa.onda;
     const meio = y + h / 2;
     const passo = 2; // uma barrinha a cada 2 pixels
     for (let x = CALHA; x < this.larg; x += passo) {
@@ -430,7 +496,7 @@ class LinhaDoTempo {
   }
 
   _sugestoes(g) {
-    const { y, h } = FAIXA.sugestoes;
+    const { y, h } = this.faixa.sugestoes;
     g.fillStyle = "#151515";
     g.fillRect(CALHA, y, this.larg, h);
     const ini = this.ini, fim = this.fimVisivel();
@@ -473,7 +539,7 @@ class LinhaDoTempo {
   }
 
   _resultado(g) {
-    const { y, h } = FAIXA.resultado;
+    const { y, h } = this.faixa.resultado;
     const x0 = Math.max(CALHA, this.x(0)), x1 = Math.min(this.larg, this.x(this.duracao));
     g.fillStyle = COR.mantido;
     g.fillRect(x0, y, x1 - x0, h);
@@ -510,7 +576,7 @@ class LinhaDoTempo {
   }
 
   _marcadores(g) {
-    const { y, h } = FAIXA.marcadores;
+    const { y, h } = this.faixa.marcadores;
     g.font = "11px 'Segoe UI', system-ui, sans-serif";
     g.textBaseline = "middle";
     for (const m of this.marcadores) {
@@ -527,13 +593,84 @@ class LinhaDoTempo {
     }
   }
 
+  _episodios(g) {
+    const { y, h } = this.faixa.episodios;
+    g.font = "600 11px 'Segoe UI', system-ui, sans-serif";
+    g.textBaseline = "middle";
+    this.episodios.forEach((e, k) => {
+      const x0 = this.x(e.inicio), x1 = this.x(e.fim);
+      if (x1 < CALHA || x0 > this.larg) return;
+      g.fillStyle = e.aprovado ? COR.mantido : COR.tracinho;
+      this._retangulo(g, x0 + 1, y + 1, Math.max(3, x1 - x0 - 2), h - 2, 4);
+      g.fill();
+      if (k === this.episodio) { g.strokeStyle = COR.selecao; g.lineWidth = 1.5; g.stroke(); }
+      if (x1 - x0 > 46) {
+        g.save();
+        g.beginPath(); g.rect(x0, y, x1 - x0 - 4, h); g.clip();
+        g.fillStyle = COR.textoForte;
+        g.fillText(`Ep ${k + 1}${e.titulo ? ` · ${e.titulo}` : ""}`, Math.max(x0, CALHA) + 8, y + h / 2 + 0.5);
+        g.restore();
+      }
+    });
+    if (!this.episodios.length) { g.fillStyle = COR.texto; g.fillText("A live inteira é um episódio", CALHA + 8, y + h / 2); }
+    g.fillStyle = "#e0b050"; // lugares bons para dividir
+    for (const l of this.lugares) g.fillRect(this.x(l.tempo) - 1.5, y - 1, 3, h + 2);
+  }
+
+  _falas(g) {
+    const { y, h } = this.faixa.falas;
+    g.font = "12px 'Segoe UI', system-ui, sans-serif";
+    g.textBaseline = "middle";
+    for (const f of this.falas) {
+      const x0 = this.x(f.inicio), x1 = this.x(f.fim);
+      if (x1 < CALHA || x0 > this.larg) continue;
+      g.fillStyle = COR.borda;
+      this._retangulo(g, x0, y + 1, Math.max(3, x1 - x0), h - 2, 4);
+      g.fill();
+      g.save();
+      g.beginPath(); g.rect(x0, y, x1 - x0, h); g.clip();
+      g.fillStyle = this._cortadoEm((f.inicio + f.fim) / 2) === "cortar" ? COR.tracinho : COR.textoForte;
+      g.fillText(f.texto, Math.max(x0, CALHA) + 6, y + h / 2 + 0.5);
+      g.restore();
+    }
+  }
+
+  _limites(g) { // Short: o que fica fora do corte escurece; as pontas laranja se arrastam
+    if (!this.limites) return;
+    const topo = this.faixa.regua.h, [a, b] = this.limites.map((t) => this.x(t));
+    g.fillStyle = "rgba(0, 0, 0, 0.62)";
+    g.fillRect(CALHA, topo, Math.max(0, a - CALHA), this.alt);
+    g.fillRect(b, topo, Math.max(0, this.larg - b), this.alt);
+    g.fillStyle = COR.sugestao.manual;
+    for (const [x, lado] of [[a, 1], [b, -1]]) {
+      g.fillRect(x - 1.5, topo, 3, this.alt - topo);
+      this._retangulo(g, lado > 0 ? x - 8 : x, topo, 8, 30, 3);
+      g.fill();
+    }
+  }
+
+  _marcas(g) { // o pedaco entre o I e o O
+    const { a, b } = this.marcas, topo = this.faixa.regua.h;
+    if (a != null && b != null) { g.fillStyle = "rgba(255, 159, 28, 0.16)"; g.fillRect(this.x(Math.min(a, b)), topo, Math.abs(b - a) * this.pps, this.alt); }
+    g.font = "700 11px 'Segoe UI', system-ui, sans-serif";
+    g.textBaseline = "middle";
+    for (const [t, letra] of [[a, "I"], [b, "O"]]) {
+      if (t == null) continue;
+      g.fillStyle = COR.sugestao.manual;
+      g.fillRect(this.x(t) - 1, topo, 2, this.alt);
+      g.fillRect(this.x(t) - 7, topo, 14, 15);
+      g.fillStyle = COR.fundo;
+      g.fillText(letra, this.x(t) - 3, topo + 8);
+    }
+  }
+
   _cabeca(g) {
     // linha do mouse (com o tempo) e a cabeca de leitura (onde o video esta)
     if (this.mouse && this.mouse.x >= CALHA && !this.arrasto) {
       const x = Math.round(this.mouse.x) + 0.5;
       g.strokeStyle = COR.passando;
       g.lineWidth = 1;
-      g.beginPath(); g.moveTo(x, FAIXA.regua.h); g.lineTo(x, this.alt); g.stroke();
+      g.beginPath(); g.moveTo(x, this.faixa.regua.h); g.lineTo(x, this.alt); g.stroke();
     }
     const x = Math.round(this.x(this.tempo)) + 0.5;
     if (x >= CALHA - 8 && x <= this.larg + 8) {
@@ -574,6 +711,7 @@ class LinhaDoTempo {
 }
 
 window.LinhaDoTempo = LinhaDoTempo;
+window.FAIXAS_SHORT = FAIXAS_SHORT;
 window.tempoTxt = tempoTxt;
 window.NOMES_MOTIVO = NOMES_MOTIVO;
 window.COR_TL = COR;

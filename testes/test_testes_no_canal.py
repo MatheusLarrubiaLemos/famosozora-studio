@@ -1,4 +1,4 @@
-# USAR, TESTAR E DESFAZER o que foi aprendido (1.32.0: app/aprendizado/aplicar.py, sinais.py e testes_no_canal.py): quem manda em quem, o
+# USAR, TESTAR E DESFAZER o que foi aprendido (1.34.0: app/aprendizado/aplicar.py, sinais.py e testes_no_canal.py): quem manda em quem, o
 # sorteio, a decisao pelos numeros com publico inventado, o freio, o dono desfazendo e o que some quando o canal e desligado.
 import json
 import random

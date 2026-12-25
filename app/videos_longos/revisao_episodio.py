@@ -119,8 +119,7 @@ def _item(c: dict, motivos: _Motivos) -> dict:
 
 
 def _cortes_do_claude(ctx: dict) -> list:
-    """Todos os cortes da edicao do Claude, ligados ou nao, com ou sem conversa dentro (o que a janela "Trechos que saem" do
-    Studio de antes mostrava)."""
+    """Todos os cortes da edicao do Claude, ligados ou nao, com ou sem conversa dentro."""
     out = []
     for c in papeis._em_segundos(ctx["live"].get("cortes")):
         a, b = max(ctx["inicio"], c["inicio"]), min(ctx["fim"], c["fim"])
@@ -246,6 +245,7 @@ def mostrar(ctx: dict) -> dict:
         "podem": [_item(c, desligados) for c in podem], "podem_s": round(sum(c["segundos"] for c in podem), 1),
         "cortes": _cortes_do_claude(ctx),
         "pausas": _pausas(ctx),
+        "com_outro": ctx["live"].get("incluir_outro", True) is not False,
         "cartoes": [{c: x[c] for c in ("tempo", "de", "tirado", "no_video", "texto", "ativo", "origem", "motivo")}
                     for x in plano.get("lugares_de_cartao") or []],
         "recapitulacao": None if so_momentos else _recapitulacao(ctx),
@@ -492,6 +492,8 @@ def mudar(pasta: Path, k: int | None, o_que: str, pedido: dict):
             tirar(dados, a, b, palavras, duracao, str(pedido.get("motivo") or "").strip(), bool(pedido.get("inteiro")))
     elif o_que == "pausas":
         dados["cortar_pausas"] = pedido.get("ligado") is not False  # vale por cima do config.json (pausas.ligado)
+    elif o_que == "outro":
+        dados["incluir_outro"] = pedido.get("ligado") is not False
     elif o_que == "cartao":
         de = _tempo(pedido, "de") if pedido.get("de") is not None else None
         cartao(dados, _tempo(pedido, "tempo"), pedido.get("texto"), pedido.get("ativo") is not False, de)

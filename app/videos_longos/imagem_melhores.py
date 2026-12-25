@@ -13,7 +13,7 @@ from pathlib import Path
 
 from nucleo import efeitos_video
 from nucleo.comum import ler_json, ler_tempo
-from videos_longos import transicoes
+from videos_longos import transicoes, video_inteiro
 
 CAMERA_SEG = 3.0
 CAMERA_LARGURA = 0.45
@@ -104,6 +104,7 @@ def enfeitar(pecas: list, inicios: list, roteiro: dict, cfg: dict, conf: dict, p
     video final. cameras = {ep: [x, y, w, h] ou None}. Devolve quantos de cada entraram."""
     usa, cat = ligados(cfg, perfil), efeitos_video.catalogo()
     usa["zoom"] = usa["zoom"] and cat["efeitos"]["zoom"].get("ligado", True)
+    sem_texto = video_inteiro.ligado(cfg, roteiro)  # um video so: nem "5a tentativa", nem contador
     por_id = {m["id"]: m for m in roteiro.get("candidatos") or []}
     minimo = {"camera": conf["camera_min"] * 60, "zoom": conf["zoom_min"] * 60, "texto": 600.0, "contexto": 60.0}
     ultimo, conta = {}, {k: 0 for k in minimo}
@@ -127,9 +128,9 @@ def enfeitar(pecas: list, inicios: list, roteiro: dict, cfg: dict, conf: dict, p
         if p["id"] not in vistos:
             vistos.add(p["id"])
             contexto = str(m.get("contexto_tela") or "").strip()
-            if contexto and p["dur"] >= CONTEXTO_SEG and pode("contexto", t0):
+            if contexto and not sem_texto and p["dur"] >= CONTEXTO_SEG and pode("contexto", t0):
                 textos.append([0.2, CONTEXTO_SEG + 0.2, "contexto", contexto])
-        if p.get("contador"):
+        if p.get("contador") and not sem_texto:
             textos.append([0.0, min(p["dur"], 2.5), "contexto", f"tentativa nº {p['contador']}"])
         if not p.get("vel"):
             for t, e in sorted(pedidos.get(p["id"]) or [], key=lambda x: x[0]):

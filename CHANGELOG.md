@@ -8,7 +8,7 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
-## [1.32.0] - em andamento
+## [1.34.0] - em andamento
 
 **O Studio usa o que aprendeu, testa e volta atrás.** Vem desligado: liga em **Prontos > O que ele aprendeu**.
 
@@ -25,7 +25,7 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
 - Por dentro: os testes nunca mais abrem o Claude de verdade (um deles gastava o seu plano), e a prova dos links está pronta para rodar
   (`testes/prova_do_link.py`).
 
-## [1.31.0] - em andamento
+## [1.33.0] - em andamento
 
 **O Studio estuda vídeos editados do jeito que você gosta.** Vem desligado: liga em **Prontos > Opções > Aprender com vídeos de referência**.
 
@@ -37,7 +37,7 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
 - Vídeo incompleto ou com mais de 4 horas não é estudado, e um que dá erro para de ser tentado depois de 4 vezes.
 - **Nesta versão ele só aprende: nada muda na edição ainda.**
 
-## [1.30.0] - em andamento
+## [1.32.0] - em andamento
 
 **O Studio confere e conserta o próprio vídeo antes de mostrar.** Vem desligado: liga em **Prontos > Opções > Conferir e consertar sozinho**.
 
@@ -52,7 +52,7 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
 - Pausou, desligou ou o limite do Claude acabou? Os vídeos que já estavam bons continuam aparecendo em Prontos.
 - Desligar a opção no meio de um conserto põe a versão anterior de volta.
 
-## [1.29.0] - em andamento
+## [1.31.0] - em andamento
 
 **O Studio edita sozinho: grave, deixe o vídeo na pasta e receba os Shorts e o episódio prontos para postar.**
 
@@ -72,6 +72,42 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
 - **Diário.** Tudo o que ele decide sozinho fica escrito, com o motivo. Papo sem graça só sai do vídeo se você autorizar.
 - **Melhores momentos de uma série** com um clique, quando ela está há 14 dias sem episódio novo.
 - **Ponte do Claude:** `automatico_estado`, `automatico_diario`, `automatico_pausar` e `automatico_continuar`.
+
+## [1.30.0] - 2026-12-25
+
+**Agora existe um Studio só. O antigo saiu de vez, e tudo o que ele fazia está na tela nova.**
+
+- **Atualizar não abre mais outro Studio.** A versão nova baixa ali mesmo, com a porcentagem na tela, e o Studio fecha e volta
+  atualizado.
+- **O editor de vídeo ficou completo:** cortar com I, O e X, dividir, marcadores, capítulos, introdução, "Cortar mais" e a aba para
+  separar a live em episódios.
+- **Revisar os Shorts ganhou o que faltava:** quem fala, música e efeitos, ajustar o corte do Short e excluir.
+- **Nas Configurações:** pasta de trabalho, placa NVIDIA, marcar câmera, pessoas e cores e os cortes automáticos.
+- **Lote de Shorts** e **Analisar várias lives** de uma vez.
+- **Vídeos longos > Mais ações:** pedir os cortes grandes ao Claude, copiar o pedido e colar a resposta.
+- **Na revisão do episódio** dá para desligar o outro no fim.
+- **Arraste um vídeo para dentro da janela** e escolha se é para Shorts ou vídeo longo. **F11** deixa em tela cheia e
+  **Ctrl+1, Ctrl+2...** trocam de tela.
+- **"🐞 Reportar bug" no botão direito**, em qualquer tela. Na 1.29.0 ele só existia no Studio antigo.
+- **Os erros mais comuns aparecem em português** ("o disco está cheio", "faltou memória na placa de vídeo").
+- Se o vídeo de uma live foi movido ou apagado, Transcrever avisa em vez de abrir uma janela de escolher arquivo.
+- O instalador ficou menor: saíram o player e as peças que só o antigo usava.
+
+## [1.29.0] - 2026-12-25
+
+**Os melhores momentos da série agora saem como um vídeo inteiro, e não como uma pilha de cortes separados por telas de texto.**
+
+- **Acabou a tela "EP 3 · título" no meio do vídeo.** Um episódio emenda no outro direto. O selo "EP 3" no canto e os textos pequenos
+  ("5ª tentativa") também saíram. O nome de cada episódio continua só nos capítulos do YouTube.
+- **A história anda na ordem em que aconteceu.** Antes, o melhor momento de cada episódio pulava para a frente e o final podia sair fora
+  de ordem. Agora o Claude é orientado a achar a história da série e escolher os momentos que contam essa história.
+- **Cada cena tem o seu ritmo.** Na correria as pausas somem e o corte é em cima. No drama o silêncio fica.
+- **Dois momentos quase colados viram uma cena só**, sem corte no meio.
+- **A música acompanha a cena.** Ela entra quando o ritmo muda, segura a cena e depois respira.
+- **Série que já estava analisada:** peça a análise de novo para ter a história em ordem. Os momentos já marcados são aproveitados; só o
+  roteiro é refeito.
+- O Top 10 e a retrospectiva do ano continuam com o texto entre as partes. Para voltar ao jeito de antes na série:
+  `"mm_video_inteiro": false` no `config.json`.
 
 ## [1.28.0] - 2026-12-24
 

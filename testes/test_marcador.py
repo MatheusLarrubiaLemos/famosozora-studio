@@ -196,7 +196,6 @@ def test_juntar_partes_nao_perde_as_marcas(tmp_path, monkeypatch):
     """Nos dois jeitos de juntar. So a 2a parte tem capitulos: e quando o ffmpeg copiaria eles no tempo errado."""
     from videos_longos import juntar
 
-    monkeypatch.setattr(juntar, "ARQ_ULTIMO_JUNTADO", tmp_path / "ultimo.txt")
     capitulos = [(0, 3000, "Start"), (3000, 6000, "risada")]
     _com_capitulos(tmp_path / "p1.mp4", 6, [])
     _com_capitulos(tmp_path / "p2.mp4", 6, capitulos)

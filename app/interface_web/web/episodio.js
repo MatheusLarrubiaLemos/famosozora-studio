@@ -145,6 +145,7 @@ Object.assign(Janelas.prototype, {
       const live = tempoTxt(d.original, true);
       el.querySelector("[data-pe]").innerHTML = `<div class="epi-conta"><div><strong>${tempoTxt(d.duracao, true)}</strong> ${varios ? `no episódio ${d.episodio} (de ${live} da live)` : `de episódio (a live tem ${live})`}</div>
           <div class="sub" title="${esc(d.costura)}">${d.costura ? `${esc(d.costura)} · ` : ""}sem contar o outro</div></div>
+        <label class="opcao" title="O vídeo da pasta do outro entra no fim deste episódio"><input type="checkbox" data-outro ${d.com_outro ? "checked" : ""}><span>Pôr o outro no fim</span></label>
         <button class="botao fantasma" data-b="desfazer" ${d.desfazer ? "" : "disabled"}>${icone("de_novo")} Desfazer</button>
         <button class="botao" data-b="trilha">Voltar para a trilha</button>
         <button class="botao" data-b="previa" ${d.gerando ? "disabled" : ""}>Prévia de 10 minutos</button>
@@ -202,6 +203,7 @@ Object.assign(Janelas.prototype, {
       if (dado.efeito) return mudar("efeito", { tempo: d.efeitos[Number(dado.efeito)].tempo, ligado: e.target.checked });
       if (dado.corte) { const c = d.cortes[Number(dado.corte)]; return mudar("corte", { inicio: c.inicio, fim: c.fim, ligado: e.target.checked }); }
       if (dado.pausas != null) return mudar("pausas", { ligado: e.target.checked });
+      if (dado.outro != null) return mudar("outro", { ligado: e.target.checked });
       if (dado.recapitulacao != null) return mudar("recapitulacao", { quer: e.target.checked });
       if (dado.anterior != null) return mudar("anterior", { nome: e.target.value });
       return null;

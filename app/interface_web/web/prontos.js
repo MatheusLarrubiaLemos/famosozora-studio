@@ -1,4 +1,4 @@
-// PRONTOS PARA POSTAR (1.29.0): a tela do modo automatico. Cada video pronto com player, titulo, thumb e um botao Postar (que
+// PRONTOS PARA POSTAR (1.31.0): a tela do modo automatico. Cada video pronto com player, titulo, thumb e um botao Postar (que
 // abre a revisao de sempre: nada vai para o YouTube sem o dono confirmar); embaixo, o que o Studio esta fazendo, o que precisa
 // do dono e o que so ele pode fazer. O motor e interface_web/prontos.py. Aqui tambem ficam o botao "Editar sozinho" do Inicio
 // e a pergunta ao fechar a janela com a fila rodando.
