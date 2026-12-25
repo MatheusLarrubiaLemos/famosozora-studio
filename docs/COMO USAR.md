@@ -969,12 +969,12 @@ O botão fica na tela Canal, em cima da lista de vídeos (só com as contas do S
 - **Papo sem graça** fica no vídeo até você responder, na própria tela, se ele pode sair sozinho.
 - **Live em partes:** ele junta quando os nomes têm data e hora em sequência (ou números seguidos), o intervalo é menor que 15 minutos e o
   formato é igual. Depois da última parte, espera 20 minutos.
-- **Conferir e consertar sozinho** (em **Opções**, desde a 1.32.0): antes de aparecer em Prontos, cada vídeo é conferido e consertado uma vez. Fica
+- **Conferir e consertar sozinho** (em **Opções**, desde a 1.31.0): antes de aparecer em Prontos, cada vídeo é conferido e consertado uma vez. Fica
   a melhor das duas versões. Gasta um pouco mais do plano do Claude e do tempo do PC.
-- **Aprender com vídeos de referência** (em **Opções**, desde a 1.33.0): o Studio abre a pasta `aprender`. Ponha nela vídeos editados do
+- **Aprender com vídeos de referência** (em **Opções**, desde a 1.31.0): o Studio abre a pasta `aprender`. Ponha nela vídeos editados do
   jeito que você gosta. Ele estuda um por vez, quando não tem nada para editar, e guarda só números. Com 5 vídeos de um tipo ele começa a
   tirar conclusões, que aparecem na tela Prontos.
-- **O que ele aprendeu** (desde a 1.34.0): abre a lista do que o Studio aprendeu, uma linha por coisa, com **Desfazer**. **Usar na edição** põe isso
+- **O que ele aprendeu** (desde a 1.31.0): abre a lista do que o Studio aprendeu, uma linha por coisa, com **Desfazer**. **Usar na edição** põe isso
   nos próximos vídeos. **Testar nos Shorts** deixa os números do canal decidirem o que fica; precisa do canal ligado e leva meses. O que você
   mexe num vídeo e o que você mudou nas configurações sempre mandam mais. Para ver a diferença com os seus olhos:
   `python -m qualidade.comparar --conhecimento --projeto "nome"`.

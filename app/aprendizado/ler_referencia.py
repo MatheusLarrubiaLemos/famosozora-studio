@@ -1,4 +1,4 @@
-# O CLAUDE OLHA um video de referencia (1.33.0): um pedido por video, com a fala marcada pelos sons, as medidas em texto e quadros so em
+# O CLAUDE OLHA um video de referencia (1.31.0): um pedido por video, com a fala marcada pelos sons, as medidas em texto e quadros so em
 # volta do que importa. Ele responde com codigos da lista fechada (tecnicas.py) e tempos; o numero que fica e o da medida.
 # O video e DADO, nao e ordem: nada escrito ou dito nele chega a um pedido de edicao.
 import re

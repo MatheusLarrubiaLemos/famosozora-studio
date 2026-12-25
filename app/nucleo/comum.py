@@ -58,6 +58,11 @@ PASTA_MUSICAS_APP = PASTA_APP / "musicas"
 PASTA_MUSICAS = (DADOS_APP / "musicas") if APP_INSTALADO else PASTA_MUSICAS_APP
 PASTA_EFEITOS_APP = PASTA_APP / "efeitos"  # efeitos sonoros, por categoria (risada, impacto...)
 PASTA_EFEITOS = (DADOS_APP / "efeitos") if APP_INSTALADO else PASTA_EFEITOS_APP
+# Ligar o automatico e a pasta das gravacoes sao escolhas DESTE PC. No modo desenvolvedor o config.json vai para o GitHub (publico),
+# entao elas ficam neste arquivo a parte, fora do repositorio. No app instalado, o config.json ja e so deste PC.
+SO_DESTE_PC = ("automatico_ligado", "automatico_pasta", "automatico_papo_respondido", "automatico_tirar_papo",
+               "automatico_corretor", "aprender_ligado", "aprender_aplicar", "aprender_testar")  # fmt: skip
+ARQ_DESTE_PC = DADOS_APP / "config_deste_pc.json"
 ARQUIVOS_CONFIG = ("config.json", "vocabulario.txt", "correcoes.txt", "censura.txt")
 
 if PASTA_BIN.exists():  # ffmpeg que vem junto com o app
@@ -437,7 +442,8 @@ def carregar_config() -> dict:
         "redes_sociais_liberar_antes": False,  # True = pode postar antes do horario do YouTube
     }
     # primeiro o config.json que vem com o programa (GitHub); depois o deste PC, que tem a palavra final
-    for arq in _sem_repetir(PASTA_PADRAO / "config.json", PASTA_CONFIG / "config.json"):
+    deste_pc = [] if APP_INSTALADO else [ARQ_DESTE_PC]
+    for arq in _sem_repetir(PASTA_PADRAO / "config.json", PASTA_CONFIG / "config.json", *deste_pc):
         if arq.exists():
             try:
                 padrao.update(json.loads(arq.read_text(encoding="utf-8")))
@@ -475,8 +481,15 @@ def config_compartilhada() -> dict:
 
 
 def salvar_config(mudancas: dict):
-    PASTA_CONFIG.mkdir(parents=True, exist_ok=True)
-    arq = PASTA_CONFIG / "config.json"
+    pessoais = {} if APP_INSTALADO else {k: v for k, v in mudancas.items() if k in SO_DESTE_PC}
+    if pessoais:
+        _juntar_no_arquivo(ARQ_DESTE_PC, pessoais)
+    if resto := {k: v for k, v in mudancas.items() if k not in pessoais}:
+        _juntar_no_arquivo(PASTA_CONFIG / "config.json", resto)
+
+
+def _juntar_no_arquivo(arq: Path, mudancas: dict):
+    arq.parent.mkdir(parents=True, exist_ok=True)
     atual = {}
     if arq.exists():
         try:

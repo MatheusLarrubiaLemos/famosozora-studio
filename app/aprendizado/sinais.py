@@ -1,4 +1,4 @@
-# OS SINAIS QUE O DONO DA SEM PERCEBER (1.34.0), em <pasta de trabalho>\automatico\sinais.json: o Short pronto que ele descartou e o que
+# OS SINAIS QUE O DONO DA SEM PERCEBER (1.31.0), em <pasta de trabalho>\automatico\sinais.json: o Short pronto que ele descartou e o que
 # ele mudou num Short antes de postar. A mesma mudanca em 5 Shorts vira ajuste (aprendizado\do_dono.json) e os proximos ja saem
 # assim. Postar sem mexer nao conta: ele pode so nao ter visto.
 from datetime import datetime

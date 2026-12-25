@@ -132,10 +132,12 @@ def melhor_thumb(thumbs: list) -> int:
 SINAL_LIMITE = "limite de uso do seu plano do Claude acabou"
 SINAL_LOGIN = "login do Claude neste computador venceu"
 SINAL_SEM_CLAUDE = "Não achei o Claude Code"
+# o Windows esta desligando ou fechando tudo: programa novo nem abre (0xC0000142), ou e interrompido (0xC000013A)
+SINAIS_FECHANDO = ("código 3221225794", "código 3221225786")
 
 
 def tipo_do_erro(texto: str) -> str:
-    """ "limite", "login", "sem_claude", "disco" ou "" (erro do passo mesmo)."""
+    """ "limite", "login", "sem_claude", "disco", "fechando" ou "" (erro do passo mesmo)."""
     texto = str(texto or "")
     if SINAL_LIMITE in texto:
         return "limite"
@@ -143,6 +145,8 @@ def tipo_do_erro(texto: str) -> str:
         return "login"
     if SINAL_SEM_CLAUDE in texto:
         return "sem_claude"
+    if any(s in texto for s in SINAIS_FECHANDO):
+        return "fechando"
     baixo = texto.lower()
     if "no space left" in baixo or "not enough space" in baixo or "espaço insuficiente" in baixo or "errno 28" in baixo:
         return "disco"

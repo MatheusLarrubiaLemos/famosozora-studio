@@ -6,6 +6,7 @@ import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from interface_web import acoes
 from interface_web.acoes import Aviso, escolher_pasta
 from nucleo.comum import carregar_config, salvar_config
 from nucleo.registro import registrar
@@ -363,10 +364,9 @@ def mudar_tecnica(chave: str, desfazer: bool) -> dict:
 
 def abrir_aprender() -> dict:
     from aprendizado import estudo
-    from nucleo import comum
 
     estudo.criar_pastas()
-    return {"abriu": comum.abrir(estudo.pasta_aprender())}
+    return {"abriu": acoes.abrir(estudo.pasta_aprender())}
 
 
 def executar(acao: str, dados: dict) -> dict | None:
@@ -388,7 +388,7 @@ def executar(acao: str, dados: dict) -> dict | None:
         from nucleo import comum
 
         comum.PASTA_MUSICAS.mkdir(parents=True, exist_ok=True)
-        return {"abriu": comum.abrir(comum.PASTA_MUSICAS)}
+        return {"abriu": acoes.abrir(comum.PASTA_MUSICAS)}
 
     def antigas() -> dict:
         vistos = _motor().dados["vistos"]

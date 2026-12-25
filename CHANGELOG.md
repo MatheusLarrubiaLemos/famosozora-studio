@@ -8,51 +8,7 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
-## [1.34.0] - em andamento
-
-**O Studio usa o que aprendeu, testa e volta atrás.** Vem desligado: liga em **Prontos > O que ele aprendeu**.
-
-- **Usar na edição:** o que veio dos vídeos de referência entra nos próximos Shorts e episódios: quanto segurar a reação, tempo do texto, zoom,
-  música, pausas da fala. Nos vídeos longos, entra com metade da força.
-- **O que você mexe e o que você escolheu nas configurações mandam mais.** O seu `config.json` nunca é mudado.
-- **Testar nos Shorts:** cada Short sorteia até 3 técnicas, e os números do canal decidem. A que ajuda fica, a que atrapalha sai sozinha.
-  Precisa do canal ligado, e anda em meses: aprovar uma técnica leva pelo menos 40 Shorts com 7 dias de números.
-- **Freio:** se os 5 últimos Shorts ficarem entre os piores do canal, os testes param por um mês.
-- **Aprende com o que você muda:** a mesma mudança em 5 Shorts (esticar o fim, tirar o texto da tela...) passa a vir pronta.
-- **Janela "O que o Studio aprendeu":** uma linha por técnica, com de onde veio, a situação e o botão **Desfazer**.
-- **Comparar com e sem:** `python -m qualidade.comparar --conhecimento` faz o mesmo material dos dois jeitos, para o teste cego.
-- A nota dos Shorts continua igual para todos: o que ele aprendeu nunca entra nela.
-- Por dentro: os testes nunca mais abrem o Claude de verdade (um deles gastava o seu plano), e a prova dos links está pronta para rodar
-  (`testes/prova_do_link.py`).
-
-## [1.33.0] - em andamento
-
-**O Studio estuda vídeos editados do jeito que você gosta.** Vem desligado: liga em **Prontos > Opções > Aprender com vídeos de referência**.
-
-- **Pasta `aprender`:** ponha nela vídeos que já estão no seu PC. Pode separar em `shorts` e `longos`, ou deixar que o Studio decide.
-- **Ele mede** cortes, zooms, textos, música, efeitos, silêncios e pausas, e separa o corte do editor da troca de cena do jogo.
-- **Guarda só números.** A imagem, o som e a fala são apagados no fim do estudo. O vídeo vai para `aprender\estudados`.
-- **Precisa de 5 vídeos do mesmo tipo para concluir algo**, e nenhum canal pesa mais que 40%. Vídeo do seu próprio canal não conta.
-- Só estuda quando não tem nada para editar, e para na hora se chegar gravação nova.
-- Vídeo incompleto ou com mais de 4 horas não é estudado, e um que dá erro para de ser tentado depois de 4 vezes.
-- **Nesta versão ele só aprende: nada muda na edição ainda.**
-
-## [1.32.0] - em andamento
-
-**O Studio confere e conserta o próprio vídeo antes de mostrar.** Vem desligado: liga em **Prontos > Opções > Conferir e consertar sozinho**.
-
-- **Três conferências:** os números do arquivo (volume, tela preta, som fora), as contas da edição (começo parado, reação cortada, sobra no fim,
-  mais de 20 segundos sem nada no episódio) e o Claude olhando como quem nunca viu a live.
-- **Um conserto por vídeo, uma vez só.** Depois ele confere de novo. Se não melhorou, volta a versão anterior.
-- **Short sem graça é descartado**, só quando a certeza é alta. O vídeo continua no projeto.
-- **No episódio, só o pedaço que mudou é refeito.**
-- **O título é escolhido entre as sugestões**, sem prometer mais do que o vídeo mostra. As outras opções continuam guardadas.
-- O que você mexeu, pôs na fila ou publicou nunca é tocado. Se você publicar um vídeo no meio do conserto, o conserto para antes.
-- **Descartou um Short que você queria?** Ele volta em **Prontos > Opções > Shorts que o Studio descartou**.
-- Pausou, desligou ou o limite do Claude acabou? Os vídeos que já estavam bons continuam aparecendo em Prontos.
-- Desligar a opção no meio de um conserto põe a versão anterior de volta.
-
-## [1.31.0] - em andamento
+## [1.31.0] - 2026-12-25
 
 **O Studio edita sozinho: grave, deixe o vídeo na pasta e receba os Shorts e o episódio prontos para postar.**
 
@@ -72,6 +28,69 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
 - **Diário.** Tudo o que ele decide sozinho fica escrito, com o motivo. Papo sem graça só sai do vídeo se você autorizar.
 - **Melhores momentos de uma série** com um clique, quando ela está há 14 dias sem episódio novo.
 - **Ponte do Claude:** `automatico_estado`, `automatico_diario`, `automatico_pausar` e `automatico_continuar`.
+
+### Conferir e consertar sozinho
+
+**O Studio confere e conserta o próprio vídeo antes de mostrar.** Vem desligado: liga em **Prontos > Opções > Conferir e consertar sozinho**.
+
+- **Três conferências:** os números do arquivo (volume, tela preta, som fora), as contas da edição (começo parado, reação cortada, sobra no fim,
+  mais de 20 segundos sem nada no episódio) e o Claude olhando como quem nunca viu a live.
+- **Um conserto por vídeo, uma vez só.** Depois ele confere de novo. Se não melhorou, volta a versão anterior.
+- **Short sem graça é descartado**, só quando a certeza é alta. O vídeo continua no projeto.
+- **No episódio, só o pedaço que mudou é refeito.**
+- **O título é escolhido entre as sugestões**, sem prometer mais do que o vídeo mostra. As outras opções continuam guardadas.
+- O que você mexeu, pôs na fila ou publicou nunca é tocado. Se você publicar um vídeo no meio do conserto, o conserto para antes.
+- **Descartou um Short que você queria?** Ele volta em **Prontos > Opções > Shorts que o Studio descartou**.
+- Pausou, desligou ou o limite do Claude acabou? Os vídeos que já estavam bons continuam aparecendo em Prontos.
+- Desligar a opção no meio de um conserto põe a versão anterior de volta.
+
+### Aprender com vídeos de referência
+
+**O Studio estuda vídeos editados do jeito que você gosta.** Vem desligado: liga em **Prontos > Opções > Aprender com vídeos de referência**.
+
+- **Pasta `aprender`:** ponha nela vídeos que já estão no seu PC. Pode separar em `shorts` e `longos`, ou deixar que o Studio decide.
+- **Ele mede** cortes, zooms, textos, música, efeitos, silêncios e pausas, e separa o corte do editor da troca de cena do jogo.
+- **Guarda só números.** A imagem, o som e a fala são apagados no fim do estudo. O vídeo vai para `aprender\estudados`.
+- **Precisa de 5 vídeos do mesmo tipo para concluir algo**, e nenhum canal pesa mais que 40%. Vídeo do seu próprio canal não conta.
+- Só estuda quando não tem nada para editar, e para na hora se chegar gravação nova.
+- Vídeo incompleto ou com mais de 4 horas não é estudado, e um que dá erro para de ser tentado depois de 4 vezes.
+
+### Usar o que aprendeu
+
+**O Studio usa o que aprendeu, testa e volta atrás.** Vem desligado: liga em **Prontos > O que ele aprendeu**.
+
+- **Usar na edição:** o que veio dos vídeos de referência entra nos próximos Shorts e episódios: quanto segurar a reação, tempo do texto, zoom,
+  música, pausas da fala. Nos vídeos longos, entra com metade da força.
+- **O que você mexe e o que você escolheu nas configurações mandam mais.** O seu `config.json` nunca é mudado.
+- **Testar nos Shorts:** cada Short sorteia até 3 técnicas, e os números do canal decidem. A que ajuda fica, a que atrapalha sai sozinha.
+  Precisa do canal ligado, e anda em meses: aprovar uma técnica leva pelo menos 40 Shorts com 7 dias de números.
+- **Freio:** se os 5 últimos Shorts ficarem entre os piores do canal, os testes param por um mês.
+- **Aprende com o que você muda:** a mesma mudança em 5 Shorts (esticar o fim, tirar o texto da tela...) passa a vir pronta.
+- **Janela "O que o Studio aprendeu":** uma linha por técnica, com de onde veio, a situação e o botão **Desfazer**.
+- **Comparar com e sem:** `python -m qualidade.comparar --conhecimento` faz o mesmo material dos dois jeitos, para o teste cego.
+- A nota dos Shorts continua igual para todos: o que ele aprendeu nunca entra nela.
+- Por dentro: os testes nunca mais abrem o Claude de verdade (um deles gastava o seu plano), e a prova dos links está pronta para rodar
+  (`testes/prova_do_link.py`).
+
+### Consertos do teste com uma live de verdade
+
+- Ligar o "Aprender com vídeos de referência" e o botão da pasta de músicas davam erro em vez de abrir a pasta.
+- No modo desenvolvedor, ligar a edição automática gravava a sua pasta de gravações no `config.json` do projeto, que vai para o GitHub
+  público. Agora essas escolhas ficam num arquivo só do seu PC (`config_deste_pc.json`).
+- Uma coisa tentada no começo da live e retomada muito depois fazia o episódio perder tudo o que aconteceu no meio (numa live de 1h47,
+  55 minutos, com um chefe junto). Agora, se passaram mais de 3 minutos entre duas tentativas, o meio fica.
+- Se o Windows fechava tudo no meio da geração, a edição automática contava como defeito do vídeo e parava em "precisa de você". Agora
+  ela espera e continua de onde estava.
+- Gerando o episódio, a tela dizia "falta 18 horas" quando faltavam uns 25 minutos. A porcentagem e o tempo agora são os do vídeo inteiro.
+- Um episódio bom era barrado por "2 clarões em 1 segundo" onde só havia um corte e a câmera do jogo girando. Em vídeo longo, isso agora só
+  avisa. Acima de 3 por segundo (o limite de segurança para epilepsia) continua barrando, e nos Shorts nada mudou.
+- Juntando as partes do episódio, a tela ficava em "100%, falta menos de 1 min" até por meia hora. Agora ela mostra quanto falta e avisa
+  quando é a última passada no arquivo.
+
+### O que ainda não está bom
+
+- No primeiro teste com uma live de verdade, o episódio saiu com o começo parado e poucos cortes. **Assista antes de postar.**
+- Naquela live nenhum Short chegou à nota mínima, então a edição automática não criou nenhum.
 
 ## [1.30.0] - 2026-12-25
 

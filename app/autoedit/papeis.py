@@ -20,6 +20,7 @@ ANTES_DO_ESTOURO = 8.0  # segundos antes de um susto ou de um silencio que estou
 SILENCIO_MAX = 180.0  # nenhum silencio protegido passa disso
 CONVERSA_PAUSA = 5.0  # dentro de uma conversa, so sai pausa a partir disso ("episodio_conversa_pausa")
 MONTAGEM_SEG = 1.2  # o que fica de cada tentativa do meio (a borda ainda vai para a pausa da fala)
+ENTRE_TENTATIVAS = 180.0  # segundos: ate aqui, o caminho de volta entre uma tentativa e outra pode sair
 RESPIRO = 0.8  # o que fica depois do fim de uma tentativa inteira, para a reacao respirar
 REACAO_FORTE = 0.5  # forca minima de uma risada ou grito para a tentativa ficar inteira
 FALA_MINIMA = 3.0  # menos fala que isso num corte nao e "conversa"
@@ -143,7 +144,7 @@ def ficam_inteiras(t: dict, eventos: list, conversas: list) -> set:
 def montagem(leitura: dict, eventos=(), palavras=()) -> list:
     """Os cortes da montagem das tentativas repetidas: [{"inicio", "fim", "vez", "nota"}]. De cada tentativa do meio fica
     so o final (MONTAGEM_SEG, com a borda na pausa da fala); a primeira, a que chegou mais perto, a que deu certo e as que
-    tiveram reacao ficam inteiras, com um respiro no fim."""
+    tiveram reacao ficam inteiras, com um respiro no fim. Intervalo maior que ENTRE_TENTATIVAS nunca e cortado."""
     from autoedit import bordas
 
     conversas = [(b["inicio"], b["fim"]) for b in leitura.get("blocos") or []
@@ -157,6 +158,8 @@ def montagem(leitura: dict, eventos=(), palavras=()) -> list:
         inteiras = ficam_inteiras(t, list(eventos), conversas)
         pos = None  # de onde o proximo corte comeca: o fim do ultimo pedaco que ficou (None = nada a cortar ainda)
         for k, (a, b) in enumerate(vezes):
+            if k and a - vezes[k - 1][1] > ENTRE_TENTATIVAS:
+                pos = None  # foi fazer outra coisa e so depois voltou a tentar: o que aconteceu no meio nao e repeticao
             a, b = bordas.inicio(a, pausas), bordas.fim(b, pausas)
             if k in inteiras:
                 if pos is not None and a - pos >= CORTE_QUE_SOBRA:

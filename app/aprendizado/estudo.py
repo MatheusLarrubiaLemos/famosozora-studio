@@ -1,4 +1,4 @@
-# O ESTUDO dos videos de referencia (1.33.0). O dono joga videos em <pasta de trabalho>\aprender\ (ou aprender\shorts\ e
+# O ESTUDO dos videos de referencia (1.31.0). O dono joga videos em <pasta de trabalho>\aprender\ (ou aprender\shorts\ e
 # aprender\longos\); quando a edicao automatica nao tem mais nada para fazer, o motor roda este modulo, um video por vez:
 #   medir (medir_referencia.py) -> um pedido ao Claude (ler_referencia.py) -> conferir com as medidas -> so numeros ficam.
 # Fica em <pasta de trabalho>\aprendizado\: referencias.json (codigo do arquivo, tecnicas e numeros; nada da fala, da imagem ou do nome

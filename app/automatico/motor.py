@@ -28,6 +28,8 @@ VOLTA = 2.0  # segundos entre uma volta e outra
 TENTATIVAS = 2
 ESPERAR_CLAUDE = 30 * 60.0
 ESPERAR_DISCO = 10 * 60.0
+ESPERAR_FECHAR = 60.0  # o Windows estava fechando tudo: espera isto e tenta de novo
+FECHOU_MAX = 5  # vezes seguidas; mais que isso nao e o Windows fechando, e um defeito de verdade
 # tarefa do dono que nao atrapalha a edicao: nao faz o automatico ceder a vez
 LEVES = ("publicacao.", "canal.", "redes_sociais.", "nucleo.amostra_efeito")
 NOMES_LEVES = ("Publicar no YouTube", "Ligar o canal", "Aprender com os números", "Liberar espaço")
@@ -709,6 +711,12 @@ class Motor:
         if item["video"] and passo.nome not in ("juntar",) and momento.sumiu([item["video"]]):
             return None  # o HD foi desligado no meio: espera ele voltar
         estado = item["passos"].setdefault(passo.nome, {})
+        if tipo == "fechando" and int(estado.get("fechou") or 0) < FECHOU_MAX:
+            estado["fechou"] = int(estado.get("fechou") or 0) + 1
+            estado.pop("tentativas", None)  # o passo que caiu um segundo antes tambem foi por causa disso
+            item["esperar_ate"] = self.relogio() + ESPERAR_FECHAR
+            item["esperar_por"] = "O Windows fechou o programa no meio do trabalho. O Studio continua sozinho."
+            return None
         estado["tentativas"] = int(estado.get("tentativas") or 0) + 1
         estado["erro"] = " ".join(str(texto).split())[:400]
         if estado["tentativas"] >= TENTATIVAS:

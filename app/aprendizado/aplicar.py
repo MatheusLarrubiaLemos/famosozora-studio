@@ -1,4 +1,4 @@
-# USAR O QUE FOI APRENDIDO na edicao (1.34.0; chave aprender_aplicar, desligada). Dois caminhos:
+# USAR O QUE FOI APRENDIDO na edicao (1.31.0; chave aprender_aplicar, desligada). Dois caminhos:
 #   - numeros: uma camada por cima do ajuste do Studio, so naquele video. O config.json do dono nunca e regravado. Quem manda:
 #     o que o dono mexeu > diretrizes (as faixas do tecnicas.py) > o que ele mudou nas configuracoes > aprendizado > padrao;
 #   - pedidos ao Claude: um bloco curto, com frases escritas AQUI para cada tecnica e so o numero variando.

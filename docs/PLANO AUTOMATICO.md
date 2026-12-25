@@ -571,10 +571,10 @@ As fases 1 e 2 já entregam o "só gravar e postar". As fases 3 e 4 fazem a edi�
 |---|---|---|---|---|
 | 0 | pronta | linha de base da 1.26.2, paradas conferidas, tempos medidos numa amostra | tempo no PC do dono; gasto real do Claude | nada |
 | 1 (1.31.0) | pronta, sem lançar | de ponta a ponta no Linux com ffmpeg de verdade: gravação vira 2 Shorts e 1 episódio sem clique; morta à força em 5 passos, continua; revisão de fora com 19 defeitos, todos corrigidos | Windows de verdade (aviso, minimizar, fechar junto), Whisper e Claude de verdade, live real de horas | testar com uma live de verdade e escrever "pode lançar" |
-| 2 (1.32.0) | código pronto, **vem desligado** | cada conserto resolve o defeito em conta; com ffmpeg: um Short consertado, outro voltou igual, episódio perdeu um trecho e voltou, volume, tela preta e som fora achados em arquivos estragados; revisão de fora com 18 defeitos, todos corrigidos e com teste | se o Claude de verdade acerta ou dá alarme falso, e quanto gasta: os dois critérios só fecham com vídeos reais | ligar em Prontos > Opções numa live de verdade e dizer se concordou |
-| 3 (1.33.0) | código pronto, **vem desligado** | estudo de ponta a ponta com ffmpeg e modelo de sons de verdade; o acerto de cada medida está abaixo; revisão de fora com 14 defeitos, todos corrigidos e com teste | vídeos reais de outros canais; se o Claude de verdade reconhece bem as técnicas; Whisper de verdade | pôr 5 vídeos na pasta `aprender` e ligar em Prontos > Opções |
-| 4 (1.34.0) | código pronto, **vem desligado** | decisão com público inventado (números abaixo); aplicar, desfazer, freio, canal desligado; tela conferida no navegador; amostra gerada com ffmpeg com e sem conhecimento; revisão de fora com 18 defeitos, todos corrigidos e com teste | números reais do canal (leva meses); se o Claude segue as frases | ligar em Prontos > O que ele aprendeu, depois de ter 5 vídeos estudados |
-| 5 (1.35.0) | a prova está pronta para rodar; **nenhum código do Studio** | a conta e o pedido, contra um Gemini de mentira | se dá para ver a edição pelo link: é exatamente o que a prova responde | rodar a prova (abaixo) com uma chave do Gemini |
+| 2 (1.31.0) | código pronto, **vem desligado** | cada conserto resolve o defeito em conta; com ffmpeg: um Short consertado, outro voltou igual, episódio perdeu um trecho e voltou, volume, tela preta e som fora achados em arquivos estragados; revisão de fora com 18 defeitos, todos corrigidos e com teste | se o Claude de verdade acerta ou dá alarme falso, e quanto gasta: os dois critérios só fecham com vídeos reais | ligar em Prontos > Opções numa live de verdade e dizer se concordou |
+| 3 (1.31.0) | código pronto, **vem desligado** | estudo de ponta a ponta com ffmpeg e modelo de sons de verdade; o acerto de cada medida está abaixo; revisão de fora com 14 defeitos, todos corrigidos e com teste | vídeos reais de outros canais; se o Claude de verdade reconhece bem as técnicas; Whisper de verdade | pôr 5 vídeos na pasta `aprender` e ligar em Prontos > Opções |
+| 4 (1.31.0) | código pronto, **vem desligado** | decisão com público inventado (números abaixo); aplicar, desfazer, freio, canal desligado; tela conferida no navegador; amostra gerada com ffmpeg com e sem conhecimento; revisão de fora com 18 defeitos, todos corrigidos e com teste | números reais do canal (leva meses); se o Claude segue as frases | ligar em Prontos > O que ele aprendeu, depois de ter 5 vídeos estudados |
+| 5 (depois) | a prova está pronta para rodar; **nenhum código do Studio** | a conta e o pedido, contra um Gemini de mentira | se dá para ver a edição pelo link: é exatamente o que a prova responde | rodar a prova (abaixo) com uma chave do Gemini |
 
 ### Fase 0: o que foi medido
 
@@ -598,10 +598,10 @@ As fases 1 e 2 já entregam o "só gravar e postar". As fases 3 e 4 fazem a edi�
   escolhida escura e sem capítulos.
 - **Nenhum Short:** 22 candidatos, a maior nota foi 62 e a mínima é 65. Criar e consertar Short continua sem teste com live de verdade.
 - **Juntar as 49 partes levou mais de meia hora** num HD antigo, com a tela parada em "100%, falta menos de 1 min".
-- **Defeitos achados e consertados no PC do dono (falta trazer para esta branch):** ligar o Aprender dava erro; no modo desenvolvedor, o
+- **Defeitos achados e consertados (já nesta branch):** ligar o Aprender dava erro; no modo desenvolvedor, o
   caminho da pasta de gravações ia para o `config.json` do repositório público; o episódio perdia 55 minutos do meio; o PC fechar tudo contava
   como falha; o tempo que falta aparecia errado; clarão falso em corte e câmera girando.
-- **Falta melhorar:** o começo do episódio, os cortes de papo parado e o andamento da etapa de juntar.
+- **Falta melhorar:** o começo do episódio e os cortes de papo parado.
 
 ### Fase 3: o acerto de cada medida (6 vídeos de 1 minuto montados por nós)
 
@@ -622,7 +622,7 @@ sem biblioteca nova.
 
 ### Diferenças encontradas entre o plano e o código
 
-- A 1.27.0 até a 1.30.0 já tinham saído com outras coisas: a Fase 1 virou **1.31.0**, a 2 **1.32.0**, a 3 **1.33.0**, a 4 **1.34.0** e a 5 **1.35.0**.
+- A 1.27.0 até a 1.30.0 já tinham saído com outras coisas: as Fases 1 a 4 saem juntas na **1.31.0**.
 - A 1.30.0 tirou o Studio antigo: atualizar agora baixa dentro do Studio, e a edição automática espera, para e volta se a atualização falhar. O lote de
   Shorts novo e o "Analisar várias lives" contam como trabalho do dono: a edição automática cede a vez.
 - Confiança baixa e papo fora já viravam só sugestão: parte do P7 já estava pronta.

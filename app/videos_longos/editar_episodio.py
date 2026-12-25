@@ -127,12 +127,13 @@ class Progresso:
             dec = agora - self.inicio
             vel = pronto / dec if dec > 0 else 0
             falta = (self.total - pronto) / vel if vel > 0 else 0
-            rotulo = self.rotulo
+            rotulo, do_todo = self.rotulo, f"  |  total {pronto / self.total * 100:.1f}%"  # a % nao e so do pedaco [k/n]
             if PREFIXO:  # o [k/n] da linha passa a ser o do episodio; o dos pedacos vai entre parenteses
                 rotulo = f"{PREFIXO} (pedaço {self.rotulo.strip('[] ')})" if self.rotulo.strip() else PREFIXO
+                do_todo = ""  # com varios episodios, a % e deste episodio, e a tela faz a conta do todo
             print(
                 f"\r {rotulo} {pronto / self.total * 100:5.1f}%  |  {tempo_txt(pronto)} de {tempo_txt(self.total)}"
-                f"  |  {vel:4.1f}x  |  falta ~{tempo_txt(falta)}   ",
+                f"  |  {vel:4.1f}x  |  falta ~{tempo_txt(falta)}{do_todo}   ",
                 end="",
                 flush=True,
             )
@@ -513,8 +514,32 @@ def juntar(ffmpeg, bases, temp: Path, saida: Path, capitulos_txt: str | None = N
         "+faststart",
         str(saida),
     ]
-    print("Juntando as partes (sem recodificar o vídeo)...")
-    return subprocess.run(cmd).returncode
+    print("Juntando as partes (sem recodificar o vídeo)...", flush=True)
+    entradas = [b.with_suffix(".mp4") for b in bases] + ([som] if som else [])
+    return _com_andamento(cmd, saida, sum(a.stat().st_size for a in entradas if a.exists()))
+
+
+def _com_andamento(cmd: list, saida: Path, esperado: int, a_cada: float = 1.0) -> int:
+    """Roda o ffmpeg da juncao e mostra a % pelo tamanho do arquivo. Depois de escrever tudo ele passa o arquivo inteiro de
+    novo (+faststart) e o tamanho para de crescer: sem este aviso, num HD antigo, parecia travado."""
+    qual = f"{PREFIXO} " if PREFIXO else ""  # qual episodio, quando sao varios
+    processo, antes, avisou = subprocess.Popen(cmd), -1, False
+    try:
+        while True:
+            try:
+                return processo.wait(a_cada)
+            except subprocess.TimeoutExpired:
+                pct = int(100 * saida.stat().st_size / esperado) if esperado and saida.exists() else 0
+            if pct >= 99 and not avisou:
+                avisou = True
+                print(f" {qual}Última passada no arquivo pronto, num HD antigo demora  99%", flush=True)
+            elif not avisou and pct > antes:
+                antes = pct
+                print(f" {qual}Juntando as partes  {pct}%", flush=True)
+    except BaseException:
+        processo.kill()
+        processo.wait()
+        raise
 
 
 def abrir_player(arq: Path):

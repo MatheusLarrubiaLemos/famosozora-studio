@@ -1,4 +1,4 @@
-# O CORRETOR do modo automatico (1.32.0). Primeiro as contas (problemas.py): um video estragado de proposito para cada linha da
+# O CORRETOR do modo automatico (1.31.0). Primeiro as contas (problemas.py): um video estragado de proposito para cada linha da
 # tabela da secao 6.2 do plano, e videos bons que tem que passar sem conserto. Depois os arquivos (corretor.py): consertar uma
 # vez so, voltar quando piora, e nunca tocar no que e do dono. O render e o Claude aqui sao de mentira.
 import copy
@@ -469,7 +469,7 @@ def test_desligado_nao_muda_a_ordem_dos_passos(monkeypatch, tmp_path):
     assert Path(motor.__file__).exists() and all(p.desistir for p in motor.DA_GRAVACAO if p.nome not in antes)
 
 
-# ------------------------------------------------------------------ o que o revisor de fora achou na 1.32.0
+# ------------------------------------------------------------------ o que o revisor de fora achou na 1.31.0
 RUIM, BOM = [("rosto_ou_acao_cortados", "alta")], []
 
 

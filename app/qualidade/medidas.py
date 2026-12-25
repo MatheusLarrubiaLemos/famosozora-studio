@@ -80,6 +80,7 @@ POR_TIPO = {
     "serie": {},
     "previa": {"volume": False},
 }
+LONGOS = ("episodio", "serie")
 # o que impede de publicar ("bloqueia") e o que so avisa; da para trocar em "qualidade": {"gravidade": {"flash": ...}}
 GRAVIDADE = {
     "sem_som": "bloqueia",
@@ -545,6 +546,11 @@ def limites_de(tipo: str = "", cfg: dict | None = None) -> dict:
                 out[chave] = valor
     graves = meus.get("gravidade") if isinstance(meus.get("gravidade"), dict) else {}
     out["gravidade"] = {k: graves[k] if graves.get(k) in ("bloqueia", "avisa") else v for k, v in GRAVIDADE.items()}
+    # em video longo, uma emenda junto com a camera do jogo passa do limite do canal sem ter clarao: ate o limite de
+    # seguranca (acessibilidade), so avisa. Acima dele, e quando o dono escolheu no config.json, nada muda.
+    out["clarao_perigoso"] = out["gravidade"]["clarao"]
+    if tipo in LONGOS and graves.get("clarao") not in ("bloqueia", "avisa"):
+        out["gravidade"]["clarao"] = "avisa"
     return out
 
 
@@ -641,6 +647,8 @@ def julgar(medida: dict, tipo: str = "", esperados=(), limites: dict | None = No
     n = claroes.get("por_segundo") or 0
     if n > lim["claroes_canal"]:
         passou = n > lim["claroes_acessibilidade"]
+        if passou:
+            graves["clarao"] = lim.get("clarao_perigoso") or graves["clarao"]
         achou("clarao", f"{n} clarões em 1 segundo (o limite do canal é {lim['claroes_canal']:g}"
               + (f"; acima de {lim['claroes_acessibilidade']:g} é perigoso para quem tem epilepsia" if passou else "")
               + f"): {_onde(claroes.get('trechos') or [])}.", claroes.get("trechos") or [])  # fmt: skip

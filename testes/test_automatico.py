@@ -816,3 +816,23 @@ def test_segunda_janela_so_mostra(monkeypatch):
         with pytest.raises(acoes.Aviso, match="outra janela"):
             prontos.executar(acao, {})
     assert "estado" in prontos.executar("automatico_estado", {})
+
+
+def test_o_windows_fechando_tudo_nao_conta_como_falha(mundo):
+    """Teste real: o PC fechou no meio do episodio, e a fila parou em "precisa de voce" em vez de continuar."""
+    _gravar(mundo.pasta / "live.mp4")
+    mundo.erros["gerar_episodio"] = "O programa parou com erro (código 3221225794)."
+    while sum(p == "gerar_episodio" for _, p in mundo.fez) < 3:
+        mundo.andar(1)
+    assert mundo.situacoes() == {"live": "andando"}
+    mundo.erros.clear()
+    mundo.motor = mundo.novo_motor()  # abriu o Studio de novo
+    mundo.andar()
+    assert mundo.situacoes() == {"live": "pronto"}
+
+
+def test_o_mesmo_codigo_sem_parar_vira_precisa_de_voce(mundo):
+    _gravar(mundo.pasta / "live.mp4")
+    mundo.erros["gerar_episodio"] = "O programa parou com erro (código 3221225794)."
+    mundo.andar(80)
+    assert mundo.situacoes() == {"live": "precisa"}
