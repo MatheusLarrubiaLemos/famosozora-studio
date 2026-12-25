@@ -12,6 +12,7 @@ from videos_longos import revisao_serie as rev
 from videos_longos import roteiro_melhores as rm
 from videos_longos import roteiro_retrospectiva as rr
 from videos_longos import serie_melhores as sm
+from videos_longos.imagem_melhores import tempo_do_efeito
 
 MODULOS = ("videos_longos.serie_melhores", "videos_longos.render_melhores", "videos_longos.retrospectiva")
 CAMPOS_PERFIL = ("jogo", "genero", "musica_modo", "clima_musica", "duracao_alvo_min", "top10",
@@ -123,7 +124,9 @@ def abrir(nome: str, rot: dict | None = None, c: dict | None = None) -> dict:
     efeitos, quando = {}, {}
     for e in rot.get("efeitos") or []:
         efeitos.setdefault(e["id"], []).append(e["tipo"])
-        quando.setdefault(e["id"], []).append({"tipo": e["tipo"], "tempo": float(e.get("tempo") or 0)})
+        if m := por_id.get(e["id"]):  # o Claude escreve "00:00:04"; a conta e a mesma do render, para a tela mostrar o lugar certo
+            quando.setdefault(e["id"], []).append(
+                {"tipo": e["tipo"], "tempo": round(tempo_do_efeito(e, m) - m["inicio"], 2)})  # fmt: skip
     shorts, top = {s["id"] for s in rot.get("shorts") or []}, {t["id"]: t["posicao"] for t in rot.get("top10") or []}
     climax, do_ano = set(rot.get("climax") or []), rev.e_do_ano(rot)
 

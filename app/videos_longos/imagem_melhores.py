@@ -31,7 +31,7 @@ def ligados(cfg: dict) -> dict:
             "texto": bool(cfg.get("mm_texto_impacto", False))}  # fmt: skip
 
 
-def _tempo(e: dict, m: dict) -> float:
+def tempo_do_efeito(e: dict, m: dict) -> float:
     """O instante do efeito no tempo do episodio (o roteiro da o tempo relativo ao comeco do momento)."""
     try:
         t = float(ler_tempo(e.get("tempo"))) if e.get("tempo") not in (None, "") else None
@@ -117,7 +117,7 @@ def enfeitar(pecas: list, inicios: list, roteiro: dict, cfg: dict, conf: dict, c
     pedidos = {}
     for e in roteiro.get("efeitos") or []:
         if isinstance(e, dict) and e.get("tipo") in ("camera", "zoom", "texto") and e.get("id") in por_id:
-            pedidos.setdefault(e["id"], []).append((_tempo(e, por_id[e["id"]]), e))
+            pedidos.setdefault(e["id"], []).append((tempo_do_efeito(e, por_id[e["id"]]), e))
     vistos = set()
     for p, t0 in zip(pecas, inicios):
         if p["tipo"] != "trecho":

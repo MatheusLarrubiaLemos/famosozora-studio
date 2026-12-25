@@ -1337,6 +1337,24 @@ def _roteiro_de(pasta):
     return json.loads((pasta / "roteiro.json").read_text(encoding="utf-8"))
 
 
+def test_revisao_abre_com_o_tempo_do_efeito_escrito_pelo_claude(serie_na_tela):
+    """O Claude escreve "00:00:04" (o formato do pedido): a tela parava com "could not convert string to float"."""
+    from interface_web import acoes
+    from nucleo.comum import gravar_json, ler_json
+    from videos_longos import roteiro_melhores as rm
+
+    arq = serie_na_tela / rm.ARQUIVO
+    rot = ler_json(arq, {})
+    ident = rot["ordem"][0]
+    m = next(x for x in rot["candidatos"] if x["id"] == ident)
+    rot["efeitos"] = [{"id": ident, "tipo": "camera", "tempo": "00:00:04"}, {"id": ident, "tipo": "zoom", "tempo": "sei la"}]
+    gravar_json(arq, rot)
+    r = acoes.executar("serie_abrir", {"p": serie_na_tela.name})
+    camera, zoom = r["dados"]["momentos"][0]["quando_efeito"]
+    assert camera == {"tipo": "camera", "tempo": 4.0}
+    assert zoom["tempo"] == pytest.approx(m.get("pico", m["inicio"]) - m["inicio"], abs=0.01)  # sem tempo: o pico, como no render
+
+
 def test_revisao_muda_o_roteiro_e_desfaz(serie_na_tela):
     from interface_web import acoes
 
