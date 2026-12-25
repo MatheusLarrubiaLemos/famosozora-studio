@@ -13,6 +13,7 @@ import pytest
 
 RAIZ = Path(__file__).resolve().parent.parent
 TEMP = Path(tempfile.mkdtemp(prefix="famosozora_testes_"))
+os.environ["STUDIO_SEM_CLAUDE"] = "1"  # nenhum teste chama o Claude de verdade, nem nos programas que ele abre
 os.environ["LOCALAPPDATA"] = str(TEMP / "localappdata")
 PASTA_TRABALHO = TEMP / "pasta_de_trabalho"
 (TEMP / "localappdata" / "FamosoZora Studio").mkdir(parents=True)

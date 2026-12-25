@@ -53,6 +53,8 @@ Fluxo do vídeo longo: transcrever → o Claude marca o que sai (`edicao.json`) 
   botão (`testes/test_telas.py`, `testes/test_editor_telas.py`, precisa de tkinter; no Linux, rodar com `xvfb-run`).
   Alguns só rodam no Windows. Vídeo de amostra do Auto-Edit: `testes/amostra_autoedit.py`.
 - `testes/conftest.py` troca `%LOCALAPPDATA%` e a pasta de trabalho por pastas temporárias (nunca mexe nos dados reais).
+- O `conftest.py` liga `STUDIO_SEM_CLAUDE`: nenhum teste abre o Claude de verdade (gastaria o plano do dono). Um Claude de mentira no PATH
+  precisa tirar essa variável do ambiente dele.
 - Os testes de tela trocam `subprocess`, `rodar_script`, `abrir` etc. por funções que só anotam no `registro`.
   O que roda em segundo plano: esperar com `_esperar(st, condição)`.
 - Conferir o código: `python -m ruff check app testes` (formatação: black, linha de 120).

@@ -24,6 +24,8 @@ SEM_JANELA = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 def achar_claude_code():
     """Caminho do Claude Code (programa 'claude' do terminal), ou None.
     Cuidado: o app do Claude (Cowork) tambem se chama claude.exe, mas fica em AnthropicClaude e nao serve aqui."""
+    if os.environ.get("STUDIO_SEM_CLAUDE"):  # os testes ligam isto: sem ele, gastariam o plano do dono sem ninguem ver
+        return None
     candidatos = [shutil.which("claude")]
     casa = Path.home()
     appdata = Path(os.environ.get("APPDATA", casa / "AppData" / "Roaming"))

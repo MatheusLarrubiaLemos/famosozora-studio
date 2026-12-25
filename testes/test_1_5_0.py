@@ -675,3 +675,12 @@ def test_pedido_de_cortes_proibe_o_nome_do_video_no_titulo():
     for pedido in (pedido_automatico("Live X", {}, [], "", "[00:00:00-00:00:05] oi"),
                    texto_pedido("Live X", Path("p"), Path("d.md"), {})):  # fmt: skip
         assert "NÃO coloque o nome do vídeo" in pedido and "cite o episódio" not in pedido
+
+
+def test_nos_testes_o_claude_de_verdade_nunca_abre():
+    """O conftest liga STUDIO_SEM_CLAUDE: um teste lento chamava o Claude do PC e gastava o plano do dono."""
+    import os
+
+    from nucleo import claude_local
+
+    assert os.environ["STUDIO_SEM_CLAUDE"] and not claude_local.disponivel()

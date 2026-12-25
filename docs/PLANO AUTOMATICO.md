@@ -574,7 +574,7 @@ As fases 1 e 2 já entregam o "só gravar e postar". As fases 3 e 4 fazem a edi�
 | 2 (1.30.0) | código pronto, **vem desligado** | cada conserto resolve o defeito em conta; com ffmpeg: um Short consertado, outro voltou igual, episódio perdeu um trecho e voltou, volume, tela preta e som fora achados em arquivos estragados; revisão de fora com 18 defeitos, todos corrigidos e com teste | se o Claude de verdade acerta ou dá alarme falso, e quanto gasta: os dois critérios só fecham com vídeos reais | ligar em Prontos > Opções numa live de verdade e dizer se concordou |
 | 3 (1.31.0) | código pronto, **vem desligado** | estudo de ponta a ponta com ffmpeg e modelo de sons de verdade; o acerto de cada medida está abaixo; revisão de fora com 14 defeitos, todos corrigidos e com teste | vídeos reais de outros canais; se o Claude de verdade reconhece bem as técnicas; Whisper de verdade | pôr 5 vídeos na pasta `aprender` e ligar em Prontos > Opções |
 | 4 (1.32.0) | código pronto, **vem desligado** | decisão com público inventado (números abaixo); aplicar, desfazer, freio, canal desligado; tela conferida no navegador | números reais do canal (leva meses); se o Claude segue as frases | ligar em Prontos > O que ele aprendeu, depois de ter 5 vídeos estudados |
-| 5 | não começou | | | |
+| 5 (1.33.0) | a prova está pronta para rodar; **nenhum código do Studio** | a conta e o pedido, contra um Gemini de mentira | se dá para ver a edição pelo link: é exatamente o que a prova responde | rodar a prova (abaixo) com uma chave do Gemini |
 
 ### Fase 0: o que foi medido
 
@@ -640,4 +640,15 @@ Público inventado, 3 técnicas sorteadas em cada Short. "Força" = quantos desv
 - `respiro_antes` e `ritmo_da_fala` não têm lugar no Short, que não corta pausas da mesma forma. A janela diz isso.
 - "No que deu" (o peso da nota antes e depois) não conclui se uma técnica foi aprovada no meio: errava 17%.
 
-**Próximo passo:** Fase 5 (links, só se ele vir a edição).
+### Fase 5: como fazer a prova
+
+Precisa do canal ligado, de 5 vídeos públicos com o arquivo ainda no PC e de uma chave do Gemini. No modo desenvolvedor:
+
+1. `python testes/prova_do_link.py medir`: escolhe os 5 e escreve um texto por vídeo com o que mediu.
+2. O dono confere cada texto com o vídeo aberto (só os primeiros 90 segundos) e troca `conferido: nao` por `sim`.
+3. `python testes/prova_do_link.py perguntar`: pede a chave (vai para o cofre), pergunta e diz **PASSOU** ou **NÃO PASSOU**.
+
+A descrição oficial da API, lida em 25/12/2026, aceita até 24 quadros por segundo em pedidos de vídeo. Ela não diz se isso vale para link: a
+prova tenta 24 e vai descendo até a velocidade que a API aceitar.
+
+**Próximo passo:** o dono rodar a prova. Não passou = a fase é cancelada.

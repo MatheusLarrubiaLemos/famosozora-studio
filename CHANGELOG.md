@@ -22,6 +22,8 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
 - **Janela "O que o Studio aprendeu":** uma linha por técnica, com de onde veio, a situação e o botão **Desfazer**.
 - **Comparar com e sem:** `python -m qualidade.comparar --conhecimento` faz o mesmo material dos dois jeitos, para o teste cego.
 - A nota dos Shorts continua igual para todos: o que ele aprendeu nunca entra nela.
+- Por dentro: os testes nunca mais abrem o Claude de verdade (um deles gastava o seu plano), e a prova dos links está pronta para rodar
+  (`testes/prova_do_link.py`).
 
 ## [1.31.0] - em andamento
 

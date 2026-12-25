@@ -105,6 +105,7 @@ def montar(base: Path, config: dict | None = None) -> dict:
     claude.chmod(0o755)
     env = dict(os.environ, LOCALAPPDATA=str(base / "localappdata"), PYTHONIOENCODING="utf-8", PYTHONPATH=str(codigo),
                PATH=f"{bin_}{os.pathsep}{os.environ['PATH']}")  # fmt: skip
+    env.pop("STUDIO_SEM_CLAUDE", None)  # aqui o Claude e o de mentira, que esta na frente do PATH
     env.pop("PYTEST_CURRENT_TEST", None)
     return {"base": base, "codigo": codigo, "trabalho": trabalho, "gravacoes": gravacoes, "env": env}
 
