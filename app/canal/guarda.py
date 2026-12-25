@@ -8,7 +8,8 @@ from canal import alcance, api, aprender, chat, corrigir, numeros, videos
 from nucleo.comum import gravar_json, ler_json
 
 ANOTADOS = "anotados.json"
-DO_YOUTUBE = (videos.ARQUIVO, numeros.ARQUIVO, alcance.ARQUIVO, aprender.APRENDIDO, corrigir.ARQUIVO)
+DO_YOUTUBE = (videos.ARQUIVO, numeros.ARQUIVO, alcance.ARQUIVO, aprender.APRENDIDO, corrigir.ARQUIVO,
+              "tecnicas_do_canal.json")  # o que os numeros disseram das tecnicas (aprendizado/testes_no_canal.py)
 
 
 def apagar_tudo() -> int:

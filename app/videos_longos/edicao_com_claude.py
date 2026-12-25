@@ -143,6 +143,10 @@ def salvar_edicao(pasta: Path, dados: dict) -> list:
         shutil.copy2(arq, pasta / "edicao_anterior.json")
         antigo = ler_json(arq, {}) or {}
         dados = {**dados, **{k: antigo[k] for k in CAMPOS_AUTOEDIT if k in antigo and antigo[k] not in (None, [])}}
+    else:
+        from aprendizado import aplicar
+
+        aplicar.no_episodio(pasta, dados)
     frases = papeis.conferir_edicao(pasta, dados)
     gravar_edicao(arq, dados)
     return frases

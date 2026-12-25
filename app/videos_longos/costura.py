@@ -124,11 +124,12 @@ def material(pasta: Path, video: Path, dados: dict, cfg: dict | None = None, rec
              outro: float = 0.0) -> dict:  # fmt: skip
     """Le do projeto tudo o que a costura usa (nada e calculado de novo: so o que a analise ja guardou). outro = segundos da
     transicao para o outro do canal (0 = o episodio sai sem outro)."""
+    from aprendizado import aplicar
     from autoedit import eventos, marcador, papeis
     from autoedit.base import areas_do_projeto
     from videos_longos.imagem_melhores import palavras_com_texto
 
-    pasta, cfg = Path(pasta), cfg if cfg is not None else carregar_config()
+    pasta, cfg = Path(pasta), aplicar.por_cima(cfg if cfg is not None else carregar_config(), dados)
     projeto = ler_json(pasta / "projeto.json", {}) or {}
     marcas = [float(m["tempo"]) for m in dados.get("marcadores") or [] if m.get("tipo") == "short"]
     try:

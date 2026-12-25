@@ -107,9 +107,9 @@ class TelaProntos {
   _aprender(a) {
     if (!a) return "";
     const n = a.estudados.short + a.estudados.longo, sub = a.esperando ? `${a.esperando} na pasta para estudar` : n ? `${n} ${n > 1 ? "vídeos estudados" : "vídeo estudado"}` : "Ponha na pasta vídeos editados do jeito que você gosta.";
-    const linha = (nome, lista) => lista.length ? `<div class="pr-linha"><div><strong>${nome}</strong><span>Aprendi: ${esc(lista.join("; "))}. Ainda não mudei nada na edição.</span></div></div>` : "";
+    const linha = (nome, lista) => lista.length ? `<div class="pr-linha"><div><strong>${nome}</strong><span>Aprendi: ${esc(lista.join("; "))}.</span></div></div>` : "";
     const agora = a.agora ? `<div class="tarefa"><div class="tarefa-nome">Estudando um vídeo de referência</div><div class="tarefa-frase">${esc(a.agora.frase || "")}</div></div>` : "";
-    return `<section class="bloco"><div class="bloco-topo"><h2>Aprender com outros vídeos</h2><span class="sub">${esc(sub)}</span><button class="botao fantasma" data-pr="aprender">Abrir a pasta</button></div>${agora}${linha("Shorts", a.aprendi.short)}${linha("Vídeos longos", a.aprendi.longo)}</section>`;
+    return `<section class="bloco"><div class="bloco-topo"><h2>Aprender com outros vídeos</h2><span class="sub">${esc(sub)}</span><button class="botao fantasma" data-pr="aprendeu">O que ele aprendeu</button><button class="botao fantasma" data-pr="aprender">Abrir a pasta</button></div>${agora}${linha("Shorts", a.aprendi.short)}${linha("Vídeos longos", a.aprendi.longo)}</section>`;
   }
 
   _voce(s) {
@@ -142,6 +142,7 @@ class TelaProntos {
     else if (o === "diario") this.diario();
     else if (o === "opcoes") this.opcoes();
     else if (o === "aprender") api("aprender_pasta");
+    else if (o === "aprendeu") this.app.janelas.tecnicas();
     else if (o === "voce") this.soVoce(id);
     else if (o === "tocar") this._tocar(b, v);
     else if (o === "postar") this.app.janelas.publicarDe(api("prontos_postar", { item: v.item, video: v.video }));

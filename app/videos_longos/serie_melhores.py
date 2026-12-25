@@ -296,7 +296,7 @@ def analisar(pasta: Path, pedir=None, pedir_roteiro=None) -> dict:
     serie = str(projeto.get("serie") or "")
     from videos_longos import aprendizado_serie
 
-    perfil = {**perfil, "aprendizado": aprendizado_serie.resumo(str(perfil.get("jogo") or serie))}
+    perfil = {**perfil, "aprendizado": aprendizado_serie.para_o_pedido(str(perfil.get("jogo") or serie), pasta)}
     lista = fontes(pasta)
     outro = outro_mod.achar_outro()
     info = outro_mod.info_outro(outro) if outro else None

@@ -306,10 +306,12 @@ Object.assign(Janelas.prototype, {
     if (!lido) return;
     const el = this.abrir({ titulo: "O que o Studio aprendeu", sub: "Contas do Studio em cima dos números do seu canal", tamanho: "g",
       aoFechar: () => this.app.telas.canal && this.app.telas.canal.carregar() });
-    const desenhar = (d) => { el.innerHTML = `<div class="ret-corpo"><p class="sub canal-nota">É pista, não sentença: o que anda junto nem sempre é a causa. Por isso o Studio muda pouco, uma coisa de cada vez, e só com o seu sim.</p>
-      ${this._notaAprendida(d)}${this._finalAprendido(d)}${this._trechosAprendidos(d)}${this._comecosAprendidos(d)}</div>`; };
+    const desenhar = (d) => { Object.assign(lido, d); d = lido; el.innerHTML = !d.shorts ? `<div class="ret-corpo">${this._tecnicas(d.tecnicas)}</div>` : `<div class="ret-corpo"><p class="sub canal-nota">É pista, não sentença: o que anda junto nem sempre é a causa. Por isso o Studio muda pouco, uma coisa de cada vez, e só com o seu sim.</p>
+      ${this._tecnicas(d.tecnicas)}${this._notaAprendida(d)}${this._finalAprendido(d)}${this._trechosAprendidos(d)}${this._comecosAprendidos(d)}</div>`; };
     desenhar(lido);
     el.onclick = async (e) => {
+      const tec = await this._mexerNaTecnica(e);
+      if (tec) { lido.tecnicas = tec; desenhar(lido); return; }
       const f = e.target.closest("[data-final]");
       if (f) {
         const r = await api("canal_final", { valor: f.dataset.final });
@@ -324,6 +326,48 @@ Object.assign(Janelas.prototype, {
       this.app.avisar({ aceitar: "Pronto. Vale para os próximos cortes que você escolher.", recusar: "Certo, fica como está.", desfazer: "Voltei os pesos de antes." }[b.dataset.peso], "ok");
       desenhar(r);
     };
+  },
+
+  /** So as tecnicas (tela Prontos): funciona sem o canal ligado. */
+  async tecnicas() {
+    const lido = await api("aprender_tecnicas");
+    if (!lido) return;
+    const el = this.abrir({ titulo: "O que o Studio aprendeu", sub: "Com os vídeos de referência, com o seu canal e com o que você muda", tamanho: "g" });
+    const desenhar = (t) => { el.innerHTML = `<div class="ret-corpo">${this._tecnicas(t)}</div>`; };
+    desenhar(lido);
+    el.onclick = async (e) => { const t = await this._mexerNaTecnica(e); if (t) desenhar(t); };
+  },
+
+  async _mexerNaTecnica(e) {
+    const b = e.target.closest("[data-tecnica], [data-usar]");
+    if (!b) return null;
+    if (b.dataset.tecnica) {
+      const r = await api(b.dataset.fazer, { chave: b.dataset.tecnica });
+      if (r) this.app.avisar(b.dataset.fazer === "aprender_desfazer" ? "Desfeito. Os próximos vídeos saem sem isso." : "Voltou para a lista.", "ok");
+      return r;
+    }
+    return api(b.dataset.usar, { sim: b.getAttribute("aria-pressed") !== "true" });
+  },
+
+  /** Uma linha por tecnica: o que faz, de onde veio, desde quando, a situacao e Desfazer. */
+  _tecnicas(t) {
+    if (!t) return "";
+    const nomes = { em_teste: "em teste", aprendida: "aprendida", candidata: t.ligado && !t.testando ? "em uso" : "esperando", suspensa: "parada por um mês", sem_resposta: "sem resposta", desfeita: "desfeita" };
+    const dia = (x) => (x ? new Date(x).toLocaleDateString("pt-BR") : "");
+    const linha = (x) => {
+      const sit = x.por_que ? "sem uso" : x.formato === "longo" && x.situacao === "candidata" && t.ligado ? "em uso, de leve" : nomes[x.situacao];
+      const conta = x.n ? ` · ${numero(x.n)} ${x.formato === "short" ? "Shorts" : "episódios"}` : "";
+      const botao = x.pode && !x.por_que ? `<button class="botao" data-tecnica="${esc(x.chave)}" data-fazer="aprender_desfazer">Desfazer</button>` : x.situacao === "desfeita" && x.por === "dono" ? `<button class="botao" data-tecnica="${esc(x.chave)}" data-fazer="aprender_voltar">Usar de novo</button>` : "";
+      return `<tr><td>${esc(x.faz)}${x.por_que ? `<small>${esc(x.por_que)}</small>` : ""}</td><td>${numero(x.videos)} ${x.videos === 1 ? "vídeo" : "vídeos"}${x.canais > 1 ? ` de ${numero(x.canais)} canais` : ""}</td><td>${dia(x.desde)}</td><td>${sit}${conta}</td><td>${botao}</td></tr>`;
+    };
+    const tabela = (f, nome) => { const l = t.linhas.filter((x) => x.formato === f); return l.length ? `<h4>${nome}</h4><table class="canal-tabela"><tr><th>O que faz</th><th>De onde veio</th><th>Desde</th><th>Situação</th><th></th></tr>${l.map(linha).join("")}</table>` : ""; };
+    const dele = t.do_dono.length ? `<h4>O que você sempre muda</h4><table class="canal-tabela"><tr><th>O que faz</th><th>De onde veio</th><th>Desde</th><th></th></tr>${t.do_dono.map((x) => `<tr><td>${esc(x.faz)}</td><td>${numero(x.videos)} Shorts que você mudou</td><td>${dia(x.desde)}</td><td><button class="botao" data-tecnica="${esc(x.chave)}" data-fazer="aprender_desfazer">Desfazer</button></td></tr>`).join("")}</table>` : "";
+    const chave = (acao, sim, texto) => `<button class="botao ${sim ? "ligado" : ""}" data-usar="${acao}" aria-pressed="${sim}">${texto}: ${sim ? "ligado" : "desligado"}</button>`;
+    const vazio = t.linhas.length || t.do_dono.length ? "" : '<p class="sub">Ainda não aprendi nada. Ponha 5 vídeos do mesmo tipo na pasta aprender.</p>';
+    return `<section class="canal-aprendido"><h3>Jeito de editar</h3>
+      <div class="linha">${chave("aprender_usar", t.ligado, "Usar na edição")}${chave("aprender_testar", t.ligado && t.testar, "Testar nos Shorts")}</div>
+      <p class="sub">${t.testando ? "Cada Short sorteia até 3 técnicas, e os números do canal decidem." : "Vale só para os próximos vídeos. O que você mexe e o que escolheu nas configurações mandam mais."} O aprendizado pelo canal anda em meses: com 1 Short por dia, aprovar uma técnica leva uns 50 dias. Até lá, quem ensina são os vídeos da pasta aprender.</p>
+      ${vazio}${tabela("short", "Shorts")}${tabela("longo", "Vídeos longos")}${dele}</section>`;
   },
 
   _notaAprendida(d) {

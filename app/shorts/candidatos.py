@@ -7,6 +7,7 @@
 import math
 from bisect import bisect_left, bisect_right, insort
 
+from aprendizado import aplicar
 from nucleo.comum import ler_tempo, tempo_txt
 from shorts import cortes as ct
 from shorts import duracao as tamanho
@@ -116,6 +117,7 @@ def pedido_de_leitura(nome: str, mat: Material, diretrizes: str, transcricao: st
     if total > 1:
         dividida = (f"\nATENÇÃO: a live é longa e veio dividida. Esta é a PARTE {parte} de {total} (de {intervalo[0]} a "
                     f"{intervalo[1]}). Aponte só trechos desta parte. Os tempos são do vídeo inteiro.\n")  # fmt: skip
+    aprendido = f"\n{texto}\n" if (texto := aplicar.texto_da_leitura(mat.cfg)) else ""
     lista = "\n".join(f"{p['id']} [{tempo_txt(p['t'])}] {', '.join(p['sinais'])}" for p in pontos)
     jogo = f' (jogo: "{mat.jogo}")' if mat.jogo else ""
     return (
@@ -154,6 +156,7 @@ def pedido_de_leitura(nome: str, mat: Material, diretrizes: str, transcricao: st
         "resposta seca, o azar contado sem gritar. Só o que não está em nenhum ponto da lista.\n"
         "Qualquer uma das duas listas pode vir vazia.\n"
         + dividida
+        + aprendido
         + "\n=== DIRETRIZES DO CANAL (o gancho e os textos são de outra etapa) ===\n"
         + diretrizes.strip()
         + "\n\n=== FORMATO DA RESPOSTA ===\nResponda SÓ com um JSON válido neste formato (sem texto antes ou depois):\n"

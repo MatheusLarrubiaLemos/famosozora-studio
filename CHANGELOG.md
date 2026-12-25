@@ -8,6 +8,21 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
+## [1.32.0] - em andamento
+
+**O Studio usa o que aprendeu, testa e volta atrás.** Vem desligado: liga em **Prontos > O que ele aprendeu**.
+
+- **Usar na edição:** o que veio dos vídeos de referência entra nos próximos Shorts e episódios: quanto segurar a reação, tempo do texto, zoom,
+  música, pausas da fala. Nos vídeos longos, entra com metade da força.
+- **O que você mexe e o que você escolheu nas configurações mandam mais.** O seu `config.json` nunca é mudado.
+- **Testar nos Shorts:** cada Short sorteia até 3 técnicas, e os números do canal decidem. A que ajuda fica, a que atrapalha sai sozinha.
+  Precisa do canal ligado, e anda em meses: aprovar uma técnica leva pelo menos 40 Shorts com 7 dias de números.
+- **Freio:** se os 5 últimos Shorts ficarem entre os piores do canal, os testes param por um mês.
+- **Aprende com o que você muda:** a mesma mudança em 5 Shorts (esticar o fim, tirar o texto da tela...) passa a vir pronta.
+- **Janela "O que o Studio aprendeu":** uma linha por técnica, com de onde veio, a situação e o botão **Desfazer**.
+- **Comparar com e sem:** `python -m qualidade.comparar --conhecimento` faz o mesmo material dos dois jeitos, para o teste cego.
+- A nota dos Shorts continua igual para todos: o que ele aprendeu nunca entra nela.
+
 ## [1.31.0] - em andamento
 
 **O Studio estuda vídeos editados do jeito que você gosta.** Vem desligado: liga em **Prontos > Opções > Aprender com vídeos de referência**.

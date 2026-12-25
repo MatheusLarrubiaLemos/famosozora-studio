@@ -601,3 +601,24 @@ def test_teste_cego_no_navegador(sem_ffmpeg, dono, navegador):
     assert json.loads(Path(baixado.value.path()).read_text(encoding="utf-8"))["linhas"][0]["escolheu"] == "novo"
     pagina.click("#ver")
     assert "exatamente iguais" in pagina.inner_text("main") and "1.20.0" in pagina.inner_text("main")
+
+
+def test_comparar_com_e_sem_o_que_aprendeu(sem_ffmpeg, dono, monkeypatch):
+    with pytest.raises(RuntimeError, match="ainda não aprendeu"):
+        comparar.montar_pedido("Minha live", so=["shorts"], conhecimento=True)
+    _gravar(dono["trabalho"] / "aprendizado" / "conhecimento.json", {"short": []})
+    antes = _retrato(dono["dados"])
+    vistos = []
+    certo = comparar.rodar_lado
+
+    def olha(raiz, codigo, args, avancar=None):
+        config = json.loads((raiz / "_pc" / comparar.NOME_DADOS / "configuracoes" / "config.json").read_text(encoding="utf-8"))
+        vistos.append((raiz.name, args[0], config["aprender_aplicar"], codigo == comparar.comum.FERRAMENTAS))
+        return certo(raiz, codigo, args, avancar)
+
+    monkeypatch.setattr(comparar, "rodar_lado", olha)
+    pagina = comparar.comparar(comparar.montar_pedido("Minha live", so=["shorts"], conhecimento=True))
+    assert all(ligado == (lado == "depois") and mesmo for lado, _, ligado, mesmo in vistos)
+    assert [x[0] for x in vistos if x[1] == "aprendizado.refazer"] == ["antes", "depois"]
+    assert "com o que aprendeu" in (pagina.parent / "numeros.json").read_text(encoding="utf-8")
+    assert _retrato(dono["dados"]) == antes  # o config.json do dono nao muda

@@ -12,6 +12,7 @@ import zlib
 from bisect import bisect_left, bisect_right
 from pathlib import Path
 
+from aprendizado import aplicar as aprendido
 from nucleo import efeitos_video
 from nucleo.comum import carregar_config, ler_json, ler_tempo, nome_seguro
 from nucleo.video import ALT, LARG
@@ -352,7 +353,7 @@ def montar(corte: dict, m: dict, sinais: dict, cfg: dict) -> dict:
         "abertura": {**abertura, "ligada": bool(cfg.get("usar_abertura", True))} if abertura else None,
         "por_que_abertura": por_que_abertura,
         "texto_tela": {"texto": texto if texto_valido(texto) else "", "ligado": bool(cfg.get("shorts_texto_tela", True)),
-                       "dura": _duracao_do_texto(cfg)},
+                       "dura": aprendido.duracao_do_texto(corte, _duracao_do_texto(cfg), cfg)},
         "enquadramento": _enquadramento(corte, camera, foco, area, cfg),
         "foco": foco,
         "foco_em": foco_em,
@@ -362,6 +363,7 @@ def montar(corte: dict, m: dict, sinais: dict, cfg: dict) -> dict:
         "efeitos": efeitos,
         "gritos": gritos,
         "final": _final(cfg, m, sobra + m["dur"] + parado, str(m.get("projeto") or "")),
+        "aprendizado": {"com": aprendido.usa(corte)},
     }  # fmt: skip
 
 
@@ -530,7 +532,7 @@ def efeitos_no_short(m: dict, quadros: dict, cfg: dict) -> list:
     """
     from shorts.audio_short import tempo_no_short
 
-    cat, out, corte = efeitos_video.catalogo(), [], quadros["corte"]
+    cat, out, corte = aprendido.no_catalogo(efeitos_video.catalogo(), m["plano"]), [], quadros["corte"]
     topo = (int(cfg.get("altura_camera", 600)) // 2 * 2) / ALT
     antes = m["abertura"][1] - m["D"] if m["abertura"] else 0.0
     T = m["total"] - m["final"]

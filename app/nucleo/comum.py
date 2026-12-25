@@ -403,6 +403,8 @@ def carregar_config() -> dict:
         "automatico_corretor": False,  # confere cada video pronto como um editor e conserta sozinho, uma vez
         # aprender com videos de referencia (app/aprendizado/): estuda o que estiver na pasta aprender\\ da pasta de trabalho
         "aprender_ligado": False,
+        "aprender_aplicar": False,  # usa na edicao o que aprendeu (aprendizado/aplicar.py)
+        "aprender_testar": False,  # sorteia nos Shorts o que aprendeu, e os numeros do canal decidem (testes_no_canal.py)
         "aprender_quadros": 24,  # quantos quadros de um video longo o Claude olha
         "automatico_esperar_parte_min": 20,  # depois de uma gravacao acabar, espera isto: pode vir outra parte dela
         "espaco_livre_minimo_gb": 50,  # gerar o episodio de uma live de 9 h precisa de uns 50 GB livres

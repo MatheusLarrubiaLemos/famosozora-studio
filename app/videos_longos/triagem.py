@@ -641,7 +641,7 @@ def _perfil(live: _Live) -> dict:
     serie = str(live.fonte.get("serie") or (dela.get("nome") if isinstance(dela, dict) else "") or "")
     perfil = perfil_serie.carregar(serie) if serie and perfil_serie.existe(serie) else {}
     jogo = _jogo(live) or str(perfil.get("jogo") or "")
-    return {**perfil, "jogo": jogo, "aprendizado": aprendizado_serie.resumo(jogo)}
+    return {**perfil, "jogo": jogo, "aprendizado": aprendizado_serie.para_o_pedido(jogo)}
 
 
 # --------------------------------------------------------------------------- estimar

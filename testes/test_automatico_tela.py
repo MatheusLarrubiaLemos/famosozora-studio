@@ -3,6 +3,8 @@
 import pytest
 from test_1_19_0 import _acao, motor, projeto_com_shorts  # noqa: F401 - o servidor e o projeto de teste
 
+from aprendizado import sinais
+
 
 @pytest.fixture
 def fila(tmp_path, monkeypatch, projeto_com_shorts):  # noqa: F811
@@ -49,16 +51,14 @@ def test_postar_so_abre_a_revisao_preenchida(motor, fila):  # noqa: F811
 
 
 def test_descartar_guarda_o_sinal_e_da_para_voltar(motor, fila):  # noqa: F811
-    from interface_web import prontos
-    from nucleo.comum import ler_json
 
     v = _estado(motor)["prontos"][0]
     quem = {"item": v["item"], "video": v["video"]}
     assert _acao(motor, "prontos_descartar", **quem)["ok"] and _estado(motor)["prontos"] == []
-    assert ler_json(prontos._sinais(), [])[0]["o_que"] == "descartou"
+    assert sinais.ler()[0]["o_que"] == "descartou"
     assert not _acao(motor, "prontos_postar", **quem)["ok"]
     assert _acao(motor, "prontos_voltar", **quem)["ok"] and len(_estado(motor)["prontos"]) == 1
-    assert ler_json(prontos._sinais(), []) == []
+    assert sinais.ler() == []
 
 
 def test_ligar_pergunta_a_pasta_uma_vez(motor, fila, tmp_path, monkeypatch):  # noqa: F811

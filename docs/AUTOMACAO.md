@@ -268,6 +268,7 @@ Para descobrir qual modelo e quantas threads transcrevem mais rápido aqui, sem 
 | `estoque` | — | quantos Shorts estão prontos, até que dia dão e os dias sem Short |
 | `canal` / `canal_video` | — / `codigo` | o que fazer hoje e os vídeos do canal / a retenção de um vídeo em cima dos cortes dele |
 | `canal_aprendido` | — | o que os números ensinaram (só leitura; precisa das contas do Studio ligadas) |
+| `aprender_tecnicas` | — | o que o Studio aprendeu sobre jeito de editar: uma linha por técnica, com a situação (só leitura; não precisa do canal) |
 | `canal_atualizar` | — | busca os números do YouTube (só lê; precisa do canal ligado) |
 | `embalagem_pedir` / `embalagem_ver` | `id` (da revisão), `item` | faz 5 títulos com prova, o resumo e 3 thumbs para um vídeo longo que está na revisão / mostra o que saiu |
 | `embalagem_usar` | `id`, `item`, `qual` (`titulo`, `thumb` ou `resumo`), `n` (a partir de 0) | põe a sugestão **que a pessoa escolheu** no rascunho |

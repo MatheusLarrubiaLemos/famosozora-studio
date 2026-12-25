@@ -365,7 +365,7 @@ def analisar(pasta: Path, pedir=None, pedir_roteiro=None, cancelar=None) -> dict
     pasta = Path(pasta)
     projeto = ler_json(pasta / "projeto.json", {}) or {}
     perfil = {**perfil_serie.carregar(str(projeto.get("perfil") or pasta.name)), "top10": bool(projeto.get("top10", True)),
-              "aprendizado": aprendizado_serie.resumo("")}  # fmt: skip
+              "aprendizado": aprendizado_serie.para_o_pedido("", pasta)}  # fmt: skip
     lista = fontes(pasta)
     if not lista:
         raise RuntimeError("Esta retrospectiva não tem nenhuma live.")

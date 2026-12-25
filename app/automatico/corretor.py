@@ -434,6 +434,8 @@ def _consertar_short(item: dict, p: Path, chave: str, e: dict, cfg: dict):
         r["feitos"].append("troquei o texto da tela" if e.get("texto_novo") else "tirei o texto da tela")
     antes = {**_copiar_short(p, chave, n, corte, e["problemas"]), "barrado": bool(_motivos(item, _video_de(p, chave)))}
     _guardar(p, chave, {**e, "fase": "gerando", "antes": antes, "depois": r["corte"], "feitos": r["feitos"]})
+    if r["corte"].get("trecho_do_studio"):  # para nao parecer que foi o dono que mexeu nas pontas (aprendizado/sinais.py)
+        r["corte"]["trecho_do_studio"] = [ler_tempo(r["corte"]["inicio"]), ler_tempo(r["corte"]["fim"])]
     dados = ler_cortes(p)
     dados["cortes"][n - 1] = r["corte"]
     gravar_json(p / "cortes.json", dados)

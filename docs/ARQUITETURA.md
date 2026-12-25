@@ -575,6 +575,19 @@ Plano, regras e andamento em `docs/PLANO AUTOMATICO.md`. Chave `automatico_ligad
   Pastas: `<pasta de trabalho>\aprender\` (os vídeos) e `\aprendizado\` (`referencias.json`, `conhecimento.json`, `fora_da_lista.json`; a fala e
   os quadros só em `_temp`, apagados no fim). Nada escrito ou dito no vídeo entra em pedido de edição. O acerto das medidas:
   `python testes/amostra_referencia.py`.
+- **Usar o que aprendeu** (1.32.0, chaves `aprender_aplicar` e `aprender_testar`, desligadas):
+  - `aplicar.py` diz onde cada técnica entra (`NO_SHORT`, `NO_LONGO`) e as frases dos pedidos, sempre nossas, só com o número variando.
+    Ordem: o que o dono mexeu > `config.json` que ele mudou > aprendizado > padrão. `DO_CONFIG` e `DO_CATALOGO` são os padrões de fábrica: valor
+    diferente deles = o dono mudou. **Mudou um padrão no `config.json` ou no `efeitos_video.json`? Mude lá também** (um teste confere).
+  - Short: `texto_final.escrever` decide antes de pedir os textos e guarda em `corte["aprendizado"]`; `plano_visual` e `audio_short` leem de lá.
+    Episódio: `edicao.json["aprendizado"]`, gravado quando a edição nasce; `pedido_edicao.montar_plano` e `costura.material` usam `por_cima`.
+    Série: só as frases, em `aprendizado_serie.para_o_pedido`. `aprendizado_usado.json`, na pasta do projeto, diz o que cada vídeo usou.
+    `avaliar.py` e `juiz.py` ficam de fora de propósito: a régua é uma só.
+  - `testes_no_canal.py` sorteia e decide, chamado por `canal/aprender.depois_da_coleta`. `aprendizado\testes.json` tem o que está em teste e o que o
+    dono desfez; `tecnicas_do_canal.json`, na pasta do canal, o que os números disseram (some se o canal for desligado, `guarda.DO_YOUTUBE`).
+  - `sinais.py` guarda descarte e mudança do dono em `automatico\sinais.json`. `corte["trecho_do_studio"]` é o trecho como o Studio deixou, para saber
+    o que o dono mexeu. A mesma mudança em 5 Shorts vai para `aprendizado\do_dono.json`.
+  - `refazer.py` prepara as cópias da comparação `--conhecimento`.
 - **Fechar, atualizar, excluir**: `Motor.vai_fechar()` antes de parar tudo; um clique do dono reserva o projeto por 10 s, e o Excluir até acabar.
 - **Segunda janela do Studio**: só mostra a fila; mexer nela é recusado, para não escrever por cima da primeira.
 - **Sem limite do Claude**: `claude_local.esperar_o_claude` faz o passo automático parar em vez de seguir com o plano B.

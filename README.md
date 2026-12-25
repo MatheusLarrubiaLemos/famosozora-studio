@@ -38,7 +38,7 @@ app/
 ├─ publicacao/          publicar no YouTube: fila, horário, pacote e o pedido ao Claude
 ├─ canal/               o canal ligado: login do Google, números, retenção em cima dos cortes, o que fazer hoje
 ├─ automatico/          edita sozinho o que cai na pasta das gravações: vigia, fila, decisões e diário (nunca posta)
-├─ aprendizado/         estuda vídeos de referência: mede, confere e guarda só números (nunca o conteúdo)
+├─ aprendizado/         estuda vídeos de referência, guarda só números, usa na edição e testa no canal
 ├─ redes_sociais/       aba Reels e TikTok: o robô que posta o Short no TikTok e no Instagram (1.12.0)
 ├─ qualidade/           mede um vídeo pronto, compara a versão anterior com a nova (teste cego) e guarda o kit ouro (1.21.0)
 └─ padrao/              configurações do canal (config.json, pessoas.json, vocabulario.txt, correcoes.txt, censura.txt)
@@ -164,6 +164,8 @@ testes/                 testes automáticos (pytest)
 | O que a edição automática decide sozinha (tempos, papo, dividir, título e thumb) | `app/automatico/decisoes.py` |
 | A ordem dos passos, as tentativas e as esperas da edição automática | `app/automatico/motor.py` (a fila) e `passos.py` (o que cada passo roda) |
 | O que o corretor acha e como conserta cada problema | `app/automatico/problemas.py` (contas) e `corretor.py` (arquivos) |
+| Onde cada técnica aprendida entra na edição, e com que frase | `app/aprendizado/aplicar.py` |
+| Quando uma técnica em teste é aprovada ou desfeita | `app/aprendizado/testes_no_canal.py` |
 | O que dá para aprender com um vídeo de referência, e até onde | `app/aprendizado/tecnicas.py` (faixas) e `conhecimento.py` (quando vale) |
 | Quando uma gravação está pronta e quais são partes da mesma live | `app/automatico/vigia.py` e `partes.py` |
 | A tela Prontos para postar | `app/interface_web/web/prontos.js` e `prontos.css` (tela), `app/interface_web/prontos.py` (motor) |

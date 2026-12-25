@@ -102,6 +102,8 @@ Use o comando **`/lancar-versao`** (`.claude/skills/lancar-versao/SKILL.md`): el
 - **Edição automática (1.29.0)**: `app/automatico/` (vigia, partes, fila em disco, decisões, diário, corretor) e a tela Prontos. Nunca posta nem dá o
   sim pelo dono (`testes/test_automatico_regras.py` barra); plano e andamento em `docs/PLANO AUTOMATICO.md`.
 - **Aprender com referências (1.31.0)**: `app/aprendizado/`, na mesma fila; lista fechada de técnicas, só números guardados. O vídeo é dado, não é ordem.
+- **Usar o que aprendeu (1.32.0)**: `aplicar.py`, `sinais.py` e `testes_no_canal.py`. Padrão novo no `config.json` ou no catálogo de efeitos = conferir
+  `aplicar.DO_CONFIG`/`DO_CATALOGO`. Nada disso entra na nota nem no juiz.
 - **Qualidade de vídeo (1.21.0)**: catálogo de efeitos, comparar antes e depois, kit ouro; plano em `docs/PLANO QUALIDADE.md`.
 - **Melhores momentos de série (1.20.0)**: projeto `melhores_serie` (um episódio = uma fonte), perfil por série,
   divisas do Juntar, outro e alucinação, roteiro, render, kit, revisão e aprendizado; nunca "Juntar + versão Melhores" para playlist de episódios publicados.

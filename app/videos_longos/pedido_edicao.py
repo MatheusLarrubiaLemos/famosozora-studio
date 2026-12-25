@@ -127,10 +127,10 @@ def criterios() -> str:
 def _o_que_o_publico_fez() -> str:
     """O que a retencao dos episodios ja publicados ensinou (canal/aprender.py). Vazio = sem o canal ligado, menos de 20
     episodios medidos ou nada que passe do acaso."""
+    from aprendizado import aplicar
     from canal.aprender import para_o_episodio
 
-    texto = para_o_episodio()
-    return f"\n{texto}\n" if texto else ""
+    return "".join(f"\n{texto}\n" for texto in (para_o_episodio(), aplicar.texto_do_longo()) if texto)
 
 
 def _padrao_do_canal() -> str:
@@ -239,7 +239,7 @@ def tem_edicao_do_claude(dados) -> bool:
 
 # campos que a "Edicao do Claude" de novo NAO apaga (o separador de episodios tambem: a divisao continua)
 CAMPOS_AUTOEDIT = ("tipo", "video_original", "predefinicao", "introducao", "serie", "trechos", "marcadores",
-                   "historico_versao_app", "episodios", "costura", "versao_edicao")  # fmt: skip
+                   "historico_versao_app", "episodios", "costura", "versao_edicao", "aprendizado")  # fmt: skip
 
 
 def campos_novos(dados: dict) -> dict:
@@ -608,7 +608,9 @@ def montar_plano(dados: dict, duracao: float, fps: Fraction, palavras=None, cfg=
       abertura: (quadro_inicial, n_quadros) ou None
       dur_final, dur_original, fps
     """
-    cfg = cfg or carregar_config()
+    from aprendizado import aplicar
+
+    cfg = aplicar.por_cima(cfg or carregar_config(), dados)
     janela = float(cfg.get("episodio_ajuste_silencio", 2.0) or 0)
     lp = pausas(palavras) if palavras else []
     total_q = max(1, _q(duracao, fps) - 1)  # o ultimo quadro do arquivo nem sempre sai depois da busca

@@ -550,6 +550,7 @@ def confirmar_revisao(id_: str, campos_por_item: dict, so_arquivo: bool = False,
     _perguntados.pop(id_, None)
     if _revisoes.pop(id_, None) is None:  # dois cliques ao mesmo tempo: so o primeiro vale
         raise Aviso("Essa revisão já foi confirmada.")
+    from aprendizado import sinais
     from canal import partes
 
     for it in itens:
@@ -560,6 +561,7 @@ def confirmar_revisao(id_: str, campos_por_item: dict, so_arquivo: bool = False,
         series.lembrar(it)
     ligar_links_dos_shorts(itens)
     fila.adicionar(itens)
+    sinais.ao_postar(itens)  # o que voce mudou antes de postar ensina o Studio (aprendizado/sinais.py)
     embalagem.lembrar_thumbs(itens)
     conferencia.lembrar_motivos(itens)
     return {"tarefa": publicar(itens, so_arquivo).id, **({"assim_mesmo": param} if param else {})}

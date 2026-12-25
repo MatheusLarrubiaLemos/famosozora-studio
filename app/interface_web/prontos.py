@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from interface_web.acoes import Aviso, escolher_pasta
-from nucleo.comum import carregar_config, gravar_json, ler_json, salvar_config
+from nucleo.comum import carregar_config, salvar_config
 from nucleo.registro import registrar
 
 DIAS_PARADA = 14  # serie sem episodio novo ha tantos dias: oferece os melhores momentos
@@ -173,7 +173,10 @@ def descartar(dados: dict) -> dict:
     with m.trava:
         item.setdefault("descartados", []).append(v["video"])
         m.salvar()
-    guardar_sinal({"o_que": "descartou", "projeto": v["projeto"], "video": v["video"], "titulo": v["titulo"]})
+    from aprendizado import sinais
+
+    sinais.guardar({"o_que": "descartou", "projeto": v["projeto"], "video": v["video"], "titulo": v["titulo"],
+                    "tecnicas": sinais.tecnicas_do_short(v["projeto"], v["video"])})  # fmt: skip
     diario.anotar(f"Você descartou “{v['titulo']}”.", v["projeto"])
     return {"texto": "Tirei da lista. O vídeo continua no projeto."}
 
@@ -198,27 +201,10 @@ def trazer_de_volta(dados: dict) -> dict:
         item["descartados"].remove(video)
         corretor.trazer_de_volta(passos.pasta(item), video)
         m.salvar()
-    tirar_sinal(item["projeto"], video)
+    from aprendizado import sinais
+
+    sinais.tirar(item["projeto"], video)
     return {}
-
-
-def _sinais() -> Path:
-    from automatico import diario
-
-    return diario.pasta() / "sinais.json"
-
-
-def guardar_sinal(sinal: dict):
-    dados = ler_json(_sinais(), [])
-    dados = dados if isinstance(dados, list) else []
-    _sinais().parent.mkdir(parents=True, exist_ok=True)
-    gravar_json(_sinais(), [*dados, {**sinal, "em": datetime.now().isoformat(timespec="seconds")}][-2000:])
-
-
-def tirar_sinal(projeto: str, video: str):
-    dados = ler_json(_sinais(), [])
-    if isinstance(dados, list) and dados:
-        gravar_json(_sinais(), [s for s in dados if (s.get("projeto"), s.get("video")) != (projeto, video)])
 
 
 def desfazer_decisoes(dados: dict) -> dict:
@@ -340,6 +326,41 @@ def aprender(sim: bool) -> dict:
     return abrir_aprender() if sim else estudo.limpar_temp(tudo=True) or {}
 
 
+def tecnicas() -> dict:
+    """A janela "O que o Studio aprendeu": uma linha por tecnica."""
+    from aprendizado import testes_no_canal
+
+    return testes_no_canal.para_a_tela()
+
+
+def usar_tecnicas(chave: str, sim: bool) -> dict:
+    """Liga ou desliga "usar na edicao" e "testar nos Shorts". Testar precisa dos numeros do canal, e de usar."""
+    from canal import comparar
+
+    if chave == "aprender_testar" and sim:
+        if not comparar.ligadas():
+            raise Aviso("Para testar, ligue o canal na tela Canal e deixe o Studio usar as contas dele.")
+        salvar_config({"aprender_aplicar": True, "aprender_testar": True})
+    else:
+        salvar_config({chave: sim, **({} if sim or chave == "aprender_testar" else {"aprender_testar": False})})
+    return tecnicas()
+
+
+def mudar_tecnica(chave: str, desfazer: bool) -> dict:
+    from aprendizado import sinais, testes_no_canal
+
+    try:
+        if not desfazer:
+            testes_no_canal.usar_de_novo(chave)
+        elif chave in sinais.do_dono():
+            sinais.desfazer(chave)
+        else:
+            testes_no_canal.desfazer(chave)
+    except ValueError as e:
+        raise Aviso(str(e)) from None
+    return tecnicas()
+
+
 def abrir_aprender() -> dict:
     from aprendizado import estudo
     from nucleo import comum
@@ -396,6 +417,11 @@ def executar(acao: str, dados: dict) -> dict | None:
         "automatico_musicas": musicas,
         "aprender_ligar": lambda: aprender(bool(dados.get("sim"))),
         "aprender_pasta": abrir_aprender,
+        "aprender_tecnicas": tecnicas,
+        "aprender_usar": lambda: usar_tecnicas("aprender_aplicar", bool(dados.get("sim"))),
+        "aprender_testar": lambda: usar_tecnicas("aprender_testar", bool(dados.get("sim"))),
+        "aprender_desfazer": lambda: mudar_tecnica(str(dados.get("chave") or ""), True),
+        "aprender_voltar": lambda: mudar_tecnica(str(dados.get("chave") or ""), False),
         "automatico_segurar": segurar,
         "automatico_series": lambda: {"series": series_paradas()},
         "automatico_serie": lambda: {"item": _motor().fazer_serie(str(dados.get("serie") or ""))["id"]},

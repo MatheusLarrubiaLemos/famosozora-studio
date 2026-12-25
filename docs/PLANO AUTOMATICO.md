@@ -458,12 +458,12 @@ Escrever na tela, sem enfeite. Com 1 Short por dia, 30 Shorts são um mês, mais
 Ela já existe na tela Canal. Acrescentar uma linha por técnica: o que faz, de onde veio, desde quando, situação e um botão **Desfazer**. Ninguém precisa abrir essa janela para o Studio funcionar.
 
 ### 8.6 Pronta quando
-- [ ] Com público inventado em que **nada** faz diferença, no máximo 5% das técnicas viram `aprendida`.
-- [ ] Com uma técnica que ajuda de verdade, escrever em quantos Shorts ela é achada. Com uma que atrapalha, em quantos ela sai.
-- [ ] Desligar o canal apaga também o que veio dos números dele (`canal/guarda.py`), e o que veio das referências continua.
-- [ ] `config.json` nunca é regravado pelo aprendizado.
-- [ ] Desfazer volta o vídeo seguinte ao jeito anterior.
-- [ ] Mesmo material com e sem conhecimento sai pela `qualidade/comparar.py`, para o teste cego.
+- [x] Com público inventado em que **nada** faz diferença, no máximo 5% das técnicas viram `aprendida`.
+- [x] Com uma técnica que ajuda de verdade, escrever em quantos Shorts ela é achada. Com uma que atrapalha, em quantos ela sai. *(40 e 40; tabela na seção 15)*
+- [x] Desligar o canal apaga também o que veio dos números dele (`canal/guarda.py`), e o que veio das referências continua.
+- [x] `config.json` nunca é regravado pelo aprendizado.
+- [x] Desfazer volta o vídeo seguinte ao jeito anterior.
+- [x] Mesmo material com e sem conhecimento sai pela `qualidade/comparar.py`, para o teste cego.
 
 ---
 
@@ -573,7 +573,7 @@ As fases 1 e 2 já entregam o "só gravar e postar". As fases 3 e 4 fazem a edi�
 | 1 (1.29.0) | pronta, sem lançar | de ponta a ponta no Linux com ffmpeg de verdade: gravação vira 2 Shorts e 1 episódio sem clique; morta à força em 5 passos, continua; revisão de fora com 19 defeitos, todos corrigidos | Windows de verdade (aviso, minimizar, fechar junto), Whisper e Claude de verdade, live real de horas | testar com uma live de verdade e escrever "pode lançar" |
 | 2 (1.30.0) | código pronto, **vem desligado** | cada conserto resolve o defeito em conta; com ffmpeg: um Short consertado, outro voltou igual, episódio perdeu um trecho e voltou, volume, tela preta e som fora achados em arquivos estragados; revisão de fora com 18 defeitos, todos corrigidos e com teste | se o Claude de verdade acerta ou dá alarme falso, e quanto gasta: os dois critérios só fecham com vídeos reais | ligar em Prontos > Opções numa live de verdade e dizer se concordou |
 | 3 (1.31.0) | código pronto, **vem desligado** | estudo de ponta a ponta com ffmpeg e modelo de sons de verdade; o acerto de cada medida está abaixo; revisão de fora com 14 defeitos, todos corrigidos e com teste | vídeos reais de outros canais; se o Claude de verdade reconhece bem as técnicas; Whisper de verdade | pôr 5 vídeos na pasta `aprender` e ligar em Prontos > Opções |
-| 4 | não começou | | | |
+| 4 (1.32.0) | código pronto, **vem desligado** | decisão com público inventado (números abaixo); aplicar, desfazer, freio, canal desligado; tela conferida no navegador | números reais do canal (leva meses); se o Claude segue as frases | ligar em Prontos > O que ele aprendeu, depois de ter 5 vídeos estudados |
 | 5 | não começou | | | |
 
 ### Fase 0: o que foi medido
@@ -624,4 +624,20 @@ sem biblioteca nova.
 - Fase 3: a transcrição e o pedido ao Claude ficam no mesmo passo, para a fala da referência não ficar gravada. Sem limite do Claude, ela espera
   em `aprendizado\_temp` e é apagada quando o estudo termina ou o vídeo sai da pasta.
 
-**Próximo passo:** Fase 4 (usar o que aprendeu).
+### Fase 4: o que a simulação mostrou
+
+Público inventado, 3 técnicas sorteadas em cada Short. "Força" = quantos desvios do resultado normal a técnica muda.
+
+| Força de verdade | O que aconteceu |
+|---|---|
+| nenhuma | 3,7% viram aprendida (o limite era 5%); 17,5% são desfeitas à toa, o que o plano aceita |
+| ajuda pouco (+0,5) | achada em 44,5% das vezes; o resto fica "sem resposta" |
+| ajuda (+0,8) | achada em 81,9%, na metade das vezes com 40 Shorts |
+| ajuda muito (+1,2) | achada em 98,5% |
+| atrapalha pouco (-0,5) | sai em 73,9% |
+| atrapalha (-0,8) | sai em 95,7%, na metade das vezes com 40 Shorts |
+
+- `respiro_antes` e `ritmo_da_fala` não têm lugar no Short, que não corta pausas da mesma forma. A janela diz isso.
+- "No que deu" (o peso da nota antes e depois) não conclui se uma técnica foi aprovada no meio: errava 17%.
+
+**Próximo passo:** Fase 5 (links, só se ele vir a edição).

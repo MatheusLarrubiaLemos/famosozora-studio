@@ -100,6 +100,9 @@ def anotar_shorts(onde: dict) -> int:
             novo = {"notas": notas, "duracao": round(float(total or 0), 1) or None, "escolhido_em": str(em or "")}
             if final := str(edicao.ler_conferencia(pasta, v["n"]).get("final") or ""):
                 novo["final"] = final  # como este video acaba de verdade: "inscreva" ou "seco"
+            if isinstance(usou := corte.get("aprendizado"), dict):  # o que o aprendizado fez neste Short (aprendizado/aplicar.py)
+                novo["tecnicas"] = {"com": sorted(usou.get("com") or {}), "sem": sorted(usou.get("sem") or []),
+                                    "sempre": sorted(usou.get("sempre") or [])}  # fmt: skip
         except (AttributeError, IndexError, KeyError, OSError, TypeError, ValueError):
             continue
         if notas:
@@ -137,7 +140,7 @@ def _norma(v: list) -> list | None:
     return [x / tamanho for x in v] if tamanho > 1e-9 else None
 
 
-def _resultado(shorts: list) -> list:
+def resultado(shorts: list) -> list:
     """De 0 a 1, quanto cada Short segurou o publico: a media das posicoes dele nas medidas que tem."""
     partes = [[] for _ in shorts]
     for medida in MEDIDAS:
@@ -153,10 +156,10 @@ def quem_acerta(shorts: list, sorteios: int = SORTEIOS) -> dict | None:
     {"criterio", "lado": 1 (acerta mais) ou -1 (acerta menos), "juntos": {criterio: -1 a 1}, "acaso": 0 a 1}. "acaso" = em
     quantos sorteios, com os resultados embaralhados entre os Shorts, algum criterio se destacou tanto assim."""
     dura = postos([s.get("duracao") or 0 for s in shorts])
-    resultado = _norma(_sem(_resultado(shorts), dura))
+    y = _norma(_sem(resultado(shorts), dura))
     notas = {c: _norma(_sem(postos([s["notas"][c] for s in shorts]), dura)) for c in shorts[0]["notas"]}
     notas = {c: x for c, x in notas.items() if x}  # a mesma nota em todos nao ensina nada
-    if not resultado or len(notas) < 2:
+    if not y or len(notas) < 2:
         return None
 
     def medir(y):
@@ -164,10 +167,10 @@ def quem_acerta(shorts: list, sorteios: int = SORTEIOS) -> dict | None:
         meio = fmean(juntos.values())
         return juntos, {c: v - meio for c, v in juntos.items()}
 
-    juntos, fora = medir(resultado)
+    juntos, fora = medir(y)
     valem = {c: d for c, d in fora.items() if d < 0 or juntos[c] > 0}  # nao subir o "menos ruim"
     qual = max(valem, key=lambda c: abs(valem[c]))
-    sorte, embaralhado, iguais = random.Random(len(shorts)), list(resultado), 0
+    sorte, embaralhado, iguais = random.Random(len(shorts)), list(y), 0
     for _ in range(sorteios):
         sorte.shuffle(embaralhado)
         iguais += max(abs(v) for v in medir(embaralhado)[1].values()) >= abs(fora[qual])
@@ -202,7 +205,7 @@ def comparar_grupos(antes: list, depois: list, sorteios: int = SORTEIOS) -> dict
     """O segundo grupo foi melhor que o primeiro? {"melhor": True, False ou None (nao da para dizer), "acaso", "antes",
     "depois"}. Serve para ver no que deu uma mudanca e para testes de um jeito contra o outro."""
     todos = [*antes, *depois]
-    y = _sem(_resultado(todos), postos([s.get("duracao") or 0 for s in todos]))
+    y = _sem(resultado(todos), postos([s.get("duracao") or 0 for s in todos]))
     n = len(antes)
 
     def diferenca(v):
@@ -215,6 +218,7 @@ def comparar_grupos(antes: list, depois: list, sorteios: int = SORTEIOS) -> dict
     acaso = (iguais + 1) / (sorteios + 1)
     return {
         "melhor": d > 0 if acaso <= ACASO else None,
+        "lado": (d > 0) - (d < 0),
         "acaso": acaso,
         "antes": _meios(antes),
         "depois": _meios(depois),
@@ -222,6 +226,21 @@ def comparar_grupos(antes: list, depois: list, sorteios: int = SORTEIOS) -> dict
 
 
 # ------------------------------------------------------------------ a nota dos Shorts
+def shorts_com_numero() -> list:
+    from canal import guarda, numeros
+
+    return _shorts_com_numero(numeros.ler()["videos"], guarda.anotados())
+
+
+def _mesmo_jeito(antes: list, depois: list) -> bool:
+    """As mesmas tecnicas em todos, antes e depois? Uma aprendida no meio do caminho se mistura com a mudanca de peso: na simulacao, a
+    conta passava a errar 17% das vezes, em vez de 5%. (As que estao em teste, sorteadas, nao atrapalham.)"""
+    def sempre(grupo):
+        return {tuple((s.get("tecnicas") or {}).get("sempre") or []) for s in grupo}
+
+    return len(sempre(antes) | sempre(depois)) <= 1
+
+
 def _shorts_com_numero(numeros: dict, anotados: dict) -> list:
     """Os Shorts publicados que tem nota do Studio e 7 dias de numero, do mais velho para o mais novo.
     "passou" = de cada 100 views, quantas passaram dos primeiros segundos (engagedViews); "assistido" = % do Short vista em
@@ -237,6 +256,7 @@ def _shorts_com_numero(numeros: dict, anotados: dict) -> list:
         out.append({"codigo": codigo, "no_ar": no_ar, "escolhido_em": str(guardado.get("escolhido_em") or no_ar),
                     "notas": guardado["notas"], "duracao": guardado.get("duracao"), "views": views,
                     "passou": round(100 * passou / views, 1) if passou is not None else None,
+                    "tecnicas": guardado.get("tecnicas"),
                     "final": guardado.get("final"), "inscritos": semana.get("inscritos"),
                     "assistido": semana.get("media_pct"), "ficou": (anotados.get(codigo) or {}).get("assistiu")})  # fmt: skip
     return sorted(out, key=lambda s: s["no_ar"])
@@ -330,6 +350,8 @@ def _dos_shorts(pesos: dict, numeros: dict, anotados: dict, a: dict, cfg: dict) 
         antes = [s for s in todos if s["escolhido_em"] <= mexeu][-MINIMO:]
         if len(antes) >= DE_NOVO:
             out["depois"] = comparar_grupos(antes, vale)
+            if not _mesmo_jeito(antes, vale):
+                out["depois"]["melhor"] = None
             if out["depois"]["melhor"] is False:
                 if a["recusado"].get("na") != vale[-1]["codigo"]:
                     out["sugestao"] = {"tipo": "voltar", "criterio": ultimo["criterio"], "lado": -ultimo["lado"],
@@ -425,6 +447,9 @@ def depois_da_coleta(avisar=print):
     anotar_shorts(onde)
     if comparar.ligadas():
         medir(onde, avisar)
+        from aprendizado import testes_no_canal
+
+        testes_no_canal.conferir()
 
 
 def medir(onde: dict, avisar=print):
@@ -478,14 +503,16 @@ def _da_serie(a: dict, onde: dict, codigo: str) -> dict:
             "tempo": tempo_txt(a["de"]), "o_que": a["tipo"], "queda": a["pontos"], "duracao": round(fim - ini, 1)}  # fmt: skip
 
 
-def por_trecho(grupo: str) -> dict:
+def por_trecho(grupo: str, so=None) -> dict:
     """{"videos": quantos, "linhas": [{"papel", "minutos", "sai", "sai_esperado", "volta", "volta_esperado", "diz":
     "sai"|"volta"|""}]}. Esperado = quantas quedas (ou picos) cairiam ali so pelo tempo que o trecho ocupa. "diz" = passou do
-    acaso e apareceu em 5 videos ou mais."""
+    acaso e apareceu em 5 videos ou mais. so = so os videos com estes codigos."""
     from canal.retencao import _nao_e_acaso
 
     linhas, n, em = {}, 0, Counter()
-    for v in _so_dicionarios(_ler(APRENDIDO).get("videos")).values():
+    for codigo, v in _so_dicionarios(_ler(APRENDIDO).get("videos")).items():
+        if so is not None and codigo not in so:
+            continue
         tempo = v.get("tempo") or {}
         total = sum(tempo.values())
         if v.get("grupo") != grupo or total <= 0:

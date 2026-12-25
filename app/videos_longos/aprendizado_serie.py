@@ -73,6 +73,16 @@ def _com_o_canal(series: dict) -> dict:
     return juntas
 
 
+def para_o_pedido(jogo: str = "", pasta: Path | None = None) -> str:
+    """O que vai em perfil["aprendizado"]: o que o dono mostrou nas series e as tecnicas aprendidas (aprendizado/aplicar.py)."""
+    from aprendizado import aplicar
+
+    texto = aplicar.texto_do_longo()
+    if texto and pasta is not None:
+        aplicar.anotar_serie(pasta)
+    return "\n\n".join(t for t in (resumo(jogo), texto) if t)
+
+
 def resumo(jogo: str = "", limite: int = LETRAS) -> str:
     """O texto que vai no pedido do Claude, ou "" se ainda nao ha o que ensinar. As series do mesmo jogo vem antes."""
     series = sorted(_com_o_canal(ler()["series"]).values(), key=lambda s: str(s.get("quando")), reverse=True)

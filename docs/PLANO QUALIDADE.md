@@ -323,6 +323,11 @@ e explicam, sem prometer que o YouTube vai aprovar.
 | D63 | Se o próprio corretor falhar, o vídeo segue como estava, sem chamar o dono | ele é uma ajuda: não pode impedir um vídeo bom de sair |
 | D64 | Os episódios de uma live são consertados um por vez | dividem o mesmo `edicao.json`: voltar um apagaria o conserto do outro |
 | D65 | Uma técnica de referência só conta se a medida e o Claude concordam na mesma hora, e o número é sempre o da medida | o Claude pode errar ou ser enganado pelo que está escrito no vídeo; o número não |
+| D66 | Sem os testes ligados, todas as técnicas das referências entram. Com eles, só as sorteadas (até 3) e as já aprovadas | sem o canal ligado não há como medir, e usar tudo durante o teste misturaria os efeitos |
+| D67 | O teste olha os números só com 20, 40 e 60 Shorts, e só aprova com 40 ou 60 | olhar todo dia aprovava por azar 8,3% das técnicas que não fazem nada; assim são 3,7% |
+| D68 | As técnicas são testadas juntas com o peso da nota e com o final do Short. Exceção: a conta do peso não conclui se uma técnica foi aprovada no meio dela | simulado: a nota passa de 4,4% para 5,3% de erro e o final de 5,5% para 5,7%; já a técnica aprovada no meio levava a conta do peso a 17% |
+| D69 | No vídeo longo, só as duas técnicas ligadas a um tipo de trecho (conversa e contexto) são julgadas pelo público | as outras estão no vídeo inteiro: não existe um ponto da curva para olhar |
+| D70 | Descartar Shorts só tira uma técnica com 5 descartes ou mais e o triplo do que acontece sem ela | descartar é sinal fraco: pode ser só um corte ruim |
 
 ---
 

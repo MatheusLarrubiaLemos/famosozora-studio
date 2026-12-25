@@ -333,9 +333,12 @@ def aprendido() -> dict:
     """A janela "O que o Studio aprendeu": a nota dos Shorts (com a sugestao, se houver), onde o publico sai e volta nos videos
     longos e quanto cada formato segura no comeco."""
     from canal import aprender, comparar, numeros, partes, videos
+    from interface_web import prontos
     from interface_web.escolha import NOMES_DOS_PONTOS
 
     if not comparar.ligadas():
+        if (t := prontos.tecnicas())["linhas"] or t["do_dono"]:  # o que veio dos videos de referencia nao precisa do canal
+            return {"tecnicas": t}
         raise Aviso("As contas do Studio estão desligadas. Elas são ligadas em Canal > Conta > Como usar os números.")
     todos = videos.guardados()["videos"]
     titulos = {v["codigo"]: v["titulo"] for v in todos}
@@ -348,7 +351,7 @@ def aprendido() -> dict:
         for x in t["linhas"]:
             x["nome"] = partes.PAPEIS.get(x["papel"]) or x["papel"].replace("_", " ")
     return {"shorts": aprender.dos_shorts(), "criterios": NOMES_DOS_PONTOS, "trechos": trechos, "comecos": comecos,
-            "minimo_longos": aprender.LONGOS}  # fmt: skip
+            "minimo_longos": aprender.LONGOS, "tecnicas": prontos.tecnicas()}  # fmt: skip
 
 
 def mudar_peso(fazer: str, criterio: str, lado) -> dict:

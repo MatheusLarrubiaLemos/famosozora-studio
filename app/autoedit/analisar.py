@@ -126,6 +126,10 @@ def gravar_no_edicao(pasta: Path, sugestoes: list, regras: dict, introducao, vid
     if introducao and not dados.get("introducao"):
         dados["introducao"] = introducao
     papeis.aplicar_na_edicao(dados, papeis.ler(pasta), palavras_do_projeto(pasta), duracao)  # a regra do desfecho
+    if not arq.exists():  # edicao nova: leva o que o Studio aprendeu ate hoje (aprendizado/aplicar.py; desligado = nada)
+        from aprendizado import aplicar
+
+        aplicar.no_episodio(pasta, dados)
     gravar_edicao(arq, dados)
     return dados
 

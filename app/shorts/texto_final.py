@@ -6,7 +6,9 @@
 # "foco" e "area" (onde esta a acao na tela) vem de quem olhou a tela, nao se pede de novo.
 import re
 from bisect import bisect_right
+from pathlib import Path
 
+from aprendizado import aplicar
 from nucleo import efeitos_video
 from nucleo.comum import com_ingles, ler_tempo
 from shorts import cortes as ct
@@ -48,6 +50,7 @@ def bloco(c: dict, mat: Material) -> str:
         + f"Quem leu a live inteira resumiu: {c['titulo']}. {c['por_que']}".rstrip(". ")
         + (f". O que tem de bom: {c['motivo']}\n" if c.get("motivo") else "\n")
         + (f"NA TELA: {tela}\n" if tela else "")
+        + aplicar.linha_do_bloco(c)
         + "FALA:\n"
         + (mat.trecho(c["inicio"], c["fim"], por_linha=4) or "(sem fala)")
     )
@@ -298,7 +301,7 @@ def montar_corte(c: dict, t: dict, mat: Material, nome: str, categorias: list) -
         corte["youtube_descricao_en"] = _descricao(t.get("youtube_descricao_en"), corte["youtube_titulo_en"], mat.jogo)
     corte.update({k: c[k] for k in ("origem", "video_relacionado") if c.get(k)})
     ct.limpar_titulos([corte], nome)  # seguranca: titulo sem o nome do video colado no fim
-    return corte
+    return aplicar.no_corte(corte, c)
 
 
 def _exata(t: float) -> str:
@@ -310,6 +313,7 @@ def _exata(t: float) -> str:
 def escrever(aprovados: list, nome: str, mat: Material, conversa, categorias: list, diretrizes: str,
              ao_terminar=None) -> tuple:  # fmt: skip
     """({id: corte pronto}, correcoes) dos trechos aprovados."""
+    aplicar.preparar_shorts(aprovados, Path(mat.pasta).name, mat, mat.cfg)
     lotes = [aprovados[k : k + POR_PEDIDO] for k in range(0, len(aprovados), POR_PEDIDO)]
     pares = [(pedido_dos_textos(nome, lote, mat, categorias, diretrizes), validar_textos(lote)) for lote in lotes]
     prontos, correcoes = {}, {}
