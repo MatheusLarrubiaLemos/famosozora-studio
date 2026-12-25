@@ -316,7 +316,6 @@ def carregar_config() -> dict:
         "mm_zoom": True,  # zoom leve
         "mm_camera_lenta": True,  # camera lenta curta, so no climax
         "mm_texto_contexto": True,  # texto pequeno ("5a tentativa")
-        "mm_legenda_queimada": False,  # legenda no video (o perfil da serie tambem liga)
         "mm_texto_impacto": False,
         "mm_top10": True,
         "mm_comparar_duracao": True,  # oferece a versao curta junto, para o dono escolher a duracao assistindo

@@ -717,8 +717,7 @@ def _um_video(v: dict, c: dict) -> tuple:
     pecas = planejar(roteiro, c["fontes"], c["ident"], c["cfg"], c["sinais"], v["cartelas"], c["outro"], fps)
     nivelar(c["ffmpeg"], pecas, c["temp"])
     inicios = tempos_das_pecas(pecas, fps)
-    efeitos = imagem_melhores.enfeitar(pecas, inicios, roteiro, c["cfg"], c["conf"], c["perfil"], c["cameras"],
-                                       c["textos"])  # fmt: skip
+    efeitos = imagem_melhores.enfeitar(pecas, inicios, roteiro, c["cfg"], c["conf"], c["cameras"])
     extra = {"l": c["largura"], "a": c["altura"], "fps": str(fps), "cod": c["cod"], "ident": c["ident"],
              "som": [str(c["som"][0]), c["som"][1]] if c["som"] else None}  # fmt: skip
     bases = [c["temp"] / chave(p, {**extra, **_selo_da_peca(p, c), "arquivos": _arquivos_da_peca(p)}) for p in pecas]

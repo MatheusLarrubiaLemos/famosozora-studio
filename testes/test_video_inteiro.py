@@ -66,7 +66,7 @@ def test_nenhum_texto_na_tela():
     peca = {"tipo": "trecho", "id": "a1", "ep": 1, "a": 10.0, "b": 40.0, "dur": 30.0, "contador": 2}
     for cfg, tem in (({}, False), ({"mm_video_inteiro": False}, True)):
         p = dict(peca)
-        im.enfeitar([p], [0.0], rot, cfg, rm.config_roteiro(cfg, {}), {}, {}, {})
+        im.enfeitar([p], [0.0], rot, cfg, rm.config_roteiro(cfg, {}), {})
         assert bool(p.get("textos")) is tem
 
 

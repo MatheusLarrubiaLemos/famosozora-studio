@@ -136,8 +136,8 @@ repetida irrita: **se dá para notar a edição, ela atrapalha.** [C, E]
 - Texto de impacto grande ("NOCAUTE!"): só em pico real, no máximo 1 a cada 10 min. Desligado por padrão.
 - Texto de contexto ("5ª tentativa"): 2 a 3 s, sem cobrir o jogo nem a câmera.
 - **Legenda queimada:** os 5 vídeos de referência têm, mas o canal é global e usa a **dublagem automática do
-  YouTube**, e legenda em PT queimada atrapalha quem assiste dublado. Padrão: **desligada** no vídeo. Sobem as
-  legendas CC em PT e EN (`.srt`). Opção por série para ligar.
+  YouTube**, e legenda em PT queimada atrapalha quem assiste dublado. **Nunca entra** no vídeo longo
+  (é só dos Shorts; a opção de ligar saiu na 1.31.1). Sobem as legendas CC em PT e EN (`.srt`).
 
 ### B9. Título, thumb, capítulos, descrição
 - Título honesto e chamativo: **tema da emoção + jogo**, no estilo do nicho ("MEGA COMPILAÇÃO DE SUSTO #2").

@@ -14,7 +14,7 @@ from videos_longos import roteiro_retrospectiva as rr
 from videos_longos import serie_melhores as sm
 
 MODULOS = ("videos_longos.serie_melhores", "videos_longos.render_melhores", "videos_longos.retrospectiva")
-CAMPOS_PERFIL = ("jogo", "genero", "musica_modo", "clima_musica", "duracao_alvo_min", "top10", "legenda_queimada",
+CAMPOS_PERFIL = ("jogo", "genero", "musica_modo", "clima_musica", "duracao_alvo_min", "top10",
                  "palavras_intro", "palavras_despedida", "modelo_titulo", "modelo_titulo_en")  # fmt: skip
 
 

@@ -286,8 +286,7 @@ Object.assign(Janelas.prototype, {
       ${texto("duracao_alvo_min", "Duração do vídeo (min)", f.duracao_alvo_min, "vazio = o Studio calcula")}
       ${texto("modelo_titulo", "Modelo do título", f.modelo_titulo)}
       ${texto("palavras_intro", "Frases da sua intro", f.palavras_intro, "separe por vírgula")}${texto("palavras_despedida", "Frases da despedida", f.palavras_despedida, "separe por vírgula")}</div>
-      <label class="opcao"><input type="checkbox" data-f="top10" ${f.top10 ? "checked" : ""}><span>Fazer o Top 10</span></label>
-      <label class="opcao"><input type="checkbox" data-f="legenda_queimada" ${f.legenda_queimada ? "checked" : ""}><span>Legenda queimada no vídeo</span></label></div>
+      <label class="opcao"><input type="checkbox" data-f="top10" ${f.top10 ? "checked" : ""}><span>Fazer o Top 10</span></label></div>
       <footer class="janela-pe"><span class="espaco"></span><button class="botao" data-b="voltar">Voltar</button><button class="botao principal" data-b="salvar">Salvar</button></footer>`;
     el.onclick = async (e) => {
       const b = e.target.closest("[data-b]");

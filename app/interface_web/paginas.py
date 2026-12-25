@@ -784,8 +784,7 @@ def acao_redes(acao: str, ids: list, dados: dict) -> dict:
 MM_LIGA = {"mm_top10": "Fazer o Top 10", "mm_comparar_duracao": "Oferecer a versão curta junto, para eu escolher a duração",
            "mm_camera_destaque": "Câmera em destaque na grande reação",
            "mm_zoom": "Zoom leve", "mm_camera_lenta": "Câmera lenta curta (só no clímax)",
-           "mm_texto_contexto": "Texto pequeno de contexto (“5ª tentativa”)",
-           "mm_legenda_queimada": "Legenda queimada no vídeo (o normal é o .srt)"}  # fmt: skip
+           "mm_texto_contexto": "Texto pequeno de contexto (“5ª tentativa”)"}  # fmt: skip
 MM_NUMERO = {"mm_min_por_hora": ("Minutos de vídeo por hora de gameplay", 0.5, 15),
              "mm_nota_minima": ("Nota mínima do material bom", 5, 9.5),
              "mm_piso_min": ("Duração mínima (min), se houver material bom", 0, 180),

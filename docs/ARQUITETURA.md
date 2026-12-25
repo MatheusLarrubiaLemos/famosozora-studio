@@ -560,8 +560,9 @@ Plano completo nas fases da 1.20.0 (CHANGELOG). O diagnóstico do jeito antigo e
   `outro\`; não achou = últimos "outro + 2 s" e aviso) e marca as frases inventadas pelo Whisper
   (`autoedit/alucinacao.py`). Fica em `analise\episodio_serie.json` (cache: vídeo, outro e transcrição).
 - `videos_longos/perfil_serie.py`: perfil por série (jogo, gênero, palavras de intro/despedida, clima da música,
-  duração alvo, Top 10, legenda queimada, modelo de título, cor de destaque). Série nova copia o padrão
-  (`padrao/perfil_serie_padrao.json` + `perfis_series\_padrao.json`).
+  duração alvo, Top 10, modelo de título, cor de destaque). Série nova copia o padrão
+  (`padrao/perfil_serie_padrao.json` + `perfis_series\_padrao.json`). **Legenda na imagem é só dos Shorts** (1.31.1): não
+  existe opção para ligar no vídeo longo.
 - O `juntar` grava `<vídeo final>.partes.json` (`[{arquivo, ep, titulo, inicio, fim}]`); o Transcrever copia para o
   `projeto.json` (`partes`) e escreve `[=== EPISÓDIO N: título ===]` na transcrição para o Claude.
 - A transcrição guarda `nsp` (no_speech_prob) e `lp` (avg_logprob) por segmento (filtro de alucinação).

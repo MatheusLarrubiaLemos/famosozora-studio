@@ -696,7 +696,7 @@ Abra em *Configurações → Configurações avançadas (config.json)* (Bloco de
 | `mm_musica_min_faixa` / `mm_musica_crossfade` / `mm_musica_sem_repetir_min` | Modo cama: segundos mínimos de cada faixa / troca suave / minutos até a mesma faixa poder voltar | `28` / `2.0` / `20` |
 | `episodio_normalizar` / `alvo_lufs` / `teto_tp` | Volume final dos vídeos longos no padrão do YouTube (sem achatar o som): liga ou desliga / volume (LUFS) / pico máximo (dBTP) | `true` / `-14` / `-1.5` |
 | `mm_camera_destaque` / `mm_zoom` / `mm_camera_lenta` | Melhores momentos: câmera que cresce na grande reação / zoom leve / câmera lenta curta no clímax | `true` |
-| `mm_texto_contexto` / `mm_legenda_queimada` | Texto pequeno ("5ª tentativa") / legenda gravada no vídeo (desligada: atrapalha a dublagem automática; o perfil da série também liga) | `true` / `false` |
+| `mm_texto_contexto` | Texto pequeno ("5ª tentativa"). A fala nunca vira legenda na imagem do vídeo longo: isso é só dos Shorts | `true` |
 | `mm_palavras_intro` / `mm_palavras_despedida` | Melhores momentos: palavras a mais que marcam a intro (começo do episódio) e a despedida (fim). Ex.: `["fala galera"]`. Somam com as do Studio e as do perfil da série | `[]` / `[]` |
 | `mm_retro_min` / `mm_retro_max` | Retrospectiva do ano: duração mínima e máxima em minutos (a mínima só se houver material) | `30` / `60` |
 | `mm_retro_fracao` / `mm_retro_teto_jogo` | Retrospectiva do ano: quanto do material bom entra no vídeo / no máximo esta fração do vídeo para um jogo só | `0.5` / `0.30` |

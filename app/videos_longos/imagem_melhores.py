@@ -2,8 +2,8 @@
 #   - camera em destaque: a facecam cresce ate ~45% da tela por 3 s na grande reacao (1 a cada 3 min);
 #   - zoom leve de 8% (1 por minuto), mirando a acao, ou o rosto na grande reacao (nucleo/efeitos_video.py, o
 #     catalogo unico de efeitos); camera lenta curta com silencio, so no climax;
-#   - textos: contexto ("5a tentativa") embaixo do selo, contador da montagem, impacto (desligado por padrao) e
-#     legenda queimada (desligada: atrapalha a dublagem automatica do YouTube; liga por serie, no perfil);
+#   - textos: contexto ("5a tentativa") embaixo do selo, contador da montagem e impacto (desligado por padrao). A FALA
+#     NUNCA vira legenda na imagem: legenda no video e so dos Shorts (escolha do dono, 1.31.1);
 #   - legendas .srt em portugues e ingles com os tempos do video final (para subir como CC).
 # Tudo se desliga no config.json (mm_camera_destaque, mm_zoom, mm_camera_lenta, mm_texto_contexto...).
 # Aqui so se decide e se montam os filtros e textos; quem roda o ffmpeg e o render_melhores.py.
@@ -25,11 +25,10 @@ MONTAGEM_MIN = 4  # menos tentativas que isso: o momento fica inteiro
 LINHA_MAX = 42
 
 
-def ligados(cfg: dict, perfil: dict | None = None) -> dict:
+def ligados(cfg: dict) -> dict:
     return {"camera": bool(cfg.get("mm_camera_destaque", True)), "zoom": bool(cfg.get("mm_zoom", True)),
             "lento": bool(cfg.get("mm_camera_lenta", True)), "contexto": bool(cfg.get("mm_texto_contexto", True)),
-            "texto": bool(cfg.get("mm_texto_impacto", False)),
-            "legenda": bool((perfil or {}).get("legenda_queimada") or cfg.get("mm_legenda_queimada", False))}  # fmt: skip
+            "texto": bool(cfg.get("mm_texto_impacto", False))}  # fmt: skip
 
 
 def _tempo(e: dict, m: dict) -> float:
@@ -98,11 +97,10 @@ def janela_lenta(pico: float, x: float, y: float, palavras: list) -> tuple | Non
 # --------------------------------------------------------------------------- efeitos e textos em cada peca
 
 
-def enfeitar(pecas: list, inicios: list, roteiro: dict, cfg: dict, conf: dict, perfil: dict, cameras: dict,
-             palavras: dict) -> dict:  # fmt: skip
+def enfeitar(pecas: list, inicios: list, roteiro: dict, cfg: dict, conf: dict, cameras: dict) -> dict:
     """Poe "fx" (camera, zoom) e "textos" nas pecas, com os tempos de cada peca e os tetos do manual contados no
     video final. cameras = {ep: [x, y, w, h] ou None}. Devolve quantos de cada entraram."""
-    usa, cat = ligados(cfg, perfil), efeitos_video.catalogo()
+    usa, cat = ligados(cfg), efeitos_video.catalogo()
     usa["zoom"] = usa["zoom"] and cat["efeitos"]["zoom"].get("ligado", True)
     sem_texto = video_inteiro.ligado(cfg, roteiro)  # um video so: nem "5a tentativa", nem contador
     por_id = {m["id"]: m for m in roteiro.get("candidatos") or []}
@@ -155,14 +153,6 @@ def enfeitar(pecas: list, inicios: list, roteiro: dict, cfg: dict, conf: dict, p
                 if not novo or any(a < f["b"] and b > f["a"] for f in fx) or not pode(e["tipo"], t0 + a):
                     continue
                 fx.append(novo)
-            if usa["legenda"]:
-                ws = palavras.get(p["ep"]) or []
-                k = bisect_left([w[0] for w in ws], p["a"])
-                doep = []
-                while k < len(ws) and ws[k][0] < p["b"]:
-                    doep.append((ws[k][0] - p["a"], min(ws[k][1], p["b"]) - p["a"], ws[k][2]))
-                    k += 1
-                textos += [[a, b, "legenda", x] for a, b, x in linhas_de_legenda(doep, LINHA_MAX)]
         if fx:
             p["fx"] = fx
         if textos:
@@ -208,9 +198,8 @@ def filtros(entrada: str, saida: str, fx: list, L: int, A: int, fps) -> str:
 
 
 def ass_textos(textos: list, L: int, A: int, ident: dict, lado: str = "esquerda") -> str:
-    """O .ass com os textos de uma peca: contexto (embaixo do selo), impacto (centro) e legenda (embaixo)."""
-    fonte, branco, preto = ident["fonte"], transicoes.cor_ass(ident["cor_texto"]), transicoes.cor_ass(
-        ident["cor_contorno"])  # fmt: skip
+    """O .ass com os textos de uma peca: contexto (embaixo do selo) e impacto (centro)."""
+    fonte, preto = ident["fonte"], transicoes.cor_ass(ident["cor_contorno"])
     destaque, margem = transicoes.cor_ass(ident["cor_destaque"]), int(min(L, A) * float(ident["selo"]["margem"]))
     sob_o_selo = margem + int(A * float(ident["selo"]["tamanho"]) * 1.5)
 
@@ -220,11 +209,11 @@ def ass_textos(textos: list, L: int, A: int, ident: dict, lado: str = "esquerda"
                 f"{max(1, tam // 12)},1,{alinha},{margem},{margem},{vertical},1")  # fmt: skip
 
     estilos = [estilo("contexto", 0.045, destaque, 9 if lado == "direita" else 7, sob_o_selo),
-               estilo("impacto", 0.16, destaque, 5, 0), estilo("legenda", 0.055, branco, 2, int(A * 0.05))]  # fmt: skip
+               estilo("impacto", 0.16, destaque, 5, 0)]  # fmt: skip
     linhas = transicoes._cabecalho(L, A, estilos)
     for a, b, nome, texto in textos:
-        fade = "" if nome == "legenda" else "{\\fad(120,120)}"
-        linhas.append(f"Dialogue: 0,{transicoes._t(a)},{transicoes._t(b)},{nome},,0,0,0,,{fade}{transicoes.esc_ass(texto)}")
+        linhas.append(f"Dialogue: 0,{transicoes._t(a)},{transicoes._t(b)},{nome},,0,0,0,,"
+                      f"{{\\fad(120,120)}}{transicoes.esc_ass(texto)}")  # fmt: skip
     return "\n".join(linhas) + "\n"
 
 

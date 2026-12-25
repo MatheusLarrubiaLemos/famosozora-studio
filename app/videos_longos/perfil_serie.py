@@ -1,6 +1,6 @@
 # PERFIL DE SERIE (1.20.0, Fase 1B): o que muda de uma serie para outra nos melhores momentos de serie (o jogo, o
-# genero, palavras de intro/despedida proprias do jogo, clima da musica, duracao alvo, Top 10, legenda queimada,
-# modelo de titulo, cor de destaque). A identidade do canal (fonte, cores, cartela) NAO fica aqui: e igual em todas.
+# genero, palavras de intro/despedida proprias do jogo, clima da musica, duracao alvo, Top 10, modelo de
+# titulo, cor de destaque). A identidade do canal (fonte, cores, cartela) NAO fica aqui: e igual em todas.
 # Cada perfil e um arquivo na pasta de trabalho: perfis_series\<nome da serie>.json.
 # Serie nova = copia do perfil padrao do canal (perfis_series\_padrao.json, se voce criou um; senao o que vem com o
 # app em padrao\perfil_serie_padrao.json). Da para reaproveitar o perfil de outra serie (criar(..., base=outra)).
@@ -13,6 +13,8 @@ PASTA = PASTA_CANAL / "perfis_series"
 ARQ_PADRAO_APP = PASTA_PADRAO / "perfil_serie_padrao.json"
 NOME_PADRAO_CANAL = "_padrao"  # perfis_series\_padrao.json = o padrao do canal (opcional)
 MODOS_MUSICA = ("pontual", "cama")
+# campos que nao existem mais (legenda no video e so dos Shorts): o perfil antigo perde ao abrir
+SAIRAM = ("legenda_queimada",)
 LISTAS = ("palavras_intro", "palavras_despedida", "clima_musica")
 
 
@@ -32,6 +34,8 @@ def normalizar(dados: dict) -> dict:
     base = ler_json(ARQ_PADRAO_APP, {}) or {}
     out = dict(base)
     for chave, valor in (dados or {}).items():
+        if chave in SAIRAM:
+            continue
         if chave not in base:
             out[chave] = valor  # campo novo de uma versao futura: guarda como esta
             continue
@@ -40,7 +44,7 @@ def normalizar(dados: dict) -> dict:
                 valor = [v.strip() for v in valor.split(",")]
             if isinstance(valor, list):
                 out[chave] = [str(v).strip() for v in valor if str(v).strip()]
-        elif chave in ("top10", "legenda_queimada"):
+        elif chave == "top10":
             out[chave] = bool(valor)
         elif chave == "musica_modo":
             out[chave] = valor if valor in MODOS_MUSICA else base[chave]

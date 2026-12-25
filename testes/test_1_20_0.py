@@ -195,7 +195,7 @@ def test_perfil_da_serie_copia_o_padrao_edita_e_reaproveita(tmp_path, monkeypatc
 
     monkeypatch.setattr(ps, "PASTA", tmp_path / "perfis_series")
     novo = ps.criar("Crash Bandicoot")
-    assert novo["nome"] == "Crash Bandicoot" and novo["top10"] is True and novo["legenda_queimada"] is False
+    assert novo["nome"] == "Crash Bandicoot" and novo["top10"] is True and "legenda_queimada" not in novo
     assert novo["musica_modo"] == "pontual" and ps.listar() == ["Crash Bandicoot"]
     ps.salvar("Crash Bandicoot", {**novo, "jogo": "Crash", "genero": "plataforma", "palavras_intro": "oi, olá",
                                   "duracao_alvo_min": "60", "musica_modo": "qualquer"})  # fmt: skip
@@ -1138,13 +1138,31 @@ def test_imagem_tetos_e_desliga_tudo():
     rot["candidatos"][0]["contexto_tela"] = "5ª tentativa"
     conf = rm.config_roteiro({}, {})
     cam = {1: [0, 0, 0.25, 0.25], 2: [0, 0, 0.25, 0.25]}
-    conta = im.enfeitar(pecas, inicios, rot, {"mm_video_inteiro": False}, conf, {}, cam, {})
+    conta = im.enfeitar(pecas, inicios, rot, {"mm_video_inteiro": False}, conf, cam)
     assert conta == {"camera": 2, "zoom": 0, "texto": 0, "contexto": 1}  # 1 camera a cada 3 min; impacto desligado
     assert [p["id"] for p in pecas if p.get("fx")] == ["m0", "m5"]
     rot, pecas, inicios, _ = _video_montado()
     rot["efeitos"] = [{"id": "m1", "tipo": "zoom", "tempo": 5}]
-    im.enfeitar(pecas, inicios, rot, {"mm_zoom": False, "mm_texto_contexto": False}, conf, {}, cam, {})
+    im.enfeitar(pecas, inicios, rot, {"mm_zoom": False, "mm_texto_contexto": False}, conf, cam)
     assert not any(p.get("fx") or p.get("textos") for p in pecas)
+
+
+def test_a_fala_nunca_vira_legenda_no_video_longo(tmp_path, monkeypatch):
+    """Legenda na imagem e so dos Shorts: nem o perfil nem o config antigos (com a opcao ligada) poem de volta."""
+    from nucleo.comum import gravar_json
+    from videos_longos import imagem_melhores as im
+    from videos_longos import perfil_serie as ps
+    from videos_longos import roteiro_melhores as rm
+
+    monkeypatch.setattr(ps, "PASTA", tmp_path / "perfis_series")
+    ps.PASTA.mkdir()
+    gravar_json(ps.arquivo("Crash"), {"nome": "Crash", "legenda_queimada": True})
+    perfil = ps.carregar("Crash")
+    assert "legenda_queimada" not in perfil
+    rot, pecas, inicios, _ = _video_montado()
+    cfg = {"mm_legenda_queimada": True, "mm_texto_contexto": False}
+    im.enfeitar(pecas, inicios, rot, cfg, rm.config_roteiro({}, perfil), {})
+    assert not any(p.get("textos") for p in pecas)
 
 
 def test_imagem_montagem_de_tentativas_e_camera_lenta_sem_cortar_fala():
