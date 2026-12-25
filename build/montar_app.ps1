@@ -66,7 +66,7 @@ try {
 # 3) Scripts, configuracoes padrao, musicas e documentos
 Copy-Item (Join-Path $ferr "*.py"), (Join-Path $ferr "requirements.txt") "$app\ferramentas"
 # redes sociais (1.12.0): + "redes_sociais"
-foreach ($pasta in "interface", "shorts", "videos_longos", "nucleo", "publicacao", "padrao", "autoedit", "editor", "redes_sociais", "interface_web", "qualidade", "canal", "automatico") {
+foreach ($pasta in "interface", "shorts", "videos_longos", "nucleo", "publicacao", "padrao", "autoedit", "editor", "redes_sociais", "interface_web", "qualidade", "canal", "automatico", "aprendizado") {
     Copy-Item (Join-Path $ferr $pasta) "$app\ferramentas\$pasta" -Recurse
 }
 Get-ChildItem "$app\ferramentas" -Recurse -Directory -Filter "__pycache__" | Remove-Item -Recurse -Force

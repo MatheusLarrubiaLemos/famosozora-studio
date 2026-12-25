@@ -401,12 +401,12 @@ Um conhecimento por formato, `short` e `longo`. Para cada técnica:
 Depois de estudado, o vídeo vai para `aprender\estudados\`. Quadros e áudio temporários são apagados. A tela mostra uma frase por vídeo: "Estudei 3 vídeos. Aprendi a segurar mais a reação antes de cortar."
 
 ### 7.6 Pronta quando
-- [ ] Num conjunto **montado por nós**, com cortes, zooms, silêncios e músicas em tempos conhecidos, as medidas acertam. Escrever o acerto de cada uma. Meta: 90% nos cortes com câmera na tela.
-- [ ] Troca de câmera do jogo não conta como edição no conjunto de teste.
-- [ ] 4 vídeos iguais não mudam nada, 5 de um canal pesam metade, e uma referência maluca não move a mediana.
-- [ ] Nenhuma técnica passa da faixa, mesmo com dados inventados absurdos.
-- [ ] A transcrição maliciosa não muda nada.
-- [ ] Nenhum quadro ou áudio de referência sobra no disco depois do estudo.
+- [x] Num conjunto **montado por nós**, com cortes, zooms, silêncios e músicas em tempos conhecidos, as medidas acertam. Escrever o acerto de cada uma. Meta: 90% nos cortes com câmera na tela.
+- [x] Troca de câmera do jogo não conta como edição no conjunto de teste.
+- [x] 4 vídeos iguais não mudam nada, 5 de um canal pesam metade, e uma referência maluca não move a mediana.
+- [x] Nenhuma técnica passa da faixa, mesmo com dados inventados absurdos.
+- [x] A transcrição maliciosa não muda nada.
+- [x] Nenhum quadro ou áudio de referência sobra no disco depois do estudo.
 
 ---
 
@@ -572,7 +572,7 @@ As fases 1 e 2 já entregam o "só gravar e postar". As fases 3 e 4 fazem a edi�
 | 0 | pronta | linha de base da 1.26.2, paradas conferidas, tempos medidos numa amostra | tempo no PC do dono; gasto real do Claude | nada |
 | 1 (1.28.0) | pronta, sem lançar | de ponta a ponta no Linux com ffmpeg de verdade: gravação vira 2 Shorts e 1 episódio sem clique; morta à força em 5 passos, continua; revisão de fora com 19 defeitos, todos corrigidos | Windows de verdade (aviso, minimizar, fechar junto), Whisper e Claude de verdade, live real de horas | testar com uma live de verdade e escrever "pode lançar" |
 | 2 (1.29.0) | código pronto, **vem desligado** | cada conserto resolve o defeito em conta; com ffmpeg: um Short consertado, outro voltou igual, episódio perdeu um trecho e voltou, volume, tela preta e som fora achados em arquivos estragados; revisão de fora com 18 defeitos, todos corrigidos e com teste | se o Claude de verdade acerta ou dá alarme falso, e quanto gasta: os dois critérios só fecham com vídeos reais | ligar em Prontos > Opções numa live de verdade e dizer se concordou |
-| 3 | não começou | | | |
+| 3 (1.30.0) | código pronto, **vem desligado** | estudo de ponta a ponta com ffmpeg e modelo de sons de verdade; o acerto de cada medida está abaixo | vídeos reais de outros canais; se o Claude de verdade reconhece bem as técnicas; Whisper de verdade | pôr 5 vídeos na pasta `aprender` e ligar em Prontos > Opções |
 | 4 | não começou | | | |
 | 5 | não começou | | | |
 
@@ -590,6 +590,23 @@ As fases 1 e 2 já entregam o "só gravar e postar". As fases 3 e 4 fazem a edi�
   live de até umas 3 horas cabe em um pedido de leitura. Palpite para o corretor, pelo tamanho dos pedidos: até uns 25 mil tokens por
   live. O gasto de verdade aparece nos Detalhes da análise e ainda precisa ser anotado aqui.
 
+### Fase 3: o acerto de cada medida (6 vídeos de 1 minuto montados por nós)
+
+| Medida | Com câmera na tela (4 vídeos) | Sem câmera (2 vídeos) |
+|---|---|---|
+| Corte do editor | 24 de 24, nenhum inventado | 4 de 17: marcado como não confiável, não ensina |
+| Troca de cena do jogo | 13 de 13, 5 a mais (não ensina nada) | 5 de 8; nenhuma virou corte do editor |
+| Zoom de uma vez | 5 de 5 | 6 de 6 |
+| Zoom devagar | 8 de 8 | não havia |
+| Câmera grande | 6 de 6 | não havia |
+| Texto na tela | 7 de 7 | 4 de 4 |
+| Efeito sonoro | 7 de 7 | 4 de 4 |
+| Silêncio | 5 de 5 | 4 de 4 |
+| Música | entrada e saída com até 1,5 s de erro (1 música, modelo de verdade) | |
+
+São vídeos de laboratório: num vídeo real, com legenda animada e efeitos por cima, o acerto deve ser menor. Zoom foi feito só com `numpy`,
+sem biblioteca nova.
+
 ### Diferenças encontradas entre o plano e o código
 
 - A 1.27.0 já tinha saído com outra coisa: a Fase 1 virou **1.28.0** e as outras andaram uma versão.
@@ -604,4 +621,7 @@ As fases 1 e 2 já entregam o "só gravar e postar". As fases 3 e 4 fazem a edi�
 - Fase 2: a fala que o Claude lê vem da transcrição levada para o tempo do vídeo pronto, sem transcrever de novo. Do episódio, ele lê o
   começo, o fim e as 8 emendas que mais pulam tempo. "Sobrou intro ou despedida" em série continua com o checklist que já existia.
 
-**Próximo passo:** Fase 3 (a pasta `aprender`).
+- Fase 3: a transcrição e o pedido ao Claude ficam no mesmo passo, para a fala da referência não ficar gravada. Sem limite do Claude, ela espera
+  em `aprendizado\_temp` e é apagada quando o estudo termina ou o vídeo sai da pasta.
+
+**Próximo passo:** Fase 4 (usar o que aprendeu).

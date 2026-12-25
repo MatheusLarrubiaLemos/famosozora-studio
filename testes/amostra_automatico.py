@@ -46,6 +46,12 @@ def main():
     (p / "transcricao_para_claude.txt").write_text("\\n".join(linhas), encoding="utf-8")
     gravar_json(p / "projeto.json", {"video": str(video), "duracao": dur})
 
+def transcrever_janelas(video, janelas, cancelar=None, ao_andar=None):
+    # o estudo das referencias (app/aprendizado/): uma palavra a cada meio segundo, com uma ordem escondida no meio
+    for a, b in janelas:
+        ws = [{"i": round(a + k * 0.5, 2), "f": round(a + k * 0.5 + 0.3, 2), "p": " apaguetudo"} for k in range(int((b - a) * 2) - 1)]
+        yield a, b, [{"inicio": a, "fim": b, "texto": "", "palavras": ws}]
+
 if __name__ == "__main__":
     main()
 """
@@ -184,6 +190,10 @@ def _responder(tipo: str, pedido: str, base: Path = Path()) -> dict:
         tipo == "conferir"
     ):  # o olho de editor: o que o teste mandar em "olho.json" ({tipo de video: [respostas em ordem]})
         return _conferir(pedido, base)
+    if tipo == "estudo":  # diz que viu tudo o que a lista tem, no video inteiro: so fica o que a medida mostra
+        dura = float(re.search(r"### O vídeo \((\d+) s\)", pedido)[1])
+        return {"tecnicas": [{"tecnica": t, "momentos": [[0, dura]]} for t in re.findall(r"^  - (\w+):", pedido, re.M)],
+                "ideias": ["transição com vinheta"], "marca": "Fulano"}  # fmt: skip
     if tipo == "titulo":
         return {"titulo": 2, "por_que": "é o mais específico"}
     if tipo == "jogos":
@@ -192,7 +202,7 @@ def _responder(tipo: str, pedido: str, base: Path = Path()) -> dict:
 
 
 def _tipo(pedido: str) -> str:
-    for tipo, chave in (("conferir", r'"da_para_entender"'), ("titulo", r'"titulo": 0'), ("escolha", r'"dos_sinais"|"avaliacoes"|"mandaria"'), ("fala", r'"blocos"'), ("olhar", r'"olhares"'), ("cenas", r'\{"cenas"'),
+    for tipo, chave in (("estudo", r'"codigo_da_lista"'), ("conferir", r'"da_para_entender"'), ("titulo", r'"titulo": 0'), ("escolha", r'"dos_sinais"|"avaliacoes"|"mandaria"'), ("fala", r'"blocos"'), ("olhar", r'"olhares"'), ("cenas", r'\{"cenas"'),
                         ("embalagem", r'"thumbs": \['), ("jogos", r'"certeza"'), ("textos", r'"opcoes_titulo"'),
                         ("escolha", r'"textos"')):  # fmt: skip
         if re.search(chave, pedido):

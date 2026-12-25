@@ -321,6 +321,8 @@ e explicam, sem prometer que o YouTube vai aprovar.
 | D61 | No corretor, conserto que empata também é desfeito | sem prova de que melhorou, vale a versão que já tinha passado na conferência |
 | D62 | Trecho parado do episódio só sai quando a conta (sem fala, reação nem ação) concorda. Só o Claude achar não basta | cena calma pode ser de propósito, e cortar conversa é o erro que mais incomoda o dono |
 | D63 | Se o próprio corretor falhar, o vídeo segue como estava, sem chamar o dono | ele é uma ajuda: não pode impedir um vídeo bom de sair |
+| D64 | Os episódios de uma live são consertados um por vez | dividem o mesmo `edicao.json`: voltar um apagaria o conserto do outro |
+| D65 | Uma técnica de referência só conta se a medida e o Claude concordam na mesma hora, e o número é sempre o da medida | o Claude pode errar ou ser enganado pelo que está escrito no vídeo; o número não |
 
 ---
 

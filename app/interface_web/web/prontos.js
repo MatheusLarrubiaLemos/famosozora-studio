@@ -51,13 +51,14 @@ class TelaProntos {
     const s = this.estado;
     if (!s) return;
     if (!this.el.querySelector("[data-pr-lista]")) {
-      this.el.innerHTML = `<div data-pr-topo></div><div data-pr-precisa></div><div class="pr-lista" data-pr-lista></div><div data-pr-agora></div><div data-pr-voce></div>`;
+      this.el.innerHTML = `<div data-pr-topo></div><div data-pr-precisa></div><div class="pr-lista" data-pr-lista></div><div data-pr-agora></div><div data-pr-aprender></div><div data-pr-voce></div>`;
       this.partes = {};
     }
     this._parte("topo", this._topo(s));
     this._parte("precisa", this._precisa(s));
     this._parte("lista", this._lista(s));
     this._parte("agora", this._agora(s));
+    this._parte("aprender", this._aprender(s.ligado && s.aprender && s.aprender.ligado ? s.aprender : null));
     this._parte("voce", this._voce(s));
   }
 
@@ -103,6 +104,14 @@ class TelaProntos {
     return `<section class="bloco"><div class="bloco-topo"><h2>Agora</h2><button class="botao fantasma" data-pr="diario">Ver o diário</button></div>${frase ? `<div class="nada">${esc(frase)}</div>` : ""}${linhas.join("")}${espera.join("")}</section>`;
   }
 
+  _aprender(a) {
+    if (!a) return "";
+    const n = a.estudados.short + a.estudados.longo, sub = a.esperando ? `${a.esperando} na pasta para estudar` : n ? `${n} ${n > 1 ? "vídeos estudados" : "vídeo estudado"}` : "Ponha na pasta vídeos editados do jeito que você gosta.";
+    const linha = (nome, lista) => lista.length ? `<div class="pr-linha"><div><strong>${nome}</strong><span>Aprendi: ${esc(lista.join("; "))}. Ainda não mudei nada na edição.</span></div></div>` : "";
+    const agora = a.agora ? `<div class="tarefa"><div class="tarefa-nome">Estudando um vídeo de referência</div><div class="tarefa-frase">${esc(a.agora.frase || "")}</div></div>` : "";
+    return `<section class="bloco"><div class="bloco-topo"><h2>Aprender com outros vídeos</h2><span class="sub">${esc(sub)}</span><button class="botao fantasma" data-pr="aprender">Abrir a pasta</button></div>${agora}${linha("Shorts", a.aprendi.short)}${linha("Vídeos longos", a.aprendi.longo)}</section>`;
+  }
+
   _voce(s) {
     const faltam = s.ligado ? s.so_voce.filter((x) => !x.feito) : [];
     if (!faltam.length) return "";
@@ -132,6 +141,7 @@ class TelaProntos {
     else if (o === "espaco") this.app.janelas.espaco();
     else if (o === "diario") this.diario();
     else if (o === "opcoes") this.opcoes();
+    else if (o === "aprender") api("aprender_pasta");
     else if (o === "voce") this.soVoce(id);
     else if (o === "tocar") this._tocar(b, v);
     else if (o === "postar") this.app.janelas.publicarDe(api("prontos_postar", { item: v.item, video: v.video }));
@@ -196,14 +206,21 @@ class TelaProntos {
   async opcoes() {
     const s = this.estado, o = await this.app.dialogo.escolher({ titulo: "Edição automática", texto: `Pasta das gravações:\n${s.pasta}`, opcoes: [
       { valor: null, texto: "Fechar" }, { valor: "pasta", texto: "Trocar a pasta" }, ...(s.ja_estavam ? [{ valor: "antigas", texto: "Editar uma gravação antiga" }] : []),
-      { valor: "serie", texto: "Melhores momentos de uma série" }, { valor: "papo", texto: "Papo sem graça" }, { valor: "corretor", texto: s.corretor ? "Parar de consertar sozinho" : "Conferir e consertar sozinho" }, { valor: "descartados", texto: "Shorts que o Studio descartou" }, { valor: "desligar", texto: "Desligar" }] });
+      { valor: "serie", texto: "Melhores momentos de uma série" }, { valor: "papo", texto: "Papo sem graça" }, { valor: "corretor", texto: s.corretor ? "Parar de consertar sozinho" : "Conferir e consertar sozinho" }, { valor: "aprender", texto: s.aprender && s.aprender.ligado ? "Parar de estudar vídeos de referência" : "Aprender com vídeos de referência" }, { valor: "descartados", texto: "Shorts que o Studio descartou" }, { valor: "desligar", texto: "Desligar" }] });
     if (o === "pasta") this.ligar(true);
     else if (o === "papo") this.soVoce("papo");
     else if (o === "corretor") this._corretor(!s.corretor);
+    else if (o === "aprender") this._ligarAprender(!(s.aprender && s.aprender.ligado));
     else if (o === "descartados") this._escolherDaLista("Shorts que o Studio descartou", "Ele achou sem graça ou impossível de entender. O vídeo continua no projeto.", (await api("automatico_descartados")).videos.map((v) => ({ nome: `${v.titulo} · ${v.live}`, dados: { item: v.item, video: v.video } })), "prontos_voltar", "Trazer de volta", "Voltou");
     else if (o === "antigas") this._escolherDaLista("Editar uma gravação antiga", "Estas já estavam na pasta quando você ligou, então ficaram de fora.", (await api("automatico_antigas")).gravacoes.map((g) => ({ nome: g.nome, dados: { chave: g.chave } })), "automatico_incluir", "Editar");
     else if (o === "serie") this._escolherDaLista("Melhores momentos de uma série", "Séries sem episódio novo há 14 dias ou mais. O resto é automático.", (await api("automatico_series")).series.map((x) => ({ nome: x, dados: { serie: x } })), "automatico_serie", "Fazer");
     else if (o === "desligar" && await this.app.dialogo.confirmar({ titulo: "Desligar a edição automática?", texto: "O que está rodando para. Os vídeos prontos continuam nos projetos.", sim: "Desligar" })) this._fazer("automatico_desligar");
+  }
+
+  async _ligarAprender(liga) {
+    if (liga && !await this.app.dialogo.confirmar({ titulo: "Aprender com vídeos de referência?", sim: "Ligar e abrir a pasta",
+      texto: "Ponha na pasta aprender vídeos editados do jeito que você gosta. Quando não tiver nada para editar, o Studio estuda como eles foram cortados. Ele guarda só números, nunca a imagem, o som ou a fala. Precisa de 5 vídeos de um tipo para tirar uma conclusão, e gasta um pedido ao Claude por vídeo." })) return;
+    this._fazer("aprender_ligar", { sim: liga });
   }
 
   async _corretor(liga) {

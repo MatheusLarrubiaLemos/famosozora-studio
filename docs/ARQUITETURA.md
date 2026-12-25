@@ -564,6 +564,13 @@ Plano, regras e andamento em `docs/PLANO AUTOMATICO.md`. Chave `automatico_ligad
   fase própria (`voltando`), gravada antes: se cair ou o vídeo estiver aberto num player, `terminar_voltas` acaba depois. Os episódios de uma
   live dividem o `edicao.json`, então são consertados um por vez. Publicar passa por `Motor.vai_publicar`. `efeitos_desligados` no corte
   é o que ele desligou. De ponta a ponta: `testes/test_ponta_a_ponta_corretor.py`.
+- **Aprender com referências** (1.30.0, chave `aprender_ligado`, desligada; `app/aprendizado/`): `medir_referencia.py` mede a imagem e o som
+  (numpy, sem OpenCV); `ler_referencia.py` faz um pedido ao Claude por vídeo e valida a resposta; `tecnicas.py` é a lista fechada, com a
+  faixa de cada uma: só fica o que a medida **e** o Claude viram na mesma hora, e o número é sempre o da medida; `conhecimento.py` junta
+  (contas puras); `estudo.py` é o processo (`python -m aprendizado.estudo`); `na_fila.py` liga ao motor, depois de toda a edição.
+  Pastas: `<pasta de trabalho>\aprender\` (os vídeos) e `\aprendizado\` (`referencias.json`, `conhecimento.json`, `fora_da_lista.json`; a fala e
+  os quadros só em `_temp`, apagados no fim). Nada escrito ou dito no vídeo entra em pedido de edição. O acerto das medidas:
+  `python testes/amostra_referencia.py`.
 - **Fechar, atualizar, excluir**: `Motor.vai_fechar()` antes de parar tudo; um clique do dono reserva o projeto por 10 s, e o Excluir até acabar.
 - **Segunda janela do Studio**: só mostra a fila; mexer nela é recusado, para não escrever por cima da primeira.
 - **Sem limite do Claude**: `claude_local.esperar_o_claude` faz o passo automático parar em vez de seguir com o plano B.

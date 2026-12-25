@@ -14,6 +14,7 @@ from datetime import datetime
 from functools import partial
 from pathlib import Path
 
+from aprendizado.na_fila import Estudo
 from automatico import corretor, decisoes, diario, momento, partes, passos, vigia
 from automatico.passos import CLAUDE, PESADO, Precisa
 from interface_web import acoes
@@ -137,6 +138,7 @@ class Motor:
         self.corretor, self.ligado = corretor.ligado(cfg), bool(cfg.get("automatico_ligado"))  # relidos a cada volta
         self.ultima_largada = float("-inf")
         self.dados = self._ler()
+        self.estudo = Estudo(self)
 
     # ------------------------------------------------------------------ o arquivo
     @staticmethod
@@ -202,7 +204,7 @@ class Motor:
         """O Studio vai fechar ou atualizar: nada novo comeca, e o que parar agora continua sozinho na proxima vez."""
         with self.trava:
             self.segurar = True
-            for r in self.rodando.values():
+            for r in [*self.rodando.values(), *([self.estudo.rodando] if self.estudo.rodando else [])]:
                 r["cedeu"] = True
 
     def continuar(self):
@@ -394,13 +396,20 @@ class Motor:
             with self.trava:
                 self._largar_consertos()
         if not self.ligado:
+            with self.trava:
+                self.estudo.olhar(cfg, False, False)
+                self.estudo.parar()
             return
         if self.ultima_olhada is None or self.monotonico() - self.ultima_olhada >= vigia.A_CADA:
             self.ultima_olhada = self.monotonico()
             self.olhar_pasta(cfg)
             self._gerados_de_novo()
-        if not self.dados["pausado"] and not self.segurar:
+        pode = not self.dados["pausado"] and not self.segurar
+        if pode:
             self._comecar(cfg)
+        with self.trava:
+            pesada = any(t.modulo and self._do_dono(t) for t in list(acoes._tarefas.values()))
+            self.estudo.olhar(cfg, pode, pesada)
 
     def _gerados_de_novo(self):
         """O dono gerou um video de novo depois que o automatico terminou: confere de novo, senao ele some de Prontos."""
@@ -789,6 +798,7 @@ class Motor:
         with self.trava:
             for item in self.dados["itens"]:
                 self._parar_item(item)
+            self.estudo.parar()
 
     # ------------------------------------------------------------------ para a tela e para a ponte
     def trabalhando(self) -> bool:
@@ -820,7 +830,8 @@ class Motor:
             return {"ligado": bool(cfg.get("automatico_ligado")), "pausado": bool(self.dados["pausado"]),
                     "pasta": str(vigia.pasta_das_gravacoes(cfg)), "agora": agora_, "fila": fila, "precisa": precisa,
                     "claude": self.dados["claude"] if self._claude_parado() else {}, "ja_estavam": len(antigas),
-                    "segurando": self.segurar, "livre": not self.rodando}  # fmt: skip
+                    "segurando": self.segurar, "livre": not self.rodando,
+                    "aprender": self.estudo.estado(cfg)}  # fmt: skip
 
 
 # ------------------------------------------------------------------ ligado junto com o Studio

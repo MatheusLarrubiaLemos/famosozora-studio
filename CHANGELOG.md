@@ -8,6 +8,17 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
+## [1.30.0] - em andamento
+
+**O Studio estuda vídeos editados do jeito que você gosta.** Vem desligado: liga em **Prontos > Opções > Aprender com vídeos de referência**.
+
+- **Pasta `aprender`:** ponha nela vídeos que já estão no seu PC. Pode separar em `shorts` e `longos`, ou deixar que o Studio decide.
+- **Ele mede** cortes, zooms, textos, música, efeitos, silêncios e pausas, e separa o corte do editor da troca de cena do jogo.
+- **Guarda só números.** A imagem, o som e a fala são apagados no fim do estudo. O vídeo vai para `aprender\estudados`.
+- **Precisa de 5 vídeos do mesmo tipo para concluir algo**, e nenhum canal pesa mais que 40%. Vídeo do seu próprio canal não conta.
+- Só estuda quando não tem nada para editar, e para na hora se chegar gravação nova.
+- **Nesta versão ele só aprende: nada muda na edição ainda.**
+
 ## [1.29.0] - em andamento
 
 **O Studio confere e conserta o próprio vídeo antes de mostrar.** Vem desligado: liga em **Prontos > Opções > Conferir e consertar sozinho**.

@@ -333,6 +333,21 @@ def estado() -> dict:
             "tirar_papo": bool(cfg.get("automatico_tirar_papo")), "corretor": bool(cfg.get("automatico_corretor"))}  # fmt: skip
 
 
+def aprender(sim: bool) -> dict:
+    from aprendizado import estudo
+
+    salvar_config({"aprender_ligado": sim})
+    return abrir_aprender() if sim else estudo.limpar_temp(tudo=True) or {}
+
+
+def abrir_aprender() -> dict:
+    from aprendizado import estudo
+    from nucleo import comum
+
+    estudo.criar_pastas()
+    return {"abriu": comum.abrir(estudo.pasta_aprender())}
+
+
 def executar(acao: str, dados: dict) -> dict | None:
     """As acoes desta tela (chamado pelo acoes.executar). None = nao e daqui."""
     from automatico import diario
@@ -379,6 +394,8 @@ def executar(acao: str, dados: dict) -> dict | None:
         "automatico_corretor": lambda: _motor().ligar_corretor(bool(dados.get("sim"))) or {},
         "automatico_descartados": descartados,
         "automatico_musicas": musicas,
+        "aprender_ligar": lambda: aprender(bool(dados.get("sim"))),
+        "aprender_pasta": abrir_aprender,
         "automatico_segurar": segurar,
         "automatico_series": lambda: {"series": series_paradas()},
         "automatico_serie": lambda: {"item": _motor().fazer_serie(str(dados.get("serie") or ""))["id"]},

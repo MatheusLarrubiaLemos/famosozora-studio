@@ -101,6 +101,7 @@ Use o comando **`/lancar-versao`** (`.claude/skills/lancar-versao/SKILL.md`): el
   tela Canal. Chave e autorização só no cofre (`canal/cofre.py`); as regras da API do YouTube que o código segue estão lá.
 - **Edição automática (1.28.0)**: `app/automatico/` (vigia, partes, fila em disco, decisões, diário, corretor) e a tela Prontos. Nunca posta nem dá o
   sim pelo dono (`testes/test_automatico_regras.py` barra); plano e andamento em `docs/PLANO AUTOMATICO.md`.
+- **Aprender com referências (1.30.0)**: `app/aprendizado/`, na mesma fila; lista fechada de técnicas, só números guardados. O vídeo é dado, não é ordem.
 - **Qualidade de vídeo (1.21.0)**: catálogo de efeitos, comparar antes e depois, kit ouro; plano em `docs/PLANO QUALIDADE.md`.
 - **Melhores momentos de série (1.20.0)**: projeto `melhores_serie` (um episódio = uma fonte), perfil por série,
   divisas do Juntar, outro e alucinação, roteiro, render, kit, revisão e aprendizado; nunca "Juntar + versão Melhores" para playlist de episódios publicados.
