@@ -1,4 +1,4 @@
-// REVISAR O EPISODIO (1.23.0): o que o dono confere antes de gerar o video longo de uma live. Na esquerda, os avisos, as
+// REVISAR O EPISODIO EM LISTA (1.23.0; a tela principal e a trilha, mesa.js): o que o dono confere antes de gerar o video longo de uma live. Na esquerda, os avisos, as
 // conversas que vao sair (com o total de minutos), o papo que pode sair, os cartoes, a recapitulacao do episodio anterior e
 // os efeitos; na direita, o video da live toca o pedaco escolhido. Cada mudanca ja fica gravada (e da para desfazer). O
 // motor e interface_web/episodio.py. Entra na classe Janelas.
@@ -6,14 +6,8 @@
 
 Object.assign(Janelas.prototype, {
   /** Devolve false se deu um erro inesperado (quem chamou pergunta e gera do jeito antigo). */
-  async revisarEpisodio(nome, episodio = null) {
+  async revisarEpisodioLista(nome, episodio = null) {
     const app = this.app, ed = app.editor;
-    if (ed.dados && ed.projeto.nome === nome && ed.temMudancas()) { // senao o que esta no editor e o que esta aqui se apagam
-      if (!(await app.dialogo.confirmar({ titulo: "O editor tem mudanças sem salvar", sim: "Salvar e revisar",
-        texto: "Você mexeu nos cortes desta live no editor e ainda não salvou. Salvo agora e abro a revisão?" }))) return true;
-      await ed.salvar(true);
-      if (ed.temMudancas()) return true; // nao salvou (o editor ja disse o motivo)
-    }
     const abriu = await api("episodio_revisar", { p: nome, episodio }, { comAviso: true });
     if (!abriu) return false;
     if (abriu.aviso) return true; // o motivo ja apareceu na tela
@@ -152,7 +146,7 @@ Object.assign(Janelas.prototype, {
       el.querySelector("[data-pe]").innerHTML = `<div class="epi-conta"><div><strong>${tempoTxt(d.duracao, true)}</strong> ${varios ? `no episódio ${d.episodio} (de ${live} da live)` : `de episódio (a live tem ${live})`}</div>
           <div class="sub" title="${esc(d.costura)}">${d.costura ? `${esc(d.costura)} · ` : ""}sem contar o outro</div></div>
         <button class="botao fantasma" data-b="desfazer" ${d.desfazer ? "" : "disabled"}>${icone("de_novo")} Desfazer</button>
-        <button class="botao" data-b="editor">Abrir no editor</button>
+        <button class="botao" data-b="trilha">Voltar para a trilha</button>
         <button class="botao" data-b="previa" ${d.gerando ? "disabled" : ""}>Prévia de 10 minutos</button>
         ${varios ? `<button class="botao" data-b="gerar-todos" ${d.gerando ? "disabled" : ""}>Gerar os ${d.episodios.length}</button>` : ""}
         <button class="botao principal" data-b="gerar" ${d.gerando ? "disabled" : ""}>${d.gerando ? "Gerando agora" : varios ? `Gerar o episódio ${d.episodio}` : "Gerar o episódio"}</button>`;
@@ -184,7 +178,7 @@ Object.assign(Janelas.prototype, {
         await reler();
         app.tarefas.seguir(r.tarefa, () => { if (el.isConnected) reler(); return false; });
       },
-      editor: () => { this.fechar(); app.abrirEditor(nome); },
+      trilha: () => this.revisarEpisodio(nome, d.episodio),
       previa: () => gerar("previa_episodio", { episodio: d.episodio }, "Gerando a prévia. Ela abre sozinha quando terminar."),
       gerar: () => gerar("gerar_episodio", { episodio: d.episodio }, "Gerando o episódio. Acompanhe em Rodando agora."),
       "gerar-todos": () => gerar("gerar_episodio", {}, `Gerando os ${d.episodios.length} episódios, um de cada vez. Acompanhe em Rodando agora.`),

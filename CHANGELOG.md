@@ -55,6 +55,20 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
 - **Melhores momentos de uma série** com um clique, quando ela está há 14 dias sem episódio novo.
 - **Ponte do Claude:** `automatico_estado`, `automatico_diario`, `automatico_pausar` e `automatico_continuar`.
 
+## [1.28.0] - 2026-12-24
+
+**Tela nova para montar os melhores momentos, no jeito do editor. A mesma para a live e para a série.**
+
+- **O vídeo montado em cima, a trilha embaixo.** Aperte o play e assista ao vídeo inteiro antes de gerar, um pedaço atrás do outro, com
+  um zoom e um cartão simples para dar a ideia. A música só entra no vídeo gerado.
+- **Duas trilhas: "No vídeo" e "Fora do vídeo".** Clique num pedaço para ver e escolher: **Tirar do vídeo**, **Pôr no vídeo**, mexer 1
+  segundo no começo ou no fim, ligar e desligar efeito e mudar o cartão. Na série também dá para arrastar e mudar a ordem.
+- **Você vê onde o pedaço vai entrar.** Clicou num que está fora, a trilha abre uma vaga "entra aqui" e a tela diz entre quais pedaços e
+  em que minuto do vídeo. **Ver como fica** toca o fim do pedaço de antes, ele e o começo do próximo.
+- **A tela conta o que o Studio já fez sozinho**: quantos pedaços escolheu, quantos efeitos, cartões e músicas pôs.
+- **Avisos mais curtos na série.** "Não achei o outro", que aparecia uma vez por episódio, virou uma frase só. O "sai em 1 partes" sumiu.
+- As telas de antes, em lista, continuam em **Mais opções**.
+
 ## [1.27.0] - 2026-12-24
 
 **As versões "Melhores momentos" e "Resumão" agora saem editadas, e não só com os recortes colados.**

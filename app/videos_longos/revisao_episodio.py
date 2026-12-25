@@ -18,6 +18,8 @@ FALA_NO_CORTE = 1.0  # sugestao automatica com menos fala que isso e silencio: c
 SOBRA = 1.0  # ate isso de um pedaco "tirado" pode continuar no video (as bordas vao para uma pausa)
 PAUSA_PERTO = 0.5  # "Tirar": sem pausa ate isso, o corte comeca (ou acaba) entre duas palavras mesmo
 LETRAS_DO_CARTAO = 70
+QUASE_TUDO = 0.5  # "Por no video": voltou menos que isto do pedaco, volta ele inteiro
+PEDACO_MIN = 3.0  # ajustar as pontas nao deixa um pedaco menor que isto
 NOMES = {"conversa": "Conversa", "progresso": "Jogo com fala", "preparacao": "Preparação", "desfecho": "Resultado",
          "contexto": "Contexto", "tempo_morto": "Espera"}  # fmt: skip
 
@@ -310,11 +312,13 @@ def _partir_corte(c: dict, x: float, y: float) -> list:
     return [_pedaco(c, p, q) for p, q in ((c["inicio"], x), (y, c["fim"])) if q - p >= papeis.CORTE_QUE_SOBRA]
 
 
-def manter(dados: dict, a: float, b: float, palavras: list, duracao: float):
+def manter(dados: dict, a: float, b: float, palavras: list, duracao: float, inteiro: bool = False):
     """O pedaco [a, b) da live FICA no episodio, seja quem for que tirou: o corte do Claude vira sugestao desligada, e a
-    sugestao automatica com fala vira "manter" (o mesmo que a tecla M do editor). Silencio la dentro continua saindo."""
+    sugestao automatica com fala vira "manter" (o mesmo que a tecla M do editor). Silencio la dentro continua saindo.
+    inteiro = devolve ate o que nao tem fala, com as pontas exatas."""
     fala = _Fala(palavras)
-    a, b = bordas.ajustar(a, b, bordas.Pausas([w[:2] for w in palavras]), duracao)  # nenhuma palavra pela metade
+    if not inteiro:
+        a, b = bordas.ajustar(a, b, bordas.Pausas([w[:2] for w in palavras]), duracao)  # nenhuma palavra pela metade
     cortes, trechos = [], []
     for c in papeis._em_segundos(dados.get("cortes")):
         if c.get("ativo", True) is False or c["fim"] <= a or c["inicio"] >= b:
@@ -324,7 +328,7 @@ def manter(dados: dict, a: float, b: float, palavras: list, duracao: float):
         cortes += [*_partir_corte(c, x, y), _pedaco(c, x, y, ativo=False)]
     for t in tr.normalizar(dados.get("trechos"), duracao):
         x, y = max(a, t["inicio"]), min(b, t["fim"])
-        if t["acao"] != "cortar" or y - x < 0.05 or fala.segundos(x, y) < FALA_NO_CORTE:
+        if t["acao"] != "cortar" or y - x < 0.05 or (not inteiro and fala.segundos(x, y) < FALA_NO_CORTE):
             trechos.append(t)
             continue
         dentro = {**t, "inicio": round(x, 3), "fim": round(y, 3), "acao": "manter", "revisado": True}
@@ -344,12 +348,14 @@ def _continua(dados: dict, a: float, b: float, duracao: float, palavras: list) -
     return papeis.Tirados(saem).ficam(a, b)
 
 
-def tirar(dados: dict, a: float, b: float, palavras: list, duracao: float, motivo: str = ""):
+def tirar(dados: dict, a: float, b: float, palavras: list, duracao: float, motivo: str = "",
+          inteiro: bool = False):  # fmt: skip
     """O pedaco [a, b) da live SAI do episodio: liga as sugestoes que ja existem ali; sem nenhuma (ou numa parte
-    protegida, como a introducao), vira um corte novo."""
-    pausas = bordas.Pausas([w[:2] for w in palavras])
-    # sempre para dentro: o corte nao pega nada do que vem antes ou depois. E pouco, senao o que o dono tirou continuava
-    a, b = bordas.para_dentro(a, b, pausas, maximo=PAUSA_PERTO)
+    protegida, como a introducao), vira um corte novo. inteiro = as pontas ja sao cortes: sai exatamente [a, b)."""
+    if not inteiro:
+        pausas = bordas.Pausas([w[:2] for w in palavras])
+        # sempre para dentro: o corte nao pega nada do que vem antes ou depois. E pouco, senao o que o dono tirou continuava
+        a, b = bordas.para_dentro(a, b, pausas, maximo=PAUSA_PERTO)
     cortes, trechos = [], []
     for c in papeis._em_segundos(dados.get("cortes")):
         x, y = max(a, c["inicio"]), min(b, c["fim"])
@@ -369,10 +375,32 @@ def tirar(dados: dict, a: float, b: float, palavras: list, duracao: float, motiv
             {**t, "inicio": round(x, 3), "fim": round(y, 3), "acao": "cortar", "revisado": True},
         ]
     dados["cortes"], dados["trechos"] = papeis._em_texto(cortes), sorted(trechos, key=lambda t: (t["inicio"], t["fim"]))
-    if _continua(dados, a, b, duracao, palavras) > SOBRA:
+    if _continua(dados, a, b, duracao, palavras) > (0.05 if inteiro else SOBRA):
         novo = {"inicio": a, "fim": b, "motivo": motivo or "papo que você tirou",
                 "justo": ["inicio", "fim"]}  # fmt: skip
         dados["cortes"] = papeis._em_texto([*papeis._em_segundos(dados["cortes"]), novo])
+
+
+def ajustar(dados: dict, a: float, b: float, valor, palavras: list, duracao: float):
+    """Move as pontas do pedaco [a, b) que esta no episodio: valor = [quanto anda o comeco, quanto anda o fim], em segundos.
+    Nenhuma palavra fica pela metade."""
+    from videos_longos.revisao_serie import na_palavra
+
+    try:
+        da, db = (float(x) for x in valor)
+    except (TypeError, ValueError):
+        raise NaoDa("Faltou dizer quanto mexer no começo e no fim.") from None
+    ws = [tuple(w[:2]) for w in palavras]
+    x = na_palavra(max(0.0, a + da), da, ws) if da else a
+    y = min(duracao, na_palavra(min(duracao, b + db), db, ws)) if db else b
+    if y - x < PEDACO_MIN:
+        raise NaoDa(f"O pedaço ficaria com menos de {PEDACO_MIN:.0f} segundos. Se ele não serve, tire ele do vídeo.")
+    for de, ate in ((x, a), (b, y)):
+        if ate - de > 0.05:
+            manter(dados, de, ate, palavras, duracao, inteiro=True)
+    for de, ate in ((a, x), (y, b)):
+        if ate - de > 0.05:
+            tirar(dados, de, ate, palavras, duracao, "ponta que você ajustou", inteiro=True)
 
 
 def corte(dados: dict, a: float, b: float, ligado: bool):
@@ -432,7 +460,7 @@ def _anterior(dados: dict, pasta: Path, nome: str):
 
 
 def mudar(pasta: Path, k: int | None, o_que: str, pedido: dict):
-    """Uma decisao do dono, gravada no edicao.json. o_que: "manter" e "tirar" (inicio, fim), "corte" (inicio, fim, ligado),
+    """Uma decisao do dono, gravada no edicao.json. o_que: "manter" e "tirar" (inicio, fim), "ajustar" (inicio, fim, valor), "corte" (inicio, fim, ligado),
     "pausas" (ligado), "cartao" (tempo, texto, ativo), "efeito" (tempo, ligado), "recapitulacao" (quer: true, false ou
     null = o Studio decide) e "anterior" (nome)."""
     from editor.arquivos import ler_edicao_longo
@@ -446,17 +474,22 @@ def mudar(pasta: Path, k: int | None, o_que: str, pedido: dict):
     if erros:  # arquivo pela metade ou estragado: gravar por cima apagaria a edicao
         raise NaoDa("A edição desta live tem problemas:\n- " + "\n- ".join(erros[:6]))
     dados = pe.para_interno(ler_edicao_longo(pasta))
-    if o_que in ("manter", "tirar", "corte"):
+    if o_que in ("manter", "tirar", "corte", "ajustar"):
         a, b = _tempo(pedido, "inicio"), _tempo(pedido, "fim")
         if not 0 <= a < b:
             raise NaoDa("O fim precisa vir depois do começo.")
         palavras, duracao = imagem_melhores.palavras_com_texto(pasta), pe.info_video(pasta)[1]
         if o_que == "corte":
             corte(dados, a, b, pedido.get("ligado") is not False)
+        elif o_que == "ajustar":
+            ajustar(dados, a, b, pedido.get("valor"), palavras, duracao)
         elif o_que == "manter":
+            inteiro = bool(pedido.get("inteiro"))
             manter(dados, a, b, palavras, duracao)
+            if inteiro and _continua(dados, a, b, duracao, palavras) < QUASE_TUDO * (b - a):
+                manter(dados, a, b, palavras, duracao, inteiro=True)  # quase sem fala: o dono quer assim mesmo
         else:
-            tirar(dados, a, b, palavras, duracao, str(pedido.get("motivo") or "").strip())
+            tirar(dados, a, b, palavras, duracao, str(pedido.get("motivo") or "").strip(), bool(pedido.get("inteiro")))
     elif o_que == "pausas":
         dados["cortar_pausas"] = pedido.get("ligado") is not False  # vale por cima do config.json (pausas.ligado)
     elif o_que == "cartao":

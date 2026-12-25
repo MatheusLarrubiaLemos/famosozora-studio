@@ -753,7 +753,7 @@ def test_assistir_a_conversa_antes_de_decidir(live, monkeypatch, tmp_path):
         pag = nav.new_page(viewport={"width": 1440, "height": 860})
         pag.goto(f"http://127.0.0.1:{motor.server_address[1]}/")
         pag.wait_for_function("window.app && app.janelas")
-        pag.evaluate("(n) => { app.janelas.revisarEpisodio(n); }", live.name)
+        pag.evaluate("(n) => { app.janelas.revisarEpisodioLista(n); }", live.name)
         aviso = pag.locator(".epi-aviso", has_text="Uma conversa que parece boa")
         assert "02:40 da live" in aviso.locator("small").inner_text() and "dura" in aviso.locator("small").inner_text()
         aviso.locator("[data-ver]").click()

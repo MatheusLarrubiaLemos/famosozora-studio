@@ -2,6 +2,7 @@
 # roteiro (tirar, por, trocar, mover, ajustar, efeitos), o checklist antes de gerar, o perfil e a retencao.
 # As contas ficam em videos_longos/revisao_serie.py; a tela, em web/serie.js. 1.21.0: a retrospectiva do ano usa a mesma
 # revisao (projeto com "modo": "retrospectiva"; ela e criada em interface_web/retrospectiva.py).
+import re
 from datetime import datetime
 from pathlib import Path
 
@@ -119,9 +120,10 @@ def abrir(nome: str, rot: dict | None = None, c: dict | None = None) -> dict:
     rot, c = rot or _roteiro(pasta), c or rev.contexto(pasta)
     por_id = {m["id"]: m for m in rot["candidatos"]}
     na_ordem = set(rot["ordem"])
-    efeitos = {}
+    efeitos, quando = {}, {}
     for e in rot.get("efeitos") or []:
         efeitos.setdefault(e["id"], []).append(e["tipo"])
+        quando.setdefault(e["id"], []).append({"tipo": e["tipo"], "tempo": float(e.get("tempo") or 0)})
     shorts, top = {s["id"] for s in rot.get("shorts") or []}, {t["id"]: t["posicao"] for t in rot.get("top10") or []}
     climax, do_ano = set(rot.get("climax") or []), rev.e_do_ano(rot)
 
@@ -134,7 +136,7 @@ def abrir(nome: str, rot: dict | None = None, c: dict | None = None) -> dict:
                 "clima": m.get("clima") or "", "nota": m.get("nota"), "duracao": round(m["fim"] - m["inicio"], 1),
                 "inicio": m["inicio"], "fim": m["fim"], "de": f"{tempo_txt(m['inicio'])} → {tempo_txt(m['fim'])}",
                 "video": str(ep.get("video") or ""), "existe": Path(str(ep.get("video") or "_")).is_file(),
-                "porque": m.get("por_que") or "", "efeitos": efeitos.get(m["id"], []),
+                "porque": m.get("por_que") or "", "efeitos": efeitos.get(m["id"], []), "quando_efeito": quando.get(m["id"], []),
                 "short": m["id"] in shorts, "top": top.get(m["id"]), "climax": m["id"] in climax}  # fmt: skip
 
     reservas = sorted((m for m in rot["candidatos"] if m["id"] not in na_ordem), key=lambda m: -m["nota"])
@@ -149,10 +151,15 @@ def abrir(nome: str, rot: dict | None = None, c: dict | None = None) -> dict:
                                  for z in e.get("zonas") or []]})  # fmt: skip
     return {"nome": nome, "serie": c["serie"], "titulo": rot.get("titulo") or "", "rodando": _rodando(nome),
             "modo": rot.get("modo") or "serie", "agradecimento": rot.get("agradecimento") or "",
-            "resumo": rev.resumo(rot), "momentos": [linha(por_id[i]) for i in rot["ordem"] if i in por_id],
+            "resumo": rev.resumo(rot), "segundos": float(rot.get("duracao_video") or 0),
+            "momentos": [linha(por_id[i]) for i in rot["ordem"] if i in por_id],
             "reservas": [linha(m) for m in reservas], "blocos": blocos, "episodios": linhas,
-            "partes": len(rot.get("partes") or []), "efeitos": [e for e in rm.EFEITOS if e != "texto"], "climas": climas(),
+            "partes": len(rot.get("partes") or []) if len(rot.get("partes") or []) > 1 else 0,
+            "efeitos": [e for e in rm.EFEITOS if e != "texto"], "climas": climas(),
             "desfazer": len(rot.get("desfazer") or []), "avisos": _avisos(rot)}  # fmt: skip
+
+
+RE_SEM_OUTRO = re.compile(r"^Episódio \d+: Não achei o outro")
 
 
 def _avisos(rot: dict) -> list:
@@ -161,7 +168,17 @@ def _avisos(rot: dict) -> list:
     todos = [*(a for a in do_roteiro if "Desfazer" in a), *(analise.get("avisos") or []), *do_roteiro]
     nomes = list((analise.get("de_fora") or {}).values())
     fora = [a for a in todos if "ficou de fora" in a or any(a.startswith(n) for n in nomes)]
-    return list(dict.fromkeys([*fora, *todos]))[:8]
+    return _sem_repetir_o_do_outro(list(dict.fromkeys([*fora, *todos])))[:8]
+
+
+def _sem_repetir_o_do_outro(avisos: list) -> list:
+    """Um aviso igual por episodio ("Nao achei o outro no fim do video") vira uma frase so."""
+    iguais = [a for a in avisos if RE_SEM_OUTRO.match(a)]
+    if len(iguais) < 2:
+        return avisos
+    junto = (f"Em {len(iguais)} episódios o Studio não reconheceu o encerramento do canal e cortou os últimos segundos por "
+             "garantia. Não precisa fazer nada.")  # fmt: skip
+    return [*(a for a in avisos if a not in iguais), junto]
 
 
 def climas() -> list:

@@ -681,6 +681,7 @@ def executar(acao: str, dados: dict) -> dict:
         extras,
         jogos,
         legendas,
+        mesa,
         paginas,
         prontos,
         qualidade,
@@ -689,7 +690,7 @@ def executar(acao: str, dados: dict) -> dict:
     p = str(dados.get("p") or "")
     try:
         telas = (paginas, legendas, extras, abertura, qualidade, efeitos, escolha, episodio, canal, envio, embalagem,
-                 conferencia, jogos, prontos)
+                 conferencia, jogos, mesa, prontos)
         for modulo in telas:  # as que tem arquivo proprio
             r = modulo.executar(acao, dados)
             if r is not None:

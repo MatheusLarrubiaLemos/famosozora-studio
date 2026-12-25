@@ -267,7 +267,9 @@ Trocar de versão é na hora (os cortes que você marcou à mão ficam; **Ctrl+Z
 - **Capítulos:** botão direito → **📑 Virar capítulo aqui**. Os tempos são recalculados para o vídeo final.
 - **Short:** botão direito → **⭐ Mandar para Shorts**. O corte vai para o estúdio de Shorts, com começo e fim sugeridos.
 
-**6. Revisar e gerar (desde a 1.23.0).** No cartão do projeto, **Revisar e gerar o episódio** mostra, antes de gastar horas gerando, o que vai sair e o que o Studio vai pôr no vídeo:
+**6. Revisar e gerar na trilha (desde a 1.28.0; a mesma tela para a live e para a série).** Em cima toca o vídeo já montado; embaixo ficam as trilhas **No vídeo** e **Fora do vídeo**. Clique num pedaço para tirar, pôr, mexer nas pontas, nos efeitos ou no cartão. Num pedaço de fora, a trilha mostra **onde ele entra**, e **Ver como fica** toca a emenda antes de você decidir. Tudo tem **Desfazer**. O que vem abaixo fica em **Mais opções**.
+
+**A revisão em lista (desde a 1.23.0).** No cartão do projeto, **Revisar e gerar o episódio** mostra, antes de gastar horas gerando, o que vai sair e o que o Studio vai pôr no vídeo:
 - **Conversas que vão sair**, com o total de minutos. Clique numa para ouvir. **Manter** devolve a conversa ao vídeo.
 - **Papo que fica, mas pode sair:** só sugestão. Sai se você clicar em **Tirar**.
 - **Cartões** (“20 minutos procurando a chave depois...”): mude o texto ou desligue.

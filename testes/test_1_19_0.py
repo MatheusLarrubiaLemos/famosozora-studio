@@ -194,7 +194,7 @@ def test_html_carrega_todas_as_telas_e_janelas():
         assert (WEB / arq).exists(), arq
     for tela in ("inicio", "shorts", "longos", "publicacao", "redes", "tarefas", "config", "editor"):
         assert f'id="tela-{tela}"' in html, tela
-    js = "".join((WEB / a).read_text(encoding="utf-8") for a in ("app.js", "comum.js", "telas.js", "janelas.js", "serie.js", "retrospectiva.js"))
+    js = "".join((WEB / a).read_text(encoding="utf-8") for a in ("app.js", "comum.js", "telas.js", "janelas.js", "serie.js", "retrospectiva.js", "mesa.js"))
     for id_ in set(re.findall(r'\$\("([a-z0-9-]+)"\)', js)):
         assert f'id="{id_}"' in html, id_
     for metodo in ("revisarShorts", "publicar", "juntar", "excluir", "espaco", "novaRetrospectiva", "retrospectiva",
