@@ -94,4 +94,22 @@ Object.assign(Janelas.prototype, {
     desenhar();
     acompanhar();
   },
+
+  /** Videos longos > Analisar varias: uma live depois da outra (o motor e interface_web/do_claude.py). */
+  analisarVarias(itens) {
+    const app = this.app;
+    const lista = itens.filter((i) => i.transcrito && !["compilacao", "melhores_serie"].includes(i.tipo));
+    if (!lista.length) return app.avisar("Nenhuma live transcrita para analisar.", "aviso");
+    const el = this.abrir({ titulo: "Analisar várias lives", tamanho: "m", sub: "Uma depois da outra. Dá para continuar usando o Studio; a revisão é depois, no editor." });
+    el.innerHTML = `<div class="lote"><div class="lote-lista">${lista.map((i, k) => `<div class="lote-linha"><label class="opcao"><input type="checkbox" value="${k}"><span><strong>${esc(i.nome)}</strong><small>${esc(i.situacao || "")}</small></span></label></div>`).join("")}</div>
+      <label class="opcao"><input type="checkbox" data-sem-claude><span>Sem o Claude (mais rápido, não gasta o limite)</span></label></div>
+      <footer class="janela-pe"><span class="espaco"></span><button class="botao" data-b="cancelar">Cancelar</button><button class="botao principal" data-b="ok">Analisar</button></footer>`;
+    el.onclick = async (e) => {
+      const b = e.target.closest("[data-b]");
+      if (!b) return;
+      if (b.dataset.b === "cancelar") return this.fechar();
+      const nomes = [...el.querySelectorAll("input[value]:checked")].map((c) => lista[Number(c.value)].nome);
+      if (await api("analisar_varias", { nomes, sem_claude: el.querySelector("[data-sem-claude]").checked })) { this.fechar(); app.avisar("Analisando as lives. Acompanhe em Rodando agora."); }
+    };
+  },
 });

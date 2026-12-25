@@ -39,6 +39,7 @@ class TelaProjetos {
          <button class="botao principal" data-b="adicionar">${icone("mais")} Adicionar live</button>`
       : `<button class="botao" data-b="serie_nova">${icone("estrela")} Melhores de uma série</button>
          <button class="botao" data-b="retro_nova">${icone("estrela")} Retrospectiva</button>
+         <button class="botao" data-b="varias">${icone("de_novo")} Analisar várias</button>
          <button class="botao" data-b="juntar">${icone("juntar")} Juntar partes</button>
          <button class="botao principal" data-b="adicionar">${icone("mais")} Adicionar live</button>`;
     this.el.innerHTML = `${topoDaTela(shorts ? "Shorts" : "Vídeos longos", "", botoes)}
@@ -58,6 +59,7 @@ class TelaProjetos {
       if (qual === "adicionar") this.app.adicionarLive(this.tipo === "longos");
       else if (qual === "lote") this.app.janelas.lote();
       else if (qual === "publicar_todos") this.app.janelas.publicarDe(api("publicar_todos"));
+      else if (qual === "varias") this.app.janelas.analisarVarias(this.itens);
       else if (qual === "juntar") this.app.janelas.juntar([]);
       else if (qual === "retro_nova") this.app.janelas.novaRetrospectiva();
       else if (qual === "serie_nova") this.app.janelas.novaSerie();
@@ -124,6 +126,7 @@ class TelaProjetos {
       i.tem_escolha ? b("escolha", "Ver os trechos e as notas", "olho") : "",
       i.sugestoes ? b("sugestoes", `Dar nota às sugestões da série (${i.sugestoes})`, "feito", i.transcrito) : "",
       b("pedido_cortes", "Copiar o pedido para o Claude", "copiar", i.transcrito),
+      b("colar_cortes", "Colar a resposta do Claude", "legenda", i.transcrito),
       b("gerar", i.tem_shorts ? "Gerar de novo" : "Gerar os Shorts", "de_novo", !["transcrever", "cortes", "sem_corte"].includes(i.codigo)),
       b("revisar", "Revisar os Shorts", "legenda", i.tem_shorts),
       b("publicar", "Publicar os Shorts", "enviar", i.tem_shorts),
@@ -156,6 +159,9 @@ class TelaProjetos {
       b("analisar", "Analisar de novo", "de_novo", i.transcrito),
       b("gerar_episodio", i.tem_episodio ? "Revisar e gerar de novo" : "Revisar e gerar o episódio", "tocar", i.transcrito),
       b("previa_episodio", "Prévia de 10 minutos", "olho", i.transcrito),
+      b("edicao_pedir", "Pedir os cortes grandes ao Claude", "cortes", i.transcrito),
+      b("edicao_copiar", "Copiar o pedido da edição", "copiar", i.transcrito),
+      b("colar_edicao", "Colar a resposta do Claude", "legenda", i.transcrito),
       b("publicar_episodio", "Publicar o episódio", "enviar", i.tem_episodio),
       b("pasta_episodio", "Abrir a pasta do episódio", "pasta", i.tem_episodio),
       b("pasta", "Abrir a pasta do projeto", "pasta"),
@@ -211,7 +217,7 @@ class TelaProjetos {
     } else if (acao === "pedido_cortes") {
       const r = await api("pedido_cortes", { p });
       if (r) app.dialogo.texto({ titulo: "Pedido para o Claude", texto: r.texto,
-        explicacao: r.copiado ? "Já copiei. Cole (Ctrl+V) na conversa com o Claude e, quando ele responder, salve o cortes.json na pasta do projeto." : "Copie e cole na conversa com o Claude." });
+        explicacao: r.copiado ? "Já copiei. Cole (Ctrl+V) na conversa com o Claude e, quando ele responder, copie a resposta e clique em “Colar a resposta do Claude”." : "Copie e cole na conversa com o Claude." });
     } else if (acao === "gerar") {
       let refazer = false;
       if (i.tem_shorts) {
@@ -237,6 +243,21 @@ class TelaProjetos {
     else if (acao === "pasta_episodio") api("pasta", { p, sub: "episodio" });
     else if (acao === "excluir") app.janelas.excluir(p, this.tipo);
     else if (acao === "editor") app.abrirEditor(p);
+    else if (acao === "edicao_pedir") {
+      if (!(await app.dialogo.confirmar({ titulo: "Pedir os cortes grandes ao Claude", sim: "Pedir", texto: `O Claude lê a transcrição inteira de “${p}” e marca as partes sem jogo, os capítulos e o título. Gasta o limite do Claude.\n\nSe já tem uma edição, a de agora vai para edicao_anterior.json. Você revisa antes de gerar.` }))) return;
+      if (await api("edicao_pedir", { p })) app.avisar("O Claude está lendo a live. Acompanhe em Rodando agora.");
+    } else if (acao === "edicao_copiar") {
+      const r = await api("edicao_copiar_pedido", { p });
+      if (r) app.dialogo.texto({ titulo: "Pedido da edição", texto: r.texto, explicacao: `${r.copiado ? "Já copiei. " : ""}Cole na conversa com o Claude. Quando ele responder, copie a resposta e clique em “Colar a resposta do Claude”.` });
+    } else if (acao === "colar_edicao" || acao === "colar_cortes") {
+      const tipo = acao === "colar_edicao" ? "edicao" : "cortes";
+      const texto = await app.dialogo.perguntar({ titulo: "Colar a resposta do Claude", multilinha: true, texto: tipo === "edicao" ? "Cole (Ctrl+V) a resposta inteira. Se esta live já tem uma edição, ela vai para edicao_anterior.json." : "Cole (Ctrl+V) a resposta inteira. Os cortes de agora dão lugar aos novos (os Shorts já gerados ficam)." });
+      if (texto === null) return;
+      const r = await api("claude_colar", { p, tipo, texto });
+      if (!r) return;
+      if (r.avisos.length) await app.dialogo.mostrar({ titulo: r.texto, lista: r.avisos }); else app.avisar(r.texto, "ok");
+      this.carregar();
+    }
     else if (acao === "analisar") {
       if (app.tarefas.rodando().some((t) => t.projeto === p && t.modulo === "autoedit.analisar")) return app.avisar("Esta live já está sendo analisada. Acompanhe em Rodando agora.", "info");
       if (!(await app.dialogo.confirmar({ titulo: "Analisar de novo", sim: "Analisar",

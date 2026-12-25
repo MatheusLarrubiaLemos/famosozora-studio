@@ -120,7 +120,21 @@ class App {
   /** "Adicionar live": escolhe o video (ou varios). Varios podem ser partes da mesma live: pergunta se junta. */
   async adicionarLive(longo) {
     const r = await api("adicionar_live", { longo });
+    if (r) this._adicionou(r, longo);
+  }
+
+  /** Videos arrastados do Explorer para dentro da janela (quem chama e a janela: janela.py). */
+  async soltou(caminhos) {
+    const r = await api("videos_soltos", { caminhos });
     if (!r) return;
+    const longo = await this.dialogo.escolher({ titulo: "Adicionar live", texto: r.videos.map((v) => v.split(/[\\/]/).pop()).join("\n"),
+      opcoes: [{ valor: null, texto: "Cancelar" }, { valor: "longo", texto: "Para vídeo longo" }, { valor: "shorts", texto: "Para Shorts", tipo: "principal" }] });
+    if (!longo) return;
+    if (r.videos.length > 1) return this._adicionou({ partes: r.videos }, longo === "longo");
+    if (await api("transcrever_videos", { videos: r.videos, longo: longo === "longo" })) this.avisar("Transcrevendo o vídeo. Acompanhe em Rodando agora.");
+  }
+
+  async _adicionou(r, longo) {
     if (r.partes) {
       const junto = await this.dialogo.escolher({ titulo: "Adicionar live", texto: `Você escolheu ${r.partes.length} vídeos. São partes da MESMA live?\n\nSe forem, o certo é juntar num vídeo só antes de transcrever (é o mesmo que "Vídeos longos > Juntar partes").`,
         opcoes: [{ valor: null, texto: "Cancelar" }, { valor: "separados", texto: "Não, são lives diferentes" }, { valor: "juntar", texto: "Sim, juntar num vídeo só", tipo: "principal" }] });

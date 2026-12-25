@@ -79,6 +79,25 @@ def _ao_fechar(janela):
     return ao_fechar
 
 
+def _aceitar_arquivos(janela):
+    """Arrastar um video do Explorer para dentro da janela: a tela pergunta se e para Shorts ou para video longo.
+    So a janela sabe o caminho do arquivo (a pagina so recebe o nome)."""
+    import json
+
+    from webview.dom import DOMEventHandler
+
+    def soltou(evento):
+        arquivos = (evento.get("dataTransfer") or {}).get("files") or []
+        caminhos = [a["pywebviewFullPath"] for a in arquivos if a.get("pywebviewFullPath")]
+        if caminhos:
+            janela.evaluate_js(f"window.app.soltou({json.dumps(caminhos)})")
+
+    try:
+        janela.dom.document.events.drop += DOMEventHandler(soltou)
+    except Exception as e:  # noqa: BLE001 - sem isto o "Adicionar live" continua funcionando
+        registrar("interface nova: não consegui ligar o arrastar de vídeos", e)
+
+
 def abrir_studio(projeto: str = "") -> bool:
     """Abre a janela e so volta quando ela fechar. False = nao conseguiu abrir (ja avisou o porque)."""
     from interface_web import automacao, servidor
@@ -106,6 +125,7 @@ def abrir_studio(projeto: str = "") -> bool:
     acoes.JANELA["webview"] = janela  # para escolher arquivos (Adicionar live, thumb...) e fechar ao atualizar
 
     janela.events.closing += _ao_fechar(janela)
+    janela.events.loaded += lambda: _aceitar_arquivos(janela)
     abriu = True
     try:
         webview.start()

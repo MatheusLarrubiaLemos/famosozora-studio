@@ -4,10 +4,10 @@
 import shutil
 
 import pytest
-
-from nucleo.comum import PASTA_SHORTS, gravar_json, ler_json
 from testes.amostra_autoedit import gerar
 from testes.test_studio_unico import _foto, acao, navegador, sem_tarefas  # noqa: F401
+
+from nucleo.comum import PASTA_SHORTS, gravar_json, ler_json
 
 NOME = "Live do editor"
 
@@ -210,6 +210,45 @@ def test_excluir_um_short(live, monkeypatch):
     assert acao("short_excluir", p=NOME, n=1)["arquivo"] == "01 - Um.mp4" and not foi
     assert "Lixeira" in acao("short_excluir", p=NOME, n=1, fazer=True)["texto"]
     assert foi and ler_json(live / "prontos" / "publicacao.json")["shorts"] == []
+
+
+# ================================================================== pedidos ao Claude e analisar varias
+def test_colar_a_resposta_do_claude(live):
+    from interface_web import servidor
+
+    r = acao("claude_colar", p=NOME, tipo="edicao", texto='Aqui está: {"cortes": [{"inicio": "00:02:30", "fim": "00:02:50", "motivo": "pausa para o banheiro"}], "capitulos": []}')
+    assert "gravada" in r.get("texto", ""), r
+    assert (live / "edicao_anterior.json").exists()
+    assert "Não achei a lista" in acao("claude_colar", p=NOME, tipo="cortes", texto="oi")["aviso"]
+    assert "Cole a resposta" in acao("claude_colar", p=NOME, tipo="cortes", texto=" ")["aviso"]
+    assert servidor.dados_editor(live)["duracao"] == 180
+
+
+def test_analisar_varias_uma_depois_da_outra(live, monkeypatch, sem_tarefas):  # noqa: F811
+    from testes.test_studio_unico import _esperar
+
+    from shorts import lote
+
+    feitas = []
+
+    def rodar(args, cancelar, ao_ler):
+        feitas.append(args)
+        return (1, ["deu ruim"]) if len(feitas) == 1 else (0, [])
+
+    monkeypatch.setattr(lote, "rodar_processo", rodar)
+    r = acao("analisar_varias", nomes=[NOME, NOME], sem_claude=True)
+    t = sem_tarefas._tarefas[r["tarefa"]]
+    assert _esperar(lambda: t.fim is not None) and t.fim == 0
+    assert len(feitas) == 2 and feitas[0][0] == "autoedit.analisar" and feitas[0][-1] == "--sem-claude"
+    assert "1 de 2" in t.aviso_final and "deu ruim" in t.aviso_final
+
+
+def test_soltar_so_aceita_video(tmp_path):
+    video, texto = tmp_path / "live.mkv", tmp_path / "nota.txt"
+    video.write_bytes(b"x")
+    texto.write_text("x")
+    assert acao("videos_soltos", caminhos=[str(video), str(texto)])["videos"] == [str(video)]
+    assert "vídeos" in acao("videos_soltos", caminhos=[str(texto)])["aviso"]
 
 
 # ================================================================== clicando de verdade

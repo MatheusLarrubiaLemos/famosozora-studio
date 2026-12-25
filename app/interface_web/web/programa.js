@@ -276,3 +276,9 @@ Object.assign(Janelas.prototype, {
 });
 window.abrirMenu = abrirMenu;
 window.Trilha = Trilha;
+
+// ---------------------------------------------------------------- F11 = tela cheia; arrastar um video para a janela
+window.addEventListener("keydown", (e) => { if (e.key === "F11") { e.preventDefault(); api("tela_cheia"); } });
+for (const qual of ["dragover", "drop"]) window.addEventListener(qual, (e) => { // sem isto a janela abriria o video no lugar do Studio
+  if ([...(e.dataTransfer ? e.dataTransfer.types : [])].includes("Files")) e.preventDefault();
+});

@@ -56,6 +56,7 @@ GERUNDIO = {"Transcrever": "Transcrevendo", "Gerar Shorts": "Gerando os Shorts",
             "Sugerir título e thumb": "Fazendo as sugestões de título e thumb",
             "Aprender com os números": "Aprendendo com os números",
             "Atualizar o Studio": "Atualizando o Studio", "Refazer a cópia leve": "Refazendo a cópia leve do editor",
+            "Editar com o Claude": "O Claude está marcando o que sai", "Analisar várias lives": "Analisando as lives",
             "Separar em episódios": "O Claude está separando a live em episódios",
             "Escolher os melhores momentos": "O Claude está escolhendo os melhores momentos", "Ligar o canal": "Esperando você entrar no Google"}  # fmt: skip
 
@@ -665,6 +666,7 @@ def executar(acao: str, dados: dict) -> dict:
         canal,
         conferencia,
         cortes,
+        do_claude,
         efeitos,
         embalagem,
         envio,
@@ -684,7 +686,7 @@ def executar(acao: str, dados: dict) -> dict:
     p = str(dados.get("p") or "")
     try:
         telas = (programa, paginas, legendas, extras, abertura, qualidade, efeitos, escolha, episodio, canal, envio, embalagem,
-                 conferencia, jogos, mesa, lote, cortes, som_do_short)  # (programa antes: as acoes "config_" dele)
+                 conferencia, jogos, mesa, lote, cortes, som_do_short, do_claude)  # (programa antes: as acoes "config_" dele)
         for modulo in telas:  # as que tem arquivo proprio
             r = modulo.executar(acao, dados)
             if r is not None:
