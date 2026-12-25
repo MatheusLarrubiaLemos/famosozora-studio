@@ -90,7 +90,7 @@ def _aceitar_arquivos(janela):
         arquivos = (evento.get("dataTransfer") or {}).get("files") or []
         caminhos = [a["pywebviewFullPath"] for a in arquivos if a.get("pywebviewFullPath")]
         if caminhos:
-            janela.evaluate_js(f"window.app.soltou({json.dumps(caminhos)})")
+            janela.evaluate_js(f"window.app.soltou({json.dumps(caminhos)}); 1")  # (o "1": nao espera a pessoa responder)
 
     try:
         janela.dom.document.events.drop += DOMEventHandler(soltou)

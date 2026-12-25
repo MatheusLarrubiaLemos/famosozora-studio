@@ -23,9 +23,19 @@ def arrastar(tela):  # um video solto na janela: a tela tem que receber o caminh
     video = os.path.join(os.environ["LOCALAPPDATA"], "solto.mp4")
     open(video, "wb").close()
     _dnd_state["paths"].append(("solto.mp4", video))  # o que o Windows avisa quando o arquivo vem do Explorer
+    # as perguntas da primeira vez (placa de video...) saem da frente; e um arquivo de mentira nao passa pelo Windows
+    print(tela.evaluate_js("""(() => {
+        const antes = document.querySelector(".dialogo-caixa"); const texto = antes ? antes.innerText : "";
+        for (const t of [0, 300, 600]) setTimeout(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })), t);
+        let como = "trocado";
+        try { chrome.webview.postMessageWithAdditionalObjects = () => 0; } catch (e) { como = String(e); }
+        window.addEventListener("error", (e) => { window.falhou = String(e.message); });
+        return texto.slice(0, 80) + " | " + como; })()"""), _dnd_state, flush=True)
+    time.sleep(2)
     tela.evaluate_js("""(() => { const d = new DataTransfer(); d.items.add(new File(["x"], "solto.mp4"));
         document.body.dispatchEvent(new DragEvent("drop", { dataTransfer: d, bubbles: true, cancelable: true })); })()""")
     time.sleep(3)
+    print(tela.evaluate_js("window.falhou || 'sem erro'"), _dnd_state, flush=True)
     print("PERGUNTOU" if "Para vídeo longo" in str(tela.evaluate_js("document.body.innerText")) else "NAO PERGUNTOU", flush=True)
 
 def fechar():
