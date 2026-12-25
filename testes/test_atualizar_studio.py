@@ -14,9 +14,19 @@ from nucleo import atualizacao, comum
 
 APP = Path(__file__).resolve().parents[1] / "app"
 
-ABRIR_E_FECHAR = """
-import threading, time
+ABRIR_E_FECHAR = '''
+import os, threading, time
 from interface_web import acoes, janela
+
+def arrastar(tela):  # um video solto na janela: a tela tem que receber o caminho dele e perguntar para que e
+    from webview.dom import _dnd_state
+    video = os.path.join(os.environ["LOCALAPPDATA"], "solto.mp4")
+    open(video, "wb").close()
+    _dnd_state["paths"].append(("solto.mp4", video))  # o que o Windows avisa quando o arquivo vem do Explorer
+    tela.evaluate_js("""(() => { const d = new DataTransfer(); d.items.add(new File(["x"], "solto.mp4"));
+        document.body.dispatchEvent(new DragEvent("drop", { dataTransfer: d, bubbles: true, cancelable: true })); })()""")
+    time.sleep(3)
+    print("PERGUNTOU" if "Para vídeo longo" in str(tela.evaluate_js("document.body.innerText")) else "NAO PERGUNTOU", flush=True)
 
 def fechar():
     while acoes.JANELA["webview"] is None:
@@ -24,11 +34,12 @@ def fechar():
     acoes.JANELA["webview"].events.loaded.wait(40)
     time.sleep(2)
     print("ABRIU", flush=True)
+    arrastar(acoes.JANELA["webview"])
     acoes.JANELA["webview"].destroy()  # o mesmo que o botão "Atualizar" faz
 
 threading.Thread(target=fechar, daemon=True).start()
 print("FECHOU" if janela.abrir_studio() else "NAO ABRIU", flush=True)
-"""
+'''
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="a janela de verdade só existe no Windows")
@@ -47,6 +58,7 @@ def test_a_janela_de_verdade_fecha_sem_travar(tmp_path):
         saida, _ = p.communicate()
         pytest.fail(f"a janela travou ao fechar:\n{saida}")
     assert "ABRIU" in saida and "FECHOU" in saida, saida
+    assert "\nPERGUNTOU" in saida.replace("\r", ""), saida
 
 
 CLICAR_NO_X = """
