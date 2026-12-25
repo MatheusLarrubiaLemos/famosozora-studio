@@ -32,7 +32,7 @@ NOMES = {"nucleo.transcrever": "Transcrever", "shorts.gerar_shorts": "Gerar Shor
          "nucleo.medir_transcricao": "Medir a transcrição", "qualidade.comparar": "Comparar as versões",
          "nucleo.codificador": "Medir a placa Intel", "nucleo.amostra_efeito": "Amostra do efeito",
          "videos_longos.recapitulacao": "Montar a recapitulação",
-         "canal.coletar": "Atualizar os números do canal", "canal.envio": "Enviar para o YouTube",
+         "autoedit.proxy": "Refazer a cópia leve", "canal.coletar": "Atualizar os números do canal", "canal.envio": "Enviar para o YouTube",
          "publicacao.embalagem": "Sugerir título e thumb",
          "canal.corrigir": "Arrumar as descrições", "publicacao.pacote_live": "Preparar a live",
          "canal.chat": "Acompanhar o chat", "publicacao.medir_video": "Conferir antes de publicar"}  # fmt: skip
@@ -55,7 +55,9 @@ GERUNDIO = {"Transcrever": "Transcrevendo", "Gerar Shorts": "Gerando os Shorts",
             "Arrumar as descrições": "Arrumando as descrições no canal",
             "Sugerir título e thumb": "Fazendo as sugestões de título e thumb",
             "Aprender com os números": "Aprendendo com os números",
-            "Atualizar o Studio": "Atualizando o Studio", "Ligar o canal": "Esperando você entrar no Google"}  # fmt: skip
+            "Atualizar o Studio": "Atualizando o Studio", "Refazer a cópia leve": "Refazendo a cópia leve do editor",
+            "Separar em episódios": "O Claude está separando a live em episódios",
+            "Escolher os melhores momentos": "O Claude está escolhendo os melhores momentos", "Ligar o canal": "Esperando você entrar no Google"}  # fmt: skip
 
 _tarefas = {}  # id -> Tarefa (as que terminaram ficam ate a tela dispensar ou o Studio fechar)
 _trava = threading.Lock()
@@ -617,13 +619,22 @@ def escolher_pasta_de_videos(titulo: str = "Escolha a pasta com as partes") -> l
 def _arquivo_permitido(caminho: str) -> Path | None:
     """So arquivos da pasta de trabalho e os efeitos sonoros (ou o video original de um projeto ou de uma live da
     retrospectiva), nada de caminho de fora."""
-    from nucleo.comum import DADOS_APP, PASTA_CANAL, PASTA_EFEITOS, PASTA_EFEITOS_APP, PASTA_PUBLICAR
+    from nucleo.comum import (
+        DADOS_APP,
+        PASTA_CANAL,
+        PASTA_EFEITOS,
+        PASTA_EFEITOS_APP,
+        PASTA_MUSICAS,
+        PASTA_MUSICAS_APP,
+        PASTA_PUBLICAR,
+    )
     from nucleo.etapas import lido
 
     if not caminho:
         return None
     arq = Path(caminho).resolve()
-    sons = [PASTA_EFEITOS, PASTA_EFEITOS_APP, DADOS_APP / "sons_para_ouvir"]  # tocar um som antes de aprovar
+    sons = [PASTA_EFEITOS, PASTA_EFEITOS_APP, PASTA_MUSICAS, PASTA_MUSICAS_APP, DADOS_APP / "sons_para_ouvir",
+            DADOS_APP / "temp" / "ouvir"]  # tocar um som antes de escolher  # fmt: skip
     raizes = [p.resolve() for p in (PASTA_CANAL, PASTA_PUBLICAR, *sons)]
     if any(r == arq or r in arq.parents for r in raizes):
         return arq if arq.exists() else None
@@ -653,6 +664,7 @@ def executar(acao: str, dados: dict) -> dict:
         abertura,
         canal,
         conferencia,
+        cortes,
         efeitos,
         embalagem,
         envio,
@@ -666,12 +678,13 @@ def executar(acao: str, dados: dict) -> dict:
         paginas,
         programa,
         qualidade,
+        som_do_short,
     )
 
     p = str(dados.get("p") or "")
     try:
         telas = (programa, paginas, legendas, extras, abertura, qualidade, efeitos, escolha, episodio, canal, envio, embalagem,
-                 conferencia, jogos, mesa, lote)  # (programa antes: as acoes "config_" dele)
+                 conferencia, jogos, mesa, lote, cortes, som_do_short)  # (programa antes: as acoes "config_" dele)
         for modulo in telas:  # as que tem arquivo proprio
             r = modulo.executar(acao, dados)
             if r is not None:

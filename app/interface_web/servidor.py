@@ -14,7 +14,6 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from autoedit import trechos as tr
 from nucleo.comum import PASTA_SHORTS, ler_json, ler_tempo, nome_de_pasta
 from nucleo.registro import registrar
 from shorts.cortes import ja_escolheu, ler_cortes
@@ -54,7 +53,7 @@ def _resumo(pasta: Path) -> dict:
     return {
         "nome": pasta.name,
         "duracao": float(projeto.get("duracao") or 0),
-        "analisado": (analise / "som.json").exists() and (analise / "proxy.mp4").exists(),
+        "analisado": (analise / "som.json").exists(),  # (sem a copia leve, o editor usa o original e refaz ela)
         "shorts": shorts,
         "etapas": etapas,
         "modificado": max((p.stat().st_mtime for p in pasta.glob("*.json")), default=pasta.stat().st_mtime),
@@ -94,54 +93,54 @@ def protegidos(dados: dict, pasta: Path) -> list:
     return _protegidos["faixas"]
 
 
-def resolver(trechos_crus: list, duracao: float, prot: list, do_claude: list = ()) -> dict:
-    """A conta do Studio (autoedit/trechos.py): o que sai, o que acelera e quanto o video fica. do_claude = [(a, b)] dos
-    cortes da edicao do Claude: eles nao sao trechos do editor, mas tambem saem do episodio."""
-    lista = tr.normalizar(trechos_crus, duracao)
-    res = tr.com_cortes(tr.resolver(lista, duracao, prot), do_claude)
-    return {
-        "trechos": lista,
-        "resultado": [{"inicio": a, "fim": b, "acao": acao, "velocidade": v} for a, b, acao, v in res],
-        "duracao_final": tr.MapaTempo(res).final(duracao),
-    }
-
-
 def _duracao(pasta: Path) -> float:
     projeto = ler_json(pasta / "projeto.json", {}) or {}
     analise = ler_json(pasta / "analise" / "analise.json", {}) or {}
     return float(projeto.get("duracao") or analise.get("duracao") or 0)
 
 
+def _video_do_editor(pasta: Path) -> Path:
+    """A copia leve; se ela ainda nao existe (ou foi para a Lixeira), o video original."""
+    leve = pasta / "analise" / "proxy.mp4"
+    original = str((ler_json(pasta / "projeto.json", {}) or {}).get("video") or "")
+    return leve if leve.exists() or not original else Path(original)
+
+
 def dados_editor(pasta: Path) -> dict:
+    from autoedit.proxy import falta_copia_leve
     from editor.arquivos import ler_edicao_longo, saem_pelo_claude
+    from interface_web import cortes
 
     dados = ler_edicao_longo(pasta)
     analise = pasta / "analise"
     duracao = _duracao(pasta)
     som = ler_json(analise / "som.json", {}) or {}
     mini = ler_json(analise / "miniaturas" / "miniaturas.json", {}) or {}
-    prot = protegidos(dados, pasta)
     capitulos = []
     for c in dados.get("capitulos") or []:
         try:
             capitulos.append({"tempo": ler_tempo(c.get("tempo", c.get("inicio"))), "texto": c.get("titulo", "")})
         except (TypeError, ValueError):
             continue
-    marcadores = [m for m in dados.get("marcadores") or [] if isinstance(m, dict) and "tempo" in m]
+    versao = dados.get("versao_edicao") or "padrao"
     do_claude = saem_pelo_claude(dados)
+    video = Path(str((ler_json(pasta / "projeto.json", {}) or {}).get("video") or ""))
+    marcadores = [m for m in dados.get("marcadores") or [] if isinstance(m, dict)]
+    estado, dados = cortes.montar_longo(pasta, {**dados, "marcadores": marcadores, "versao": versao})
     return {
         "nome": pasta.name,
         "duracao": duracao,
-        "tem_video": (analise / "proxy.mp4").exists(),
+        "tem_video": _video_do_editor(pasta).is_file(),
         "onda": som.get("onda") or "",
         "onda_ms": som.get("onda_ms") or 10,
         "miniaturas": mini if mini.get("folhas") else None,
-        "protegidos": [{"inicio": a, "fim": b} for a, b in prot],
-        "marcadores": marcadores,
         "capitulos": capitulos,
-        "versao_edicao": dados.get("versao_edicao") or "padrao",
+        "serie": bool(dados.get("serie")),
+        "analisado": bool(som),
+        "falta_copia": falta_copia_leve(pasta, video),
+        "versao_edicao": versao,
         "cortes_do_claude": {"n": len(do_claude), "segundos": sum(b - a for a, b in do_claude)},
-        **resolver(dados.get("trechos") or [], duracao, prot, do_claude),
+        **cortes.conta_longo(pasta, estado, dados),
     }
 
 
@@ -159,45 +158,30 @@ def versoes(pasta: Path) -> list:
     return out
 
 
-class _EstadoParaGravar:
-    """O pouco que o GravadorLongo precisa do "estado" do editor antigo (editor/estado.py)."""
-
-    def __init__(self, trechos: list, marcadores: list, introducao):
-        self.trechos, self.marcadores, self.introducao = trechos, marcadores, introducao
-        self.mudou_desde_salvar = True
-
-    def para_dict(self) -> dict:
-        return {"trechos": self.trechos, "marcadores": self.marcadores, "introducao": self.introducao}
-
-
 _gravadores = {}  # um por projeto: a copia edicao.anterior.json e feita so na 1a gravacao de cada vez que abre
 
 
-def salvar(pasta: Path, trechos: list, marcadores: list, versao: str | None) -> dict:
-    """Grava os trechos e marcadores no edicao.json (o resto do arquivo, como capitulos e o "remover" do Claude,
-    fica como estava). Devolve a conta nova (para a tela conferir que gravou o mesmo que mostra)."""
-    from editor.arquivos import GravadorLongo, ler_edicao_longo, saem_pelo_claude
-    from videos_longos.pedido_edicao import gravar_edicao, para_interno
+def salvar(pasta: Path, trechos: list, marcadores: list, versao: str | None, **mais) -> dict:
+    """Grava a edicao no edicao.json: trechos, marcadores, versao e, se vierem em "mais", a introducao, os episodios e se
+    e serie. O resto do arquivo (capitulos, o "remover" do Claude...) fica como estava. Devolve a conta nova."""
+    from editor.arquivos import GravadorLongo, ler_edicao_longo
+    from interface_web import cortes
 
-    duracao = _duracao(pasta)
     atual = ler_edicao_longo(pasta)
-    lista = tr.normalizar(trechos, duracao)
     marcas = [
         {"tempo": round(float(m["tempo"]), 3), "tipo": str(m.get("tipo") or "nota"), "texto": str(m.get("texto") or "")}
         for m in marcadores or []
-        if isinstance(m, dict) and "tempo" in m and m.get("tipo") != "capitulo_claude"
+        if isinstance(m, dict) and "tempo" in m
     ]
+    est = {k: mais.get(k, atual.get(k)) for k in ("introducao", "episodios", "serie")}
+    est.update(trechos=trechos, marcadores=marcas, versao=versao or atual.get("versao_edicao"))
+    estado, _ = cortes.montar_longo(pasta, est)
     projeto = ler_json(pasta / "projeto.json", {}) or {}
     video = Path(projeto["video"]) if projeto.get("video") else None
     gravador = _gravadores.setdefault(str(pasta), GravadorLongo(pasta))
-    gravador.gravar(_EstadoParaGravar(lista, marcas, atual.get("introducao")), bool(atual.get("serie")), None, video)
-    if versao:
-        arq = pasta / "edicao.json"
-        dados = para_interno(ler_edicao_longo(pasta))
-        dados["versao_edicao"] = versao
-        gravar_edicao(arq, dados)
-    registrar(f"interface nova: edição salva em {pasta.name} ({len(lista)} trechos)")
-    return resolver(lista, duracao, protegidos(atual, pasta), saem_pelo_claude(atual))
+    gravador.gravar(estado, bool(est["serie"]), None, video)
+    registrar(f"interface nova: edição salva em {pasta.name} ({len(estado.trechos)} trechos)")
+    return cortes.conta_longo(pasta, estado, ler_edicao_longo(pasta))
 
 
 # ------------------------------------------------------------------ servidor
@@ -335,7 +319,7 @@ class Pedido(BaseHTTPRequestHandler):
             if caminho == "/api/versoes":
                 return self._json({"versoes": versoes(pasta)})
             if caminho == "/midia/video":
-                return self._arquivo(pasta / "analise" / "proxy.mp4")
+                return self._arquivo(_video_do_editor(pasta))
             if caminho == "/midia/folha":
                 nome = q.get("f", "")
                 if not NOME_OK.match(nome):
@@ -386,15 +370,10 @@ class Pedido(BaseHTTPRequestHandler):
         if pasta is None:
             return self._json({"erro": "projeto não encontrado"}, 404)
         try:
-            if url.path == "/api/resolver":
-                from editor.arquivos import ler_edicao_longo, saem_pelo_claude
-
-                atual = ler_edicao_longo(pasta)
-                prot, saem = protegidos(atual, pasta), saem_pelo_claude(atual)
-                return self._json(resolver(corpo.get("trechos") or [], _duracao(pasta), prot, saem))
             if url.path == "/api/salvar":
+                mais = {k: corpo[k] for k in ("introducao", "episodios", "serie") if k in corpo}
                 return self._json(salvar(pasta, corpo.get("trechos") or [], corpo.get("marcadores") or [],
-                                         corpo.get("versao")))  # fmt: skip
+                                         corpo.get("versao"), **mais))  # fmt: skip
             return self._json({"erro": "não existe"}, 404)
         except Exception as e:
             registrar("interface nova: erro ao gravar", e)

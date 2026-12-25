@@ -251,6 +251,7 @@ def navegador(monkeypatch, sem_tarefas):
         chromium = Path("/opt/pw-browsers/chromium")
         nav = p.chromium.launch(**({"executable_path": str(chromium)} if chromium.exists() else {"channel": "msedge"}))
         pag = nav.new_page(viewport={"width": 1366, "height": 768})
+        pag.set_default_timeout(12000)
         erros = []
         pag.on("pageerror", lambda e: erros.append(str(e)))
         pag.goto(f"http://127.0.0.1:{motor.server_address[1]}/")

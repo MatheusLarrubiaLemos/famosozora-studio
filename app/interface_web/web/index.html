@@ -169,6 +169,8 @@
             <button class="botao fantasma icone" id="ed-refazer" title="Refazer (Ctrl+Y)">
               <svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg>
             </button>
+            <button class="botao" id="ed-mais" title="Cortar mais, analisar de novo, separar em episódios, atalhos...">Mais opções</button>
+            <button class="botao" id="ed-gerar" title="Salva e vai para a revisão antes de gerar">Revisar e gerar</button>
             <button class="botao principal" id="ed-salvar" title="Salvar a edição (Ctrl+S)">Salvar edição</button>
           </div>
         </header>
@@ -192,34 +194,49 @@
               </button>
               <div class="tempo"><span id="pl-agora">0:00:00</span><span class="sub"> / <span id="pl-total">0:00:00</span></span></div>
               <div class="espaco"></div>
-              <label class="interruptor" title="Tocar como vai ficar: pula o que sai e acelera o que acelera">
-                <input type="checkbox" id="pl-como-ficou" checked>
-                <span class="trilho"><span class="bolinha"></span></span>
-                Tocar como vai ficar
-              </label>
+              <div class="abas ver" id="pl-ver" role="group" aria-label="O que tocar">
+                <button class="aba ativa" data-ver="editado" title="Pula o que sai e acelera o que acelera">Como vai ficar</button>
+                <button class="aba" data-ver="tudo" title="A live inteira, sem pular nada">Tudo</button>
+                <button class="aba" data-ver="cortes" title="Só o que vai sair, para conferir que nada bom foi embora">Só os cortes</button>
+              </div>
               <div class="velocidades" id="pl-velocidades"></div>
             </div>
           </div>
 
           <aside class="painel">
-            <div class="painel-topo">
-              <h3>Cortes</h3>
+            <div class="painel-qual"><div class="abas abas-grandes" id="painel-qual">
+              <button class="aba ativa" data-qual="cortes">Cortes</button>
+              <button class="aba" data-qual="episodios">Episódios</button>
+            </div></div>
+            <div class="painel-topo" id="painel-cortes">
               <div class="abas" id="painel-abas">
                 <button class="aba ativa" data-filtro="todos">Todos</button>
                 <button class="aba" data-filtro="auto">Sugestões</button>
                 <button class="aba" data-filtro="manual">Meus</button>
               </div>
+              <div class="painel-linha">
+                <select class="campo" id="painel-motivo" aria-label="Tipo de corte"></select>
+                <button class="botao fantasma icone pequeno" id="sug-antes" title="Sugestão anterior (B)"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button>
+                <button class="botao fantasma icone pequeno" id="sug-depois" title="Próxima sugestão (N)"><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button>
+                <button class="botao" id="sug-todas" title="Aceita as sugestões deste tipo que você ainda não revisou">Aceitar todas</button>
+              </div>
             </div>
             <div class="painel-claude escondida" id="ed-claude"></div>
             <div class="lista" id="lista-cortes"></div>
-            <div class="painel-pe sub">Salve (Ctrl+S) antes de gerar o episódio.</div>
+            <div class="lista escondida" id="lista-episodios"></div>
+            <div class="painel-pe sub" id="painel-resumo"></div>
           </aside>
         </div>
 
         <div class="ed-linha">
           <div class="linha-barra">
-            <div class="legenda" id="legenda"></div>
+            <button class="botao pequeno-texto" id="tl-entrada" title="Marca aqui o começo do pedaço (I)"><kbd>I</kbd> Começo</button>
+            <button class="botao pequeno-texto" id="tl-saida" title="Marca aqui o fim do pedaço (O)"><kbd>O</kbd> Fim</button>
+            <button class="botao pequeno-texto" id="tl-cortar" title="Corta do começo ao fim marcados (X)"><kbd>X</kbd> Cortar o pedaço</button>
+            <button class="botao pequeno-texto" id="tl-dividir" title="Divide em dois o trecho que está debaixo do vídeo (D)"><kbd>D</kbd> Dividir trecho</button>
+            <button class="botao pequeno-texto" id="tl-marcador" title="Põe um marcador aqui: Short, capítulo ou nota (T)"><kbd>T</kbd> Marcador</button>
             <div class="espaco"></div>
+            <div class="legenda" id="legenda"></div>
             <button class="botao fantasma icone pequeno" id="tl-menos" title="Afastar (-)">
               <svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg>
             </button>
@@ -237,8 +254,10 @@
             <span><kbd>←</kbd><kbd>→</kbd> 5 s</span>
             <span><kbd>Ctrl</kbd> + roda = zoom</span>
             <span>roda = andar</span>
+            <span>botão direito = mais opções</span>
             <span>arraste a borda de um trecho para ajustar</span>
             <span><kbd>C</kbd> cortar · <kbd>A</kbd> acelerar · <kbd>M</kbd> manter (o trecho selecionado)</span>
+            <span><kbd>N</kbd> próxima sugestão · <kbd>Enter</kbd> aceitar · <kbd>Backspace</kbd> recusar</span>
           </div>
         </div>
       </section>
@@ -279,6 +298,8 @@
   <script src="embalagem.js"></script>
   <script src="conferencia.js"></script>
   <script src="lote.js"></script>
+  <script src="som.js"></script>
+  <script src="ajustar.js"></script>
   <script src="app.js"></script>
   <script src="programa.js"></script>
 </body>

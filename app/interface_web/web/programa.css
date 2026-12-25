@@ -35,3 +35,64 @@
 .lote-geral { display: flex; align-items: baseline; gap: 12px; }
 .lote-geral strong { font: 600 26px var(--fonte-titulo); }
 .aviso-com-botao { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
+/* o editor de video: painel com cortes e episodios, botoes da linha do tempo */
+.painel-qual { padding: 12px 14px 0; }
+.painel-linha { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.painel-linha .campo { flex: 1 1 130px; min-width: 0; padding: 6px 8px; font-size: 12.5px; }
+.painel-linha .botao:last-child { padding: 6px 10px; font-size: 12.5px; white-space: nowrap; }
+.abas.ver .aba { padding: 5px 10px; white-space: nowrap; }
+.linha-barra .botao.pequeno-texto { padding: 5px 9px; white-space: nowrap; }
+#lista-episodios { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; }
+.ep { border: 1px solid var(--borda); border-radius: var(--raio); padding: 9px 11px; display: flex; flex-direction: column; gap: 8px; cursor: pointer; }
+.ep:hover { background: var(--botao); }
+.ep.escolhido { background: var(--painel-2); border-color: var(--texto-2); cursor: default; }
+.ep-topo { display: flex; align-items: baseline; gap: 10px; }
+.ep small { color: var(--texto-2); font-size: 12px; line-height: 1.4; }
+.ep small.ok { color: var(--verde); }
+.ep-botoes { display: flex; flex-wrap: wrap; gap: 6px; }
+.ep-botoes .botao { padding: 6px 10px; font-size: 12.5px; }
+
+/* revisar os Shorts: as abas "Quem fala" e "Som" */
+.som-linha { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.som-linha .botao:not(.icone) { padding: 6px 10px; font-size: 12.5px; white-space: nowrap; }
+.som-linha input[type="range"] { width: 110px; accent-color: var(--destaque); }
+.som-num { width: 40px; font-size: 12px; text-align: right; }
+.som-nome { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.som-nome small { display: block; }
+.som-tempo.campo { width: 70px; padding: 5px 8px; font-family: var(--mono); font-size: 12.5px; }
+.som-efeito { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid var(--borda); }
+.som-lista { max-height: 50vh; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+.som-lista h3 { font-size: 13px; margin: 0 0 6px; }
+.som-lista .som-linha { padding: 3px 0; }
+.tocando-som { background: var(--destaque); color: var(--texto-escuro); }
+
+/* ajustar o corte de um Short */
+.janela-corpo > .ajuste { display: flex; flex-direction: column; gap: 12px; padding: 16px 18px; min-height: 0; overflow: hidden; }
+.ajuste-meio { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 14px; }
+.ajuste-lado { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.ajuste-lado h3 { font-size: 14px; }
+.ajuste-lista { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+.ajuste-item { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 8px; cursor: pointer; }
+.ajuste-item > div { flex: 1; min-width: 0; }
+.ajuste-item strong { font-size: 13px; font-weight: 500; display: block; }
+.ajuste-item small { font-size: 12px; color: var(--texto-2); }
+.ajuste-item .campo { padding: 5px 8px; font-size: 12.5px; width: auto; }
+.ajuste-item:hover { background: var(--botao); }
+.ajuste-item.escolhido { background: var(--selecao); }
+.ajuste-barra .botao { padding: 6px 10px; font-size: 12.5px; white-space: nowrap; }
+.ajuste-linha { position: relative; height: 172px; flex: none; }
+.ajuste-linha canvas { position: absolute; inset: 0; }
+
+/* o editor cabe na menor janela do Studio (1100 x 660) */
+#tela-editor > * { min-width: 0; }
+.ed-titulo { flex: 0 1 auto; }
+.ed-acoes .botao { white-space: nowrap; }
+.versoes { min-width: 0; }
+.atalhos { flex-wrap: nowrap; overflow: hidden; white-space: nowrap; }
+.atalhos span { flex: none; }
+.controles { flex-wrap: wrap; }
+.rev-legenda .aba { white-space: nowrap; }
+@media (max-width: 1850px) { .legenda { display: none; } }
+@media (max-width: 1500px) { .ed-topo .pilula { display: none; } .versao { padding: 5px 8px; font-size: 12px; } .ed-nome { max-width: 200px; } .ed-topo { gap: 10px; padding: 10px 14px; } }
+@media (max-width: 1250px) { #ed-gerar { display: none; } .ed-nome { max-width: 130px; } .ed-duracao > span:first-child, .ed-duracao > svg { display: none; } .versao { padding: 5px 6px; } #tl-zoom { width: 90px; } }

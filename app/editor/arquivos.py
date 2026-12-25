@@ -74,6 +74,9 @@ class GravadorLongo:
             shutil.copy2(arq, self.pasta / "edicao.anterior.json")
         self._copia_feita = True
         dados = para_interno(ler_edicao_longo(self.pasta))
+        antes = [m for m in dados.get("marcadores") or [] if isinstance(m, dict) and m.get("tipo") == "capitulo"]
+        ficam = [m["tempo"] for m in estado.marcadores if m.get("tipo") == "capitulo"]
+        sumiram = [m.get("tempo") or 0 for m in antes if not any(abs((m.get("tempo") or 0) - t) < 0.5 for t in ficam)]
         dados.update(estado.para_dict())
         dados.pop("limites", None)
         dados["serie"] = bool(serie)
@@ -82,14 +85,15 @@ class GravadorLongo:
             dados["video_original"] = str(video)
         if regras and not dados.get("predefinicao"):
             dados["predefinicao"] = {"nome": regras["nome"], "versao": regras["versao"], "tipo": regras["tipo"]}
-        dados["capitulos"] = capitulos_com_marcadores(dados.get("capitulos") or [], estado.marcadores)
+        dados["capitulos"] = capitulos_com_marcadores(dados.get("capitulos") or [], estado.marcadores, sumiram)
         dados["historico_versao_app"] = VERSAO
         gravar_edicao(arq, dados)
         estado.mudou_desde_salvar = False
 
 
-def capitulos_com_marcadores(capitulos: list, marcadores: list) -> list:
-    """Cada marcador de capitulo vira um capitulo (se ainda nao tiver um a menos de 10 s dele)."""
+def capitulos_com_marcadores(capitulos: list, marcadores: list, sumiram=()) -> list:
+    """Cada marcador de capitulo vira um capitulo (se ainda nao tiver um a menos de 10 s dele). sumiram = os tempos dos
+    marcadores que voce tirou: o capitulo que veio deles sai junto."""
     caps = [dict(c) for c in capitulos]
 
     def tempo_de(c):
@@ -98,6 +102,7 @@ def capitulos_com_marcadores(capitulos: list, marcadores: list) -> list:
         except (TypeError, ValueError):
             return -1e9
 
+    caps = [c for c in caps if not any(abs(tempo_de(c) - s) < 1 for s in sumiram)]
     from videos_longos.pedido_edicao import fmt_tempo
 
     for m in marcadores:
