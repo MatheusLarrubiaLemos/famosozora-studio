@@ -538,7 +538,7 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   guarda o id (o "juntar e transcrever" usa isso).
 
 
-## Edição automática (`app/automatico/`, 1.28.0)
+## Edição automática (`app/automatico/`, 1.29.0)
 Plano, regras e andamento em `docs/PLANO AUTOMATICO.md`. Chave `automatico_ligado` (vem desligada).
 - **Linha do motor** (`motor.py`): roda dentro do Studio (`janela.abrir_studio` liga e desliga), uma por PC (`automatico\motor.lock`). A cada
   2 s, `tick()` recolhe o que terminou, olha a pasta (de minuto em minuto) e começa o que couber. Estado em
@@ -557,14 +557,14 @@ Plano, regras e andamento em `docs/PLANO AUTOMATICO.md`. Chave `automatico_ligad
 - **Vídeo juntado** fica em `videos\juntadas\` (o vigia só olha a raiz). O original nunca é copiado nem movido.
 - **Tela** (`interface_web/prontos.py`, `web/prontos.js`): só mostra vídeo conferido (`publicacao.medir_video` com `so_medir`, sem o Claude).
   "Postar" chama `paginas.revisar_*` e abre a revisão. Descartar grava `automatico\sinais.json`.
-- **Corretor** (1.29.0, chave `automatico_corretor`, desligada): `problemas.py` tem as contas, o pedido ao Claude e o conserto de cada problema
+- **Corretor** (1.30.0, chave `automatico_corretor`, desligada): `problemas.py` tem as contas, o pedido ao Claude e o conserto de cada problema
   (funções puras); `corretor.py` mexe nos arquivos. Passos a mais no motor: olhar → consertar → medir → comparar → medir. Estado e versão
   anterior em `<projeto>\corretor\`. A versão com menos pontos de problema fica; empate volta para a anterior. Se um passo dele falhar duas
   vezes, o vídeo segue como estava (`Passo.desistir`). Prontos esconde só o vídeo que ainda pode mudar (`Motor.corrigindo`). Voltar é uma
   fase própria (`voltando`), gravada antes: se cair ou o vídeo estiver aberto num player, `terminar_voltas` acaba depois. Os episódios de uma
   live dividem o `edicao.json`, então são consertados um por vez. Publicar passa por `Motor.vai_publicar`. `efeitos_desligados` no corte
   é o que ele desligou. De ponta a ponta: `testes/test_ponta_a_ponta_corretor.py`.
-- **Aprender com referências** (1.30.0, chave `aprender_ligado`, desligada; `app/aprendizado/`): `medir_referencia.py` mede a imagem e o som
+- **Aprender com referências** (1.31.0, chave `aprender_ligado`, desligada; `app/aprendizado/`): `medir_referencia.py` mede a imagem e o som
   (numpy, sem OpenCV); `ler_referencia.py` faz um pedido ao Claude por vídeo e valida a resposta; `tecnicas.py` é a lista fechada, com a
   faixa de cada uma: só fica o que a medida **e** o Claude viram na mesma hora, e o número é sempre o da medida; `conhecimento.py` junta
   (contas puras); `estudo.py` é o processo (`python -m aprendizado.estudo`); `na_fila.py` liga ao motor, depois de toda a edição.

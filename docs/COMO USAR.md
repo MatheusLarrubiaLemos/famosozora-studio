@@ -1003,7 +1003,7 @@ O botão fica na tela Canal, em cima da lista de vídeos (só com as contas do S
 
 ---
 
-## 21. Editar sozinho (desde a 1.28.0)
+## 21. Editar sozinho (desde a 1.29.0)
 
 1. Em **Início**, clique em **Editar sozinho** e escolha a pasta onde o OBS salva as gravações. É só na primeira vez.
 2. Grave. Quando o arquivo termina de ser gravado, o Studio começa: transcreve, analisa, faz os Shorts e o episódio, confere e escolhe
@@ -1020,9 +1020,9 @@ O botão fica na tela Canal, em cima da lista de vídeos (só com as contas do S
 - **Papo sem graça** fica no vídeo até você responder, na própria tela, se ele pode sair sozinho.
 - **Live em partes:** ele junta quando os nomes têm data e hora em sequência (ou números seguidos), o intervalo é menor que 15 minutos e o
   formato é igual. Depois da última parte, espera 20 minutos.
-- **Conferir e consertar sozinho** (em **Opções**, desde a 1.29.0): antes de aparecer em Prontos, cada vídeo é conferido e consertado uma vez. Fica
+- **Conferir e consertar sozinho** (em **Opções**, desde a 1.30.0): antes de aparecer em Prontos, cada vídeo é conferido e consertado uma vez. Fica
   a melhor das duas versões. Gasta um pouco mais do plano do Claude e do tempo do PC.
-- **Aprender com vídeos de referência** (em **Opções**, desde a 1.30.0): o Studio abre a pasta `aprender`. Ponha nela vídeos editados do
+- **Aprender com vídeos de referência** (em **Opções**, desde a 1.31.0): o Studio abre a pasta `aprender`. Ponha nela vídeos editados do
   jeito que você gosta. Ele estuda um por vez, quando não tem nada para editar, e guarda só números. Com 5 vídeos de um tipo ele começa a
   tirar conclusões, que aparecem na tela Prontos. Por enquanto, nada disso muda a edição.
 - O Studio nunca apaga nem move a gravação original.

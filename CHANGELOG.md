@@ -8,7 +8,7 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
-## [1.30.0] - em andamento
+## [1.31.0] - em andamento
 
 **O Studio estuda vídeos editados do jeito que você gosta.** Vem desligado: liga em **Prontos > Opções > Aprender com vídeos de referência**.
 
@@ -19,7 +19,7 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
 - Só estuda quando não tem nada para editar, e para na hora se chegar gravação nova.
 - **Nesta versão ele só aprende: nada muda na edição ainda.**
 
-## [1.29.0] - em andamento
+## [1.30.0] - em andamento
 
 **O Studio confere e conserta o próprio vídeo antes de mostrar.** Vem desligado: liga em **Prontos > Opções > Conferir e consertar sozinho**.
 
@@ -34,7 +34,7 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
 - Pausou, desligou ou o limite do Claude acabou? Os vídeos que já estavam bons continuam aparecendo em Prontos.
 - Desligar a opção no meio de um conserto põe a versão anterior de volta.
 
-## [1.28.0] - em andamento
+## [1.29.0] - em andamento
 
 **O Studio edita sozinho: grave, deixe o vídeo na pasta e receba os Shorts e o episódio prontos para postar.**
 

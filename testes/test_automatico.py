@@ -1,4 +1,4 @@
-# O MODO AUTOMATICO (1.28.0), sem ffmpeg e sem Claude: o vigia, as partes da live, as decisoes e a fila. Os passos pesados sao
+# O MODO AUTOMATICO (1.29.0), sem ffmpeg e sem Claude: o vigia, as partes da live, as decisoes e a fila. Os passos pesados sao
 # de mentira (so gravam no disco o que o de verdade gravaria), entao da para derrubar o Studio em cada um deles.
 import os
 import time
@@ -620,7 +620,7 @@ def test_conta_dos_jogos_aguenta_live_de_9_horas():
     assert len(decisoes.pedido_dos_jogos(blocos)) < 80_000 and time.perf_counter() - inicio < 0.5
 
 
-# ------------------------------------------------------------------ o que o revisor de fora achou na 1.28.0
+# ------------------------------------------------------------------ o que o revisor de fora achou na 1.29.0
 def _grupo(pasta, nomes, quando):
     return [{**FICHA, "arquivo": str(a), "chave": vigia.chave(a), "acabou": quando + k}
             for k, a in enumerate(_gravar(pasta / n, 10 + k) for k, n in enumerate(nomes))]  # fmt: skip

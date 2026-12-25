@@ -1,4 +1,4 @@
-# JUNTA o que cada video de referencia ensinou (1.30.0), um conhecimento por formato. So contas, sem arquivo:
+# JUNTA o que cada video de referencia ensinou (1.31.0), um conhecimento por formato. So contas, sem arquivo:
 #   - precisa de 5 videos; todos de um canal so valem metade; cada canal pesa no maximo 40%;
 #   - vale a mediana: um video fora da curva nao muda nada; se os videos discordam muito, nao se aprende;
 #   - video antigo perde peso aos poucos (metade em 12 meses); nada passa da faixa do tecnicas.py;

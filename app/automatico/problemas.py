@@ -1,4 +1,4 @@
-# O CORRETOR, a parte de conta (1.29.0): acha o que esta errado num video pronto, le a resposta do "olho de editor" e diz o
+# O CORRETOR, a parte de conta (1.30.0): acha o que esta errado num video pronto, le a resposta do "olho de editor" e diz o
 # conserto de cada problema. Tudo aqui e funcao pura: nao abre video, nao chama o Claude e nao grava nada (isso e o
 # automatico/corretor.py). Cada problema tem UM conserto fechado (docs/PLANO AUTOMATICO.md, secao 6.2).
 # Problema: {"tempo": segundos no video pronto, "tipo", "certeza": "alta" | "media" | "baixa", "por_que", "de": "medida" |

@@ -570,9 +570,9 @@ As fases 1 e 2 já entregam o "só gravar e postar". As fases 3 e 4 fazem a edi�
 | Fase | Situação | O que foi provado | O que não foi testado | Falta o dono |
 |---|---|---|---|---|
 | 0 | pronta | linha de base da 1.26.2, paradas conferidas, tempos medidos numa amostra | tempo no PC do dono; gasto real do Claude | nada |
-| 1 (1.28.0) | pronta, sem lançar | de ponta a ponta no Linux com ffmpeg de verdade: gravação vira 2 Shorts e 1 episódio sem clique; morta à força em 5 passos, continua; revisão de fora com 19 defeitos, todos corrigidos | Windows de verdade (aviso, minimizar, fechar junto), Whisper e Claude de verdade, live real de horas | testar com uma live de verdade e escrever "pode lançar" |
-| 2 (1.29.0) | código pronto, **vem desligado** | cada conserto resolve o defeito em conta; com ffmpeg: um Short consertado, outro voltou igual, episódio perdeu um trecho e voltou, volume, tela preta e som fora achados em arquivos estragados; revisão de fora com 18 defeitos, todos corrigidos e com teste | se o Claude de verdade acerta ou dá alarme falso, e quanto gasta: os dois critérios só fecham com vídeos reais | ligar em Prontos > Opções numa live de verdade e dizer se concordou |
-| 3 (1.30.0) | código pronto, **vem desligado** | estudo de ponta a ponta com ffmpeg e modelo de sons de verdade; o acerto de cada medida está abaixo | vídeos reais de outros canais; se o Claude de verdade reconhece bem as técnicas; Whisper de verdade | pôr 5 vídeos na pasta `aprender` e ligar em Prontos > Opções |
+| 1 (1.29.0) | pronta, sem lançar | de ponta a ponta no Linux com ffmpeg de verdade: gravação vira 2 Shorts e 1 episódio sem clique; morta à força em 5 passos, continua; revisão de fora com 19 defeitos, todos corrigidos | Windows de verdade (aviso, minimizar, fechar junto), Whisper e Claude de verdade, live real de horas | testar com uma live de verdade e escrever "pode lançar" |
+| 2 (1.30.0) | código pronto, **vem desligado** | cada conserto resolve o defeito em conta; com ffmpeg: um Short consertado, outro voltou igual, episódio perdeu um trecho e voltou, volume, tela preta e som fora achados em arquivos estragados; revisão de fora com 18 defeitos, todos corrigidos e com teste | se o Claude de verdade acerta ou dá alarme falso, e quanto gasta: os dois critérios só fecham com vídeos reais | ligar em Prontos > Opções numa live de verdade e dizer se concordou |
+| 3 (1.31.0) | código pronto, **vem desligado** | estudo de ponta a ponta com ffmpeg e modelo de sons de verdade; o acerto de cada medida está abaixo | vídeos reais de outros canais; se o Claude de verdade reconhece bem as técnicas; Whisper de verdade | pôr 5 vídeos na pasta `aprender` e ligar em Prontos > Opções |
 | 4 | não começou | | | |
 | 5 | não começou | | | |
 
@@ -609,7 +609,7 @@ sem biblioteca nova.
 
 ### Diferenças encontradas entre o plano e o código
 
-- A 1.27.0 já tinha saído com outra coisa: a Fase 1 virou **1.28.0** e as outras andaram uma versão.
+- A 1.27.0 e a 1.28.0 já tinham saído com outras coisas: a Fase 1 virou **1.29.0** e as outras andaram duas versões.
 - Confiança baixa e papo fora já viravam só sugestão: parte do P7 já estava pronta.
 - `juntar.info_video` não conta as faixas de som: foi criada `nucleo/video.ficha_do_video`.
 - O erro da análise feita junto com a transcrição é engolido: o automático roda a análise num passo separado.
