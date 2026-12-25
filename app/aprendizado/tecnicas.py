@@ -1,6 +1,7 @@
 # A LISTA FECHADA do que da para aprender com um video de referencia (1.31.0). Cada tecnica tem uma medida e a faixa em que o canal
 # aceita trabalhar (docs/DIRETRIZES DO CANAL.md e os tetos do config.json): o aprendizado anda dentro dela e nunca passa.
 # ocorrencias() tira as medidas de um video; conferir() so aceita o que o Claude viu se a medida concorda; valores() vira numero.
+from bisect import bisect_left, bisect_right
 from statistics import median
 
 SHORT, LONGO = "short", "longo"
@@ -47,8 +48,6 @@ def na_faixa(tecnica: str, formato: str, valor: float) -> float:
 
 def _logo(lista: list, t: float, ate: float):
     """O primeiro da lista (em ordem) entre t e t + ate, ou None."""
-    from bisect import bisect_left
-
     k = bisect_left(lista, t)
     return lista[k] if k < len(lista) and lista[k] <= t + ate else None
 
@@ -58,19 +57,20 @@ def ocorrencias(m: dict, formato: str) -> dict:
     out, dura = {t: [] for t in do_formato(formato)}, m["duracao"]
     reacoes, cortes = m["reacoes"], m["cortes"]["editor"] if m["cortes"]["confiavel"] else []
     ditas = sorted(m.get("fins_da_fala") or [])
+    faladas = sorted(zip(m.get("comecos_da_fala") or [], m.get("fins_da_fala") or []))
     inicios = [r["inicio"] for r in reacoes]
 
     def guardar(tecnica, t, valor):
-        if tecnica in out and len(out[tecnica]) < MAX_MOMENTOS:
+        if tecnica in out:
             out[tecnica].append((round(t, 2), round(float(valor), 3)))
 
     for r in reacoes:
         a, b = r["inicio"], r["fim"]
-        antes = _logo(ditas, a - 4, 4)
-        if antes is not None:
-            ultima = max(x for x in ditas if a - 4 <= x <= a)
-            if a - ultima >= 0.2:
-                guardar("respiro_antes", a, a - ultima)
+        k = bisect_right(ditas, a) - 1
+        fala = bisect_right(faladas, (a, float("inf"))) - 1
+        falando = fala >= 0 and faladas[fala][1] > a  # a reacao comeca em cima de uma palavra: nao houve pausa
+        if k >= 0 and not falando and 0.2 <= a - ditas[k] <= 4:
+            guardar("respiro_antes", a, a - ditas[k])
         if (c := _logo(cortes, b - 0.2, 5)) is not None:
             guardar("respiro_depois", b, max(0.0, c - b))
         if r["tipo"] in ("susto", "grito"):
@@ -101,8 +101,8 @@ def ocorrencias(m: dict, formato: str) -> dict:
         guardar("comeco_na_acao", min(primeiro), min(primeiro))
     if reacoes and 0 <= dura - max(r["fim"] for r in reacoes) <= 10:
         guardar("fim_na_reacao", dura, dura - max(r["fim"] for r in reacoes))
-    if m.get("pausa_maior"):
-        guardar("ritmo_da_fala", 0.0, m["pausa_maior"])
+    if pausa := m.get("pausa_maior" if formato == SHORT else "pausa_longa"):
+        guardar("ritmo_da_fala", 0.0, pausa)
     return {t: v for t, v in out.items() if v}
 
 
@@ -123,7 +123,7 @@ def conferir(resposta: list, m: dict, formato: str) -> dict:
         elif t in medido and t not in SO_MEDIDA:
             certos = [(s, v) for s, v in medido[t] if any(a - FOLGA <= s <= b + FOLGA for a, b in momentos)]
             if certos:
-                out[t] = certos
+                out[t] = certos[:MAX_MOMENTOS]  # so depois de cruzar: num video longo, os do fim tambem contam
     return out
 
 
@@ -139,7 +139,11 @@ def _do_olho(t: str, momentos: list, m: dict) -> list:
             return []
         dentro = [(a, 1 + sum(a <= c <= b for c in m["cortes"]["editor"])) for a, b in momentos]
         return [(a, n) for a, n in dentro if n >= 3]
-    fora = [(a, b - a) for a, b in momentos if b - a >= 10]
+    # o papo tem que estar calmo no meio (sem reacao) e a acao voltar logo depois dele
+    acao = sorted([r["inicio"] for r in m["reacoes"]] + (m["cortes"]["editor"] if m["cortes"]["confiavel"] else []))
+    reagiu = sorted(r["inicio"] for r in m["reacoes"])
+    fora = [(a, b - a) for a, b in momentos
+            if b - a >= 10 and _logo(reagiu, a + 3, max(0.0, b - a - 6)) is None and _logo(acao, b - 3, 15) is not None]  # fmt: skip
     return [max(fora, key=lambda x: x[1])] if fora else []
 
 

@@ -2,12 +2,15 @@
 # aprender\longos\); quando a edicao automatica nao tem mais nada para fazer, o motor roda este modulo, um video por vez:
 #   medir (medir_referencia.py) -> um pedido ao Claude (ler_referencia.py) -> conferir com as medidas -> so numeros ficam.
 # Fica em <pasta de trabalho>\aprendizado\: referencias.json (codigo do arquivo, tecnicas e numeros; nada da fala, da imagem ou do nome
-# do video), conhecimento.json e fora_da_lista.json. Quadros e a fala ficam em _temp e sao apagados no fim do estudo.
+# do video), conhecimento.json e fora_da_lista.json. Quadros e a fala ficam em _temp e sao apagados no fim do estudo, quando o video sai da
+# pasta, quando o estudo desiste dele ou em 7 dias. O nome do arquivo so aparece no diario do dono, nunca no studio.log.
 # Uso (so pelo motor): python -m aprendizado.estudo <video> <short|longo>
+import json
 import re
 import shutil
 import sys
 import threading
+import time
 from datetime import datetime
 from hashlib import sha256
 from pathlib import Path
@@ -30,6 +33,8 @@ COMECO, FIM, VOLTA, REACOES = 60.0, 45.0, 12.0, 8
 QUADROS_SHORT = 12
 FATIA = 2 * 1024 * 1024
 MENOR, MAIOR = 5.0, 4 * 3600.0  # segundos
+TEMP_DIAS = 7
+TITULO_MIN = 12  # letras: um titulo menor que isto pode estar por acaso no nome de outro video
 
 
 def ligado(cfg: dict | None = None) -> bool:
@@ -47,6 +52,29 @@ def pasta_dados() -> Path:
 def criar_pastas():
     for nome in ("shorts", "longos", "estudados"):
         (pasta_aprender() / nome).mkdir(parents=True, exist_ok=True)
+
+
+def ler_para_gravar(arq: Path) -> dict:
+    """O arquivo, para mudar e gravar de volta. Nunca devolve vazio por engano: se o Windows (antivirus, nuvem) segurar, tenta de
+    novo e depois da OSError; se estiver estragado, guarda uma copia antes de comecar outro."""
+    for vez in range(6):
+        try:
+            texto = arq.read_text(encoding="utf-8")
+            break
+        except FileNotFoundError:
+            return {}
+        except OSError:
+            if vez == 5:
+                raise
+            time.sleep(0.3)
+    try:
+        d = json.loads(texto)
+    except ValueError:
+        d = None
+    if isinstance(d, dict):
+        return d
+    shutil.copy2(arq, arq.with_suffix(".estragado.json"))
+    return {}
 
 
 def registros() -> dict:
@@ -93,9 +121,10 @@ def e_do_canal(arq: Path) -> bool:
     from canal import videos
 
     tamanho, nome, codigo = arq.stat().st_size, _limpo(arq.stem), None
-    titulos = {_limpo(v.get("titulo")) for v in videos.guardados()["videos"]}
-    if nome and nome in titulos:
-        return True
+    for v in videos.guardados()["videos"]:  # o nome de quem baixou costuma ter o codigo, o canal ou "(1080p)" junto
+        titulo, no_youtube = _limpo(v.get("titulo")), str(v.get("codigo") or "")
+        if titulo and (titulo == nome or len(titulo) >= TITULO_MIN and titulo in nome) or len(no_youtube) >= 11 and no_youtube in arq.stem:
+            return True
     for pasta in (PASTA_SHORTS, PASTA_CANAL / "publicar"):
         for a in pasta.rglob("*.mp4") if pasta.is_dir() else ():
             try:
@@ -138,14 +167,16 @@ def _transcrever(video: Path, pedacos: list, avisar) -> list:
     return out
 
 
-def medir(video: Path, avisar=print) -> dict:
-    """{"medida", "palavras", "em_pe"}. Tudo no PC."""
+def medir(video: Path, avisar=print, temp: Path | None = None) -> dict:
+    """{"medida", "palavras", "em_pe"}. Tudo no PC. temp = onde a parte da imagem e a fala esperam, se o estudo ceder a vez."""
     from autoedit import eventos
 
     avisar("[1/3] Medindo os cortes, os zooms e os textos")
-    visto = medir_referencia.ver(video)
-    if not MENOR <= visto["duracao"] <= MAIOR:
-        raise RuntimeError("este vídeo é curto ou longo demais para estudar")
+    visto = medir_referencia.ler_visto(temp / "imagem.npz") if temp else None
+    if visto is None:
+        visto = medir_referencia.ver(video, menor=MENOR, maior=MAIOR)
+        if temp:
+            medir_referencia.guardar_visto(visto, temp / "imagem.npz")
     som, palavras, reacoes = None, [], []
     if visto["tem_som"]:
         avisar("[1/3] Medindo o som")
@@ -156,7 +187,14 @@ def medir(video: Path, avisar=print) -> dict:
                 e for e in eventos.calcular(som["leitura"], palavras, som["ajustes"]) if e["tipo"] in eventos.REACOES
             ]
 
-        palavras = _transcrever(video, janelas(visto["duracao"], achar([])), avisar)
+        pedacos = [list(p) for p in janelas(visto["duracao"], achar([]))]
+        fala = ler_json(temp / "fala.json", None) if temp else None
+        if isinstance(fala, dict) and fala.get("pedacos") == pedacos:
+            palavras = [tuple(p) for p in fala["palavras"]]
+        else:
+            palavras = _transcrever(video, pedacos, avisar)
+            if temp:
+                gravar_json(temp / "fala.json", {"pedacos": pedacos, "palavras": palavras})
         reacoes = achar([(a, b) for a, b, _ in palavras])
     m = medir_referencia.juntar(visto["olho"], visto["duracao"], som, [(a, b) for a, b, _ in palavras], reacoes)
     return {"medida": m, "palavras": palavras, "em_pe": visto["em_pe"]}
@@ -175,7 +213,11 @@ def estudar(video: Path, formato: str = "", avisar=print, pedir=None) -> dict:
     temp.mkdir(parents=True, exist_ok=True)
     feito = ler_json(temp / "medida.json", None)
     if not isinstance(feito, dict) or (feito.get("medida") or {}).get("versao") != medir_referencia.VERSAO:
-        feito = medir(video, avisar)
+        try:
+            feito = medir(video, avisar, temp=temp)
+        except medir_referencia.NaoServe as e:
+            shutil.rmtree(temp, ignore_errors=True)
+            return _guardar(codigo, {"nao_conta": str(e)})
         gravar_json(temp / "medida.json", feito)
     m = feito["medida"]
     formato = formato or (tecnicas.SHORT if feito["em_pe"] and m["duracao"] <= SHORT_ATE else tecnicas.LONGO)
@@ -187,7 +229,7 @@ def estudar(video: Path, formato: str = "", avisar=print, pedir=None) -> dict:
     resposta = pedir(ler_referencia.pedido(m, feito["palavras"], formato, "quadros.jpg"), ler_referencia.validar(m, formato),
                      threading.Event(), avisar, str(cfg.get("modelo_analise") or ""), ler_pasta=temp)  # fmt: skip
     canal = ler_referencia.codigo_do_canal(resposta.get("marca"))
-    if canal in _meu_canal():
+    if _e_a_minha(resposta.get("marca")):
         novo = {"nao_conta": "é um vídeo do seu canal"}
     else:
         novo = {
@@ -195,24 +237,26 @@ def estudar(video: Path, formato: str = "", avisar=print, pedir=None) -> dict:
             "canal": canal,
             "tecnicas": tecnicas.valores(tecnicas.conferir(resposta["tecnicas"], m, formato)),
         }
-        _fora_da_lista(ler_referencia.ideias(resposta))
+        _fora_da_lista(ler_referencia.ideias(resposta, feito["palavras"]))
     _guardar(codigo, novo)
     shutil.rmtree(temp, ignore_errors=True)
     return novo
 
 
-def _meu_canal() -> set:
+def _e_a_minha(marca) -> bool:
+    """A marca na tela e do canal do dono? ("@canal", "youtube.com/@canal", "Canal Shorts")"""
     from canal import videos
 
-    canal = videos.guardados()["canal"]
-    nomes = (CANAL_URL.split("@")[-1], canal.get("nome") if isinstance(canal, dict) else "")
-    return {c for c in map(ler_referencia.codigo_do_canal, nomes) if c}
+    canal, vista = videos.guardados()["canal"], _limpo(ler_referencia.sem_endereco(marca))
+    nomes = map(_limpo, (CANAL_URL.split("@")[-1], canal.get("nome") if isinstance(canal, dict) else ""))
+    return any(n and (n == vista or len(n) >= 5 and n in vista) for n in nomes)
 
 
 def _guardar(codigo: str, novo: dict) -> dict:
     novo = {**novo, "em": datetime.now().isoformat(timespec="seconds"), "versao": medir_referencia.VERSAO}
     pasta_dados().mkdir(parents=True, exist_ok=True)
-    gravar_json(pasta_dados() / "referencias.json", {**registros(), codigo: novo})
+    arq = pasta_dados() / "referencias.json"
+    gravar_json(arq, {**ler_para_gravar(arq), codigo: novo})
     return novo
 
 
@@ -232,19 +276,22 @@ def _fora_da_lista(ideias: list):
 
 
 # ------------------------------------------------------------------ depois do estudo (no motor)
-def limpar_temp(tudo: bool = False):
-    """O que sobrou de um video que saiu da pasta (ou ja foi estudado) nao fica no disco. tudo = o dono desligou o estudo."""
+def limpar_temp(tudo: bool = False, desistiu=()):
+    """O que sobrou de um video que saiu da pasta, ja foi estudado, ficou 7 dias esperando ou nao deu certo (desistiu = os caminhos) nao
+    fica no disco. tudo = o dono desligou o estudo."""
     temp = pasta_dados() / "_temp"
     if not temp.is_dir():
         return
     vivos = set()
     for video, _ in [] if tudo else esperando():
         try:
-            vivos.add(digital(video))
+            if str(video) not in desistiu:
+                vivos.add(digital(video))
         except OSError:
             continue
+    feitos, velho = registros(), time.time() - TEMP_DIAS * 86400
     for d in temp.iterdir():
-        if d.name not in vivos or d.name in registros():
+        if d.name not in vivos or d.name in feitos or d.stat().st_mtime < velho:
             shutil.rmtree(d, ignore_errors=True)  # so quadros e medidas, feitos por este modulo
 
 
@@ -252,7 +299,7 @@ def fechar(video: Path) -> str:
     """Leva o video estudado para aprender\\estudados e refaz o conhecimento. Devolve a frase para a tela ("" = nao foi estudado).
     Da OSError se o video estiver aberto: o motor tenta de novo."""
     codigo = digital(video)
-    novo = registros().get(codigo)
+    novo = ler_para_gravar(pasta_dados() / "referencias.json").get(codigo)  # OSError aqui: o motor tenta de novo
     if not novo:
         return ""
     guardados = pasta_aprender() / "estudados"
@@ -271,7 +318,8 @@ def fechar(video: Path) -> str:
 
 def juntar(antes: dict | None = None) -> dict:
     """Refaz o conhecimento.json com tudo o que ja foi estudado."""
-    lista = [{"id": k, **v} for k, v in registros().items() if isinstance(v, dict) and v.get("formato")]
+    todos = ler_para_gravar(pasta_dados() / "referencias.json")
+    lista = [{"id": k, **v} for k, v in todos.items() if isinstance(v, dict) and v.get("formato")]
     novo = conhecimento.juntar(lista, antes=conhecido() if antes is None else antes)
     gravar_json(pasta_dados() / "conhecimento.json", novo)
     return novo
@@ -336,7 +384,10 @@ def main():
     try:
         estudar(Path(sys.argv[1]), sys.argv[2] if len(sys.argv) > 2 else "")
     except (ErroClaude, RuntimeError, ValueError) as e:
-        print(f"[ERRO] {e}")
+        erro = str(e)  # vai para o studio.log, que pode ir num relato publico: sem o nome do video de outra pessoa
+        for nome in (sys.argv[1], Path(sys.argv[1]).name):
+            erro = erro.replace(nome, "de referência")
+        print(f"[ERRO] {erro}")
         sys.exit(1)
     print("Vídeo estudado.  100%")
 

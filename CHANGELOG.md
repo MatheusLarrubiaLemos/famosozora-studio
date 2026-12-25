@@ -17,6 +17,7 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
 - **Guarda só números.** A imagem, o som e a fala são apagados no fim do estudo. O vídeo vai para `aprender\estudados`.
 - **Precisa de 5 vídeos do mesmo tipo para concluir algo**, e nenhum canal pesa mais que 40%. Vídeo do seu próprio canal não conta.
 - Só estuda quando não tem nada para editar, e para na hora se chegar gravação nova.
+- Vídeo incompleto ou com mais de 4 horas não é estudado, e um que dá erro para de ser tentado depois de 4 vezes.
 - **Nesta versão ele só aprende: nada muda na edição ainda.**
 
 ## [1.30.0] - em andamento

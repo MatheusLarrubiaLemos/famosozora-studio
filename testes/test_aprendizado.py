@@ -137,7 +137,7 @@ def pastas(tmp_path, monkeypatch):
     monkeypatch.setattr(
         estudo,
         "medir",
-        lambda v, avisar=print: feitas.append(v) or {"medida": medida(), "palavras": palavras, "em_pe": True},
+        lambda v, avisar=print, temp=None: feitas.append(v) or {"medida": medida(), "palavras": palavras, "em_pe": True},
     )
     monkeypatch.setattr(
         "qualidade.medidas.folha_de_quadros", lambda v, t, destino, **k: destino.write_bytes(b"quadros")
@@ -418,3 +418,159 @@ def test_arquivo_estragado_nao_derruba(pastas):
     assert estudo.registros() == {} and estudo.estado()["estudados"] == {"short": 0, "longo": 0}
     gravar_json(estudo.pasta_dados() / "referencias.json", {"a": 3, "b": {"formato": "short", "tecnicas": None}})
     assert estudo.juntar()["short"] == [] and json.dumps(estudo.estado())
+
+
+# ------------------------------------------------------------------ os defeitos que a revisao de fora achou
+def test_arquivo_preso_nunca_apaga_o_que_ja_foi_aprendido(pastas, monkeypatch):
+    for k in range(3):
+        estudo._guardar(f"v{k}", {"formato": "short", "canal": "", "tecnicas": {}})
+    monkeypatch.setattr(estudo.time, "sleep", lambda s: None)
+    ler, presos = type(pastas.raiz).read_text, [99]
+
+    def travado(self, *a, **k):
+        if self.name == "referencias.json" and presos[0] > 0:
+            presos[0] -= 1
+            raise PermissionError("em uso")
+        return ler(self, *a, **k)
+
+    monkeypatch.setattr(type(pastas.raiz), "read_text", travado)
+    with pytest.raises(PermissionError):
+        estudo._guardar("v9", {"formato": "short"})
+    presos[0] = 2  # solta na terceira tentativa
+    estudo._guardar("v9", {"formato": "short"})
+    assert set(estudo.registros()) == {"v0", "v1", "v2", "v9"}
+
+
+def test_arquivo_estragado_guarda_uma_copia(pastas):
+    arq = estudo.pasta_dados() / "referencias.json"
+    arq.parent.mkdir(exist_ok=True)
+    arq.write_text('{"a": {"formato": "sh', encoding="utf-8")
+    estudo._guardar("b", {"formato": "short"})
+    assert "formato" in arq.with_suffix(".estragado.json").read_text(encoding="utf-8") and "b" in estudo.registros()
+
+
+def _temporarios(pastas, arq):
+    d = estudo.pasta_dados() / "_temp" / estudo.digital(arq)
+    d.mkdir(parents=True)
+    (d / "medida.json").write_text(MALDADE, encoding="utf-8")
+    return d
+
+
+def test_a_fala_e_os_quadros_nao_ficam_no_disco(fila):
+    tirado, ruim = video(fila.pastas, "a.mp4", b"1"), video(fila.pastas, "b.mp4", b"2")
+    d1, d2 = _temporarios(fila.pastas, tirado), _temporarios(fila.pastas, ruim)
+    tirado.unlink()
+    voltas(fila, 1, pode=False)  # mesmo com a edicao ocupada
+    assert not d1.exists() and d2.exists()
+    fila.e.falhas[na_fila.vigia.chave(ruim)] = na_fila.TENTATIVAS
+    voltas(fila, 1)
+    assert not d2.exists()
+    d3 = _temporarios(fila.pastas, ruim)
+    fila.cfg = {"aprender_ligado": False}
+    voltas(fila, 1)
+    assert not d3.exists()
+
+
+def test_quem_faz_o_contrario_nao_ensina():
+    canais = "abcde"
+    lentos = [r for k, v in enumerate((8, 15, 20, 35, 60)) for r in regs([v], canais[k], "comeco_na_acao")]
+    for k, r in enumerate(lentos):
+        r["id"] = f"x{k}"
+    assert not conhecimento.juntar(lentos, HOJE)["short"]
+    quase = [{**r, "tecnicas": {"comeco_na_acao": v}} for r, v in zip(lentos, (0.5, 1.0, 1.2, 2.0, 30.0))]
+    assert conhecimento.juntar(quase, HOJE)["short"][0]["valor"] == 1.2
+
+
+def test_disco_cheio_espera_e_nao_fica_tentando(fila):
+    video(fila.pastas)
+    for _ in range(40):
+        voltas(fila, 1)
+        if fila.e.rodando:
+            t = fila.e.rodando["tarefa"]
+            t.fim, t.erro = 1, "No space left on device"
+    assert len(fila.comecou) <= na_fila.TOTAL
+
+
+def test_video_que_nunca_da_certo_para_de_vez(fila):
+    video(fila.pastas)
+    for _ in range(5):  # abrindo o Studio cinco vezes
+        fila.e = na_fila.Estudo(fila.m)
+        for _ in range(12):
+            voltas(fila, 1)
+            if fila.e.rodando:
+                fila.e.rodando["tarefa"].fim, fila.e.rodando["tarefa"].erro = 1, "resposta sem sentido"
+    assert len(fila.comecou) == na_fila.TOTAL
+
+
+def test_o_video_do_canal_e_reconhecido_com_o_nome_de_quem_baixou(pastas, monkeypatch):
+    lista = {"canal": {"nome": "FamosoZora"}, "videos": [{"titulo": "Morri no final do jogo", "codigo": "abcDEF12345"}]}
+    monkeypatch.setattr("canal.videos.guardados", lambda: lista)
+    for nome in ("Morri no final do jogo (1080p)", "FamosoZora - Morri no final do jogo", "outro nome [abcDEF12345]"):
+        assert estudo.e_do_canal(video(pastas, f"{nome}.mp4")), nome
+    assert not estudo.e_do_canal(video(pastas, "Venci no comeco.mp4"))
+    for marca in ("@FamosoZora", "https://www.youtube.com/@FamosoZora", "FamosoZora Shorts", "famosozora"):
+        assert estudo._e_a_minha(marca), marca
+    assert not estudo._e_a_minha("Fulano Joga") and not estudo._e_a_minha("")
+    assert ler_referencia.codigo_do_canal("@fulano") == ler_referencia.codigo_do_canal("youtube.com/@Fulano")
+
+
+def test_no_video_longo_o_fim_tambem_conta():
+    reacoes = [{"tipo": "risada", "inicio": 20.0 * k, "fim": 20.0 * k + 2, "forca": 0.5} for k in range(1, 80)]
+    m = medida(duracao=1800.0, reacoes=reacoes)
+    m["cortes"]["editor"] = [r["fim"] + 1 for r in reacoes]
+    assert tecnicas.conferir([diz("respiro_depois", (1200, 1204))], m, "longo")["respiro_depois"][0][1] == 1.0
+
+
+def test_a_ideia_que_cita_a_fala_ou_o_canal_nao_fica():
+    palavras = [(0, 1, p) for p in "eu nunca vi isso na vida".split()]
+    r = {"ideias": ["corta quando ele diz nunca vi isso na vida", "legenda do Fulano Joga pula", "borda colorida na câmera"],
+         "marca": "@FulanoJoga"}  # fmt: skip
+    assert ler_referencia.ideias(r, palavras) == ["borda colorida na câmera"]
+
+
+def test_papo_precisa_de_prova_e_pausa_nao_e_inventada():
+    calmo = medida(duracao=600.0, reacoes=[{"tipo": "risada", "inicio": 105.0, "fim": 106.0, "forca": 1}])
+    assert tecnicas.conferir([diz("volta_ao_jogo", (20, 100))], calmo, "longo")["volta_ao_jogo"] == [(20.0, 80.0)]
+    calmo["reacoes"][0]["inicio"] = 300.0
+    assert "volta_ao_jogo" not in tecnicas.conferir([diz("volta_ao_jogo", (100, 180))], calmo, "longo")
+    falando = medida(comecos_da_fala=[19.0, 19.8], fins_da_fala=[19.4, 20.5])
+    assert "respiro_antes" not in tecnicas.ocorrencias(falando, "short")
+
+
+def test_resposta_torta_pede_de_novo():
+    assert ler_referencia.validar(medida(), "short")({"tecnicas": [{"tecnica": ["x"], "momentos": []}]})
+
+
+def test_o_erro_do_estudo_nao_leva_o_nome_do_video(pastas, monkeypatch, capsys):
+    arq = video(pastas, "Segredo do Fulano.mp4")
+
+    def falha(*a, **k):
+        raise RuntimeError(f"não consegui abrir o vídeo {arq.name}: {arq}")
+
+    monkeypatch.setattr(estudo, "estudar", falha)
+    monkeypatch.setattr(estudo.sys, "argv", ["estudo", str(arq), "short"])
+    with pytest.raises(SystemExit):
+        estudo.main()
+    assert "Fulano" not in capsys.readouterr().out
+
+
+def test_fechou_antes_de_mudar_de_pasta_diz_o_que_aprendeu(fila):
+    arq = video(fila.pastas)
+    estudo._guardar(estudo.digital(arq), {"formato": "short", "canal": "", "tecnicas": {}})
+    voltas(fila, 3)
+    assert "conta uma vez só" not in diario.ler()[0]["texto"] and "primeiro Short" in diario.ler()[0]["texto"]
+
+
+def test_as_contas_da_imagem_voltam_iguais_do_disco(tmp_path):
+    np = pytest.importorskip("numpy")
+    from aprendizado import medir_referencia as mr
+
+    olho = SimpleNamespace(d_fora=[np.arange(90, dtype=np.float32) % 7], d_dentro=[], moldura=[], caixa=None, alt=180, larg=320,
+                           textos=[np.zeros((18, 16), bool)] * 15, lentos=[(6, 1.0), (12, 1.04)], zooms={30: 1.18})  # fmt: skip
+    visto = {"olho": olho, "duracao": 3.0, "em_pe": True, "tem_som": False}
+    mr.guardar_visto(visto, tmp_path / "imagem.npz")
+    lido = mr.ler_visto(tmp_path / "imagem.npz")
+    assert lido["duracao"] == 3.0 and lido["olho"].zooms == olho.zooms and lido["olho"].lentos == olho.lentos
+    assert mr.juntar(lido["olho"], 3.0, None, [], []) == mr.juntar(olho, 3.0, None, [], [])
+    (tmp_path / "imagem.npz").write_bytes(b"lixo")
+    assert mr.ler_visto(tmp_path / "imagem.npz") is None

@@ -80,7 +80,7 @@ def validar(m: dict, formato: str):
             return ['falta a lista "tecnicas"']
         erros = []
         for x in d["tecnicas"]:
-            if not isinstance(x, dict) or x.get("tecnica") not in codigos:
+            if not isinstance(x, dict) or not isinstance(x.get("tecnica"), str) or x["tecnica"] not in codigos:
                 erros.append(f"técnica fora da lista ({x.get('tecnica') if isinstance(x, dict) else x})")
                 continue
             momentos = x.get("momentos")
@@ -95,14 +95,40 @@ def validar(m: dict, formato: str):
     return conferir_
 
 
-def ideias(resposta: dict) -> list:
-    """As tecnicas que nao estao na lista: so letras, curtas, para o dono ler. Nunca entram num pedido."""
+REPETE = 4  # palavras seguidas iguais as da fala: e citacao, nao ideia
+
+
+def ideias(resposta: dict, palavras: list = ()) -> list:
+    """As tecnicas que nao estao na lista: so letras, curtas, para o dono ler. Nunca entram num pedido. A que repete a fala ou diz o
+    nome do canal nao fica guardada."""
+    ditas = [_so_letras(p[2]) for p in palavras]
+    ditas = [p for p in ditas if p]
+    fala = {tuple(ditas[k : k + REPETE]) for k in range(len(ditas) - REPETE + 1)}
+    marca = _so_letras(sem_endereco(resposta.get("marca")))
+
+    def citou(texto):
+        t = [p for p in map(_so_letras, texto.split()) if p]
+        return any(tuple(t[k : k + REPETE]) in fala for k in range(len(t) - REPETE + 1)) or len(marca) >= 3 and marca in "".join(t)
+
     brutas = resposta.get("ideias") if isinstance(resposta.get("ideias"), list) else []
     limpas = [" ".join(re.sub(r"[^\w\s,.%-]", " ", x).split())[:IDEIA] for x in brutas[:3] if isinstance(x, str)]
-    return [x for x in limpas if x]
+    return [x for x in limpas if x and not citou(x)]
+
+
+def _so_letras(texto) -> str:
+    return re.sub(r"\W+", "", str(texto or "").casefold())
+
+
+def sem_endereco(nome) -> str:
+    """ "youtube.com/@fulano", "@fulano" e "Fulano" sao o mesmo canal."""
+    if not isinstance(nome, (str, int)):
+        return ""
+    texto = re.sub(r"^\s*(https?://)?((www|m)\.)?(youtube\.com|youtu\.be|tiktok\.com|instagram\.com|twitch\.tv)/", "", str(nome), flags=re.I)
+    texto = re.sub(r"^(c|channel|user)/", "", texto, flags=re.I)
+    return re.split(r"[/?]", texto)[0].strip().lstrip("@")
 
 
 def codigo_do_canal(nome) -> str:
     """O canal vira um codigo: serve para contar quantos canais ensinaram, sem guardar de quem e o video."""
-    limpo = re.sub(r"\W", "", str(nome or "").casefold()) if isinstance(nome, (str, int)) else ""
+    limpo = _so_letras(sem_endereco(nome))
     return sha256(limpo.encode()).hexdigest()[:12] if limpo else ""

@@ -11,7 +11,7 @@ from pathlib import Path
 
 from qualidade import medidas
 
-VERSAO = 1
+VERSAO = 2
 FPS = 30
 LADO = (320, 180)  # a tela encolhida (em pe: 180 x 320)
 METADE = 2  # as contas de zoom usam a tela na metade disto
@@ -550,11 +550,17 @@ def ouvir(video: Path, cancelar=None, modelo=None) -> dict:
 
 
 # ------------------------------------------------------------------ 5. tudo junto
-def ver(video: Path, cancelar=None) -> dict:
-    """A parte da imagem: a caixa da camera e as contas de cada quadro."""
+class NaoServe(RuntimeError):
+    """O video nunca vai servir para estudar (curto, longo, pela metade): nao adianta tentar de novo."""
+
+
+def ver(video: Path, cancelar=None, menor: float = 0.0, maior: float = float("inf")) -> dict:
+    """A parte da imagem: a caixa da camera e as contas de cada quadro. menor e maior = a duracao aceita, em segundos."""
     sonda = medidas._sonda(video)
     if not sonda["imagem"]:
-        raise RuntimeError("este vídeo não tem imagem")
+        raise NaoServe("este vídeo não tem imagem")
+    if not menor <= medidas._numero(sonda["formato"].get("duration"), menor) <= maior:  # antes de ler horas de video
+        raise NaoServe("este vídeo é curto ou longo demais para estudar")
     w, h = int(sonda["imagem"].get("width") or 16), int(sonda["imagem"].get("height") or 9)
     for d in sonda["imagem"].get("side_data_list") or []:
         if abs(int(d.get("rotation") or 0)) in (90, 270):
@@ -565,7 +571,49 @@ def ver(video: Path, cancelar=None) -> dict:
     medidas._passar(video, larg, alt, "fps=1" if duracao > 40 else "fps=4", bordas.ver, cancelar=cancelar)
     olho = Olho(alt, larg, bordas.caixa(), bordas.fixas())
     medidas._passar(video, larg, alt, f"fps={FPS}", olho.ver, cancelar=cancelar)
-    return {"olho": olho, "duracao": olho.n / FPS, "em_pe": h > w, "tem_som": bool(sonda.get("som"))}
+    lido, promete = olho.n / FPS, medidas._numero(sonda["imagem"].get("duration")) or duracao
+    if promete - lido > 2 and lido < 0.9 * promete:
+        raise NaoServe("este vídeo está incompleto (o download parou no meio?)")
+    if not menor <= lido <= maior:
+        raise NaoServe("este vídeo é curto ou longo demais para estudar")
+    return {"olho": olho, "duracao": lido, "em_pe": h > w, "tem_som": bool(sonda.get("som"))}
+
+
+def guardar_visto(visto: dict, arq: Path):
+    """As contas da imagem (a parte mais demorada) em disco: se o estudo ceder a vez, ele continua daqui."""
+    import numpy as np
+
+    o, vazio = visto["olho"], np.zeros(0, np.float32)
+
+    def juntas(lista):
+        return np.concatenate(lista) if lista else vazio
+
+    tmp = arq.with_name("gravando.npz")
+    np.savez_compressed(tmp, versao=VERSAO, fora=juntas(o.d_fora), dentro=juntas(o.d_dentro), moldura=juntas(o.moldura),
+                        textos=np.array(o.textos, bool), lentos=np.array(o.lentos, float).reshape(-1, 2),
+                        zooms=np.array(list(o.zooms.items()), float).reshape(-1, 2), caixa=np.array(o.caixa or [], int),
+                        tela=np.array([o.alt, o.larg]), duracao=visto["duracao"], em_pe=visto["em_pe"], tem_som=visto["tem_som"])  # fmt: skip
+    tmp.replace(arq)
+
+
+def ler_visto(arq: Path) -> dict | None:
+    """O que guardar_visto gravou, ou None (nao existe, de outra versao ou estragado)."""
+    from types import SimpleNamespace
+
+    import numpy as np
+
+    try:
+        with np.load(arq, allow_pickle=False) as d:
+            if int(d["versao"]) != VERSAO:
+                return None
+            olho = SimpleNamespace(
+                alt=int(d["tela"][0]), larg=int(d["tela"][1]), caixa=tuple(int(x) for x in d["caixa"]) or None,
+                d_fora=[d["fora"]] if len(d["fora"]) else [], d_dentro=[d["dentro"]] if len(d["dentro"]) else [],
+                moldura=[d["moldura"]] if len(d["moldura"]) else [], textos=list(d["textos"]),
+                lentos=[(int(n), float(s)) for n, s in d["lentos"]], zooms={int(n): float(s) for n, s in d["zooms"]})  # fmt: skip
+            return {"olho": olho, "duracao": float(d["duracao"]), "em_pe": bool(d["em_pe"]), "tem_som": bool(d["tem_som"])}
+    except Exception:  # noqa: BLE001 - na duvida, mede de novo
+        return None
 
 
 def juntar(olho: Olho, duracao: float, som: dict | None, palavras: list, reacoes: list) -> dict:
@@ -599,11 +647,16 @@ def ritmo(palavras: list) -> dict:
     if len(palavras) < 10:
         return {
             "pausa_maior": None,
+            "pausa_longa": None,
             "palavras_por_minuto": None,
             "primeira_fala": palavras[0][0] if palavras else None,
             "fins_da_fala": [],
+            "comecos_da_fala": [],
         }
     pausas = sorted(b[0] - a[1] for a, b in zip(palavras, palavras[1:]) if 0.15 <= b[0] - a[1] <= 10)
     falando = sum(min(2.0, b[0] - a[0]) for a, b in zip(palavras, palavras[1:]))
+    # no Short, a pausa que quase nunca e passada; no longo, a maior que o editor deixa ficar
     return {"pausa_maior": round(pausas[int(len(pausas) * 0.9)], 2) if pausas else None, "primeira_fala": palavras[0][0],
+            "pausa_longa": round(pausas[int(len(pausas) * 0.98)], 2) if pausas else None,
+            "comecos_da_fala": [round(w[0], 2) for w in palavras],
             "palavras_por_minuto": round(60 * len(palavras) / max(1.0, falando)), "fins_da_fala": [round(w[1], 2) for w in palavras]}  # fmt: skip

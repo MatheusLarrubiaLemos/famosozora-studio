@@ -10,12 +10,13 @@ from aprendizado import tecnicas
 MINIMO = 5
 TETO_DO_CANAL = 0.40
 MEIA_VIDA_DIAS = 365.0
+FOLGA = 0.15  # quanto o meio dos videos pode ficar fora da faixa (em partes dela) e ainda ensinar
 DISCORDAM = 0.5  # metade do meio dos videos espalhada por mais que isto da faixa
 
 
 def _idade(em: str, agora: datetime) -> float:
     try:
-        return max(0.0, (agora - datetime.fromisoformat(str(em))).total_seconds() / 86400)
+        return min(3650.0, max(0.0, (agora - datetime.fromisoformat(str(em))).total_seconds() / 86400))
     except (TypeError, ValueError):
         return MEIA_VIDA_DIAS
 
@@ -104,6 +105,10 @@ def _uma(t: str, formato: str, videos: list, agora: datetime) -> dict | None:
         return None
     vistos, p = [float(v["tecnicas"][t]) for v in videos], pesos(videos, agora)
     a, b = tecnicas.faixa(t, formato)
+    folga = FOLGA * (b - a)
+    dentro = sum(q for v, q in zip(vistos, p) if a - folga <= v <= b + folga)
+    if not a - folga <= quantil(vistos, p, 0.5) <= b + folga or dentro < 0.6 * sum(p):
+        return None  # a maioria faz outra coisa: prender na borda da faixa seria aprender o contrario do que eles fazem
     presos = [min(b, max(a, v)) for v in vistos]  # uma referencia maluca nao conta como discordancia maior que a faixa
     if quantil(presos, p, 0.75) - quantil(presos, p, 0.25) > DISCORDAM * (b - a):
         return None
