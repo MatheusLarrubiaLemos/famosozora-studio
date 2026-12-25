@@ -19,6 +19,9 @@ PASTA_TRABALHO = TEMP / "pasta_de_trabalho"
     encoding="utf-8",
 )
 sys.path.insert(0, str(RAIZ / "app"))
+# carrega ja, com a pasta de trabalho certa: aberto pela primeira vez no meio de um teste que troca a pasta, ele ficava
+# com a pasta trocada ate o fim e derrubava os testes seguintes
+import videos_longos.serie_melhores  # noqa: E402, F401
 
 
 def pytest_configure(config):

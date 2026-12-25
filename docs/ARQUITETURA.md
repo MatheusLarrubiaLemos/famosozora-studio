@@ -56,7 +56,7 @@ Atualize este arquivo quando mudar algo importante na estrutura.
 - **Trabalho curto** vai numa linha separada com `acoes.rodar_funcao`. Nunca rodar ffmpeg/cópia de vídeo direto num botão.
 - **Nada de janela solta**: as janelas são desenhadas por cima da tela (`Janelas`, `web/janelas.js`), uma de cada vez.
 - **Atualização** (`nucleo/atualizacao.py` procura; `interface_web/abertura.py` avisa; `interface_web/programa.py` baixa, instala e
-  fecha): ao abrir (instalado: Release; dev: `sincronizar_antes_de_abrir`) e de hora em hora. O "Atualizar" pergunta se tem tarefa
+  fecha): ao abrir (instalado: Release; dev: `git pull`) e de hora em hora. O "Atualizar" pergunta se tem tarefa
   rodando.
 - **Botão direito**: `web/programa.js` (todo menu ganha "🐞 Reportar bug" no fim).
 - `subprocess` chamado a partir da tela (pythonw) precisa de `creationflags=CREATE_NO_WINDOW`, senão pisca uma

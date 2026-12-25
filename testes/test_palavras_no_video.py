@@ -274,6 +274,9 @@ def _ouvidas(arq: Path, quantas: int) -> list:
             pico = e[a:b, k].max()
             if pico < 0.15 * normal or pico < 0.2 * e[a + int(np.argmax(e[a:b, k]))].max():
                 continue  # respingo do comeco de outro tom
+            perto = [v for v in (k - 1, k + 1) if 0 <= v < quantas]
+            if (b - a) * passo / TAXA < 0.06 and any(e[max(0, a - 6) : b + 6, v].max() > 0.5 * normal for v in perto):
+                continue  # um estalo de 5 ms do codificador AAC do ffmpeg num tom puro (com voz de verdade nao acontece)
             forte = np.where(e[a:b, k] > pico / 2)[0]
             out.append((a, k, (forte[-1] - forte[0] + 1) * passo / TAXA, float(pico / normal)))
     return [x[1:] for x in sorted(out)]

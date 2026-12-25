@@ -52,9 +52,7 @@ def test_a_janela_de_verdade_fecha_sem_travar(tmp_path):
 CLICAR_NO_X = """
 import ctypes, faulthandler, runpy, sys, threading, time
 faulthandler.enable()
-from interface import janela_principal
 from interface_web import acoes, janela
-janela_principal.sincronizar_antes_de_abrir = lambda: None
 
 def clicar():
     while acoes.JANELA["webview"] is None:

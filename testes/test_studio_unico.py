@@ -352,9 +352,10 @@ def test_tela_do_lote(navegador, dois_projetos, monkeypatch):
     pag.click("text=Gerar vários de uma vez")
     pag.locator(".lote-linha", has_text="Lote A").wait_for()
     _foto(pag, "lote_preparar")
-    for nome in pag.locator(".lote-linha.entra strong").all_inner_texts():
-        if nome != "Lote A":
-            pag.locator(".lote-linha", has_text=nome).locator("[data-entra]").uncheck()
+    for k in range(pag.locator(".lote-linha").count()):  # (outros testes podem ter deixado projetos)
+        linha = pag.locator(".lote-linha").nth(k)
+        if linha.locator("strong").inner_text() != "Lote A" and linha.locator("[data-entra]").is_checked():
+            linha.locator("[data-entra]").uncheck()
     pag.click(".janela-pe [data-b=ok]")
     pag.locator(".lote-linha.etapa-renderizando").wait_for()
     _foto(pag, "lote_rodando")
