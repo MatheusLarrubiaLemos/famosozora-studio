@@ -8,7 +8,7 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
-## [1.31.1] - em andamento
+## [1.31.1] - 2026-12-25
 
 - **Legenda na imagem é só dos Shorts.** O vídeo de melhores momentos (e a retrospectiva) não sai mais com a fala escrita na tela. A opção
   "Legenda queimada no vídeo" saiu do perfil da série e das Configurações, e quem tinha ligado não precisa mudar nada. Vídeo que já
