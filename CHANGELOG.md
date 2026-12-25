@@ -8,7 +8,7 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
-## [1.30.0] - em andamento
+## [1.30.0] - 2026-12-25
 
 **Agora existe um Studio só. O antigo saiu de vez, e tudo o que ele fazia está na tela nova.**
 
