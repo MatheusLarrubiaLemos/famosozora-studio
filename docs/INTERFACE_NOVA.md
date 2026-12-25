@@ -1,6 +1,8 @@
 <!-- Plano da troca da interface do Studio (Tkinter -> tela em HTML com pywebview): a decisao, como vai funcionar
      e as etapas, uma por versao. Atualize a lista de etapas quando uma ficar pronta. -->
-# Interface nova (plano)
+# Interface nova (plano, terminado na 1.30.0)
+
+> Este texto é a história da troca. Como as telas funcionam hoje: `docs/ARQUITETURA.md`, seção "Interface".
 
 ## A decisão
 A interface do Studio vai trocar do **Tkinter** para **telas em HTML** abertas pelo **pywebview** (decidido na 1.17.0,
@@ -44,10 +46,7 @@ Por que o pywebview:
    legenda, Marcar câmera, Predefinições do Auto-Edit, Mudar pasta de trabalho, o Lote de Shorts, a timeline da
    legenda (mexer na palavra com o mouse, música do Short) e o resto do editor de vídeo da etapa 3. O Studio de
    antes também é quem baixa e instala a versão nova (o botão "Atualizar" abre ele já na atualização).
-7. **Troca final**: o `main.py` abre a interface nova; o Tkinter sai. Os testes de tela passam a usar o navegador
-   (Playwright) no lugar do `test_telas.py`. O instalador confere se o WebView2 está instalado.
-
-A conferir no PC do canal (não dá para testar no Linux do Claude): o player com uma live longa de verdade (tocar,
-pular, acelerar). Se não tocar, o plano B é gerar a cópia leve num formato que o WebView2 aceite.
-
-Cada etapa sai numa versão própria, com os testes passando e o Studio de hoje funcionando o tempo todo.
+7. **Troca final** (1.30.0, feita): tudo o que só existia no Studio antigo passou para estas telas (atualizar, primeira vez,
+   pasta de trabalho, placa NVIDIA, reportar bug, câmera, pessoas e cores, predefinições, lote, editor completo, episódios, som e
+   corte do Short, analisar várias, pedir e colar a edição do Claude, arrastar vídeo) e o Tkinter foi apagado. Os testes de
+   tela usam o navegador (Playwright).

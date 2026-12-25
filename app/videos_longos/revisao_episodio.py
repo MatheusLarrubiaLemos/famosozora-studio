@@ -119,8 +119,7 @@ def _item(c: dict, motivos: _Motivos) -> dict:
 
 
 def _cortes_do_claude(ctx: dict) -> list:
-    """Todos os cortes da edicao do Claude, ligados ou nao, com ou sem conversa dentro (o que a janela "Trechos que saem" do
-    Studio de antes mostrava)."""
+    """Todos os cortes da edicao do Claude, ligados ou nao, com ou sem conversa dentro."""
     out = []
     for c in papeis._em_segundos(ctx["live"].get("cortes")):
         a, b = max(ctx["inicio"], c["inicio"]), min(ctx["fim"], c["fim"])

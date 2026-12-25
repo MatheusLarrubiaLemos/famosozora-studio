@@ -1,4 +1,4 @@
-# PEDIDOS AO CLAUDE que so existiam no Studio de antes (1.30.0): a edicao do video longo (o Claude marca os cortes
+# PEDIDOS AO CLAUDE (1.30.0): a edicao do video longo (o Claude marca os cortes
 # grandes), copiar o pedido para colar numa conversa, colar a resposta dele (cortes ou edicao) e analisar varias lives,
 # uma depois da outra.
 import json
@@ -18,7 +18,9 @@ def pedir_edicao(nome: str):
     if not (pasta / "transcricao_para_claude.txt").exists():
         raise Aviso("Essa live ainda não foi transcrita.")
     if not claude_local.disponivel():
-        raise Aviso("Não achei o Claude Code neste computador. Use “Copiar o pedido da edição” e cole na conversa com ele.")
+        raise Aviso(
+            "Não achei o Claude Code neste computador. Use “Copiar o pedido da edição” e cole na conversa com ele."
+        )
     if any(t.fim is None and t.nome == "Editar com o Claude" and t.projeto == nome for t in acoes._tarefas.values()):
         raise Aviso("O Claude já está editando esta live.")
 
@@ -53,7 +55,9 @@ def colar(nome: str, tipo: str, texto: str) -> dict:
     try:
         resposta = extrair_json(texto)
     except (ValueError, json.JSONDecodeError):
-        raise Aviso("Não achei a lista na resposta (ela vem entre chaves { }). Copie a resposta inteira do Claude.") from None
+        raise Aviso(
+            "Não achei a lista na resposta (ela vem entre chaves { }). Copie a resposta inteira do Claude."
+        ) from None
     r = (automacao.salvar_edicao if tipo == "edicao" else automacao.salvar_cortes)(nome, resposta)
     if tipo == "edicao":
         return {"texto": "Edição gravada. Confira em “Revisar e gerar”.", "avisos": r["avisos"]}

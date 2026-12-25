@@ -273,7 +273,10 @@ class Pedido(BaseHTTPRequestHandler):
             if caminho == "/api/ping":
                 return self._json({"ok": True})
             if caminho == "/api/info":
-                return self._json({"versao": VERSAO, "pasta_trabalho": str(PASTA_SHORTS.parent)})
+                from nucleo.comum import carregar_config
+
+                return self._json({"versao": VERSAO, "pasta_trabalho": str(PASTA_SHORTS.parent),
+                                   "redes": carregar_config().get("redes_sociais_ativo", True) is not False})  # fmt: skip
             if caminho == "/api/projetos":
                 return self._json({"projetos": listar_projetos()})
             if caminho == "/api/inicio":

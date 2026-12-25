@@ -1,5 +1,5 @@
-/* Visual do PROTOTIPO da interface nova. As cores sao as mesmas do app de hoje (app/interface/tema.py: modo
-   escuro em cinza), so que com cantos arredondados, sombras e animacoes, que o Tkinter nao faz bem. */
+/* Visual do Studio: cores (so daqui, pelas variaveis abaixo), botoes, cartoes e telas. Modo escuro em cinza, com
+   um unico destaque laranja. */
 :root {
   --fundo: #161616;
   --painel: #202020;

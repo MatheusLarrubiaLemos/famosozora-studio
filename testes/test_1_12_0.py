@@ -377,19 +377,8 @@ def test_ensaio_nao_muda_para_postado(com_robo, relogio, tmp_path):
 
 
 # ------------------------------------------------------------------ desligar, biblioteca faltando, nada pessoal
-def test_desligar_a_aba_e_biblioteca_faltando(monkeypatch):
+def test_biblioteca_do_robo_faltando(monkeypatch):
     import builtins
-
-    pytest.importorskip("tkinter")
-    from interface import janela_principal
-
-    monkeypatch.setattr(janela_principal, "carregar_config", lambda: {"redes_sociais_ativo": False})
-    assert "redes" not in [t[0] for t in janela_principal.telas_da_barra()]
-    monkeypatch.setattr(janela_principal, "carregar_config", lambda: {"redes_sociais_ativo": True})
-    codigos = [t[0] for t in janela_principal.telas_da_barra()]
-    assert codigos.index("redes") == 4 and codigos[-1] == "configuracoes"  # Ctrl+5 e Ctrl+6
-    monkeypatch.setattr(janela_principal, "PaginaRedesSociais", None)  # a pagina nao carregou
-    assert "redes" not in [t[0] for t in janela_principal.telas_da_barra()]
 
     original = builtins.__import__
 

@@ -161,6 +161,7 @@ class App {
     const r = await (await fetch("/api/info")).json();
     $("versao-app").textContent = `Studio ${r.versao}`;
     this.versao = r.versao;
+    document.querySelector('.menu-item[data-tela="redes"]').hidden = !r.redes; // "redes_sociais_ativo": false
     $("pasta-trabalho").textContent = r.pasta_trabalho;
   }
 

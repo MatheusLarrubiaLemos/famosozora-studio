@@ -1,28 +1,7 @@
-# Testes da versao 1.18.0: o destaque laranja-fogo (e o aviso que deixou de ser amarelo para nao confundir), o
-# "Rodando agora" que o Studio grava para a interface nova e a tela Inicio nova (proximo passo, ordem, /api/inicio).
+# Testes da versao 1.18.0: o "Rodando agora" que o Studio grava para a interface nova e a tela Inicio nova (proximo passo, ordem, /api/inicio).
 import json
 import urllib.request
 from pathlib import Path
-
-import pytest
-
-
-def _matiz(cor: str) -> float:
-    import colorsys
-
-    r, g, b = (int(cor[k : k + 2], 16) / 255 for k in (1, 3, 5))
-    return colorsys.rgb_to_hsv(r, g, b)[0] * 360
-
-
-def test_destaque_laranja_fogo_e_aviso_diferente():
-    tema = pytest.importorskip("interface.tema")
-    assert tema.DESTAQUE == "#FF9F1C"
-    assert 25 <= _matiz(tema.DESTAQUE) <= 45  # laranja puxado para o amarelo
-    assert tema.contraste(tema.TEXTO_ESCURO, tema.DESTAQUE) >= 4.5  # letra escura no botao laranja
-    assert abs(_matiz(tema.AMARELO) - _matiz(tema.DESTAQUE)) > 20  # aviso nao parece botao
-    assert tema.AMARELO != tema.VERMELHO  # aviso nao e erro
-    css = (Path(__file__).resolve().parent.parent / "app/interface_web/web/estilo.css").read_text(encoding="utf-8")
-    assert "--destaque: #ff9f1c;" in css  # a interface nova usa a mesma cor
 
 
 def test_rodando_agora_grava_le_e_expira(tmp_path):
@@ -81,9 +60,3 @@ def test_api_inicio_e_tela_nova():
         assert f'id="{id_}"' in html, id_
 
 
-def test_a_semana_continua_no_inicio_de_antes():
-    pytest.importorskip("tkinter")
-    from interface import pagina_inicio
-    from publicacao import semana
-
-    assert pagina_inicio.dias_da_semana is semana.dias_da_semana

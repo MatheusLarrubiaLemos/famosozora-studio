@@ -219,6 +219,16 @@ def _palavras(pasta):
     return carregar_palavras(pasta)
 
 
+def test_ligar_e_desligar_o_outro(live):
+    from nucleo.comum import ler_json
+
+    editar(live, trechos=[])
+    assert ver(live)["com_outro"]
+    assert mudar(live, "outro", ligado=False)["com_outro"] is False
+    assert ler_json(live / "edicao.json")["incluir_outro"] is False
+    assert mudar(live, "outro", ligado=True)["com_outro"]
+
+
 def test_com_outro_a_tela_mostra_a_duracao_que_vai_sair(live, monkeypatch):
     """O outro entra no fim em velocidade normal: com o ultimo trecho acelerado a tela mostrava o episodio mais curto."""
     from videos_longos import outro

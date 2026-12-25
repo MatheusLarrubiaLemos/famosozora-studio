@@ -220,7 +220,7 @@ async function entrarNoClaude(app) {
   if (await api("config_login_claude")) app.avisar("Abri a janela do Claude. Entre na sua conta no navegador e autorize. Depois, confira em Configurações > Claude > Ver se o Claude está logado.", "info");
 }
 
-/** O que oferecer quando uma tarefa termina (a mesma ideia da tela Tarefa do Studio de antes). */
+/** O que oferecer quando uma tarefa termina. */
 function acoesDepois(app, t) {
   const p = t.projeto;
   const m = t.modulo;

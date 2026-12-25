@@ -29,11 +29,11 @@ Veja o [CHANGELOG.md](CHANGELOG.md) (patch notes, com o número da versão e tod
 app/
 ├─ main.py              abre o programa
 ├─ versao.py            número da versão
-├─ interface/           tudo que é tela
+├─ interface_web/       tudo que é tela: a janela, o motor de cada tela (.py) e as telas em HTML (web/)
 ├─ shorts/              como os Shorts são montados
 ├─ videos_longos/       episódio editado e juntar vídeos
 ├─ autoedit/            Auto-Edit: analisa a live e sugere os cortes (som, imagem, Claude, regras)
-├─ editor/              editor de vídeo do Studio (player mpv, timeline, Ajustar corte do Short)
+├─ editor/              a conta do editor de vídeo (trechos, desfazer, arquivos); a tela fica em interface_web/
 ├─ nucleo/              base usada por todo mundo (pastas, ffmpeg, Whisper, transcrição, Claude sem janela)
 ├─ publicacao/          publicar no YouTube: fila, horário, pacote e o pedido ao Claude
 ├─ canal/               o canal ligado: login do Google, números, retenção em cima dos cortes, o que fazer hoje
@@ -53,9 +53,7 @@ testes/                 testes automáticos (pytest)
 
 | Quero mudar... | Abra |
 |---|---|
-| As cores, as fontes e os estilos de TODAS as telas | `app/interface/tema.py` |
-| O balão de informação (o tempo de espera, o visual) | `app/interface/dica.py` |
-| A animação dos painéis que abrem e fecham (menu da esquerda, lista de lives do editor) | `app/interface/animacao.py` |
+| As cores, as fontes e os estilos de TODAS as telas | `app/interface_web/web/estilo.css` (as cores são as variáveis do começo) e `telas.css` |
 | As regras dos cortes automáticos (silêncio, sem jogo, sem ação, margens, ímã) | `app/autoedit/decidir_cortes.py` (a conta) e `app/autoedit/predefinicoes.py` (os números) |
 | Onde o Studio acha risada, grito, susto e silêncio no som da live | `app/autoedit/eventos.py` |
 | O que as suas marcas da live e o chat fazem na escolha dos momentos | `app/autoedit/pistas.py` (e `marcador.py`, `chat_da_live.py`) |
@@ -64,53 +62,37 @@ testes/                 testes automáticos (pytest)
 | As etapas do "Analisar a live" (proxy, som, imagem, miniaturas, Claude) | `app/autoedit/analisar.py` (e um arquivo por etapa na mesma pasta) |
 | O que o Claude vê nas telas e na conversa (Auto-Edit) | `app/autoedit/classificar_cenas.py` e `app/autoedit/classificar_fala.py` |
 | Cortes que se sobrepõem, tempo original → final, desfazer | `app/autoedit/trechos.py` |
-| A janela do editor de vídeo (botões, atalhos, modos de reprodução) | `app/editor/janela_editor.py` |
-| A timeline do editor (faixas, cores, zoom, arrastar bordas) | `app/editor/timeline.py` |
-| O player do editor (mpv; sem ele, miniaturas) | `app/editor/player.py` |
+| O editor de vídeo (botões, atalhos, modos de reprodução) | `app/interface_web/web/editor.js` (tela) e `app/interface_web/cortes.py` (motor; a conta fica em `app/editor/estado.py`) |
+| A timeline do editor (faixas, cores, zoom, arrastar bordas) | `app/interface_web/web/timeline.js` |
 | O que o editor lê e grava (edicao.json, NN_autoedit.json, "Criar Short daqui") | `app/editor/arquivos.py` |
-| A barra lateral, tela cheia, arrastar e soltar | `app/interface/janela_principal.py` |
-| Telas que abrem dentro do Studio (Voltar, "Abertas agora") | `app/interface/telas.py` |
-| A tela Tarefa (andamento de transcrever/renderizar, sem janela preta) | `app/interface/tela_tarefa.py` |
-| A tela Início (pendências) | `app/interface/pagina_inicio.py` |
-| A tela Início da interface nova (próximo passo, Ctrl+K) | `app/interface_web/inicio.py` e `app/interface_web/web/app.js` |
-| As telas da interface nova (Shorts, Vídeos longos, Publicação, Reels e TikTok, Configurações) | `app/interface_web/web/telas.js` (tela) e `app/interface_web/paginas.py` / `dados.py` (motor) |
-| As janelas da interface nova (revisar Shorts, publicar, juntar, excluir, espaço, retrospectiva antiga) | `app/interface_web/web/janelas.js` (tela), `legendas.py`, `paginas.py`, `extras.py` (motor) |
+| A janela do Studio (abrir, fechar, tela cheia, arrastar vídeo) | `app/interface_web/janela.py`; o menu da esquerda e as telas: `web/index.html` e `web/app.js` |
+| O andamento das tarefas ("Rodando agora") | `app/nucleo/progresso.py` (a %), `app/interface_web/acoes.py` e `web/telas.js` (`TelaTarefas`) |
+| A tela Início (próximo passo, Ctrl+K) | `app/interface_web/inicio.py` e `app/interface_web/web/app.js` |
+| As telas (Shorts, Vídeos longos, Publicação, Reels e TikTok, Configurações) | `app/interface_web/web/telas.js` (tela) e `app/interface_web/paginas.py` / `dados.py` (motor) |
+| As janelas (revisar Shorts, publicar, juntar, excluir, espaço, retrospectiva antiga) | `app/interface_web/web/janelas.js` (tela), `legendas.py`, `paginas.py`, `extras.py` (motor) |
 | A retrospectiva do ano (criar; a revisão é a da série) | `app/interface_web/web/retrospectiva.js` (tela), `app/interface_web/retrospectiva.py`, `app/videos_longos/retrospectiva.py` (as lives), `app/videos_longos/roteiro_retrospectiva.py` (o roteiro) |
-| O que um botão da interface nova faz | `app/interface_web/acoes.py` (`executar`) |
-| Cores e formato das telas novas | `app/interface_web/web/estilo.css` e `telas.css` |
-| Se o Studio abre na interface nova ou na de antes | `app/main.py` |
-| A tela Configurações | `app/interface/pagina_configuracoes.py` |
-| A tela Publicação (a fila) | `app/interface/pagina_publicacao.py` |
-| A aba Reels e TikTok (lista, botão Postar, botão direito, tela ⚙ Contas) | `app/interface/pagina_redes_sociais.py` |
+| O que um botão faz | `app/interface_web/acoes.py` (`executar`) |
+| Cores e formato das telas | `app/interface_web/web/estilo.css` e `telas.css` |
 | Quais Shorts aparecem na aba Reels e TikTok e quando liberam | `app/redes_sociais/lista.py` |
 | O texto que vai no TikTok e no Reels (limites, hashtags) | `app/redes_sociais/legenda.py` |
 | Os botões e campos que o robô procura nos sites (o TikTok/Instagram mudou o site) | `app/redes_sociais/seletores.py` |
 | Os passos do robô no TikTok / no Instagram | `app/redes_sociais/tiktok.py` / `app/redes_sociais/instagram.py` |
 | O navegador do robô (perfil, prints de erro, legenda lida de volta) | `app/redes_sociais/navegador.py` |
 | O que foi postado onde e as regras de nunca postar duas vezes | `app/redes_sociais/estado.py` e `app/redes_sociais/postar.py` |
-| Os menus de botão direito (o jeito de montar) | `app/interface/menus.py` |
-| As notificações do canto da tela | `app/interface/notificacao.py` |
-| Os botões, as colunas e o botão direito da tela Shorts | `app/interface/aba_shorts.py` |
-| Os botões, as colunas e o botão direito da tela Vídeos longos | `app/interface/aba_videos_longos.py` |
-| Os cartões de projeto e o botão claro do próximo passo (igual nas duas telas) | `app/interface/aba_base.py` |
-| Selecionar vários vídeos (caixinha, Ctrl, Shift, "Selecionar todos") | `app/nucleo/selecao.py` (a regra) e `app/interface/aba_base.py` (a lista) |
+| Os avisos do canto da tela e as caixas de pergunta | `app/interface_web/web/comum.js` (`Avisos`, `Dialogo`) |
+| Os botões, as etapas e o botão laranja das telas Shorts e Vídeos longos | `app/interface_web/web/telas.js` (`TelaProjetos`) e `app/interface_web/dados.py` |
 | Gerar os Shorts de vários vídeos de uma vez (o lote: etapas, `lote.json`, pausar, cancelar, retomar) | `app/shorts/lote.py` |
-| A janela Preparar lote (ordem, Pular / Gerar de novo, avisos) | `app/interface/janela_preparar_lote.py` |
-| A tela do lote e o resumo do fim | `app/interface/janela_lote.py` |
-| A janela Excluir (as 3 opções) | `app/interface/janela_excluir.py` |
-| A janela do aviso de atualização | `app/interface/aviso_atualizacao.py` |
-| O "🐞 Reportar bug" (botão direito em qualquer tela): a janela e o que vai junto no relato | `app/interface/reportar_bug.py` (a janela) e `app/nucleo/relato_bug.py` (monta o relato sem dados pessoais) |
-| Janelas que abrem uma vez só (clicar de novo traz a aberta para a frente) | `app/interface/utilidades.py` (`janela_ja_aberta` e `lembrar_janela`) |
+| As telas do lote de Shorts e do "Analisar várias" | `app/interface_web/web/lote.js`, `app/interface_web/lote.py` e `do_claude.py` |
+| Atualizar o Studio, primeira vez, pasta de trabalho, placa NVIDIA, câmera, pessoas e cores | `app/interface_web/web/programa.js` (tela) e `app/interface_web/programa.py` (motor) |
+| O "🐞 Reportar bug" (botão direito em qualquer tela) | `app/interface_web/web/programa.js` (a janela) e `app/nucleo/relato_bug.py` (monta o relato sem dados pessoais) |
 | Como o app procura versão nova (GitHub e git) | `app/nucleo/atualizacao.py` |
 | O que cada opção de Excluir manda para a Lixeira | `app/nucleo/limpeza.py` |
 | O limite de espaço, a conta de cada projeto e o que sugerir mandar para a Lixeira | `app/nucleo/espaco.py` |
-| A tela "Liberar espaço" | `app/interface/janela_espaco.py` |
 | As miniaturas dos cartões | `app/nucleo/miniatura.py` |
-| O editor de legendas (tela de revisão) | `app/interface/editor_legendas.py` |
+| Revisar um Short: legenda, quem fala, som, ajustar o corte | `web/janelas.js`, `web/som.js`, `web/ajustar.js` (telas); `legendas.py`, `som_do_short.py`, `cortes.py` (motor), em `app/interface_web/` |
 | Como a legenda editada é guardada e dividida em linhas | `app/shorts/revisao.py` |
 | A censura (máscara `p***`, lista, bip) | `app/shorts/censura.py` |
 | O corretor ortográfico | `app/nucleo/ortografia.py` |
-| A janela de revisão antes de publicar | `app/interface/janela_publicar.py` |
 | A fila de publicação (situações, retomada) | `app/publicacao/fila.py` |
 | O horário automático (12:00 de Brasília, um por dia) | `app/publicacao/horario.py` |
 | Quantos Shorts seguidos do mesmo jogo, e a conta do estoque | `app/publicacao/ordem_shorts.py` |
@@ -124,13 +106,11 @@ testes/                 testes automáticos (pytest)
 | Os avisos de português, palavrão e título repetido | `app/publicacao/revisor.py` |
 | O pacote da live / a tela final e o teste de thumbs | `app/publicacao/pacote_live.py` / `acabamento.py` |
 | Arrumar as descrições dos vídeos antigos | `app/canal/corrigir.py` |
-| Pedir ao Claude sem janela (tentativas, partes ao mesmo tempo, JSON) | `app/nucleo/claude_local.py` e a janela `app/interface/janela_claude.py` |
+| Pedir ao Claude sem janela (tentativas, partes ao mesmo tempo, JSON) | `app/nucleo/claude_local.py` |
 | Gerar cortes com o Claude (juntar partes, salvar) | `app/shorts/cortes_com_claude.py` |
 | Editar o vídeo longo com o Claude | `app/videos_longos/edicao_com_claude.py` |
 | O outro no final do vídeo longo | `app/videos_longos/outro.py` |
-| A janela de revisão do vídeo longo | `app/interface/janela_edicao.py` |
-| A tela de marcar câmera e gameplay | `app/interface/marcar_camera.py` |
-| Cores das telas, abrir pastas e arquivos | `app/interface/utilidades.py` |
+| A revisão do episódio | `app/interface_web/web/episodio.js` e `mesa.js` (telas), `app/videos_longos/revisao_episodio.py` (a conta) |
 | O visual da legenda (tamanho, cor, palavra em destaque) | `app/shorts/legendas.py` |
 | O tamanho máximo do Short (1 minuto) e a aceleração para caber | `app/shorts/duracao.py` |
 | Como cada Short é montado: gancho, texto do começo, enquadramento, efeitos e final | `app/shorts/plano_visual.py` |
@@ -139,8 +119,6 @@ testes/                 testes automáticos (pytest)
 | A ordem em que o Short é gerado | `app/shorts/gerar_shorts.py` |
 | Quem fala em cada parte do corte (detector de vozes) | `app/shorts/falantes.py` |
 | O cadastro de pessoas, as cores e a regra "sem dono = FamosoZora" | `app/shorts/pessoas.py` |
-| O painel Falantes e a janela Pessoas e cores | `app/interface/painel_falantes.py` e `app/interface/janela_pessoas.py` |
-| A aba Áudio e edição do editor (música e efeitos de um Short) | `app/interface/painel_audio.py` |
 | Como os Shorts são escolhidos (os passos, a nota de 0 a 100, os vetos, o juiz) | `app/shorts/escolha.py` (os passos), `avaliar.py`, `juiz.py` e `texto_final.py` |
 | A janela com todos os trechos avaliados e o botão de trocar um Short | `app/interface_web/escolha.py` e `web/escolha.js` |
 | O pedido de cortes de copiar e colar (sem o Claude Code no PC) | `app/shorts/pedido_cortes.py` |
@@ -151,7 +129,7 @@ testes/                 testes automáticos (pytest)
 | O pedido de edição do vídeo longo e as regras do `edicao.json` | `app/videos_longos/pedido_edicao.py` |
 | Como o episódio é renderizado (emendas, outro, prévia, capítulos) | `app/videos_longos/editar_episodio.py` |
 | Os cortes automáticos das pausas sem fala do vídeo longo (contexto, ação do jogo) | `app/videos_longos/pausas.py` |
-| A tela de juntar vídeos (partes da live) | `app/interface/janela_juntar.py` (tela) e `app/videos_longos/juntar.py` (o ffmpeg) |
+| Juntar vídeos (partes da live) | `app/interface_web/web/janelas.js` (`juntar`) e `app/videos_longos/juntar.py` (o ffmpeg) |
 | A transcrição (Whisper) | `app/nucleo/transcrever.py` e `app/nucleo/whisper.py` |
 | Onde ficam as pastas e os valores padrão do `config.json` | `app/nucleo/comum.py` |
 | Comandos do ffmpeg e o teste da placa NVIDIA | `app/nucleo/video.py` |

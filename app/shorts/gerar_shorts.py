@@ -15,7 +15,6 @@ from nucleo import codificador
 from nucleo.comum import (
     PASTA_SHORTS,
     config_compartilhada,
-    escolher_pasta,
     ler_correcoes,
     ler_json,
     ler_tempo,
@@ -68,8 +67,7 @@ def escolher_projeto():
             print(f"  [{i}] {p.name}")
         r = input("\nNumero (ENTER = o mais recente): ").strip()
         return candidatas[int(r) - 1] if r.isdigit() and 1 <= int(r) <= len(candidatas) else candidatas[0]
-    print("Nenhuma pasta com cortes.json encontrada. Escolha a pasta do video...")
-    return escolher_pasta("Escolha a pasta do video (dentro de shorts)", PASTA_SHORTS)
+    return None
 
 
 def carregar_projeto(pasta: Path) -> dict:

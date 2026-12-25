@@ -1,7 +1,7 @@
 # O que os BOTOES da interface nova fazem (telas em HTML, docs/INTERFACE_NOVA.md).
-# Mesma ideia do Studio de antes: cada passo pesado (transcrever, gerar Shorts, gerar o episodio...) roda como
+# Cada passo pesado (transcrever, gerar Shorts, gerar o episodio...) roda como
 # PROCESSO SEPARADO com o mesmo comando ("python -m shorts.gerar_shorts <pasta>"); aqui so acompanhamos o que ele
-# escreve para mostrar a etapa, a % e o tempo que falta (nucleo/progresso.py), como a tela "Tarefa" do Tkinter.
+# escreve para mostrar a etapa, a % e o tempo que falta (nucleo/progresso.py).
 # O pedido de cortes ao Claude roda numa linha separada (shorts/cortes_com_claude.py), igual a janela do Claude.
 import os
 import subprocess
@@ -73,16 +73,32 @@ def nome_da_tarefa(modulo: str, args) -> str:
     return TESTE_DO_ENVIO if modulo == "canal.envio" and "--teste" in args else nome
 
 
+TRADUCOES = [("No such file or directory", "arquivo ou pasta não encontrado"),
+             ("Permission denied", "o Windows não deixou mexer no arquivo (ele está aberto em outro programa?)"),
+             ("No space left on device", "o disco está cheio"),
+             ("CUDA out of memory", "faltou memória na placa de vídeo"),
+             ("MemoryError", "faltou memória no PC"),
+             ("Invalid data found when processing input", "o vídeo parece estragado (o ffmpeg não conseguiu ler)")]  # fmt: skip
+
+
+def _traduzir(frase: str) -> str:
+    """Os erros mais comuns em portugues, com o texto original entre parenteses."""
+    for ingles, portugues in TRADUCOES:
+        if ingles in frase:
+            return f"{portugues[0].upper()}{portugues[1:]}.  ({frase[:160]})"
+    return frase
+
+
 def frase_do_erro(texto: str, codigo) -> str:
     """A linha "[ERRO] ..." que o programa escreveu, ou a ultima linha que diz algo."""
     linhas = [x.strip() for x in texto.replace("\r", "\n").splitlines() if x.strip()]
     for linha in reversed(linhas):
         if linha.startswith("[ERRO]"):
-            return linha[6:].strip()
+            return _traduzir(linha[6:].strip())
     ignorar = ("Traceback", "File ", "Tire um print", "(detalhes em", "Pressione ENTER", "^")
     for linha in reversed(linhas):
         if not linha.startswith(ignorar):
-            return linha[:300]
+            return _traduzir(linha)[:300]
     return f"O programa parou com erro (código {codigo})."
 
 
@@ -321,8 +337,9 @@ def transcrever(nome: str = "", video: str = "", longo: bool = False) -> Tarefa:
         projeto = nome_seguro(Path(video).stem)
     elif nome:
         v = video_do_projeto(_pasta(nome))
-        if v:
-            args.append(str(v))
+        if not v:
+            raise Aviso("Não achei o vídeo desta live (foi movido, renomeado ou apagado?).")
+        args.append(str(v))
         projeto = nome
     else:
         projeto = ""
@@ -363,7 +380,7 @@ def pedir_cortes(nome: str) -> Tarefa:
 
 
 def diretrizes() -> Path:
-    """As diretrizes do canal (o mesmo arquivo que o Studio de antes manda para o Claude)."""
+    """As diretrizes do canal (o arquivo que vai junto nos pedidos ao Claude)."""
     from nucleo.comum import PASTA_APP
 
     for arq in (PASTA_APP / "DIRETRIZES DO CANAL.md", PASTA_APP / "docs" / "DIRETRIZES DO CANAL.md"):
@@ -460,7 +477,7 @@ EXPLICA_EXCLUIR = {
 
 
 def opcoes_de_excluir(nome: str, tela: str = "shorts") -> dict:
-    """As opcoes da janela Excluir (a mesma da tela antiga interface/janela_excluir.py), com quanto cada uma libera."""
+    """As opcoes da janela Excluir, com quanto cada uma libera."""
     from nucleo.limpeza import MODOS, itens_para_excluir, tamanho_dos_itens, tamanho_txt, video_original
     from publicacao import fila
     from publicacao.pacote import pacotes_dos_videos

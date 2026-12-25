@@ -18,7 +18,7 @@ from nucleo.comum import carregar_config, gravar_json, ler_json, rodar
 from nucleo.video import achar_programa, nvenc_funciona
 
 VERSAO = 1
-VERSAO_MINI = 2  # 2 = miniaturas em PNG (o Tkinter abre PNG sem biblioteca extra)
+VERSAO_MINI = 2  # 2 = miniaturas em PNG
 ALTURA = 540
 QPS_PROXY = 30
 MINI_A_CADA = 5.0  # segundos entre miniaturas

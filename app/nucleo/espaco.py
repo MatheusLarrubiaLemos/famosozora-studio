@@ -9,7 +9,7 @@
 #     resto      -> o resto do projeto (transcricao, JSONs, legendas...)
 # Um arquivo com hard link (o Short e o pacote de publicar\) conta uma vez so (limpeza.tamanho_dos_itens).
 # Os tamanhos ficam num cache pela data das pastas (no maximo 10 min): conferir de novo nao varre tudo outra vez.
-# A tela fica em interface/janela_espaco.py; o aviso no Inicio, em interface/janela_principal.py.
+# A tela fica em interface_web/web/janelas.js; os botoes, em interface_web/paginas.py.
 import shutil
 import threading
 import time

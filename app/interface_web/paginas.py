@@ -1,8 +1,6 @@
 # DADOS E BOTOES das telas Publicacao, Reels e TikTok, Configuracoes e Liberar espaco da interface nova (telas em
-# HTML, docs/INTERFACE_NOVA.md). Usa as mesmas funcoes do Studio de antes (publicacao/fila.py, publicacao/claude_pc.py,
-# redes_sociais/*, nucleo/espaco.py); aqui so transforma em texto pronto para a tela e faz o que cada botao fazia
-# nas telas antigas (interface/pagina_publicacao.py, janela_publicar.py, pagina_redes_sociais.py,
-# pagina_configuracoes.py e janela_espaco.py). Os textos das perguntas sao os mesmos de la.
+# HTML, docs/INTERFACE_NOVA.md). Usa os motores (publicacao/fila.py, publicacao/claude_pc.py,
+# redes_sociais/*, nucleo/espaco.py); aqui so transforma em texto pronto para a tela e faz o que cada botao pede.
 import os
 import uuid
 from pathlib import Path

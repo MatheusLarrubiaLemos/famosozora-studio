@@ -36,7 +36,7 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   apagado de vez: vai para a Lixeira (`nucleo/limpeza.py`, que tenta de novo se o Windows estiver segurando o arquivo).
 
 ## Como as partes conversam
-- **A tela** (`app/interface/`) roda os passos pesados como **processos separados**: `rodar_script("modulo", ...)`
+- **A tela** (`app/interface_web/`) roda os passos pesados como **processos separados**: `rodar_script("modulo", ...)`
   (com o Studio aberto: escondido, saída na tela Tarefa; sem ele: janela preta) (`python -m nucleo.transcrever`, `shorts.gerar_shorts`, `videos_longos.editar_episodio`...).
   Cada script usa `comum.rodar(main)` (erro → registro + código de saída 1; `--pausar` espera o ENTER).
 - **Transcrição** (`nucleo/transcrever.transcrever_audio`, 1.15.1): vídeo com mais de ~30 min vai em blocos de
@@ -53,54 +53,21 @@ Atualize este arquivo quando mudar algo importante na estrutura.
 - **Andamento com pesos** (1.15.1): `autoedit.base.usar_pesos(PESOS_LONGO)` faz o `progresso` escrever
   `| total xx%`; `nucleo/progresso.ler_linha` usa esse total em vez de contar as `[k/n]` como iguais.
   Versão leve (`autoedit/proxy.gerar_proxy`): tenta `gpu` (CUDA + `scale_cuda` + NVENC) → `nvenc` → `x264`.
-- **Trabalho curto na própria tela** vai em segundo plano com `utilidades.em_segundo_plano` (o Tkinter só aceita
-  mexer na tela pela linha principal). Nunca rodar ffmpeg/cópia de vídeo direto num botão.
-- **Nada de janela solta (desde a 1.9.2)**: toda "janela" é criada com `telas.nova_janela(pai)` (no lugar de
-  `tk.Toplevel`) e vira uma `TelaInterna` dentro da janela principal (barra "← Voltar", "Abertas agora" na lateral;
-  `Navegacao` em `studio.navegacao`). Ela aceita os comandos de janela (title, geometry < 1000 de largura = tela
-  pequena centralizada, protocol, lift, deiconify...) e copia a etiqueta (bindtags) para os widgets de dentro, para os
-  atalhos de `self.jan.bind` funcionarem. Eventos `<<TelaMostrada>>` / `<<TelaEscondida>>`. `rodar_script(...)` com
-  o Studio aberto roda ESCONDIDO e mostra a saída na tela Tarefa (`interface/tela_tarefa.py`; lê `xx%`, `[n/total]`,
-  responde `input()`). Sem o Studio (testes, scripts sozinhos) `nova_janela` devolve um `tk.Toplevel`. Nos testes:
-  `telas.janelas(st)` lista as abertas.
-- **Janelas que abrem uma vez só**: `utilidades.janela_ja_aberta(chave)` / `lembrar_janela(chave, obj)` (publicar,
-  revisão do vídeo longo, Claude por projeto, Excluir); o editor de legendas usa `EditorLegendas.abrir()`.
-- **Atualização** (`nucleo/atualizacao.py`): ao abrir (instalado: Release; dev: `sincronizar_antes_de_abrir`) e, desde
-  a 1.11.5, de hora em hora com o Studio aberto (`Studio.procurar_atualizacao_de_hora_em_hora`, `sozinho=True`: aviso
-  no canto uma vez + botão `btn_atualizacao` na barra da esquerda, sem abrir tela). O "Atualizar agora" pergunta se
-  tem tarefa rodando (`_pode_atualizar_agora`) e fecha com `fechar(perguntar=False)`.
-- **Menus de botão direito**: `interface/menus.py` (todo menu ganha "🐞 Reportar bug" no fim). Cores e estilos:
-  `interface/tema.py`. Avisos no canto: `notificacao.notificar`.
-- A lista de projetos é recalculada a cada 4 s (`Studio.auto_atualizar` → `nucleo/projetos.listar_projetos`) e só
-  redesenha quando a "assinatura" muda.
+- **Trabalho curto** vai numa linha separada com `acoes.rodar_funcao`. Nunca rodar ffmpeg/cópia de vídeo direto num botão.
+- **Nada de janela solta**: as janelas são desenhadas por cima da tela (`Janelas`, `web/janelas.js`), uma de cada vez.
+- **Atualização** (`nucleo/atualizacao.py` procura; `interface_web/abertura.py` avisa; `interface_web/programa.py` baixa, instala e
+  fecha): ao abrir (instalado: Release; dev: `sincronizar_antes_de_abrir`) e de hora em hora. O "Atualizar" pergunta se tem tarefa
+  rodando.
+- **Botão direito**: `web/programa.js` (todo menu ganha "🐞 Reportar bug" no fim).
 - `subprocess` chamado a partir da tela (pythonw) precisa de `creationflags=CREATE_NO_WINDOW`, senão pisca uma
   janela preta (`nucleo/video.SEM_JANELA`).
 
-## Design (1.13.0)
-- **Tema único** (`interface/tema.py`): toda cor e fonte vem de lá (teste em `testes/test_1_13_0.py` procura cor/fonte
-  solta); letra mínima 9; contraste ≥ 4,5:1 (`PARES_DE_CONTRASTE`); emoji só em menu via `tema.com_icone(acao, texto)`.
-- **Trilha de etapas** (`interface/trilha.py`) nas abas Shorts e Vídeos longos; as etapas e os números do cartão vêm de
-  `nucleo/etapas.py` (cache por data+tamanho do arquivo; `info["etapas"]`, `info["numeros"]`, `info["numeros_longo"]`).
-- **Andamento das tarefas** (`nucleo/progresso.py`): lê "[k/n] etapa xx%" e "falta ~HH:MM:SS" da saída; usado pela tela
-  Tarefa (frase grande, %, tempo que falta, "Ver detalhes", botões do que fazer depois em `acoes_depois`) e pelo
-  "Rodando agora" do Início. Início = Continuar (`Studio.itens_para_continuar`), Rodando agora, próximos 7 dias.
-- **Avisos**: `notificacao.HISTORICO` (últimos 30, só na memória) + sino na barra lateral (`interface/janela_avisos.py`).
-- **Visual cinza e tela limpa (1.16.0)**: paleta toda cinza (`DESTAQUE` = cinza bem claro com letra escura no lugar
-  do laranja; os nomes antigos `LARANJA*` continuam como apelido); fonte "Segoe UI Variable" no Windows 11 (cai para
-  "Segoe UI"). Explicação não fica escrita na tela: vai para o **balão** (`interface/dica.py`): `dica(widget, texto)`
-  em botão, `info(rotulo, texto)` em texto (fica sublinhado); abre com o mouse parado `ESPERA_MS` (3 s); o texto pode
-  ser uma lista de (frase, cor).
-- **Laranja-fogo (1.18.0)**: `DESTAQUE = #FF9F1C` (hover `#FFB54D`), sempre com `TEXTO_ESCURO` em cima; o resto da
-  paleta segue cinza. `AMARELO` (atenção) virou um vermelho bem claro (`#F7B2A8`) para não confundir com o destaque (o
-  nome ficou para não mexer no código todo). Na interface nova: `--destaque` / `--amarelo` no `web/estilo.css`.
-- **Menu lateral recolhível (1.16.0)**: `Studio.alternar_lateral` (botão ☰, `Ctrl+B`) anima a largura de
-  `self.lateral` (`LARGURA_LATERAL` ↔ `LARGURA_LATERAL_FECHADA`) pelo `interface/animacao.py`; fechado, os itens
-  mostram só o símbolo (`b.textos`). Guardado em `ajustes` (`menu_lateral_fechado`).
-- **Animação de painel (1.16.1)**: `interface/animacao.deslizar(painel, de, para, vizinho=...)` é o jeito único de um
-  painel abrir/fechar deslizando (menu da esquerda, lista de lives do editor). Durante a animação o vizinho fica
-  solto (`place`) com largura fixa e só acompanha a borda; no fim volta ao `pack` com as mesmas opções e na mesma
-  ordem. Assim a tela ao lado não é redesenhada a cada passo (no Windows isso deixava pedaços pretos). Painel novo
-  que abre e fecha: use este módulo.
+## Design
+- **Cores**: só as variáveis do começo do `interface_web/web/estilo.css`. Paleta cinza com um destaque laranja-fogo
+  (`--destaque: #ff9f1c`, letra escura em cima). Emoji só em menu.
+- **Etapas e números de cada projeto**: `nucleo/etapas.py` (cache por data+tamanho do arquivo; `info["etapas"]`,
+  `info["numeros"]`, `info["numeros_longo"]`), desenhados pelo `web/telas.js`.
+- **Andamento das tarefas** (`nucleo/progresso.py`): lê "[k/n] etapa xx%" e "falta ~HH:MM:SS" da saída; usado pelo Rodando agora.
 
 ## Shorts (detalhes)
 - `shorts/gerar_shorts.py`: mede o corte, prepara a legenda (`legendas.py`: retranscrição com Whisper mais preciso
@@ -152,7 +119,7 @@ Atualize este arquivo quando mudar algo importante na estrutura.
 - **Refazer do zero**: `gerar_shorts --so N --do-zero` (ação `renderizar_do_zero`) decide a montagem de novo (Short de antes da 1.22.0).
 - **Conferir a nota com o kit ouro**: `shorts/calibrar.py`. **Medir o pedido**: `testes/medir_escolha.py`, com as lives
   inventadas de `testes/amostras_escolha/`.
-- **Lote** (`shorts/lote.py`, telas `janela_preparar_lote.py` e `janela_lote.py`): vários vídeos; duas linhas ao
+- **Lote** (`shorts/lote.py`, telas em `interface_web/lote.py` + `web/lote.js`): vários vídeos; duas linhas ao
   mesmo tempo (linha 1: transcrever + Claude; linha 2: gerar Shorts), processos escondidos, estado em `lote.json`
   (retoma se o app fechar). O progresso vem lendo a saída (`[n/total]`, `xx%`).
 
@@ -161,8 +128,8 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   pedido pela entrada do programa; tenta 3 vezes (login vencido = `ErroLogin`: para na hora, e a
   análise da live também para em vez de seguir sem o Claude); JSON errado = pede de novo uma vez; live longa = partes
   (`dividir_transcricao`) pedidas ao mesmo tempo (`pedir_partes`, 2 por padrão). Usado por
-  `shorts/cortes_com_claude.py` e `videos_longos/edicao_com_claude.py`; tela de progresso `janela_claude.py`.
-- **Publicar** (`publicacao/`): `rascunhos.py` (título, descrição, horário) → revisão `janela_publicar.py` →
+  `shorts/cortes_com_claude.py` e `videos_longos/edicao_com_claude.py`.
+- **Publicar** (`publicacao/`): `rascunhos.py` (título, descrição, horário) → revisão (`interface_web/paginas.py`) →
   `fila.py` (status na fila/enviando/agendado/publicado/erro) → `pacote.py` (pasta em `publicar\` com o vídeo
   LIGADO por hard link ou copiado, thumb, `dados.txt`) → `claude_pc.py` (abre o Claude Code com `--chrome`, ou
   copia o pedido para o Cowork). O Claude grava `resultado.json` no pacote; a tela Publicação confere a cada 4 s.
@@ -210,16 +177,13 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   "Publicar" quando `episodios_da_live` tem mais de um. `projetos._passo_de_varios_episodios` acerta o passo.
 
 ## Vídeo longo
-- **Aba Vídeos longos = 4 passos** (Juntar, Transcrever, Editar, Publicar). Juntar (1.13.0) = tela interna
-  `interface/janela_juntar.py` + processo `python -m videos_longos.juntar <final.mp4> <partes...> [--transcrever]`
-  (lista num Canvas com rolagem; `widgets` guarda uma linha por parte e `desenhar` só reempacota na ordem nova;
-  `ordem_natural` = último número do nome)
-  (o `juntar_videos_gui.ps1` ficou sem botão na 1.13.0 e sai na versão seguinte). A "Edição do Claude" ficou só no botão
-  direito: o título/descrição/tags o Publicar pede ao Claude se faltarem (`_pedir_textos_do_episodio`). O `edicao.json`
+- **Aba Vídeos longos = 4 passos** (Juntar, Transcrever, Editar, Publicar). Juntar = janela
+  `web/janelas.js` (`juntar`) + processo `python -m videos_longos.juntar <final.mp4> <partes...> [--transcrever]`. A "Edição do Claude" ficou só no botão
+  direito: o título/descrição/tags o Publicar pede ao Claude se faltarem. O `edicao.json`
   existir NÃO quer dizer que o Claude editou (o Auto-Edit também cria): usar `pedido_edicao.tem_edicao_do_claude`.
 - `videos_longos/pedido_edicao.py` (pedido, formato e normalização do `edicao.json`, plano de trechos),
   `editar_episodio.py` (cada trecho recodificado com corte exato, 2 trechos ao mesmo tempo, depois junta sem
-  recodificar; outro no fim com `outro.py`), revisão `interface/janela_edicao.py`.
+  recodificar; outro no fim com `outro.py`), revisão `web/episodio.js`.
 - **Cortes de pausa automáticos** (`videos_longos/pausas.py`, desde a 1.8.0): além dos trechos grandes do Claude,
   `montar_plano` tira as pausas sem fala (> 4 s), deixando 3 s antes de voltar a falar, 1 s depois, os picos de
   som do jogo (`atividade.json`, medido no "Gerar") e o que o Claude marcou em `manter` no `edicao.json`.
@@ -310,13 +274,9 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   `mover_divisa` (sem histórico; o passo entra no `fim_do_arrasto`), `grudar_divisa` (borda de corte resolvido,
   senão o ímã de palavra/troca), `aprovar_episodio`, `renomear_episodio`, `trocar_episodios` (a divisão do Claude),
   `duracoes_episodios` (pelo `mapa()` do editor: a mesma conta do "Editado"), `divisas_sugeridas` (sinais, só dica,
-  fora do desfazer). `para_dict()` grava `episodios` no longo. `editor/timeline.py`: faixa `episodios` (só longo)
-  depois de `marcadores`; arrasto `("divisa", k)`, alcance do ímã ~8 px; `ao_episodio(k)` ao clicar.
-  `editor/painel_episodios.py` (`EpisodiosDoEditor`, mixin da `JanelaEditor`): aba Episódios do `Notebook` da
-  direita, `atualizar_episodios()` (chamado no `atualizar_tudo`), o título digitado é do episódio pelo `id`
-  (`_titulo_ep_id`), Claude via `JanelaClaude` + `sugerir_com_claude` (salva antes; fechou o editor = `salvar_divisao`),
-  gerar = `rodar_script("videos_longos.editar_episodio", pasta, "--episodio", "1,3")`; o "Gerar" de cima vira "Gerar
-  os episódios aprovados" com mais de um. `episodios.situacao_gerados(pasta, lista)` = gerado / gerar_de_novo
+  fora do desfazer). `para_dict()` grava `episodios` no longo. Na tela: faixa de episódios do
+  `web/timeline.js` e aba Episódios do `web/editor.js`; as ações ficam em `interface_web/cortes.py` (`episodios_*`) e gerar =
+  `videos_longos.editar_episodio pasta --episodio 1,3`. `episodios.situacao_gerados(pasta, lista)` = gerado / gerar_de_novo
   (o `episodio.json` de `epK` tem outro `id`/`inicio`/`fim`) / falta. `nucleo/etapas.py`: `_resumo_edicao` traz
   `episodios` (com `final` de cada um) quando há mais de um; `numeros_longo` junta `gerado` e `agendado`
   (`projeto.json` `episodios_publicados`, Fase 4); `etapas_longo` usa `ETAPAS_LONGO_VARIOS`; `contagem_episodios`.
@@ -347,21 +307,14 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   (clareando), `editar_episodio.juntar` + `metadados_capitulos`. Pedaço pronto = `.ok` com nome pelo hash do que ele
   tem (`nome_do_pedaco`): gerar de novo pula os prontos. Saída `episodio\<título>.mp4` + `episodio.json`
   (`compilacao: true`, `assinatura` dos clipes) + `textos_episodio.txt`; o anterior vai para `antigos\`.
-  Desde a 1.21.0 isto só serve as retrospectivas antigas e o Studio de antes (a nova: "Retrospectiva do ano", no fim).
-  **Telas (Fase 6):** `interface/janela_nova_retrospectiva.py` (tela interna; modos serie/lives/periodo/baixados;
-  `montar` = `compilacao.criar` + `fontes_baixadas.json` `[{video, serie, ep, data}]` na pasta da retrospectiva +
-  `rodar_script("videos_longos.compilacao", pasta, "--preparar")`). `--preparar` chama
-  `preparar_fontes.preparar_da_compilacao` (anota todos os baixados com o número de agora; `anotar_fonte` só marca
-  `fonte_baixada` em projeto novo ou que já era baixado; prepara só quem não tem `melhores.json`; erro numa = fica
-  de fora). `interface/janela_retrospectiva.py` (`JanelaRetrospectiva.abrir(studio, pasta)`, chave
-  `("retrospectiva", pasta)`): lista com rolagem, miniatura do meio do clipe (`imagem_do_video(..., segundo=)`; a
-  chave da miniatura inclui o segundo), ▶ (ffmpeg corta para `DADOS_APP\temp`, em segundo plano), ≡/↑↓, ±2 s,
-  ✕, botão direito (capítulo, trocar por sobra); cada mudança = `compilacao.gravar` na hora. `ja_rodando(pasta)`
+  Desde a 1.21.0 isto só serve as retrospectivas antigas (a nova: "Retrospectiva do ano", no fim). `--preparar` chama
+  `preparar_fontes.preparar_da_compilacao`. **Tela**: `interface_web/extras.py` + `web/janelas.js` (`retrospectiva`): só abre, muda e
+  gera as que já existem; cada mudança = `compilacao.gravar` na hora. `ja_rodando(pasta)`
   impede montar/gerar duas vezes. `compilacao.assinatura` (md5 de projeto/início/fim) diz se o vídeo gerado é o da
   lista de agora. Lista de projetos: `info["tipo"]`/`info["fonte_baixada"]`; `projetos._passo_da_retrospectiva`
   (`proximo_longo` retro_montar → retro_revisar → publicar → pronto; `etapas.etapas_compilacao`:
-  montada/gerada/agendado; `numeros_compilacao`) e `_passo_da_fonte_baixada` (`proximo_longo` "fonte"). Abas:
-  `AbaProjetos.mostra(info)` filtra a lista (a aba Shorts esconde retrospectiva e baixada); o Início também não as
+  montada/gerada/agendado; `numeros_compilacao`) e `_passo_da_fonte_baixada` (`proximo_longo` "fonte"). `interface_web/dados.py` esconde retrospectiva e
+  baixada da tela Shorts; o Início também não as
   põe nos cartões de transcrever/Shorts. Publicar: `rascunho_longo` pega título/descrição/tags do `compilacao.json`
   quando `episodio.json` tem `compilacao`; `publicar_longo` não pede os textos do episódio.
 
@@ -427,14 +380,13 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   `continua_fim`; partes = tuplas de 7 campos, `_parte()` completa as antigas). Ao abrir, o Studio pergunta se quer
   continuar um episódio pela metade (`videos_longos/retomar.py`); ao fechar com tarefa rodando, pergunta e para tudo
   (`tela_tarefa.rodando()`, `parar()` usa `taskkill /T` no Windows).
-- `app/editor/`: `janela_editor.py` (mesma janela para longo e Short; com `container=` fica ENCAIXADO e compacto: desde a
-  1.9.1 o Short é editado dentro de `interface/editor_legendas.py`, coluna da direita, `abrir_video()`), `estado.py` (cérebro testável sem tela),
-  `timeline.py` (Canvas), `player.py` (mpv embutido via `wid`; Linux usa `vo=x11`; sem `libmpv-2.dll` =
-  `PlayerMiniaturas`; `FAMOSOZORA_SEM_MPV=1` nos testes), `arquivos.py`. Short: `edicao_shorts\NN_autoedit.json`
-  (limites + trechos); `gerar_shorts.medir_corte(..., pasta)` lê os `internos`, `montagem` corta com trim+concat e a
-  legenda passa pelo `MapaTempo`. No Linux, fechar o editor destrói a janela ANTES de terminar o mpv (senão X BadWindow).
-- Build: `montar_app.ps1` copia `autoedit` e `editor` e baixa o `libmpv-2.dll` (shinchiro, `mpv-dev-x86_64-*.7z`);
-  se falhar, só avisa.
+- **Editor na tela**: `web/editor.js` + `web/timeline.js`. Longo: `interface_web/cortes.py` (`editor_mudar`: cada botão é uma conta
+  do `editor/estado.py`, testável sem tela) e `/api/salvar`. O mesmo desenho serve o "Ajustar o corte" do Short (`web/ajustar.js`,
+  `corte_abrir`/`corte_mudar`/`corte_salvar`). O vídeo é o do próprio navegador, tocando a cópia leve (sem ela, o original).
+  `editor/arquivos.py` lê e grava. Short: `edicao_shorts\NN_autoedit.json` (limites + trechos); `gerar_shorts.medir_corte(..., pasta)`
+  lê os `internos`, `montagem` corta com trim+concat e a legenda passa pelo `MapaTempo`.
+- **Som do Short**: `interface_web/som_do_short.py` + `web/som.js` (quem fala, música, efeitos; trechos para ouvir em
+  `DADOS_APP\temp\ouvir`).
 
 ## Espaço em disco (limite e "Liberar espaço")
 - `nucleo/espaco.py` (sem tela, testado em `testes/test_espaco.py`): categorias de cada projeto (`copia_leve` =
@@ -448,20 +400,15 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   mais novo (cópia leve, episódio publicado, Shorts publicados) + uma passada só das lives de projeto todo publicado;
   pula projeto com pendente na fila ou tarefa rodando; para quando basta.
 - Ajustes: `limite_espaco_gb` (150) e `espaco_livre_minimo_gb` (50), 0 = desligado (`espaco.limites`).
-- `Studio.conferir_espaco()` (janela_principal): 9 s depois de abrir, quando termina uma tarefa de `tela_tarefa.PESADAS`,
-  quando o lote termina e quando a análise do editor termina. Guarda `studio.espaco`; alerta = item `espaco` no
-  "Continuar" (Depois = `ajustes.json["espaco_depois"]`, `espaco.dispensado`: volta com +10% de uso) e `notificar`
-  uma vez por abertura. `Studio.projetos_rodando()` = pastas nos comandos das tarefas, do lote e com análise rodando.
-- Tela `interface/janela_espaco.py` (`Studio.liberar_espaco(projeto)`, abre uma vez só, chave `"espaco"`): marca a
-  `sugestao`; confirmar roda `janela_espaco.mandar()` em segundo plano (`limpeza.mandar_para_lixeira` /
-  `excluir_projeto`, + `pacotes_dos_videos` dos vídeos levados); `marcar_pacotes_limpos` na linha da tela.
+- **Aviso ao abrir**: `interface_web/abertura.py`. **Tela** Liberar espaço: `web/janelas.js` (`espaco`) + `interface_web/paginas.py`; mandar
+  para a Lixeira roda em segundo plano (`limpeza.mandar_para_lixeira` / `excluir_projeto`, + `pacotes_dos_videos`).
 - A cópia leve some → o editor refaz sozinho: `autoedit/proxy.falta_copia_leve` (analisada, sem proxy ou miniaturas)
-  → `JanelaEditor.refazer_copia_leve` roda `python -m autoedit.proxy <pasta>` (só proxy + miniaturas). O Excluir
+  → a ação `copia_leve` roda `python -m autoedit.proxy <pasta>` (só proxy + miniaturas). O Excluir
   "Só o episódio" também leva a cópia leve (`limpeza.itens_para_excluir`).
 
 ## Reels e TikTok (1.12.0)
-- Aba `interface/pagina_redes_sociais.py` (+ tela "Contas do robô") e pasta `app/redes_sociais/`. Ganchos no resto do
-  código marcados `# redes sociais (1.12.0)` (janela_principal, tela_tarefa, comum, requirements, montar_app, test_telas).
+- Tela em `interface_web/paginas.py` + `web/telas.js` (`TelaRedes`; "Contas do robô" em `janelas.js`) e pasta `app/redes_sociais/`. Ganchos no resto do
+  código marcados `# redes sociais (1.12.0)`.
   `"redes_sociais_ativo": false` = a aba some. Remover de vez: `docs/REDES SOCIAIS.md`, seção 9.
 - Estado: `<pasta de trabalho>\configuracoes\redes_sociais.json` (mesmos `id` da fila do YouTube). Toda mudança por
   `estado.alterar(funcao)` (trava curta `.trava` com O_EXCL): a aba e o processo do robô escrevem ao mesmo tempo.
@@ -481,11 +428,14 @@ Atualize este arquivo quando mudar algo importante na estrutura.
 - Os seletores da 1.12.0 não foram conferidos com as contas do canal antes do lançamento (o dono decidiu testar no
   uso): o primeiro bug de "não achei o botão" se resolve olhando o print/HTML em `erros\` e mudando `seletores.py`.
 
-## Interface nova (o Studio abre nela desde a 1.19.0)
-- **Como abre:** `main.py` → `usar_interface_nova()` (não: `--classico`, `interface_classica` nos ajustes, sem
-  `pasta_trabalho` (1ª vez) ou sem `webview`) → `sincronizar_antes_de_abrir()` → `interface_web/janela.abrir_studio()`
-  (no mesmo processo; devolve False se o WebView2 falhar e o `main.py` abre o Tkinter). `acoes.JANELA["webview"]`
-  guarda a janela (escolher arquivos, fechar ao atualizar). Fechar com tarefa rodando pergunta e para todas.
+## Interface (telas em HTML, a única desde a 1.30.0)
+- **Como abre:** `main.py` → `interface_web/janela.abrir_studio()` (mesmo processo). A primeira vez, a pasta de trabalho e a placa
+  NVIDIA são perguntadas na própria tela (`programa.py` + `web/programa.js`). `acoes.JANELA["webview"]` guarda a janela (escolher
+  arquivos, fechar ao atualizar). Fechar com tarefa rodando pergunta e para todas.
+- **Só há um Studio (1.30.0):** o antigo (Tkinter, `app/interface/`, player mpv) foi apagado; `testes/test_studio_unico.py` barra a volta.
+- **Arrastar vídeo do Explorer:** só a janela sabe o caminho do arquivo: `janela._aceitar_arquivos` → `window.app.soltou([...])` →
+  `videos_soltos` (`do_claude.py`) → pergunta Shorts ou vídeo longo.
+- **Pedidos ao Claude à mão:** `do_claude.py` (pedir/copiar/colar a edição do longo e os cortes, analisar várias lives em fila).
 - **Botões das telas:** `POST /api/acao` → `acoes.executar` tenta, nesta ordem, `paginas` (Publicação, revisão de
   publicar, Reels e TikTok, Configurações, Liberar espaço), `legendas` (revisar Shorts), `extras` (juntar,
   retrospectiva), `abertura` (ao abrir: novidades, versão nova, espaço, pacotes antigos) e as ações próprias
@@ -508,16 +458,13 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   e `/midia/`, pedido que o navegador diz vir de outro site (`Origin`, `Sec-Fetch-Site`). Nome de projeto passa sempre por
   `comum.nome_de_pasta`. Testes: `testes/test_portas.py`.
 - `app/interface_web/`: `janela.py` (processo separado, `rodar_script("interface_web.janela", nome, console=False)`
-  pelo `aba_videos_longos.editor_novo`; pywebview + Edge WebView2; ao fechar com mudança pergunta via
+  pywebview + Edge WebView2; ao fechar com mudança pergunta via
   `window.temMudancas()`), `servidor.py` (motor em `127.0.0.1`, porta livre; só projetos de `PASTA_SHORTS`:
-  `/api/projetos`, `/api/editor` (lê com `ler_edicao_longo`), `/api/versoes` (`versoes.todas`), `POST /api/resolver`
-  (`trechos.resolver`), `POST /api/salvar` (`GravadorLongo`: `edicao.anterior.json` na 1a gravação; marcador de
+  `/api/projetos`, `/api/editor` (lê com `ler_edicao_longo`), `/api/versoes` (`versoes.todas`), `POST /api/salvar` (`GravadorLongo`: `edicao.anterior.json` na 1a gravação; marcador de
   capítulo vira capítulo; grava `versao_edicao`), `/midia/video` com Range (o player pula), `/midia/folha`),
   `web/` (`app.js` Início + `?p=` abre direto no editor, `editor.js` player/lista/salvar, `timeline.js` canvas (e a barra de rolagem embaixo dele) com
-  "andares" da onda e busca binária no resultado). Cores das telas novas: variáveis no começo do `web/estilo.css`
-  (mesmos valores do `tema.py`). Testes: `testes/test_1_17_0.py` (servidor de verdade numa porta livre).
-- **Início novo (1.18.0, layout "Grafite + Foco")**: aberto pelo botão "Início novo (em teste)" do Início de hoje
-  (`rodar_script("interface_web.janela")` sem projeto). Dados em `/api/inicio`, montados por `interface_web/inicio.py`:
+  "andares" da onda e busca binária no resultado). Cores das telas novas: variáveis no começo do `web/estilo.css`. Testes: `testes/test_1_17_0.py` (servidor de verdade numa porta livre).
+- **Início (1.18.0, layout "Grafite + Foco")**. Dados em `/api/inicio`, montados por `interface_web/inicio.py`:
   `proximos_passos` ordena por `ORDEM` (Shorts revisar → longo revisar → longo publicar → gerar → cortes →
   transcrever, depois vídeos soltos; o mais recente primeiro), etapas de `info["etapas"]`/`["etapas_longo"]` com a
   "da vez" marcada; lote parado (`shorts.lote`); semana (`publicacao/semana.dias_da_semana`); disco. O "Rodando
@@ -713,7 +660,6 @@ O plano, as decisões e as medições ficam em `docs/PLANO QUALIDADE.md`. Aqui f
   o Short foi feito (`edicao.trecho_usado`): diferente do `cortes.json` de agora = "gere de novo".
 - **Preto e congelado** só param perto de uma emenda ou quando são compridos (`DO_JOGO`): curtos e longe devem ser do jogo.
 - **"Assim mesmo"** só cobre as frases já mostradas naquela revisão (`paginas._perguntados`), na tela e na ponte.
-- O Studio de antes (`interface/janela_publicar.py`) não passa por esta conferência.
 
 ### Studio ligado ao canal (`app/canal/`, 1.24.0)
 - **Login** (`login.py`): OAuth de app instalado. O dono cria a própria chave no Google Cloud (guia `docs/LIGAR O CANAL.html`);

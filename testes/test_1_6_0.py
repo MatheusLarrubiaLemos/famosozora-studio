@@ -342,18 +342,17 @@ def test_erros_tecnicos_viram_portugues_simples():
     assert L._primeiro_erro(["ok", "[ERRO] 403 Forbidden"]).startswith("Não consegui baixar o modelo")
 
 
-def test_transcrever_aceita_varios_videos_na_janela(tmp_path, monkeypatch):
-    """O botao "1 Transcrever video novo" abre uma janela que aceita escolher varios videos de uma vez."""
-    from nucleo import transcrever
+def test_transcrever_sem_dizer_o_video_pega_todos_os_que_faltam(tmp_path, monkeypatch):
+    from nucleo import projetos, transcrever
 
-    videos = [tmp_path / "a.mp4", tmp_path / "b.mp4", tmp_path / "c.mp4"]
+    videos = [tmp_path / "a.mp4", tmp_path / "b.mp4"]
     for v in videos:
         v.write_bytes(b"x")
+    monkeypatch.setattr(projetos, "videos_sem_projeto", lambda: videos)
     monkeypatch.setattr(transcrever.sys, "argv", ["transcrever"])
-    monkeypatch.setattr(
-        transcrever, "escolher_arquivos", lambda titulo, pasta, arquivo="": videos + [tmp_path / "sumiu.mp4"]
-    )
     assert transcrever.escolher_videos() == videos
+    monkeypatch.setattr(transcrever.sys, "argv", ["transcrever", str(videos[1]), str(tmp_path / "sumiu.mp4")])
+    assert transcrever.escolher_videos() == [videos[1]]
 
 
 def test_relogio_anda_mesmo_sem_noticia_da_etapa(tmp_path):

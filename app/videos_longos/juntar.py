@@ -4,20 +4,19 @@
 #     (concat, -c copy), sem perder qualidade e em poucos minutos;
 #   - configuracoes diferentes: RECODIFICA tudo no formato da parte 1 (demora).
 # Os originais nunca sao tocados; o arquivo final nunca sobrescreve outro; se der erro ou for cancelado, so o
-# arquivo NOVO (incompleto) e apagado. No fim anota o video criado em ultimo_video_juntado.txt (o "Transcrever"
-# abre na pasta dele).
+# arquivo NOVO (incompleto) e apagado.
 # 1.20.0: grava tambem "<video final>.partes.json" com onde cada parte (episodio) comeca e termina no video juntado;
 # o Transcrever le esse arquivo, guarda as divisas no projeto.json e marca cada episodio na transcricao.
 # 1.21.0: as marcas feitas na live (autoedit/marcador.py) de cada parte vao para "<video final>.marcas.txt", com o tempo
 # do video juntado (os capitulos das gravacoes nao passam para ele).
-# Uso: python -m videos_longos.juntar <arquivo final.mp4> <parte 1> <parte 2> ... (a tela e interface/janela_juntar.py)
+# Uso: python -m videos_longos.juntar <arquivo final.mp4> <parte 1> <parte 2> ... (a janela e interface_web/web/janelas.js)
 import re
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
-from nucleo.comum import ARQ_ULTIMO_JUNTADO, rodar
+from nucleo.comum import rodar
 from nucleo.video import SEM_JANELA, achar_programa, som_no_tempo
 
 
@@ -265,11 +264,6 @@ def juntar(saida: Path, partes: list) -> Path:
             print(f"Marcas da live: {len(marcas)} (guardadas ao lado do vídeo).")
     except Exception as e:  # noqa: BLE001 - o video ja esta pronto: as marcas nao podem estragar a juncao
         print(f"[AVISO] Não consegui passar as marcas da live para o vídeo juntado ({str(e)[:120]}).")
-    try:
-        ARQ_ULTIMO_JUNTADO.parent.mkdir(parents=True, exist_ok=True)
-        ARQ_ULTIMO_JUNTADO.write_text(str(saida), encoding="utf-8")
-    except OSError:
-        pass
     print(f"\nPronto! Vídeo criado: {saida}\nOs originais não foram tocados.", flush=True)
     return saida
 

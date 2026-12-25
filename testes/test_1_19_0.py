@@ -1,7 +1,7 @@
 # Testes da versao 1.19.0: o Studio abre na interface nova (HTML, desenho "Grafite + Foco"). Confere, com um motor de
 # verdade (so neste PC, porta livre), os botoes das telas novas pelo /api/acao (fila, configuracoes, revisar a legenda
-# de um Short, excluir, espaco, retrospectiva), que a tela so entrega arquivos da pasta de trabalho, a escolha entre a
-# interface nova e o Studio de antes (main.py) e que o HTML carrega todas as telas e janelas.
+# de um Short, excluir, espaco, retrospectiva), que a tela so entrega arquivos da pasta de trabalho, o que aparece
+# ao abrir (novidades, versao nova) e que o HTML carrega todas as telas e janelas.
 import json
 import re
 import urllib.error
@@ -65,12 +65,12 @@ def test_fila_e_configuracoes_pela_tela_nova(motor):
     r = _acao(motor, "fila")
     assert r["ok"] and set(r) >= {"itens", "escondidos", "modo"}
     r = _acao(motor, "config")
-    assert r["ok"] and r["versao"] and "interface_classica" in r
-    assert _acao(motor, "config_salvar", chave="interface_classica", valor=True)["ok"]
+    assert r["ok"] and r["versao"]
+    assert _acao(motor, "config_salvar", chave="verificar_atualizacoes", valor=False)["ok"]
     from nucleo.comum import ler_ajustes, salvar_ajustes
 
-    assert ler_ajustes()["interface_classica"] is True
-    salvar_ajustes({"interface_classica": False})
+    assert ler_ajustes()["verificar_atualizacoes"] is False
+    salvar_ajustes({"verificar_atualizacoes": True})
     r = _acao(motor, "config_salvar", chave="nao_existe", valor=1)
     assert not r["ok"] and "não existe" in r["aviso"]  # erro vira aviso em portugues, nada quebra
 
@@ -136,30 +136,6 @@ def test_midia_so_entrega_arquivos_da_pasta_de_trabalho(motor, projeto_com_short
         assert erro.value.code in (403, 404)
 
 
-# ------------------------------------------------------------------ abrir: interface nova ou Studio de antes
-def test_main_escolhe_a_interface(monkeypatch):
-    import sys
-    import types
-
-    import main
-    from nucleo import comum
-
-    monkeypatch.setitem(sys.modules, "webview", types.ModuleType("webview"))  # finge que o pywebview esta instalado
-    monkeypatch.setattr(sys, "argv", ["main.py"])
-    monkeypatch.setattr(comum, "ler_ajustes", lambda: {"pasta_trabalho": "x"})
-    assert main.usar_interface_nova()
-    monkeypatch.setattr(sys, "argv", ["main.py", "--classico"])
-    assert not main.usar_interface_nova()  # o botao "Studio de antes"
-    monkeypatch.setattr(sys, "argv", ["main.py"])
-    monkeypatch.setattr(comum, "ler_ajustes", lambda: {"pasta_trabalho": "x", "interface_classica": True})
-    assert not main.usar_interface_nova()  # Configuracoes > "Abrir sempre no Studio de antes"
-    monkeypatch.setattr(comum, "ler_ajustes", lambda: {})
-    assert not main.usar_interface_nova()  # primeira vez: o Studio de antes pergunta a pasta de trabalho
-    monkeypatch.setattr(comum, "ler_ajustes", lambda: {"pasta_trabalho": "x"})
-    monkeypatch.setitem(sys.modules, "webview", None)  # sem pywebview: cai no Studio de antes
-    assert not main.usar_interface_nova()
-
-
 def test_abertura_sem_internet_nem_novidades(motor, monkeypatch):
     from nucleo.comum import salvar_ajustes
 
@@ -168,18 +144,17 @@ def test_abertura_sem_internet_nem_novidades(motor, monkeypatch):
         r = _acao(motor, "abertura")
     finally:
         salvar_ajustes({"verificar_atualizacoes": True})
-    assert r["ok"] and r["atualizacao"] is None and r["sem_pasta"] is False
+    assert r["ok"] and r["atualizacao"] is None
     assert _acao(motor, "abertura")["novidades"] == ""  # so mostra uma vez
 
 
 def test_novidades_so_das_versoes_novas(monkeypatch, tmp_path):
-    from interface import utilidades
     from interface_web import abertura
     from nucleo import comum
 
     log = tmp_path / "CHANGELOG.md"
     log.write_text("# Log\n\n## [2.0.0] - x\n- novo\n\n## [1.0.0] - y\n- velho\n", encoding="utf-8")
-    monkeypatch.setattr(utilidades, "ARQ_NOVIDADES", log)
+    monkeypatch.setattr(comum, "PASTA_APP", tmp_path)
     ajustes = {"ultima_versao_vista": "1.0.0"}
     monkeypatch.setattr(comum, "ler_ajustes", lambda: dict(ajustes))
     monkeypatch.setattr(comum, "salvar_ajustes", lambda m: ajustes.update(m))

@@ -15,7 +15,7 @@ Write-Host "== Montando FamosoZora Studio $versao =="
 if (Test-Path $app) { Remove-Item $app -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $app, "$app\ferramentas", "$app\bin", "$app\musicas", "$app\efeitos" | Out-Null
 
-# 1) Python portatil: copia do Python 3.12 instalado (tem tkinter/tcl junto)
+# 1) Python portatil: copia do Python 3.12 instalado (o Studio usa esse, e nao o do PC de quem instala)
 $pyExe = (Get-Command python).Source
 $pyDir = Split-Path $pyExe
 $pyVer = & $pyExe -c "import sys;print('%d.%d' % sys.version_info[:2])"
@@ -28,7 +28,7 @@ Copy-Item $pyDir "$app\python" -Recurse
 if ($LASTEXITCODE -ne 0) { throw "pip nao funcionou na copia do Python" }
 & "$app\python\python.exe" -m pip install --no-warn-script-location -r (Join-Path $ferr "requirements.txt")
 if ($LASTEXITCODE -ne 0) { throw "pip falhou" }
-& "$app\python\python.exe" -c "import tkinter, faster_whisper, sherpa_onnx, numpy; print('bibliotecas OK')"
+& "$app\python\python.exe" -c "import faster_whisper, sherpa_onnx, numpy; print('bibliotecas OK')"
 if ($LASTEXITCODE -ne 0) { throw "teste de import falhou" }
 Get-ChildItem "$app\python" -Recurse -Directory -Filter "__pycache__" | Remove-Item -Recurse -Force
 
@@ -44,29 +44,10 @@ Expand-Archive $zip $tmp
 Get-ChildItem $tmp -Recurse -Include "ffmpeg.exe", "ffprobe.exe" | Copy-Item -Destination "$app\bin"
 & "$app\bin\ffmpeg.exe" -hide_banner -version | Select-Object -First 1
 
-# 2b) libmpv-2.dll (player do editor de video, 1.9.0): compilacao de shinchiro (a mais usada no Windows).
-#     Pega a ultima "mpv-dev-x86_64-AAAAMMDD" (sem o "-v3", que exige processador mais novo). Se falhar, o app sai
-#     sem o player: o editor abre mostrando so as miniaturas e avisa (nao quebra o resto).
-try {
-    $rel = Invoke-RestMethod "https://api.github.com/repos/shinchiro/mpv-winbuild-cmake/releases/latest" -Headers @{ "User-Agent" = "famosozora-build" }
-    $asset = $rel.assets | Where-Object { $_.name -match '^mpv-dev-x86_64-\d{8}-git-.*\.7z$' } | Select-Object -First 1
-    if (-not $asset) { throw "nao achei o mpv-dev-x86_64 no release $($rel.tag_name)" }
-    $mpv7z = Join-Path $env:TEMP "mpv-dev.7z"
-    Invoke-WebRequest $asset.browser_download_url -OutFile $mpv7z
-    $mpvTmp = Join-Path $env:TEMP "mpv_x"
-    if (Test-Path $mpvTmp) { Remove-Item $mpvTmp -Recurse -Force }
-    & 7z x $mpv7z "-o$mpvTmp" -y | Out-Null
-    Get-ChildItem $mpvTmp -Recurse -Filter "libmpv-2.dll" | Select-Object -First 1 | Copy-Item -Destination "$app\bin"
-    if (-not (Test-Path "$app\bin\libmpv-2.dll")) { throw "libmpv-2.dll nao veio no pacote" }
-    Write-Host "libmpv: $($asset.name)"
-} catch {
-    Write-Warning "Sem o libmpv-2.dll ($_). O editor de video vai abrir sem o player (so miniaturas)."
-}
-
 # 3) Scripts, configuracoes padrao, musicas e documentos
 Copy-Item (Join-Path $ferr "*.py"), (Join-Path $ferr "requirements.txt") "$app\ferramentas"
 # redes sociais (1.12.0): + "redes_sociais"
-foreach ($pasta in "interface", "shorts", "videos_longos", "nucleo", "publicacao", "padrao", "autoedit", "editor", "redes_sociais", "interface_web", "qualidade", "canal") {
+foreach ($pasta in "shorts", "videos_longos", "nucleo", "publicacao", "padrao", "autoedit", "editor", "redes_sociais", "interface_web", "qualidade", "canal") {
     Copy-Item (Join-Path $ferr $pasta) "$app\ferramentas\$pasta" -Recurse
 }
 Get-ChildItem "$app\ferramentas" -Recurse -Directory -Filter "__pycache__" | Remove-Item -Recurse -Force
@@ -90,7 +71,7 @@ Set-Content -Path "$app\ferramentas\APP_INSTALADO" -Value "Instalado pelo instal
 
 # teste: o app abre os modulos sem erro (redes sociais 1.12.0: + redes_sociais e patchright)
 Push-Location "$app\ferramentas"
-& "$app\python\python.exe" -c "import main, versao; from nucleo import comum, transcrever, ativar_gpu; from shorts import gerar_shorts, falantes, biblioteca, audio_short, lote, plano_visual, escolha; from videos_longos import pedido_edicao, editar_episodio, outro, edicao_com_claude, juntar; from autoedit import analisar, decidir_cortes, proxy, predefinicoes, olhar_tela, vozes, banco_momentos; from editor import janela_editor, estado, player, arquivos, janela_analise_lote, janela_predefinicoes; from interface import marcar_camera, editor_legendas, janela_principal, janela_publicar, janela_excluir, janela_claude, janela_lote, janela_preparar_lote, reportar_bug, janela_juntar, janela_avisos; from publicacao import conferencia, medir_video, fila, horario, pacote, claude_pc, rascunhos, revisor, thumbs, embalagem, ligacoes, pacote_live, acabamento; from nucleo import claude_local, tocador, selecao, relato_bug, trava; from redes_sociais import estado, lista, legenda, navegador, seletores, tiktok, instagram, postar, conectar; from interface import pagina_redes_sociais; from interface_web import servidor, janela; from qualidade import medidas, comparar, kit_ouro; from canal import cofre, login, api, coletar, comparar as mediana, hoje, partes, retencao, envio, corrigir, chat, jogos; import tkinterdnd2, send2trash, patchright, webview; print('modulos OK', versao.VERSAO, comum.APP_INSTALADO)"
+& "$app\python\python.exe" -c "import main, versao; from nucleo import comum, transcrever, ativar_gpu; from shorts import gerar_shorts, falantes, biblioteca, audio_short, lote, plano_visual, escolha; from videos_longos import pedido_edicao, editar_episodio, outro, edicao_com_claude, juntar; from autoedit import analisar, decidir_cortes, proxy, predefinicoes, olhar_tela, vozes, banco_momentos; from editor import estado, arquivos; from publicacao import conferencia, medir_video, fila, horario, pacote, claude_pc, rascunhos, revisor, thumbs, embalagem, ligacoes, pacote_live, acabamento; from nucleo import claude_local, selecao, relato_bug, trava; from redes_sociais import estado, lista, legenda, navegador, seletores, tiktok, instagram, postar, conectar; from interface_web import servidor, janela, acoes, automacao, programa, lote, cortes, som_do_short, do_claude; from qualidade import medidas, comparar, kit_ouro; from canal import cofre, login, api, coletar, comparar as mediana, hoje, partes, retencao, envio, corrigir, chat, jogos; import send2trash, patchright, webview; print('modulos OK', versao.VERSAO, comum.APP_INSTALADO)"
 $ok = $LASTEXITCODE
 Pop-Location
 if ($ok -ne 0) { throw "teste dos modulos falhou" }

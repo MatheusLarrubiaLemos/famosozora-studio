@@ -1,6 +1,6 @@
 # O "cerebro" do editor de video (sem tela): os trechos, os marcadores, a introducao, a selecao, o ponto de
 # entrada/saida (I/O), o ima nas palavras e trocas de cena, e o desfazer/refazer sem limite.
-# A tela (janela_editor.py) so chama estas funcoes e redesenha. Assim da para testar tudo sem abrir janela.
+# A tela (interface_web/cortes.py) so chama estas funcoes. Assim da para testar tudo sem abrir janela.
 # Video longo: tambem a divisao da live em episodios (faixa "Ep 1, Ep 2..." da timeline; videos_longos/episodios.py
 # faz as contas), que entra no mesmo desfazer/refazer.
 import copy

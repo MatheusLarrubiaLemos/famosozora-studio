@@ -294,5 +294,3 @@ botão de postar é a pessoa.
 - Pedido sem resposta depois de 1 minuto: o Studio está fechado (veja `studio_aberto` e `atualizado_em`).
 - `"Projeto não encontrado"`: copie o `nome` exatamente como está no `estado.json`.
 - Tarefa com `erro`: leia o `erro`; para mais detalhes, a ação `tarefa` com o `id`. Conte à pessoa o que aconteceu.
-- Só há o Studio de antes aberto (o de janelas cinzas): a automação só funciona na interface nova (a que abre sozinha
-  desde a 1.19.0).

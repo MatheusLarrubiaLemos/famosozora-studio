@@ -369,4 +369,4 @@ def test_todo_guia_com_botao_existe_e_vai_no_instalador(monkeypatch):
     monkeypatch.setattr(acoes, "abrir", lambda p: abertos.append(Path(p).name) or True)
     for qual, nome in paginas.GUIAS.items():
         paginas.acao_config("config_guia", {"qual": qual})
-        assert abertos[-1] == nome and f"docs\\{nome}" in pacote, nome
+        assert abertos[-1] == nome and f"\\{nome}" in pacote.replace('raiz "', 'raiz "\\'), nome

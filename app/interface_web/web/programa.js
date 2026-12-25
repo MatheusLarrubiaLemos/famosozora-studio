@@ -277,8 +277,14 @@ Object.assign(Janelas.prototype, {
 window.abrirMenu = abrirMenu;
 window.Trilha = Trilha;
 
-// ---------------------------------------------------------------- F11 = tela cheia; arrastar um video para a janela
-window.addEventListener("keydown", (e) => { if (e.key === "F11") { e.preventDefault(); api("tela_cheia"); } });
+// ---------------------------------------------------------------- F11 = tela cheia; Ctrl+1..9 = telas; arrastar um video para a janela
+window.addEventListener("keydown", (e) => {
+  if (e.key === "F11") { e.preventDefault(); api("tela_cheia"); }
+  if (e.ctrlKey && !e.shiftKey && !e.altKey && /^[1-9]$/.test(e.key)) { // Ctrl+1, Ctrl+2...: as telas, na ordem do menu
+    const item = [...document.querySelectorAll(".menu-item[data-tela]")].filter((b) => !b.hidden)[Number(e.key) - 1];
+    if (item) { e.preventDefault(); item.click(); }
+  }
+});
 for (const qual of ["dragover", "drop"]) window.addEventListener(qual, (e) => { // sem isto a janela abriria o video no lugar do Studio
   if ([...(e.dataTransfer ? e.dataTransfer.types : [])].includes("Files")) e.preventDefault();
 });

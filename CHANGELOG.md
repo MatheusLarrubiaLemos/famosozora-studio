@@ -8,6 +8,26 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
+## [1.30.0] - em andamento
+
+**Agora existe um Studio só. O antigo saiu de vez, e tudo o que ele fazia está na tela nova.**
+
+- **Atualizar não abre mais outro Studio.** A versão nova baixa ali mesmo, com a porcentagem na tela, e o Studio fecha e volta
+  atualizado.
+- **O editor de vídeo ficou completo:** cortar com I, O e X, dividir, marcadores, capítulos, introdução, "Cortar mais" e a aba para
+  separar a live em episódios.
+- **Revisar os Shorts ganhou o que faltava:** quem fala, música e efeitos, ajustar o corte do Short e excluir.
+- **Nas Configurações:** pasta de trabalho, placa NVIDIA, marcar câmera, pessoas e cores e os cortes automáticos.
+- **Lote de Shorts** e **Analisar várias lives** de uma vez.
+- **Vídeos longos > Mais ações:** pedir os cortes grandes ao Claude, copiar o pedido e colar a resposta.
+- **Na revisão do episódio** dá para desligar o outro no fim.
+- **Arraste um vídeo para dentro da janela** e escolha se é para Shorts ou vídeo longo. **F11** deixa em tela cheia e
+  **Ctrl+1, Ctrl+2...** trocam de tela.
+- **"🐞 Reportar bug" no botão direito**, em qualquer tela. Na 1.29.0 ele só existia no Studio antigo.
+- **Os erros mais comuns aparecem em português** ("o disco está cheio", "faltou memória na placa de vídeo").
+- Se o vídeo de uma live foi movido ou apagado, Transcrever avisa em vez de abrir uma janela de escolher arquivo.
+- O instalador ficou menor: saíram o player e as peças que só o antigo usava.
+
 ## [1.29.0] - 2026-12-25
 
 **Os melhores momentos da série agora saem como um vídeo inteiro, e não como uma pilha de cortes separados por telas de texto.**

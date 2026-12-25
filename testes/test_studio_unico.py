@@ -365,3 +365,53 @@ def test_tela_do_lote(navegador, dois_projetos, monkeypatch):
     pag.locator("text=Ver o lote").click()
     pag.locator(".lote-linha .mono", has_text="1 Shorts").wait_for()
     _foto(pag, "lote_pronto")
+
+
+@pytest.mark.lento
+def test_arrastar_colar_analisar_varias_e_atalhos(navegador, monkeypatch, tmp_path):
+    from interface_web import acoes, do_claude
+    from nucleo.comum import PASTA_SHORTS, gravar_json
+
+    pasta = PASTA_SHORTS / "Live para colar"
+    pasta.mkdir(parents=True, exist_ok=True)
+    gravar_json(pasta / "projeto.json", {"video": str(tmp_path / "x.mp4"), "duracao": 600})
+    gravar_json(pasta / "transcricao.json", {"segmentos": [{"inicio": 0, "fim": 500, "texto": "oi", "palavras": []}]})
+    pedidos = []
+    monkeypatch.setattr(acoes, "rodar_script", lambda *a, **k: pedidos.append(a) or acoes.Tarefa("teste"))
+    monkeypatch.setattr(do_claude, "analisar_varias", lambda nomes, sem: pedidos.append((nomes, sem)) or acoes.Tarefa("teste"))
+    pag = navegador
+    try:
+        pag.reload()
+        pag.wait_for_function("window.app && app.janelas && app.projetos")
+        # arrastar um video para a janela (o caminho vem da janela do Windows: janela.py)
+        video = tmp_path / "nova.mkv"
+        video.write_bytes(b"x")
+        pag.evaluate("(c) => { window.app.soltou([c]); }", str(video))
+        pag.click("text=Para vídeo longo")
+        pag.locator("text=Transcrevendo o vídeo").wait_for()
+        assert pedidos[-1][:2] == ("nucleo.transcrever", "--analisar") and pedidos[-1][-1] == str(video)
+        # largar um arquivo na pagina nao troca o Studio pelo arquivo
+        assert pag.evaluate("""() => { const d = new DataTransfer(); d.items.add(new File(["x"], "a.mp4"));
+            const e = new DragEvent("drop", { dataTransfer: d, cancelable: true, bubbles: true });
+            document.body.dispatchEvent(e); return e.defaultPrevented; }""")
+        # Ctrl + numero: as telas na ordem do menu
+        ordem = pag.evaluate("[...document.querySelectorAll('.menu-item[data-tela]')].map((b) => b.dataset.tela)")
+        pag.keyboard.press(f"Control+{ordem.index('longos') + 1}")
+        pag.locator('[data-b="varias"] >> visible=true').click()
+        pag.locator("#janela .lote-linha", has_text="Live para colar").locator("input").check()
+        pag.check("[data-sem-claude]")
+        _foto(pag, "analisar_varias")
+        pag.click('#janela [data-b="ok"]')
+        pag.locator("text=Analisando as lives").wait_for()
+        assert pedidos[-1] == (["Live para colar"], True)
+        # colar a resposta do Claude
+        pag.locator("#tela-longos >> text=Live para colar").first.click()
+        pag.locator("#tela-longos >> text=Colar a resposta do Claude").click()
+        pag.fill("textarea.campo", '{"cortes": [{"inicio": "00:01:00", "fim": "00:03:00", "motivo": "espera"}], "capitulos": []}')
+        _foto(pag, "colar")
+        pag.click("[data-sim]")
+        pag.wait_for_timeout(800)
+        assert (pasta / "edicao.json").exists()
+        _foto(pag, "longos")
+    finally:
+        shutil.rmtree(pasta, ignore_errors=True)

@@ -1,9 +1,7 @@
 // AS JANELAS do Studio (1.19.0, desenho "Grafite + Foco"), abertas por cima da tela: revisar os Shorts (legenda),
 // publicar no YouTube (a revisao antes de publicar), ligar o "Video relacionado" dos Shorts, juntar partes, excluir,
-// liberar espaco, revisar uma retrospectiva antiga e as contas do robo (Reels e TikTok). Fora a do video relacionado
-// (1.21.0), fazem o mesmo que as janelas do Studio de antes (interface/editor_legendas.py, janela_publicar.py,
-// janela_juntar.py, janela_excluir.py, janela_espaco.py, janela_retrospectiva.py e pagina_redes_sociais.py), com o
-// motor em Python (interface_web/legendas.py, paginas.py e extras.py). As janelas da serie ficam em serie.js e a de
+// liberar espaco, revisar uma retrospectiva antiga e as contas do robo (Reels e TikTok). O
+// motor fica em Python (interface_web/legendas.py, paginas.py e extras.py). As janelas da serie ficam em serie.js e a de
 // criar a retrospectiva do ano, em retrospectiva.js. Uma janela aberta de cada vez.
 "use strict";
 

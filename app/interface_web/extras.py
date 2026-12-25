@@ -1,6 +1,5 @@
-# JUNTAR PARTES e as RETROSPECTIVAS ANTIGAS na interface nova (telas em HTML, docs/INTERFACE_NOVA.md). Mesmo trabalho das
-# telas antigas interface/janela_juntar.py e janela_retrospectiva.py, com as mesmas contas (videos_longos/juntar.py e
-# videos_longos/compilacao.py). Os passos pesados (juntar, montar, gerar) rodam como processo separado pelo
+# JUNTAR PARTES e as RETROSPECTIVAS ANTIGAS na interface nova (docs/INTERFACE_NOVA.md). As
+# contas ficam em videos_longos/juntar.py e videos_longos/compilacao.py. Os passos pesados (juntar, montar, gerar) rodam como processo separado pelo
 # acoes.rodar_script e aparecem no "Rodando agora". Retrospectiva nova (1.21.0): interface_web/retrospectiva.py.
 from pathlib import Path
 
