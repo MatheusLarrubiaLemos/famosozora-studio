@@ -8,6 +8,22 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
+## [1.29.0] - 2026-12-25
+
+**Os melhores momentos da série agora saem como um vídeo inteiro, e não como uma pilha de cortes separados por telas de texto.**
+
+- **Acabou a tela "EP 3 · título" no meio do vídeo.** Um episódio emenda no outro direto. O selo "EP 3" no canto e os textos pequenos
+  ("5ª tentativa") também saíram. O nome de cada episódio continua só nos capítulos do YouTube.
+- **A história anda na ordem em que aconteceu.** Antes, o melhor momento de cada episódio pulava para a frente e o final podia sair fora
+  de ordem. Agora o Claude é orientado a achar a história da série e escolher os momentos que contam essa história.
+- **Cada cena tem o seu ritmo.** Na correria as pausas somem e o corte é em cima. No drama o silêncio fica.
+- **Dois momentos quase colados viram uma cena só**, sem corte no meio.
+- **A música acompanha a cena.** Ela entra quando o ritmo muda, segura a cena e depois respira.
+- **Série que já estava analisada:** peça a análise de novo para ter a história em ordem. Os momentos já marcados são aproveitados; só o
+  roteiro é refeito.
+- O Top 10 e a retrospectiva do ano continuam com o texto entre as partes. Para voltar ao jeito de antes na série:
+  `"mm_video_inteiro": false` no `config.json`.
+
 ## [1.28.0] - 2026-12-24
 
 **Tela nova para montar os melhores momentos, no jeito do editor. A mesma para a live e para a série.**

@@ -609,6 +609,9 @@ Plano completo nas fases da 1.20.0 (CHANGELOG). O diagnóstico do jeito antigo e
   um ponto só para os dois) e `na_ponta` (fim ou começo da palavra em que o tempo caiu).
 - `videos_longos/transicoes.py` + `padrao/identidade_melhores.json` (Fase 6): identidade do canal (o perfil só troca a
   cor de destaque), textos `.ass` da cartela e do selo e filtros das emendas (`seco`, `lcut`, `whip`, `flash`).
+- **Vídeo inteiro** (1.29.0, `videos_longos/video_inteiro.py`, `mm_video_inteiro`): as regras da série como um vídeo só (ordem do tempo,
+  `juntar_cenas`, ritmo por clima, `janelas_da_musica`, o texto do pedido). `ligado(cfg, roteiro)` é falso na retrospectiva. O Top 10
+  usa as cartelas dele (`cartelas` em `planejar`).
 - `videos_longos/render_melhores.py` (Fase 6): `planejar` transforma o `roteiro.json` em peças (`cartela`, `trecho`,
   `emenda` = fim de A + começo de B com sobreposição; `final` = fim do último momento + o outro), cada uma em
   `_temp\pecas\<chave>.mp4/.wav` (cache pela chave;

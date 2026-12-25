@@ -31,7 +31,7 @@ from pathlib import Path
 from autoedit.base import assinatura
 from nucleo.comum import carregar_config, gravar_json, ler_json, mover_para_antigos, nome_seguro, rodar, tempo_txt
 from nucleo.video import misturar, som_no_tempo
-from videos_longos import imagem_melhores, transicoes
+from videos_longos import imagem_melhores, transicoes, video_inteiro
 from videos_longos.roteiro_melhores import ABERTURA, bloco_da_peca, bloco_de, rotulo_de
 
 VERSAO = 5  # muda quando o jeito de montar uma peca mudar (refaz todas)
@@ -104,6 +104,7 @@ def planejar(roteiro: dict, fontes: dict, ident: dict, cfg: dict, sinais: dict |
     blocos = {b.get("ep"): b for b in roteiro.get("blocos") or [] if isinstance(b, dict)}
     flash = {e.get("id") for e in roteiro.get("efeitos") or [] if isinstance(e, dict) and e.get("tipo") == "flash"}
     regras = predefinicoes.da("melhores")
+    inteiro = not cartelas and video_inteiro.ligado(cfg, roteiro)  # um video so: nenhuma cartela, tudo emendado
     respiro = float(cfg.get("mm_respiro", 0.7) or 0)
     lentos = {e.get("id") for e in roteiro.get("efeitos") or [] if isinstance(e, dict) and e.get("tipo") == "lento"}
     lentos = lentos & set(roteiro.get("climax") or []) if imagem_melhores.ligados(cfg)["lento"] else set()
@@ -121,10 +122,11 @@ def planejar(roteiro: dict, fontes: dict, ident: dict, cfg: dict, sinais: dict |
         vizinho = proximo if proximo and proximo["ep"] == m["ep"] else None
         if vizinho and a < float(vizinho["inicio"]) < b:  # os dois se cruzam: a cena nao toca duas vezes
             b = float(vizinho["inicio"])
-        if proximo and not cartelas and bloco_de(proximo) == bloco_de(m):
+        if proximo and not cartelas and (inteiro or bloco_de(proximo) == bloco_de(m)):
             # o respiro depois do momento e o som que passa por cima do proximo param antes da proxima palavra
             sobra = _livre(b, fonte, falas_de(m["ep"]), vizinho)
-            mais = min(respiro, max(0.0, sobra - lcut))
+            pausa = video_inteiro.regras_de(m)["respiro"] if inteiro else respiro
+            mais = min(pausa, max(0.0, sobra - lcut))
             b, sobra = b + mais, sobra - mais
         momentos.append({"id": i, "ep": m["ep"], "_bloco": bloco_de(m), "video": str(fonte["video"]), "a": a, "b": b,
                          "_sobra": sobra})  # fmt: skip
@@ -133,7 +135,7 @@ def planejar(roteiro: dict, fontes: dict, ident: dict, cfg: dict, sinais: dict |
         antes = momentos[k - 1] if k else None
         depois = momentos[k + 1] if k + 1 < len(momentos) else None
         novo_bloco = bool(cartelas) or antes is None or antes["_bloco"] != m["_bloco"]
-        texto = _texto_da_cartela(por_id[m["id"]], blocos, cartelas) if novo_bloco else ""
+        texto = _texto_da_cartela(por_id[m["id"]], blocos, cartelas) if novo_bloco and not inteiro else ""
         if texto:
             pecas.append({"tipo": "cartela", "ep": m["ep"], "_bloco": m["_bloco"], "video": m["video"], "t": m["a"],
                           "texto": texto, "id": m["id"], "dur": transicoes.segundos_da_cartela(texto, cartela)})  # fmt: skip
@@ -144,7 +146,7 @@ def planejar(roteiro: dict, fontes: dict, ident: dict, cfg: dict, sinais: dict |
         elif depois is None and outro:
             emenda = _peca_final(m, outro, falas_de(m["ep"]), fontes[m["ep"]], cfg)
             cauda = m["b"] - emenda["a"]
-        elif depois is not None and depois["_bloco"] == m["_bloco"] and not cartelas:
+        elif depois is not None and not cartelas and (inteiro or depois["_bloco"] == m["_bloco"]):
             trans = "flash" if depois["id"] in flash else entre
             j = _em_quadros(min(J, (m["b"] - m["a"]) / 3, (depois["b"] - depois["a"]) / 3), fps)
             meio = float(ident["whip"] if trans == "whip" else ident["flash"]) / 2 if trans in ("whip", "flash") else 0
@@ -158,7 +160,8 @@ def planejar(roteiro: dict, fontes: dict, ident: dict, cfg: dict, sinais: dict |
                       "_bloco": m["_bloco"], **({"ep_b": depois["ep"]} if depois["ep"] != m["ep"] else {})}  # fmt: skip
         x, y = m["a"] + cabeca, m["b"] - cauda
         sinal = (sinais or {}).get(m["ep"])
-        tirar = esperas(x, y, sinal["palavras"], sinal["volume"], sinal["passo"], regras) if sinal else []
+        do_ritmo = {**regras, "silencio_min": video_inteiro.regras_de(por_id[m["id"]])["silencio_min"]} if inteiro else regras
+        tirar = esperas(x, y, sinal["palavras"], sinal["volume"], sinal["passo"], do_ritmo) if sinal else []
         montagem = imagem_melhores.tentativas(por_id[m["id"]], x, y, falas_de(m["ep"]))
         lenta = None
         if m["id"] in lentos and sinal and not montagem:
@@ -266,17 +269,18 @@ def tempos_das_pecas(pecas: list, fps: Fraction) -> list:
 
 
 def capitulos_finais(pecas: list, inicios: list, roteiro: dict) -> list:
-    """Um capitulo por cartela, nos tempos de verdade, o 1o em 0:00 (com ou sem cartela) e cada um com 10 s ou mais."""
+    """Um capitulo por cartela (ou por bloco, quando ele comeca sem cartela), nos tempos de verdade, o 1o em 0:00 e cada um
+    com 10 s ou mais."""
     blocos = {b.get("ep"): b for b in roteiro.get("blocos") or [] if isinstance(b, dict)}
     out = []
     for k, (p, t) in enumerate(zip(pecas, inicios)):
-        if p["tipo"] != "cartela" and k > 0:
+        if p["tipo"] != "cartela" and k > 0 and bloco_da_peca(p) == bloco_da_peca(pecas[k - 1]):
             continue
         bloco = blocos.get(bloco_da_peca(p)) or {}
         t = 0.0 if not out else t
         if out and t - out[-1]["tempo"] < 10:
             continue
-        titulo = bloco.get("capitulo") or p.get("texto") or bloco.get("nome") or str(roteiro.get("titulo") or "Início")
+        titulo = bloco.get("capitulo") or p.get("texto") or bloco.get("nome") or bloco.get("cartela") or str(roteiro.get("titulo") or "Início")
         out.append({"tempo": round(t, 2), "tempo_txt": tempo_txt(t), "titulo": titulo,
                     "titulo_en": bloco.get("capitulo_en") or ""})  # fmt: skip
     return out
@@ -624,6 +628,8 @@ def _contexto(pasta: Path, cod: str | None) -> dict:
     temp.mkdir(parents=True, exist_ok=True)
     do_ano = projeto.get("modo") == "retrospectiva"  # selo "Jogo · mes"; live sem jogo e sem data certa = sem selo
     selos = {ep: str(fontes[ep].get("rotulo") or "") if do_ano else int(ep) for ep in usados}
+    if video_inteiro.ligado(cfg, projeto):  # nenhum texto na tela
+        selos = {ep: "" for ep in usados}
     for ep in usados:
         (temp / f"selo_ep{int(ep):03d}.ass").write_text(
             transicoes.ass_selo(selos[ep], 3600 * 6, largura, altura, ident, lado[ep]), encoding="utf-8")

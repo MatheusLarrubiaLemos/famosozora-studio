@@ -10,8 +10,9 @@ from bisect import bisect_left, bisect_right
 from interface_web import episodio, serie
 from interface_web.acoes import Aviso, _pasta
 from interface_web.escolha import _tempo
+from nucleo.comum import carregar_config
 from videos_longos import revisao_episodio as rev
-from videos_longos import revisao_serie
+from videos_longos import revisao_serie, video_inteiro
 
 JUNTAR = 15.0  # pulo menor que isso (uma pausa tirada) nao separa: na trilha e um pedaco so
 FORA_MIN = 3.0  # pedacinho que saiu e e menor que isso nao aparece embaixo
@@ -152,6 +153,7 @@ def _mudar_live(nome: str, k: int | None, op: str, dados: dict):
 def _da_serie(nome: str, d: dict | None = None) -> dict:
     d = d or serie.abrir(nome)
     pecas, vistos = [], set()
+    inteiro = d["modo"] != "retrospectiva" and video_inteiro.ligado(carregar_config())  # um video so: sem cartela
 
     def peca(m: dict, no_video: bool) -> dict:
         ligados = {e["tipo"]: e["tempo"] for e in m["quando_efeito"]}
@@ -166,7 +168,7 @@ def _da_serie(nome: str, d: dict | None = None) -> dict:
 
     for m in d["momentos"]:
         p, b = peca(m, True), d["blocos"].get(m["bloco"]) or {}
-        if m["bloco"] not in vistos and b:
+        if m["bloco"] not in vistos and b and not inteiro:
             vistos.add(m["bloco"])
             p["cartao"] = {"texto": b.get("cartela") or "", "ativo": bool(b.get("cartela")), "bloco": m["bloco"],
                            "fixo": b.get("papel") != "abertura"}  # fmt: skip
@@ -185,6 +187,9 @@ def _da_serie(nome: str, d: dict | None = None) -> dict:
            f" e montei um vídeo de {_tempo(d['segundos'])}."]  # fmt: skip
     if efeitos:
         fiz.append(f"Pus {_quantos(efeitos, 'efeito', 'efeitos')} (zoom, câmera grande) nas reações.")
+    if inteiro:
+        fiz.append("Emendei tudo num vídeo só, sem texto na tela: corte rápido na correria, pausa no drama. A música entra "
+                   "quando o ritmo muda.")  # fmt: skip
     if cartelas:
         fiz.append(f"Pus {_quantos(cartelas, 'cartela', 'cartelas')} entre as partes, com a música de cada uma.")
     return {"tipo": "serie", "nome": nome, "titulo": d["titulo"], "episodio": None, "episodios": 0,

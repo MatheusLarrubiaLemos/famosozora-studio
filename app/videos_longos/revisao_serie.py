@@ -13,6 +13,7 @@ from autoedit import zonas as zn
 from nucleo.comum import carregar_config, gravar_json, ler_json, tempo_txt
 from videos_longos import roteiro_melhores as rm
 from videos_longos import roteiro_retrospectiva as rr
+from videos_longos import video_inteiro
 
 DESFAZER_MAX = 30
 MUDAM = ("candidatos", "ordem", "blocos", "climax", "efeitos", "musica", "top10", "thumbs", "shorts", "titulo",
@@ -315,7 +316,7 @@ def checklist(rot: dict, c: dict) -> list:
     cortadas = [m for m in ordem if any(_palavra_em(t, palavras_de(c, m["ep"])) for t in (m["inicio"], m["fim"]))]
     item(not cortadas, "Nenhuma palavra cortada ao meio", nomes(cortadas))
     limites = momentos_v2.config_momentos(cfg)
-    minimo, maximo = limites["minimo"], limites["maximo"]
+    minimo, maximo = limites["minimo"], video_inteiro.CENA_MAX if conf.get("inteiro") else limites["maximo"]
     fora = [m for m in ordem if m["fim"] - m["inicio"] < minimo - 0.5
             or (m["fim"] - m["inicio"] > maximo + 0.5 and not m.get("por_que_longo"))]  # fmt: skip
     item(not fora, f"Momentos de {minimo:.0f} a {maximo:.0f} s", nomes(fora))
@@ -330,6 +331,8 @@ def checklist(rot: dict, c: dict) -> list:
         climas = {b.get("clima_musica") for b in rot.get("blocos") or []} | {
             por_id[i].get("clima") for i in rot.get("climax") or [] if i in por_id
         }
+        if conf.get("inteiro"):
+            climas = {m.get("clima") for m in ordem}
         faltam = sorted(x for x in climas if x and not musicas.get(x))
         item(not faltam, "Há música para cada clima", "pasta vazia: " + ", ".join(f"musicas\\{x}" for x in faltam)
              + (" (entra a geral)" if musicas.get("geral") else " (fica sem música)"))  # fmt: skip
@@ -352,6 +355,11 @@ def checklist(rot: dict, c: dict) -> list:
 
 def _itens_da_serie(item, nomes, rot: dict, ordem: list, por_id: dict, conf: dict):
     """O que o manual pede de uma serie: comeca forte, cada episodio abre forte, episodios em ordem."""
+    if conf.get("inteiro"):
+        em_ordem = video_inteiro.em_ordem([m["id"] for m in ordem], por_id)
+        item(ordem and em_ordem == [m["id"] for m in ordem], "A história anda na ordem em que aconteceu",
+             "há momentos fora de ordem: peça o roteiro de novo ou arraste na trilha" if ordem else "o vídeo está vazio")  # fmt: skip
+        return
     melhor = {}
     for m in rot["candidatos"]:
         melhor[m["ep"]] = max(melhor.get(m["ep"], 0), m["nota"])

@@ -154,7 +154,7 @@ def test_bloco_comprido_abre_no_primeiro_forte_e_conta_a_historia_em_ordem():
     cand = [{"id": f"ep{ep:02d}_{k:02d}", "ep": ep, "inicio": 100.0 * k, "fim": 100.0 * k + 40, "pico": 100.0 * k + 30,
              "nota": float(n), "titulo": "x", "tipo": "fail", "clima": "epico", "progresso": True}
             for ep, ns in notas.items() for k, n in enumerate(ns, 1)]  # fmt: skip
-    conf = rm.config_roteiro({}, {})
+    conf = rm.config_roteiro({"mm_video_inteiro": False}, {})
     r = rm.pelo_studio(cand, 12 * 40.0, {}, {}, "S", conf)
     por_id = {m["id"]: m for m in cand}
     blocos = dict(rm.blocos_da_ordem(r["ordem"], por_id))
@@ -166,7 +166,7 @@ def test_bloco_comprido_abre_no_primeiro_forte_e_conta_a_historia_em_ordem():
 def test_nunca_estica_com_momento_morno():
     from videos_longos import roteiro_melhores as rm
 
-    conf = rm.config_roteiro({}, {})
+    conf = rm.config_roteiro({"mm_video_inteiro": False}, {})
     cand = [{"id": f"ep01_{k:02d}", "ep": 1 + k // 6, "inicio": 100.0 * k, "fim": 100.0 * k + 40, "pico": 100.0 * k + 30,
              "nota": 8.0 if k % 2 else 6.0, "titulo": "x", "tipo": "fail", "clima": "epico", "progresso": True}
             for k in range(12)]  # fmt: skip

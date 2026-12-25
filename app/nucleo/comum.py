@@ -301,6 +301,7 @@ def carregar_config() -> dict:
         "mm_teto_por_ep": 0.25,  # no maximo 25% do video de um episodio so
         "mm_abertura": "direto",  # direto (padrao) ou trailer (as diretrizes dizem que video longo nao tem gancho)
         "mm_ordem_por_episodio": True,
+        "mm_video_inteiro": True,  # serie: um video so, na ordem, sem cartela nem texto (false = blocos com cartela)
         "mm_cartela_duracao": 1.2,
         "mm_respiro": 0.7,  # segundos de respiro entre dois momentos
         "mm_jl_cut": 0.3,  # o som do momento anterior entra 0,3 s por cima do proximo (L-cut; render da Fase 6)

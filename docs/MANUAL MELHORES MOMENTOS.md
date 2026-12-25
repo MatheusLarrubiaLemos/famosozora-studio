@@ -24,6 +24,9 @@ fontes, **[R]** é ponto de partida para calibrar com a retenção do canal.
    para cobrir um episódio nem para chegar na duração. [C]
 
 ### B2. Estrutura
+0. **Série = um vídeo inteiro (1.29.0, `mm_video_inteiro`).** Vale mais que os itens abaixo: a história anda na ordem em que
+   aconteceu, sem cartela, sem selo e sem texto na tela; os momentos são escolhidos porque contam a história, e o ritmo varia de cena
+   para cena. As cartelas continuam só na retrospectiva do ano e no Top 10. [pedido do dono]
 1. **Nada de intro, logo, vinheta ou "fala galera".** Abrir com **ação em até 3 s**. Mostre, não anuncie. [E: memo
    do MrBeast; C]
 2. **Ordem:** um **bloco por episódio**, em ordem de episódio. É uma série e o espectador acompanha a progressão.

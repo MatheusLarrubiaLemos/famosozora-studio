@@ -693,7 +693,7 @@ def test_roteiro_pre_selecao_cota_por_episodio_e_episodio_fraco():
 def test_roteiro_validador_e_o_roteiro_do_studio():
     from videos_longos import roteiro_melhores as rm
 
-    conf = rm.config_roteiro({}, {"jogo": "Jogo"})
+    conf = rm.config_roteiro({"mm_video_inteiro": False}, {"jogo": "Jogo"})
     cand, _ = rm.pre_selecionar(_momentos_serie(), 8 * 60.0, conf)
     titulos = {ep: f"título {ep}" for ep in range(1, 7)}
     r = rm.pelo_studio(cand, 8 * 60.0, titulos, {"jogo": "Jogo"}, "Série", conf)
@@ -717,7 +717,7 @@ def test_roteiro_validador_e_o_roteiro_do_studio():
     assert "repete" in erros(ordem=o + o[-1:])
     assert "flash passa do teto" in erros(efeitos=[{"id": o[0], "tipo": "flash", "tempo": 1}] * 2)
     assert "texto passa do teto" in erros(efeitos=[{"id": o[0], "tipo": "texto", "tempo": 1}])
-    terror = rm.config_roteiro({}, {"genero": "terror"})
+    terror = rm.config_roteiro({"mm_video_inteiro": False}, {"genero": "terror"})
     assert not [e for e in rm.validador(cand, 8 * 60.0, terror)({**r, "efeitos": [{"id": o[0], "tipo": "flash",
                                                                                   "tempo": 1}] * 5}) if "flash" in e]
     assert "top10" in erros(top10=r["top10"][:9])
@@ -751,7 +751,7 @@ def test_roteiro_montar_com_o_claude_a_ordem_dele_vale(tmp_path):
 
     def claude(pedido, validar):
         pedidos.append(pedido)
-        conf = rm.config_roteiro({}, {})
+        conf = rm.config_roteiro({"mm_video_inteiro": False}, {})
         cand = [ln.split(" | ")[0] for ln in pedido.split("Candidatos")[1].splitlines()[1:] if " | EP " in ln]
         assert cand and validar({"ordem": ["nao_existe"]})
         por_id = {m["id"]: m for e in eps for m in json.loads((e["pasta"] / "analise" / "momentos_v2.json")
@@ -762,7 +762,7 @@ def test_roteiro_montar_com_o_claude_a_ordem_dele_vale(tmp_path):
         r["titulo"] = "TÍTULO DO CLAUDE"
         return r
 
-    r = rm.montar(tmp_path, eps, {"jogo": "Jogo"}, "Série", pedir=claude, cfg={})
+    r = rm.montar(tmp_path, eps, {"jogo": "Jogo"}, "Série", pedir=claude, cfg={"mm_video_inteiro": False})
     assert len(pedidos) == 1 and "### B1." in pedidos[0] and "### B9." in pedidos[0] and "### B3." not in pedidos[0]
     assert r["fonte"] == "claude" and r["titulo"] == "TÍTULO DO CLAUDE"
     guardado = rm.guardado(tmp_path)
@@ -866,7 +866,7 @@ def test_render_plano_das_pecas_na_ordem_do_roteiro():
     ident = tr.identidade({}, {})
     fontes = {1: {"video": "a.mp4", "fim_util": 100, "zonas": [{"inicio": 60.4, "fim": 70}]},
               2: {"video": "b.mp4", "fim_util": 100, "zonas": []}}  # fmt: skip
-    pecas = r.planejar(_roteiro_pequeno(), fontes, ident, {"mm_respiro": 0.7})
+    pecas = r.planejar(_roteiro_pequeno(), fontes, ident, {"mm_respiro": 0.7, "mm_video_inteiro": False})
     assert [p["tipo"] for p in pecas] == ["cartela", "trecho", "emenda", "trecho", "cartela", "trecho"]
     emenda = pecas[2]
     assert emenda["trans"] == "lcut" and emenda["j"] == 1.5 and emenda["lcut"] == 0.3
@@ -876,7 +876,7 @@ def test_render_plano_das_pecas_na_ordem_do_roteiro():
     assert pecas[3]["a"] == 11.5 and not pecas[3]["fade_in"] and pecas[3]["b"] == 16.0
     assert pecas[4]["texto"] == "EP 2 · ponte" and pecas[5]["video"] == "b.mp4"
     flash = {**_roteiro_pequeno(), "efeitos": [{"id": "ep01_02", "tipo": "flash"}]}
-    assert r.planejar(flash, fontes, ident, {})[2]["trans"] == "flash"
+    assert r.planejar(flash, fontes, ident, {"mm_video_inteiro": False})[2]["trans"] == "flash"
     inicios = r.tempos_das_pecas(pecas, Fraction(30))
     caps = r.capitulos_finais(pecas, inicios, _roteiro_pequeno())
     assert [c["titulo"] for c in caps] == ["EP 1 · começo", "EP 2 · ponte"]
@@ -986,7 +986,7 @@ def test_ponta_a_ponta_render_da_serie(tmp_path, monkeypatch):
         volume = mix.medir("ffmpeg", ["-i", str(arq)])
         assert volume["i"] == pytest.approx(-14, abs=1) and volume["tp"] <= -1.0, volume
         assert v["legendas"][0].endswith(".pt.srt")
-    assert res["musica"] and res["musica"][0]["motivo"] == "cartela" and mix.ARQ_USADAS.exists()
+    assert res["musica"] and res["musica"][0]["motivo"] == "ritmo" and mix.ARQ_USADAS.exists()
     n = len(top["momentos"])
     assert top["capitulos"][0]["titulo"].startswith(f"#{n} ") and top["capitulos"][-1]["titulo"].startswith("#1 ")
     assert len(top["capitulos"]) == n and len(kit["thumbs"]) == 3
@@ -1138,7 +1138,7 @@ def test_imagem_tetos_e_desliga_tudo():
     rot["candidatos"][0]["contexto_tela"] = "5ª tentativa"
     conf = rm.config_roteiro({}, {})
     cam = {1: [0, 0, 0.25, 0.25], 2: [0, 0, 0.25, 0.25]}
-    conta = im.enfeitar(pecas, inicios, rot, {}, conf, {}, cam, {})
+    conta = im.enfeitar(pecas, inicios, rot, {"mm_video_inteiro": False}, conf, {}, cam, {})
     assert conta == {"camera": 2, "zoom": 0, "texto": 0, "contexto": 1}  # 1 camera a cada 3 min; impacto desligado
     assert [p["id"] for p in pecas if p.get("fx")] == ["m0", "m5"]
     rot, pecas, inicios, _ = _video_montado()
@@ -1362,7 +1362,7 @@ def test_checklist_barra_e_deixa_gerar_mesmo_assim(serie_na_tela, monkeypatch):
     rot = _roteiro_de(serie_na_tela)
     bom = {x["texto"]: x["ok"] for x in rev.checklist(rot, rev.contexto(serie_na_tela))}
     for texto in ("Nenhum momento em intro, despedida, outro ou espera", "Nenhuma palavra cortada ao meio",
-                  "O 1º momento é forte", "Capítulos começando em 0:00", "Efeitos dentro do limite"):  # fmt: skip
+                  "A história anda na ordem em que aconteceu", "Capítulos começando em 0:00", "Efeitos dentro do limite"):  # fmt: skip
         assert bom[texto], texto
     ruim = {**rot, "candidatos": [{**m, "inicio": 10.3} if m["id"] == "ep01_00" else m for m in rot["candidatos"]],
             "ordem": ["ep01_03", *[i for i in rot["ordem"] if i != "ep01_03"]]}  # fmt: skip
@@ -1370,7 +1370,7 @@ def test_checklist_barra_e_deixa_gerar_mesmo_assim(serie_na_tela, monkeypatch):
     r = serie.executar("serie_gerar", {"p": serie_na_tela.name})
     erros = {x["texto"] for x in r["checklist"] if not x["ok"]}
     assert not r["gerando"] and not rodou and {"Nenhum momento em intro, despedida, outro ou espera",
-        "Nenhuma palavra cortada ao meio", "O 1º momento é forte"} <= erros  # fmt: skip
+        "Nenhuma palavra cortada ao meio", "A história anda na ordem em que aconteceu"} <= erros  # fmt: skip
     r = serie.executar("serie_gerar", {"p": serie_na_tela.name, "mesmo_assim": True})
     assert r["gerando"] and rodou[0][0] == "videos_longos.render_melhores"
 

@@ -15,6 +15,7 @@ from datetime import datetime
 from pathlib import Path
 
 from nucleo.comum import PASTA_CANAL, gravar_json, ler_json
+from videos_longos import video_inteiro
 from videos_longos.roteiro_melhores import bloco_da_peca, bloco_de
 
 TAXA = 48000
@@ -280,7 +281,7 @@ def escolher_faixas(janelas: list, conf: dict, serie: str, usadas: list) -> tupl
     avisos, faltam, ultima, out = [], set(), {}, []
     for k, x in enumerate(janelas):
         clima = x["clima"]
-        if conf["paleta"] and clima not in conf["paleta"] and x["motivo"] != "climax":
+        if conf["paleta"] and clima not in conf["paleta"] and x["motivo"] not in ("climax", "ritmo"):
             clima = conf["paleta"][0]  # a mesma familia de musica na serie toda (perfil)
         opcoes = todas.get(clima)
         if not opcoes:
@@ -493,6 +494,9 @@ def planejar(roteiro: dict, pecas: list, inicios: list, palavras: dict, cfg: dic
         janelas, avisos = [], []
     elif conf["modo"] == "cama":
         janelas, avisos = janelas_da_cama(roteiro, linhas, conf), []
+    elif video_inteiro.ligado(cfg, roteiro) and not any(p["tipo"] == "cartela" for p in pecas):
+        cenas = {m["id"]: m for m in roteiro.get("candidatos") or []}
+        janelas, avisos = video_inteiro.janelas_da_musica(linhas, cenas, falas(ws, 0.35), conf["min_faixa"]), []
     else:
         janelas, avisos = janelas_pontuais(roteiro, pecas, inicios, linhas, ws, conf)
     janelas = _ate_o_agradecimento(janelas, pecas, inicios)

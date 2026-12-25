@@ -18,7 +18,7 @@ from pathlib import Path
 from autoedit import momentos_v2
 from autoedit import zonas as zn
 from nucleo.comum import carregar_config, gravar_json, ler_json, tempo_txt
-from videos_longos import dois_sinais
+from videos_longos import dois_sinais, video_inteiro
 
 VERSAO = 1
 ARQUIVO = "roteiro.json"
@@ -46,8 +46,9 @@ def config_roteiro(cfg: dict | None = None, perfil: dict | None = None) -> dict:
             v = max(minimo, v)
         return min(maximo, v) if maximo is not None else v
 
-    top10 = perfil.get("top10")
+    top10, inteiro = perfil.get("top10"), video_inteiro.ligado(cfg)
     return {
+        "inteiro": inteiro,  # um video so, sem cartelas (video_inteiro.py)
         "modelo": str(cfg.get("mm_modelo_roteiro") or "opus"),
         "min_por_hora": momentos_v2.minutos_por_hora(cfg),
         "nota_minima": num("mm_nota_minima", 7, 1, 10),
@@ -57,7 +58,7 @@ def config_roteiro(cfg: dict | None = None, perfil: dict | None = None) -> dict:
         "teto_por_ep": num("mm_teto_por_ep", 0.25, 0.05, 1),
         "abertura": "trailer" if cfg.get("mm_abertura") == "trailer" else "direto",
         "ordem_por_episodio": bool(cfg.get("mm_ordem_por_episodio", True)),
-        "cartela": num("mm_cartela_duracao", 1.2, 0.5, 3),
+        "cartela": 0.0 if inteiro else num("mm_cartela_duracao", 1.2, 0.5, 3),
         "respiro": num("mm_respiro", 0.7, 0, 2),
         "flash_min": num("mm_teto_flash_min", 15, 1),
         "camera_min": num("mm_teto_camera_min", 3, 0.5),
@@ -238,6 +239,24 @@ def _linha_candidato(m: dict, som: str = "") -> str:
             f" | som: {som or '-'} | {m.get('por_que') or ''}" + (MARCADO if m.get("marcado") else ""))  # fmt: skip
 
 
+def _regras_da_ordem(conf: dict) -> str:
+    """O que o validador cobra da ordem, no pedido do roteiro."""
+    if conf["inteiro"]:
+        return ("- ordem: ids dos candidatos, sem repetir, na ordem em que aconteceram (episódio e, dentro dele, o tempo). "
+                "blocos: um por episódio, com abre_com = o 1º momento dele na ordem.\n"
+                f"- Momento leve (progresso: não E nota abaixo de {LEVE_NOTA:g}): no máximo 1 a cada {LEVE_A_CADA} do episódio "
+                "(episódio curto: 1). Piada forte não é leve.\n")  # fmt: skip
+    return (
+        "- ordem: ids dos candidatos, sem repetir. Um bloco por episódio, episódios em ordem; dentro do bloco, o "
+        "abre_com primeiro e depois ordem cronológica (o último momento do vídeo pode ser o clímax fora de ordem). "
+        "Prefira abrir com o primeiro momento forte do episódio, na ordem em que aconteceu: puxar um de mais adiante só "
+        "vale se ele não entregar o desfecho do que vem depois.\n"
+        "- o 1º momento do vídeo tem nota 8 ou mais; cada bloco abre com nota 7 ou mais; o vídeo termina num "
+        f"momento de nota 8 ou mais. Momento leve (progresso: não E nota abaixo de {LEVE_NOTA:g}): no máximo 1 a cada "
+        f"{LEVE_A_CADA} do bloco (bloco curto: 1). Piada forte não é leve.\n"
+    )  # fmt: skip
+
+
 def pedido(candidatos: list, titulos_ep: dict, duracao: dict, perfil: dict, serie: str, conf: dict,
            partes: list, sons=None) -> str:  # fmt: skip
     """sons = o que o detector ouviu em cada momento (dois_sinais.Sons)."""
@@ -256,16 +275,11 @@ def pedido(candidatos: list, titulos_ep: dict, duracao: dict, perfil: dict, seri
         + (f"O material passa do teto: divida em {len(partes)} partes por arco (episódios seguidos).\n"
            if len(partes) > 1 else "")
         + "Regras do manual do editor (siga à risca):\n" + regras + "\n\n"
+        + (video_inteiro.PEDIDO + "\n" if conf["inteiro"] else "")
         + (f"{perfil['aprendizado']}\n\n" if perfil.get("aprendizado") else "")
         + "O que o Studio confere na sua resposta:\n"
-        "- ordem: ids dos candidatos, sem repetir. Um bloco por episódio, episódios em ordem; dentro do bloco, o "
-        "abre_com primeiro e depois ordem cronológica (o último momento do vídeo pode ser o clímax fora de ordem). "
-        "Prefira abrir com o primeiro momento forte do episódio, na ordem em que aconteceu: puxar um de mais adiante só "
-        "vale se ele não entregar o desfecho do que vem depois.\n"
-        "- o 1º momento do vídeo tem nota 8 ou mais; cada bloco abre com nota 7 ou mais; o vídeo termina num "
-        f"momento de nota 8 ou mais. Momento leve (progresso: não E nota abaixo de {LEVE_NOTA:g}): no máximo 1 a cada "
-        f"{LEVE_A_CADA} do bloco (bloco curto: 1). Piada forte não é leve.\n"
-        f"- abertura: {conf['abertura']} (direto = sem trailer, sem intro: começa no 1º momento).\n"
+        + _regras_da_ordem(conf)
+        + f"- abertura: {conf['abertura']} (direto = sem trailer, sem intro: começa no 1º momento).\n"
         f"- efeitos ({', '.join(EFEITOS)}; tempo relativo ao começo do momento): {efeitos}.\n" + dois_sinais.REGRA
         + f"- musica: motivo um de {', '.join(MOTIVOS_MUSICA)}; clima um de {', '.join(momentos_v2.CLIMAS)}; "
         "id_ou_cartela = um id ou \"cartela:<ep>\"; tempos relativos (s).\n"
@@ -337,13 +351,16 @@ def validador(candidatos: list, alvo: float, conf: dict):
             erros.append(f"os momentos somam {tempo_txt(total)}; o alvo é {tempo_txt(alvo)} (de "
                          f"{tempo_txt(FAIXA_DURACAO[0] * base)} a {tempo_txt(FAIXA_DURACAO[1] * max(alvo, base))})")  # fmt: skip
         primeiro, ultimo = por_id[ordem[0]], por_id[ordem[-1]]
-        if primeiro["nota"] < min(8, melhor_do_ep[primeiro["ep"]]):
+        if conf["inteiro"]:
+            if ordem != video_inteiro.em_ordem(ordem, por_id):
+                erros.append("a ordem precisa ser a ordem em que os momentos aconteceram, no vídeo inteiro")
+        elif primeiro["nota"] < min(8, melhor_do_ep[primeiro["ep"]]):
             erros.append(f"o 1º momento ({ordem[0]}) tem nota {primeiro['nota']:g}: abra com um de nota 8 ou mais")
-        if ultimo["nota"] < min(8, melhor_do_ep[ultimo["ep"]]):
+        if not conf["inteiro"] and ultimo["nota"] < min(8, melhor_do_ep[ultimo["ep"]]):
             erros.append(f"o vídeo termina em {ordem[-1]} (nota {ultimo['nota']:g}): termine num pico (nota 8+)")
         for k, (ep, ids) in enumerate(blocos):
             abre = por_id[ids[0]]
-            if abre["nota"] < min(7, melhor_do_ep[ep]):
+            if not conf["inteiro"] and abre["nota"] < min(7, melhor_do_ep[ep]):
                 erros.append(f"o bloco do EP {ep} abre com {ids[0]} (nota {abre['nota']:g}): abra com nota 7+")
             resto = ids[1:-1] if k == len(blocos) - 1 else ids[1:]  # o fim do video pode ser o climax
             inicios = [por_id[i]["inicio"] for i in resto]
@@ -492,6 +509,8 @@ def pelo_studio(candidatos: list, alvo: float, titulos_ep: dict, perfil: dict, s
             if fim["nota"] >= 8 or fim["nota"] >= abre["nota"]:
                 resto = [m for m in resto if m is not fim] + [fim]
         ids = _sem_leves_demais([abre, *resto])
+        if conf["inteiro"]:
+            ids = video_inteiro.em_ordem(ids, {m["id"]: m for m in doep})
         ordem += ids
         clima = Counter(m.get("clima") for m in doep if m.get("clima")).most_common(1)
         cartela = f"EP {ep} · {titulos_ep.get(ep, '')}".strip(" ·")
@@ -506,7 +525,7 @@ def pelo_studio(candidatos: list, alvo: float, titulos_ep: dict, perfil: dict, s
         "climax": [m["id"] for m in melhor],
         "efeitos": _efeitos_do_studio(ordem, {m["id"]: m for m in escolhidos}, conf, sons),
         "musica": [{"id_ou_cartela": f"cartela:{b['ep']}", "inicio_rel": 0, "fim_rel": 8, "clima": b["clima_musica"],
-                    "motivo": "cartela"} for b in blocos],  # fmt: skip
+                    "motivo": "cartela"} for b in blocos] if not conf["inteiro"] else [],  # fmt: skip
         "top10": [{"posicao": k, "id": m["id"]} for k, m in enumerate(por_nota[:10], 1)] if conf["top10"] else [],
         "titulo": perfil_serie.titulo(perfil, serie),
         "titulo_en": perfil_serie.titulo(perfil, serie, ingles=True),
@@ -532,7 +551,7 @@ def linha_do_tempo(ordem: list, por_id: dict, conf: dict, sem_cartela=()) -> lis
         if novo:
             t += 0.0 if bloco_de(m) in sem_cartela else conf["cartela"]
         else:
-            t += conf["respiro"]
+            t += video_inteiro.regras_de(m)["respiro"] if conf.get("inteiro") else conf["respiro"]
         out.append({"id": i, "ep": m["ep"], "inicio_video": round(t, 2), "fim_video": round(t + _dur(m), 2),
                     "cartela": novo})  # fmt: skip
         t += _dur(m)
@@ -602,6 +621,11 @@ def montar(pasta: Path, episodios: list, perfil: dict, serie: str, pedir=None, c
         if not claude_local.disponivel() and pedir is None:
             avisos.append("Sem o Claude Code: o Studio montou o roteiro sozinho (mais simples).")
     por_id = {m["id"]: m for m in candidatos}
+    if conf["inteiro"]:
+        ordem = video_inteiro.em_ordem(roteiro["ordem"], por_id)
+        zonas = {e["ep"]: zn.juntar(list(e.get("zonas") or [])) for e in para_horas}
+        roteiro["ordem"], candidatos = ordem, video_inteiro.juntar_cenas(ordem, candidatos, zonas)
+        por_id = {m["id"]: m for m in candidatos}
     roteiro["efeitos"], sairam = dois_sinais.conferir(roteiro.get("efeitos"), por_id, sons)
     avisos += dois_sinais.aviso(sairam)
     linha = linha_do_tempo(roteiro["ordem"], por_id, conf)
