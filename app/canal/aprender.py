@@ -102,7 +102,7 @@ def anotar_shorts(onde: dict) -> int:
                 novo["final"] = final  # como este video acaba de verdade: "inscreva" ou "seco"
             if isinstance(usou := corte.get("aprendizado"), dict):  # o que o aprendizado fez neste Short (aprendizado/aplicar.py)
                 novo["tecnicas"] = {"com": sorted(usou.get("com") or {}), "sem": sorted(usou.get("sem") or []),
-                                    "sempre": sorted(usou.get("sempre") or [])}  # fmt: skip
+                                    "sempre": sorted(usou.get("sempre") or []), "em": usou.get("em")}  # fmt: skip
         except (AttributeError, IndexError, KeyError, OSError, TypeError, ValueError):
             continue
         if notas:

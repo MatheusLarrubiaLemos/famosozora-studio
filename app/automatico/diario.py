@@ -26,14 +26,22 @@ def ler(quantas: int = GUARDAR) -> list:
     return dados[::-1][:quantas]
 
 
-def anotar(texto: str, projeto: str = "", tipo: str = "decisao"):
-    """tipo: "decisao", "problema" ou "pronto". Um erro aqui nunca para a edicao."""
+def anotar(texto: str, projeto: str = "", tipo: str = "decisao", do_canal: bool = False):
+    """tipo: "decisao", "problema" ou "pronto". do_canal = conta numero do YouTube: some quando o canal e desligado. Um erro aqui nunca para a edicao."""
     with _trava:
         try:
             dados = ler()[::-1]
             dados.append({"quando": datetime.now().isoformat(timespec="seconds"), "projeto": projeto, "tipo": tipo,
-                          "texto": str(texto)})  # fmt: skip
+                          "texto": str(texto), **({"do_canal": True} if do_canal else {})})  # fmt: skip
             pasta().mkdir(parents=True, exist_ok=True)
             gravar_json(arquivo(), dados[-GUARDAR:])
         except OSError as e:
             registrar("modo automático: não consegui gravar o diário", e)
+
+
+def tirar_do_canal():
+    """O canal foi desligado: saem as frases que contam o que os numeros do YouTube disseram."""
+    with _trava:
+        dados = ler()[::-1]
+        if any(d.get("do_canal") for d in dados):
+            gravar_json(arquivo(), [d for d in dados if not d.get("do_canal")])

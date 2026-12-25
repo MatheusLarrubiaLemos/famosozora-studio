@@ -587,6 +587,8 @@ Plano, regras e andamento em `docs/PLANO AUTOMATICO.md`. Chave `automatico_ligad
     dono desfez; `tecnicas_do_canal.json`, na pasta do canal, o que os números disseram (some se o canal for desligado, `guarda.DO_YOUTUBE`).
   - `sinais.py` guarda descarte e mudança do dono em `automatico\sinais.json`. `corte["trecho_do_studio"]` é o trecho como o Studio deixou, para saber
     o que o dono mexeu. A mesma mudança em 5 Shorts vai para `aprendizado\do_dono.json`.
+  - Gravar qualquer um desses arquivos: dentro de `estudo.gravando()` (trava entre processos) e lendo com `estudo.ler_para_gravar`. Conta demorada
+    fica fora da trava, e `_guardar` respeita o que o dono mexeu enquanto isso.
   - `refazer.py` prepara as cópias da comparação `--conhecimento`.
 - **Fechar, atualizar, excluir**: `Motor.vai_fechar()` antes de parar tudo; um clique do dono reserva o projeto por 10 s, e o Excluir até acabar.
 - **Segunda janela do Studio**: só mostra a fila; mexer nela é recusado, para não escrever por cima da primeira.

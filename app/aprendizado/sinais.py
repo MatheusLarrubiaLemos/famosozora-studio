@@ -1,7 +1,6 @@
 # OS SINAIS QUE O DONO DA SEM PERCEBER (1.32.0), em <pasta de trabalho>\automatico\sinais.json: o Short pronto que ele descartou e o que
 # ele mudou num Short antes de postar. A mesma mudanca em 5 Shorts vira ajuste (aprendizado\do_dono.json) e os proximos ja saem
 # assim. Postar sem mexer nao conta: ele pode so nao ter visto.
-import threading
 from datetime import datetime
 from pathlib import Path
 from statistics import median
@@ -14,7 +13,6 @@ VEZES = 5
 RECENTES = 20  # a mudanca tem que aparecer entre os ultimos Shorts postados: gosto antigo nao vira regra
 PONTA_S = 0.3  # mexer menos que isto numa ponta nao diz nada
 PONTA_MAX = 3.0
-_trava = threading.Lock()
 
 
 def arquivo() -> Path:
@@ -27,16 +25,21 @@ def ler() -> list:
 
 
 def guardar(sinal: dict):
-    with _trava:
+    with estudo.gravando():
         arquivo().parent.mkdir(parents=True, exist_ok=True)
-        gravar_json(arquivo(), [*ler(), {**sinal, "em": datetime.now().isoformat(timespec="seconds")}][-2000:])
+        gravar_json(
+            arquivo(),
+            [*estudo.ler_para_gravar(arquivo(), list), {**sinal, "em": datetime.now().isoformat(timespec="seconds")}][
+                -2000:
+            ],
+        )
 
 
 def tirar(projeto: str, video: str):
     """O dono voltou atras: o descarte deixa de contar."""
-    with _trava:
-        if dados := ler():
-            fica = [s for s in dados if s.get("o_que") != "descartou" or (s.get("projeto"), s.get("video")) != (projeto, video)]  # fmt: skip
+    with estudo.gravando():
+        if dados := estudo.ler_para_gravar(arquivo(), list):
+            fica = [s for s in dados if not isinstance(s, dict) or s.get("o_que") != "descartou" or (s.get("projeto"), s.get("video")) != (projeto, video)]  # fmt: skip
             gravar_json(arquivo(), fica)
 
 
@@ -75,12 +78,23 @@ def mudancas(pasta: Path, n: int) -> dict | None:
         out["sem_texto"] = True
     if meu.get("abertura") is False:
         out["sem_gancho"] = True
-    if meu.get("enquadramento") in ("reacao", "jogo"):
+    usado = ((edicao.ler_plano(pasta, n) or {}).get("enquadramento") or {}).get("usado")
+    if (
+        meu.get("enquadramento") in ("reacao", "jogo") and meu["enquadramento"] != usado
+    ):  # igual ao do Studio: nao mudou nada
         out[f"enquadramento:{meu['enquadramento']}"] = True
     for id_, ligado in (meu.get("efeitos") or {}).items():
         if ligado is False:
             out[f"sem_efeito:{id_.rsplit('-', 1)[0]}"] = True
     return out
+
+
+def _ja_vinha(projeto: str, n: int) -> list:
+    """Os ajustes do dono com que este Short ja nasceu. Um Short escolhido antes do ajuste nao diz que falta mais."""
+    from shorts.cortes import ler_cortes
+
+    usou = ler_cortes(PASTA_SHORTS / projeto, gravar_migracao=False)["cortes"][n - 1].get("aprendizado") or {}
+    return sorted(usou.get("do_dono") or {})
 
 
 def ao_postar(itens: list):
@@ -91,7 +105,8 @@ def ao_postar(itens: list):
                 continue
             mudou = mudancas(PASTA_SHORTS / it["projeto"], int(it["n"]))
             if mudou is not None:
-                guardar({"o_que": "postou", "projeto": it["projeto"], "video": f"short:{int(it['n'])}", "mudou": mudou})
+                guardar({"o_que": "postou", "projeto": it["projeto"], "video": f"short:{int(it['n'])}", "mudou": mudou,
+                         "ja_vinha": _ja_vinha(it["projeto"], int(it["n"]))})  # fmt: skip
         except Exception as e:  # noqa: BLE001
             registrar("aprendizado: não consegui guardar o que mudou no Short", e)
     try:
@@ -117,7 +132,16 @@ def valendo() -> dict:
 
 
 def _aprender():
-    guardados, ultimos = do_dono(), {}
+    with estudo.gravando():
+        _juntar()
+
+
+def _para_gravar() -> dict:
+    return {str(k): v for k, v in estudo.ler_para_gravar(_arq()).items() if isinstance(v, dict)}
+
+
+def _juntar():
+    guardados, ultimos = _para_gravar(), {}
     for s in ler():  # refazer e postar de novo o mesmo Short conta uma vez so
         if s.get("o_que") == "postou":
             ultimos.pop((s.get("projeto"), s.get("video")), None)
@@ -132,7 +156,8 @@ def _aprender():
         desde = str(antes.get("desfeito") or "")
         vezes = [v for em, v in vezes if em > desde]
         if antes and not antes.get("desfeito"):  # ja vale, e ele continua mexendo do mesmo lado: soma o que falta
-            vezes = [v for s in recentes if s["em"] > antes["em"] for kk, v in s["mudou"].items() if kk == k]
+            vezes = [v for s in recentes if s["em"] > antes["em"] and k in (s.get("ja_vinha") or [])
+                     for kk, v in (s.get("mudou") or {}).items() if kk == k]  # fmt: skip
         if k in ("fim", "comeco"):
             lado = 1 if sum(v > 0 for v in vezes) * 2 >= len(vezes) else -1
             vezes = [v for v in vezes if v * lado > 0]
@@ -143,6 +168,11 @@ def _aprender():
             base = float(antes.get("valor") or 0) if antes and not antes.get("desfeito") else 0.0
             valor = round(max(-PONTA_MAX, min(PONTA_MAX, base + median(vezes))), 2)
         guardados[k] = {"valor": valor, "videos": len(vezes), "em": datetime.now().isoformat(timespec="seconds")}
+        if k.startswith("enquadramento:"):  # os dois jeitos nao valem juntos: fica o de agora
+            for outro in [
+                x for x in guardados if x.startswith("enquadramento:") and x != k and not guardados[x].get("desfeito")
+            ]:
+                del guardados[outro]
         mudou = True
     if mudou:
         estudo.pasta_dados().mkdir(parents=True, exist_ok=True)
@@ -150,11 +180,12 @@ def _aprender():
 
 
 def desfazer(chave: str):
-    d = do_dono()
-    if chave not in d or d[chave].get("desfeito"):
-        raise ValueError("Isso já não está valendo.")
-    d[chave]["desfeito"] = datetime.now().isoformat(timespec="seconds")
-    gravar_json(_arq(), d)
+    with estudo.gravando():
+        d = _para_gravar()
+        if chave not in d or d[chave].get("desfeito"):
+            raise ValueError("Isso já não está valendo.")
+        d[chave]["desfeito"] = datetime.now().isoformat(timespec="seconds")
+        gravar_json(_arq(), d)
 
 
 FRASES = {"sem_texto": "tirar o texto do começo", "sem_gancho": "tirar o gancho do começo",

@@ -20,6 +20,9 @@ def apagar_tudo() -> int:
         if arq.exists():
             arq.unlink()
             quantos += 1
+    from automatico import diario
+
+    diario.tirar_do_canal()
     return quantos + _apagar_pedidos()
 
 

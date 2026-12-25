@@ -196,13 +196,16 @@ def preparar_lado(raiz: Path, dados: Path, trabalho: Path, projetos: list, maxim
     gravar_json(copia_dados / "ajustes.json", {"pasta_trabalho": str(copia)})  # por ultimo: diz que ficou pronto
 
 
-def por_o_conhecimento(raiz: Path, trabalho: Path, com: bool):
+def por_o_conhecimento(raiz: Path, dados: Path, trabalho: Path, com: bool):
     """Na copia de um lado: o que o Studio aprendeu, e a chave de usar ligada so no lado "com"."""
     if (trabalho / "aprendizado").is_dir():
-        for nome in ("conhecimento.json", "do_dono.json"):
+        for nome in ("conhecimento.json", "do_dono.json", "testes.json"):
             if (trabalho / "aprendizado" / nome).exists():
                 (raiz / "_t" / "aprendizado").mkdir(parents=True, exist_ok=True)
                 shutil.copy2(trabalho / "aprendizado" / nome, raiz / "_t" / "aprendizado" / nome)
+    if (dados / "canal" / "tecnicas_do_canal.json").exists():
+        (raiz / "_pc" / NOME_DADOS / "canal").mkdir(parents=True, exist_ok=True)
+        shutil.copy2(dados / "canal" / "tecnicas_do_canal.json", raiz / "_pc" / NOME_DADOS / "canal" / "tecnicas_do_canal.json")
     arq = raiz / "_pc" / NOME_DADOS / "configuracoes" / "config.json"
     arq.parent.mkdir(parents=True, exist_ok=True)
     gravar_json(arq, {**(ler_json(arq, {}) or {}), "aprender_aplicar": com, "aprender_testar": False})
@@ -443,7 +446,7 @@ def comparar(pedido: dict, do_zero: bool = False) -> Path:
     for lado in LADOS:
         preparar_lado(pasta / lado, dados, trabalho, sorted(set(pedido["trabalhos"].values())), pedido["shorts"])
         if aprendeu and f"conhecimento/{lado}" not in estado["feitos"]:
-            por_o_conhecimento(pasta / lado, trabalho, lado == "depois")
+            por_o_conhecimento(pasta / lado, dados, trabalho, lado == "depois")
             for projeto in sorted(set(pedido["trabalhos"].values())):
                 r = rodar_lado(pasta / lado, comum.FERRAMENTAS, ["aprendizado.refazer", pasta / lado / "_t" / "shorts" / projeto,
                                                                  "com" if lado == "depois" else "sem"])  # fmt: skip

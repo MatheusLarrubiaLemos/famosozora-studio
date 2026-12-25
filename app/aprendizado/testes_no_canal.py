@@ -87,6 +87,25 @@ def situacoes() -> dict:
     return out
 
 
+def conhecidas(formato: str) -> list:
+    """O que as referencias ensinaram e o que so o canal ainda sustenta: a aprovada continua valendo se as referencias mudarem.
+    "so_teste" = esta em teste, mas as referencias nao falam mais dela (aparece na tela, com o Desfazer)."""
+    lista = [x for x in estudo.conhecido().get(formato) or [] if isinstance(x, dict)]
+    tem = {x.get("tecnica") for x in lista}
+    for k, v in situacoes().items():
+        f, _, t = k.partition(":")
+        if (
+            f == formato
+            and t not in tem
+            and t in tecnicas.TECNICAS
+            and v["situacao"] in ("aprendida", "em_teste")
+            and v.get("valor")
+        ):
+            lista.append({"tecnica": t, "formato": f, "valor": v["valor"], "videos": 0, "canais": 0, "peso": 1.0,
+                          "so_teste": v["situacao"] == "em_teste"})  # fmt: skip
+    return lista
+
+
 def em_teste() -> dict:
     """{tecnica: {"desde", "valor", "olhado"}} dos Shorts."""
     return {
@@ -104,6 +123,9 @@ def abrir(cfg: dict) -> dict:
     if not ligado(cfg):
         return {}
     agora, testando = _iso(_agora()), em_teste()
+    dele = aplicar._grupos_do_dono(tecnicas.SHORT)  # o ajuste do dono mexe na mesma coisa: os dois lados sairiam iguais
+    saem = [t for t in testando if t not in aplicar.NO_SHORT or aplicar.NO_SHORT[t]["grupo"] in dele]
+    testando = {t: v for t, v in testando.items() if t not in saem}
     grupos = {aplicar.NO_SHORT[t]["grupo"] for t in testando if t in aplicar.NO_SHORT}
     novos = {}
     s = situacoes()
@@ -114,10 +136,16 @@ def abrir(cfg: dict) -> dict:
         elif t not in testando and g not in grupos and len(testando) + len(novos) < JUNTAS:
             novos[t] = {"situacao": "em_teste", "desde": agora, "valor": valor, "olhado": 0, "por": "canal"}
             grupos.add(g)
-    if novos:
-        dados = _para_gravar(_arq_testes())
-        dados.update({f"short:{t}": v for t, v in novos.items()})
-        _gravar(_arq_testes(), dados)
+    if novos or saem:
+        with estudo.gravando():
+            dados = _para_gravar(_arq_testes())
+            for t in saem:
+                if (dados.get(f"short:{t}") or {}).get("situacao") == "em_teste":
+                    del dados[f"short:{t}"]
+            for t, v in novos.items():  # outro processo pode ter mexido nela agora mesmo: vale o que ele gravou
+                novos[t] = dados.setdefault(f"short:{t}", v)
+            _gravar(_arq_testes(), dados)
+        novos = {t: v for t, v in novos.items() if v.get("situacao") == "em_teste"}
     return {t: v for t, v in {**testando, **novos}.items() if t in aplicar.NO_SHORT}
 
 
@@ -133,7 +161,7 @@ def decidir(shorts: list, tecnica: str, desde: str, olhado: int = 0, sorteios: i
     {"olhado", "situacao": "aprendida"|"desfeita"|"sem_resposta"|"", "acaso", "n", "antes": sem, "depois": com}."""
     from canal.aprender import comparar_grupos
 
-    valem = [s for s in shorts if s.get("escolhido_em", "") >= desde and tecnica in _sorteadas(s)]
+    valem = [s for s in shorts if _sorteado_em(s) >= desde and tecnica in _sorteadas(s)]
     out = None
     for n in OLHADAS:
         if n <= olhado or len(valem) < n:
@@ -151,6 +179,11 @@ def decidir(shorts: list, tecnica: str, desde: str, olhado: int = 0, sorteios: i
         if n == OLHADAS[-1]:
             return {**out, "situacao": "sem_resposta"}
     return out
+
+
+def _sorteado_em(s: dict) -> str:
+    """A nota do corte e dada minutos antes do sorteio: a hora que conta e a do sorteio."""
+    return str((s.get("tecnicas") or {}).get("em") or s.get("escolhido_em") or "")
 
 
 def _sorteadas(s: dict) -> set:
@@ -186,7 +219,10 @@ def conferir(cfg: dict | None = None):
 
 
 def _conferir(shorts: list):
+    """As contas demoram alguns segundos, sem trava. No fim, _guardar poe so o que mudou em cima do que esta no disco: se o dono desfez
+    uma tecnica enquanto isso, vale o dele."""
     agora, testes, achados = _agora(), _para_gravar(_arq_testes()), _para_gravar(_arq_resultados())
+    eram, frases = dict(testes), []
     freio = achados.get("_freio") or {}
     if precisa_do_freio(shorts) and str(freio.get("ultimo") or "") < shorts[-FREIO]["no_ar"]:
         saem = [f"short:{t}" for t in em_teste()]
@@ -201,9 +237,8 @@ def _conferir(shorts: list):
                           "por": "canal", "valor": valor}  # fmt: skip
             testes.pop(k, None)
         achados["_freio"] = {"ultimo": shorts[-1]["no_ar"], "em": _iso(agora)}
-        _gravar(_arq_resultados(), achados)
-        _gravar(_arq_testes(), testes)
-        if saem:
+        ficou = _guardar(eram, testes, achados)
+        if saem := [k for k in saem if k in ficou]:
             _diario("Os 5 últimos Shorts com 7 dias ficaram entre os piores do canal. Parei os testes e voltei a editar do jeito de "
                     "antes: " + _nomes(saem) + ".", "problema")  # fmt: skip
         return
@@ -221,23 +256,43 @@ def _conferir(shorts: list):
             novo["ate"] = _iso(agora + timedelta(days=DE_NOVO_DIAS))
         achados[k] = novo
         testes.pop(k, None)
-        _diario({"aprendida": f"Testei em {d['n']} Shorts e ajudou: {_nomes([k])}. Vou usar em todos.",
+        frases.append((k, {"aprendida": f"Testei em {d['n']} Shorts e ajudou: {_nomes([k])}. Vou usar em todos.",
                  "desfeita": f"Testei em {d['n']} Shorts e parece atrapalhar: {_nomes([k])}. Parei de usar.",
                  "sem_resposta": f"Testei em {d['n']} Shorts e não deu para saber se ajuda: {_nomes([k])}. Fica o jeito mais simples, "
-                                 "sem isso."}[d["situacao"]])  # fmt: skip
+                                 "sem isso."}[d["situacao"]]))  # fmt: skip
     for k, v in achados.items():  # depois de 5 Shorts com ela em todos e sem freio, a tecnica vira o "conjunto bom"
         if v.get("situacao") == "aprendida" and k.startswith("short:") and not v.get("firme"):
             v["firme"] = sum(s.get("escolhido_em", "") > v["em"] for s in shorts) >= FREIO
-    _pelos_descartes(testes, achados)
-    _gravar(_arq_resultados(), achados)
-    _gravar(_arq_testes(), testes)
+    frases += _pelos_descartes(testes)
+    ficou = _guardar(eram, testes, achados)
+    for k, frase in frases:
+        if k in ficou:
+            _diario(frase, do_canal=not frase.startswith("Você"))
 
 
-def _pelos_descartes(testes: dict, achados: dict):
+def _guardar(eram: dict, testes: dict, achados: dict) -> set:
+    """Grava o que mudou. Devolve as tecnicas em que ninguem mexeu enquanto a conta rodava (as outras ficam como o dono deixou)."""
+    with estudo.gravando():
+        disco = _para_gravar(_arq_testes())
+        mexidas = {k for k in {*eram, *disco} if eram.get(k) != disco.get(k)}
+        for k in {*eram, *testes} - mexidas:
+            if k in testes:
+                disco[k] = testes[k]
+            else:
+                disco.pop(k, None)
+        velhos = _para_gravar(_arq_resultados())
+        novos = {k: v for k, v in achados.items() if k not in mexidas}
+        _gravar(_arq_resultados(), {**velhos, **novos})
+        _gravar(_arq_testes(), disco)
+    return {*eram, *testes, *achados} - mexidas
+
+
+def _pelos_descartes(testes: dict) -> list:
     """O dono descartar um Short pronto e um sinal fraco: so tira a tecnica se ela aparece em 5 descartes ou mais, e pelo menos 3 vezes
     mais que nos descartes sem ela."""
     from aprendizado import sinais
 
+    frases = []
     for t, x in em_teste().items():
         com = sem = 0
         for s in sinais.ler():
@@ -245,11 +300,14 @@ def _pelos_descartes(testes: dict, achados: dict):
             if isinstance(usou, dict) and str(usou.get("em") or "") >= x["desde"]:
                 com, sem = com + (t in (usou.get("com") or {})), sem + (t in (usou.get("sem") or []))
         k = f"short:{t}"
-        if k in testes and k not in achados and com >= FREIO and com >= 3 * sem:
+        if k in testes and com >= FREIO and com >= 3 * sem:
             agora = _agora()
             testes[k] = {"situacao": "desfeita", "em": _iso(agora), "ate": _iso(agora + timedelta(days=DE_NOVO_DIAS)), "por": "dono",
                          "valor": x["valor"]}  # fmt: skip
-            _diario(f"Você descartou {com} Shorts prontos com isto, e {sem} sem: {_nomes([k])}. Parei de usar.")
+            frases.append(
+                (k, f"Você descartou {com} Shorts prontos com isto, e {sem} sem: {_nomes([k])}. Parei de usar.")
+            )
+    return frases
 
 
 def _os_longos():
@@ -264,6 +322,8 @@ def _os_longos():
             for t in (aplicar.usado(PASTA_SHORTS / v["projeto"]).get("longo") or {}).get("com") or {}:
                 usaram.setdefault(t, set()).add(codigo)
     achados, s, agora, mudou = _para_gravar(_arq_resultados()), situacoes(), _agora(), False
+    for t in list(usaram):  # depois do prazo, so video novo julga de novo: os de antes ja disseram o que tinham a dizer
+        usaram[t] -= set((achados.get(f"longo:{t}") or {}).get("julgados") or [])
     for t, papel in PELO_PAPEL.items():
         k = f"longo:{t}"
         if len(usaram.get(t) or ()) < aprender.VIDEOS_DO_TRECHO or (s.get(k) or {}).get("situacao"):
@@ -274,7 +334,7 @@ def _os_longos():
         valor = next((x["valor"] for x in estudo.conhecido().get(tecnicas.LONGO) or [] if x["tecnica"] == t), None)
         sai = linha["diz"] == "sai"
         achados[k] = {"situacao": "desfeita" if sai else "aprendida", "em": _iso(agora), "por": "canal", "valor": valor,
-                      "n": len(usaram[t]), **({"ate": _iso(agora + timedelta(days=DE_NOVO_DIAS))} if sai else {})}  # fmt: skip
+                      "n": len(usaram[t]), "julgados": sorted({*((achados.get(k) or {}).get("julgados") or []), *usaram[t]}), **({"ate": _iso(agora + timedelta(days=DE_NOVO_DIAS))} if sai else {})}  # fmt: skip
         mudou = True
         _diario(f"Nos {len(usaram[t])} episódios com isto, o público {'saiu' if sai else 'voltou'} mais nessas horas: {_nomes([k])}. "
                 + ("Parei de usar." if sai else "Vou usar com mais força."))  # fmt: skip
@@ -286,10 +346,11 @@ def _nomes(chaves: list) -> str:
     return "; ".join(estudo.FRASES[k.split(":", 1)[1]] for k in chaves)
 
 
-def _diario(texto: str, tipo: str = "decisao"):
+def _diario(texto: str, tipo: str = "decisao", do_canal: bool = True):
+    """do_canal = a frase conta o que os numeros disseram: some junto com eles se o canal for desligado."""
     from automatico import diario
 
-    diario.anotar(texto, tipo=tipo)
+    diario.anotar(texto, tipo=tipo, do_canal=do_canal)
 
 
 # ------------------------------------------------------------------ o dono
@@ -298,18 +359,20 @@ def desfazer(chave: str):
     formato, _, t = str(chave).partition(":")
     if formato not in (tecnicas.SHORT, tecnicas.LONGO) or t not in tecnicas.TECNICAS:
         raise ValueError("Não conheço essa técnica.")
-    dados = _para_gravar(_arq_testes())
-    dados[chave] = {"situacao": "desfeita", "em": _iso(_agora()), "por": "dono"}
-    _gravar(_arq_testes(), dados)
-    _diario(f"Você desfez: {_nomes([chave])}. Os próximos vídeos saem sem isso.")
+    with estudo.gravando():
+        dados = _para_gravar(_arq_testes())
+        dados[chave] = {"situacao": "desfeita", "em": _iso(_agora()), "por": "dono"}
+        _gravar(_arq_testes(), dados)
+    _diario(f"Você desfez: {_nomes([chave])}. Os próximos vídeos saem sem isso.", do_canal=False)
 
 
 def usar_de_novo(chave: str):
-    dados = _para_gravar(_arq_testes())
-    if (dados.get(chave) or {}).get("por") != "dono":
-        raise ValueError("Isso não foi desfeito por você.")
-    del dados[chave]
-    _gravar(_arq_testes(), dados)
+    with estudo.gravando():
+        dados = _para_gravar(_arq_testes())
+        if (dados.get(chave) or {}).get("por") != "dono":
+            raise ValueError("Isso não foi desfeito por você.")
+        del dados[chave]
+        _gravar(_arq_testes(), dados)
 
 
 ORDEM = ("em_teste", "aprendida", "candidata", "suspensa", "sem_resposta", "desfeita")
@@ -324,7 +387,7 @@ def para_a_tela(cfg: dict | None = None) -> dict:
     s, linhas = situacoes(), []
     for formato in (tecnicas.SHORT, tecnicas.LONGO):
         usando = aplicar.candidatas(formato, cfg)
-        for x in estudo.conhecido().get(formato) or []:
+        for x in conhecidas(formato):
             t = x.get("tecnica")
             if t not in estudo.FRASES:
                 continue

@@ -277,6 +277,7 @@ def _efeitos(corte: dict, m: dict, virada, trecho: dict, cfg: dict) -> list:
         reacao = next((e for e in eventos if e["tipo"] in REACOES and virada - 1 <= e["inicio"] <= virada + 5), None)
         if reacao:
             tipo = "risada" if reacao["tipo"] == "risada" else "zoom"
+        if reacao and tipo not in aprendido.tirados(corte):
             nome = {"risada": "risada", "grito": "grito", "susto": "susto"}.get(reacao["tipo"], "reação")
             pedidos.append({"tipo": tipo, "tempo": round(min(max(float(reacao["inicio"]), virada), m["fim"]), 2),
                             "prova": str(corte.get("prova") or ""), "no_rosto": bool(trecho["camera"]),
@@ -363,7 +364,7 @@ def montar(corte: dict, m: dict, sinais: dict, cfg: dict) -> dict:
         "efeitos": efeitos,
         "gritos": gritos,
         "final": _final(cfg, m, sobra + m["dur"] + parado, str(m.get("projeto") or "")),
-        "aprendizado": {"com": aprendido.usa(corte)},
+        **({"aprendizado": {"com": usa}} if (usa := aprendido.usa(corte)) else {}),
     }  # fmt: skip
 
 

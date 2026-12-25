@@ -532,3 +532,244 @@ def test_com_e_sem_conhecimento_na_copia(casa, monkeypatch):
     c = ler_json(p / "cortes.json")["cortes"]
     assert (c[0]["inicio"], c[0]["fim"]) == (corte["inicio"], corte["fim"]) and not aplicar.usa(c[0])
     assert ler_json(p / "edicao.json") == {"versao": 3}
+
+
+# ------------------------------------------------------------------ os defeitos que o revisor de fora achou
+FALAS = [(10 + k, 10.6 + k, "oi") for k in range(12)]
+
+
+def um_corte(casa, falas=FALAS, inicio=9.7, fim=22.1, virada=18.0):
+    c, mat = {"id": "C1", "inicio": inicio, "fim": fim, "virada": virada}, material(falas)
+    mat.pasta = casa
+    return c, mat
+
+
+def test_encurtar_o_fim_nunca_corta_a_virada(casa):
+    for k in range(5):
+        postou(k, fim=-2.0)
+    sinais._aprender()
+    c, mat = um_corte(casa, FALAS[:9], virada=21.0)
+    aplicar.preparar_shorts([c], "p", mat, cfg())
+    assert 21.0 < c["fim"] < 22.1
+
+
+def test_shorts_escolhidos_antes_do_ajuste_nao_dobram_ele(casa):
+    def leva(comeco, ja_vinha, dia):
+        for k in range(comeco, comeco + 5):
+            sinais.guardar(
+                {"o_que": "postou", "projeto": f"p{k}", "video": "short:1", "mudou": {"fim": 1.0}, "ja_vinha": ja_vinha}
+            )
+        s = ler_json(sinais.arquivo())
+        for x in s[-5:]:
+            x["em"] = dia
+        gravar_json(sinais.arquivo(), s)
+        sinais._aprender()
+
+    leva(0, [], "2099-01-01T00:00:00")
+    leva(5, [], "2099-01-02T00:00:00")  # da mesma live, escolhidos antes: sao o mesmo 1 s de sempre
+    assert sinais.valendo() == {"fim": 1.0}
+    leva(10, ["fim"], "2099-01-03T00:00:00")  # estes ja vieram esticados, e ele esticou mais
+    assert sinais.valendo() == {"fim": 2.0}
+
+
+@pytest.mark.parametrize("nome", ["sinais.json", "do_dono.json"])
+def test_arquivo_preso_nao_apaga_os_sinais(casa, monkeypatch, nome):
+    monkeypatch.setattr(estudo.time, "sleep", lambda s: None)
+    for k in range(9):
+        postou(k, fim=1.0)
+    sinais._aprender()
+    antes = (sinais.ler(), sinais.do_dono())
+    ler = type(casa).read_text
+    with monkeypatch.context() as m:
+        m.setattr(type(casa), "read_text", lambda self, *a, **k: (_ for _ in ()).throw(PermissionError("em uso")) if self.name == nome else ler(self, *a, **k))  # fmt: skip
+        with pytest.raises(PermissionError):
+            sinais.desfazer("fim") if nome == "do_dono.json" else postou(99)
+    assert (sinais.ler(), sinais.do_dono()) == antes
+
+
+def test_o_dono_desfaz_no_meio_da_conta_e_vale_o_dele(casa, monkeypatch):
+    aprendi(texto_curto_na_tela=1.5)
+    em_teste(texto_curto_na_tela=1.5)
+    real = tc.decidir
+    monkeypatch.setattr(tc, "decidir", lambda *a, **k: (tc.desfazer("short:texto_curto_na_tela"), real(*a, **k))[1])
+    tc._conferir(publico(random.Random(1), 40, {"texto_curto_na_tela": 2.5}))
+    s = tc.situacoes()["short:texto_curto_na_tela"]
+    assert (s["situacao"], s["por"]) == ("desfeita", "dono") and "ajudou" not in str(diario.ler())
+
+
+def test_dois_processos_nao_perdem_sinal(casa):
+    import subprocess
+    import sys
+
+    filho = ("import sys; from pathlib import Path\nfrom aprendizado import estudo, sinais\n"
+             "estudo.PASTA_CANAL = sinais.PASTA_CANAL = Path(sys.argv[1])\n"
+             "for k in range(30): sinais.guardar({'o_que': 'postou', 'projeto': sys.argv[2] + str(k), 'video': 'short:1', 'mudou': {}})")  # fmt: skip
+    ps = [subprocess.Popen([sys.executable, "-c", filho, str(casa), x], cwd=comum.FERRAMENTAS) for x in "ab"]
+    assert [p.wait(60) for p in ps] == [0, 0] and len(sinais.ler()) == 60
+
+
+def test_o_efeito_que_o_dono_sempre_tira_nao_volta_sozinho():
+    from shorts import plano_visual
+
+    corte = {
+        "inicio": 10.0,
+        "fim": 40.0,
+        "virada": 25.0,
+        "prova": "kkk",
+        "efeitos_video": [{"tipo": "risada", "tempo": 25.2, "prova": "x"}],
+    }
+    m = {"n": 1, "ini": 10.0, "fim": 40.0, "dur": 30.0, "internos": [], "projeto": "p"}
+    s = {"palavras": [(24.0, 24.9, "kkk")], "eventos": [{"tipo": "risada", "inicio": 25.3, "fim": 28.0, "forca": 1.0}], "marcadores": [],
+         "olhares": {}, "camera": [0.7, 0.7, 0.3, 0.3]}  # fmt: skip
+    novo = aplicar.no_corte(dict(corte), {"aprendizado": {"com": {}, "do_dono": {"sem_efeito:risada": True}}})
+    assert not any(e["tipo"] == "risada" for e in plano_visual.montar(novo, m, s, carregar_config())["efeitos"])
+    sem = plano_visual.montar({**corte, "efeitos_video": []}, m, s, carregar_config())
+    assert (
+        any(e["tipo"] == "risada" for e in sem["efeitos"]) and "aprendizado" not in sem
+    )  # desligado: o plano e o de sempre
+
+
+def test_o_ajuste_do_dono_encerra_o_teste_da_mesma_coisa(casa):
+    aprendi(fim_na_reacao=2.0)
+    c = cfg(aprender_testar=True)
+    assert list(tc.abrir(c)) == ["fim_na_reacao"]
+    for k in range(5):
+        postou(k, fim=1.0)
+    sinais._aprender()
+    u = aplicar.do_short("p", 1, c)
+    assert u["com"] == {} and u["sem"] == [] and not tc.em_teste()
+
+
+def test_a_aprovada_pelo_canal_fica_mesmo_se_a_referencia_mudar(casa):
+    aprendi(texto_curto_na_tela=1.5, zoom_na_reacao=1.3)
+    tc._gravar(
+        tc._arq_resultados(), {"short:texto_curto_na_tela": {"situacao": "aprendida", "em": INICIO, "valor": 1.5}}
+    )
+    em_teste(zoom_na_reacao=1.3)
+    aprendi()
+    c = cfg(aprender_testar=True)
+    assert aplicar.do_short("p", 1, c)["sempre"] == ["texto_curto_na_tela"]
+    assert {x["chave"] for x in tc.para_a_tela(c)["linhas"] if x["pode"]} == {
+        "short:texto_curto_na_tela",
+        "short:zoom_na_reacao",
+    }
+    assert "zoom_na_reacao" not in aplicar.candidatas("short", c)
+
+
+def test_os_shorts_que_abrem_o_teste_contam():
+    s = publico(random.Random(3), 20, {**EFEITOS, "a": 0.0})
+    for x in s:
+        x["escolhido_em"], x["tecnicas"]["em"] = "2025-12-31T23:56:00+00:00", INICIO
+    assert tc.decidir(s, "a", INICIO, 0, 50)["n"] == 20
+
+
+def test_escolher_o_que_ja_estava_nao_e_mudanca(casa):
+    from shorts import edicao
+
+    p = casa / "shorts" / "live"
+    p.mkdir(parents=True)
+    corte = {"inicio": "00:00:10", "fim": "00:00:30", "titulo": "a", "trecho_do_studio": [10.0, 30.0]}
+    gravar_json(p / "cortes.json", {"versao": 4, "cortes": [corte]})
+    edicao.salvar_sugestao(p, 1, {}, {"enquadramento": {"usado": "jogo"}})
+    edicao.salvar_meu_plano(p, 1, 10.0, 30.0, {"enquadramento": "jogo"})
+    assert sinais.mudancas(p, 1) == {}
+    edicao.salvar_meu_plano(p, 1, 10.0, 30.0, {"enquadramento": "reacao"})
+    assert sinais.mudancas(p, 1) == {"enquadramento:reacao": True}
+
+
+def test_erro_no_meio_devolve_o_corte_de_antes(casa, monkeypatch):
+    aprendi(fim_na_reacao=2.0)
+    c, mat = um_corte(casa)
+    with monkeypatch.context() as m:
+        m.setattr(aplicar, "_anotar", lambda *a, **k: (_ for _ in ()).throw(PermissionError("preso")))
+        aplicar.preparar_shorts([c], "p", mat, cfg())
+    assert c["fim"] == 23.6 and c["aprendizado"]["com"]  # o registro que vale e o do corte
+    c, mat = um_corte(casa)
+    mat.comecos = None  # erro nas contas
+    aplicar.preparar_shorts([c], "p", mat, cfg())
+    assert c == {"id": "C1", "inicio": 9.7, "fim": 22.1, "virada": 18.0}
+
+
+def test_candidato_guardado_perde_a_tecnica_desfeita(casa):
+    aprendi(fim_na_reacao=2.0, texto_curto_na_tela=1.5)
+    c, mat = um_corte(casa)
+    aplicar.preparar_shorts([c], "p", mat, cfg())
+    corte = aplicar.no_corte({"inicio": "00:00:09.700", "fim": "00:00:23.600"}, c)
+    assert aplicar.conferir_de_novo(corte, cfg()) == corte
+    tc.desfazer("short:fim_na_reacao")
+    novo = aplicar.conferir_de_novo(corte, cfg())
+    assert aplicar.usa(novo) == {"texto_curto_na_tela": 1.5} and novo["fim"] == "00:00:22.100"
+    assert aplicar.usa(aplicar.conferir_de_novo(corte, {**cfg(), "aprender_aplicar": False})) == {}
+
+
+def test_no_longo_so_video_novo_julga_de_novo(casa, monkeypatch):
+    from canal import aprender, partes
+
+    aprendi("longo", volta_ao_jogo=60.0)
+    monkeypatch.setattr(comum, "PASTA_SHORTS", casa / "shorts")
+    onde = {f"v{k}": {"tipo": "longo", "projeto": f"p{k}"} for k in range(5)}
+    monkeypatch.setattr(partes, "projetos", lambda ctx=None: onde)
+    monkeypatch.setattr(aplicar, "usado", lambda p: {"longo": {"com": {"volta_ao_jogo": 60.0}}})
+    monkeypatch.setattr(aprender, "por_trecho", lambda g, so=None: {"linhas": [{"papel": "conversa", "diz": "sai"}]})
+    tc._os_longos()
+    daqui = datetime.now(UTC) + timedelta(days=tc.DE_NOVO_DIAS + 1)
+    monkeypatch.setattr(tc, "_agora", lambda: daqui)
+    tc._os_longos()
+    assert "longo:volta_ao_jogo" not in tc.situacoes()
+    onde.update({f"n{k}": {"tipo": "longo", "projeto": f"n{k}"} for k in range(5)})
+    tc._os_longos()
+    assert tc.situacoes()["longo:volta_ao_jogo"]["situacao"] == "desfeita"
+
+
+def test_descartes_contam_no_segundo_teste(casa):
+    aprendi(texto_curto_na_tela=1.5)
+    em_teste(texto_curto_na_tela=1.5)
+    velho = {"situacao": "suspensa", "em": INICIO, "ate": "2026-01-31T00:00:00+00:00", "valor": 1.5}
+    tc._gravar(tc._arq_resultados(), {"short:texto_curto_na_tela": velho})
+    for k in range(5):
+        sinais.guardar({"o_que": "descartou", "projeto": "p", "video": f"short:{k}", "tecnicas": {"com": ["texto_curto_na_tela"], "sem": [], "em": "2026-02-01"}})  # fmt: skip
+    tc._conferir([])
+    assert not tc.em_teste()
+
+
+def test_a_comparacao_respeita_o_desfazer_e_o_editor(casa, monkeypatch):
+    from aprendizado import refazer
+    from qualidade import comparar as q
+
+    aprendi(texto_curto_na_tela=1.5)
+    tc.desfazer("short:texto_curto_na_tela")
+    q.por_o_conhecimento(casa / "lado", casa, casa, True)
+    with monkeypatch.context() as m:
+        m.setattr(estudo, "PASTA_CANAL", casa / "lado" / "_t")
+        assert aplicar.candidatas("short", cfg()) == {}
+    p = casa / "shorts" / "live"
+    corte = {"inicio": "00:00:05", "fim": "00:00:35", "titulo": "a", "aprendizado": {"com": {}, "pontas": [9.7, 22.1]}}
+    (p / "edicao_shorts").mkdir(parents=True)
+    gravar_json(p / "cortes.json", {"versao": 4, "cortes": [corte]})
+    gravar_json(p / "edicao_shorts" / "01_autoedit.json", {"tipo": "short"})
+    refazer.shorts(p, False, cfg())
+    assert ler_json(p / "cortes.json")["cortes"][0]["fim"] == "00:00:35"
+
+
+def test_episodio_ja_analisado_anota_o_que_foi_no_pedido(casa, monkeypatch):
+    from videos_longos import edicao_com_claude
+
+    aprendi("longo", respiro_antes=1.5, ritmo_da_fala=2.5)
+    p = casa / "live"
+    p.mkdir()
+    gravar_json(p / "edicao.json", {"versao": 3, "trechos": []})
+    edicao_com_claude.salvar_edicao(p, {"cortes": [], "titulo": "x"})
+    assert "aprendizado" not in ler_json(p / "edicao.json")  # desligado
+    monkeypatch.setattr(aplicar, "carregar_config", lambda: cfg())
+    edicao_com_claude.salvar_edicao(p, {"cortes": [], "titulo": "x"})
+    assert (
+        "respiro_antes" in aplicar.usado(p)["longo"]["com"]
+        and ler_json(p / "edicao.json")["aprendizado"]["ajustes"] == {}
+    )
+
+
+def test_desligar_o_canal_limpa_o_diario_do_que_veio_dele(casa):
+    tc._diario("Testei em 40 Shorts e ajudou")
+    tc._diario("Você desfez", do_canal=False)
+    diario.tirar_do_canal()
+    assert [x["texto"] for x in diario.ler()] == ["Você desfez"]

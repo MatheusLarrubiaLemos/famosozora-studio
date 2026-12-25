@@ -108,7 +108,11 @@ def ideias(resposta: dict, palavras: list = ()) -> list:
 
     def citou(texto):
         t = [p for p in map(_so_letras, texto.split()) if p]
-        return any(tuple(t[k : k + REPETE]) in fala for k in range(len(t) - REPETE + 1)) or len(marca) >= 3 and marca in "".join(t)
+        return (
+            any(tuple(t[k : k + REPETE]) in fala for k in range(len(t) - REPETE + 1))
+            or len(marca) >= 3
+            and marca in "".join(t)
+        )
 
     brutas = resposta.get("ideias") if isinstance(resposta.get("ideias"), list) else []
     limpas = [" ".join(re.sub(r"[^\w\s,.%-]", " ", x).split())[:IDEIA] for x in brutas[:3] if isinstance(x, str)]
@@ -123,7 +127,12 @@ def sem_endereco(nome) -> str:
     """ "youtube.com/@fulano", "@fulano" e "Fulano" sao o mesmo canal."""
     if not isinstance(nome, (str, int)):
         return ""
-    texto = re.sub(r"^\s*(https?://)?((www|m)\.)?(youtube\.com|youtu\.be|tiktok\.com|instagram\.com|twitch\.tv)/", "", str(nome), flags=re.I)
+    texto = re.sub(
+        r"^\s*(https?://)?((www|m)\.)?(youtube\.com|youtu\.be|tiktok\.com|instagram\.com|twitch\.tv)/",
+        "",
+        str(nome),
+        flags=re.I,
+    )
     texto = re.sub(r"^(c|channel|user)/", "", texto, flags=re.I)
     return re.split(r"[/?]", texto)[0].strip().lstrip("@")
 

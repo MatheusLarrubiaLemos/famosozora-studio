@@ -22,7 +22,7 @@ def shorts(pasta: Path, com: bool, cfg: dict):
     mat = Material(pasta, cfg)
     mat.eventos = sorted((eventos.guardados(pasta, mat.video) or {}).get("eventos") or [], key=lambda e: e["inicio"])
     for n, corte in enumerate(dados["cortes"], 1):
-        if edicao.arq_edicao(pasta, n).exists():
+        if edicao.arq_edicao(pasta, n).exists() or (pasta / edicao.PASTA / f"{n:02d}_autoedit.json").exists():
             continue  # o que o dono mexeu manda: sai igual dos dois lados
         edicao.arq_sugestao(pasta, n).unlink(missing_ok=True)  # a montagem e refeita na hora de gerar, com ou sem
         usado = corte.pop("aprendizado", None)

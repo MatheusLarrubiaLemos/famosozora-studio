@@ -573,7 +573,7 @@ As fases 1 e 2 já entregam o "só gravar e postar". As fases 3 e 4 fazem a edi�
 | 1 (1.29.0) | pronta, sem lançar | de ponta a ponta no Linux com ffmpeg de verdade: gravação vira 2 Shorts e 1 episódio sem clique; morta à força em 5 passos, continua; revisão de fora com 19 defeitos, todos corrigidos | Windows de verdade (aviso, minimizar, fechar junto), Whisper e Claude de verdade, live real de horas | testar com uma live de verdade e escrever "pode lançar" |
 | 2 (1.30.0) | código pronto, **vem desligado** | cada conserto resolve o defeito em conta; com ffmpeg: um Short consertado, outro voltou igual, episódio perdeu um trecho e voltou, volume, tela preta e som fora achados em arquivos estragados; revisão de fora com 18 defeitos, todos corrigidos e com teste | se o Claude de verdade acerta ou dá alarme falso, e quanto gasta: os dois critérios só fecham com vídeos reais | ligar em Prontos > Opções numa live de verdade e dizer se concordou |
 | 3 (1.31.0) | código pronto, **vem desligado** | estudo de ponta a ponta com ffmpeg e modelo de sons de verdade; o acerto de cada medida está abaixo; revisão de fora com 14 defeitos, todos corrigidos e com teste | vídeos reais de outros canais; se o Claude de verdade reconhece bem as técnicas; Whisper de verdade | pôr 5 vídeos na pasta `aprender` e ligar em Prontos > Opções |
-| 4 (1.32.0) | código pronto, **vem desligado** | decisão com público inventado (números abaixo); aplicar, desfazer, freio, canal desligado; tela conferida no navegador | números reais do canal (leva meses); se o Claude segue as frases | ligar em Prontos > O que ele aprendeu, depois de ter 5 vídeos estudados |
+| 4 (1.32.0) | código pronto, **vem desligado** | decisão com público inventado (números abaixo); aplicar, desfazer, freio, canal desligado; tela conferida no navegador; amostra gerada com ffmpeg com e sem conhecimento; revisão de fora com 18 defeitos, todos corrigidos e com teste | números reais do canal (leva meses); se o Claude segue as frases | ligar em Prontos > O que ele aprendeu, depois de ter 5 vídeos estudados |
 | 5 (1.33.0) | a prova está pronta para rodar; **nenhum código do Studio** | a conta e o pedido, contra um Gemini de mentira | se dá para ver a edição pelo link: é exatamente o que a prova responde | rodar a prova (abaixo) com uma chave do Gemini |
 
 ### Fase 0: o que foi medido
@@ -638,6 +638,12 @@ Público inventado, 3 técnicas sorteadas em cada Short. "Força" = quantos desv
 | atrapalha (-0,8) | sai em 95,7%, na metade das vezes com 40 Shorts |
 
 - `respiro_antes` e `ritmo_da_fala` não têm lugar no Short, que não corta pausas da mesma forma. A janela diz isso.
+- **Comparação com e sem (amostra, ffmpeg de verdade):** os 2 Shorts saíram diferentes, sem defeito novo e com o `config.json` intacto. A prévia do
+  episódio saiu igual: a amostra não tem pausa que caia na diferença.
+- **Revisão de fora:** o que mais importava era encurtar o fim nunca cortar a virada, o ajuste do dono não dobrar com Shorts da mesma live, e o
+  "Desfazer" valer mesmo se clicado no meio da conta.
+- **Limite conhecido:** com "Usar na edição" ligado e "Testar" desligado, não há freio: sem os números do canal, não há como saber que piorou.
+- `test_mesa.py::test_serie_cada_reserva_entra_no_lugar_prometido` falhou 1 vez em 7 execuções da suíte inteira e não se repetiu em 40 sozinho.
 - "No que deu" (o peso da nota antes e depois) não conclui se uma técnica foi aprovada no meio: errava 17%.
 
 ### Fase 5: como fazer a prova

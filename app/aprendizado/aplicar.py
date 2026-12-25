@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from aprendizado import tecnicas
-from nucleo.comum import carregar_config, gravar_json, ler_json
+from nucleo.comum import carregar_config, gravar_json, ler_json, tempo_txt
 from nucleo.registro import registrar
 
 LETRAS = 1200  # o maior bloco que vai num pedido ao Claude
@@ -122,12 +122,12 @@ def com_forca(t: str, formato: str, valor: float, forca: float) -> float:
 def candidatas(formato: str, cfg: dict) -> dict:
     """{tecnica: valor} do que as referencias (ou o canal) ensinaram e cabe no Studio, uma por grupo, a mais segura primeiro.
     Quem ja foi desfeito ou suspenso fica de fora."""
-    from aprendizado import estudo, testes_no_canal
+    from aprendizado import testes_no_canal
 
     situacoes, lista, out, grupos = testes_no_canal.situacoes(), [], {}, _grupos_do_dono(formato)
-    for x in estudo.conhecido().get(formato) or []:
+    for x in testes_no_canal.conhecidas(formato):
         t = x.get("tecnica")
-        if t not in lugares(formato) or not isinstance(x.get("valor"), (int, float)):
+        if x.get("so_teste") or t not in lugares(formato) or not isinstance(x.get("valor"), (int, float)):
             continue
         s = situacoes.get(f"{formato}:{t}") or {}
         if s.get("situacao") in testes_no_canal.FORA or o_dono_mudou(t, formato, cfg):
@@ -225,14 +225,14 @@ def para_todos(cfg: dict) -> dict:
 
 def do_short(projeto: str, inicio: float, cfg: dict) -> dict:
     """O que este Short usa: {"com": {tecnica: valor}, "sem": [sorteadas para ficar de fora], "sempre": [as que nao sao teste]}.
-    O sorteio depende so do Short e do teste: escolher os cortes de novo nao sorteia outra vez."""
+    O sorteio depende so do segundo em que o Short comeca e do teste: refazer o mesmo Short nao sorteia outra vez."""
     from aprendizado import testes_no_canal
 
     sempre = para_todos(cfg)
     grupos = {NO_SHORT[t]["grupo"] for t in sempre}
     com, sem = dict(sempre), []
     for t, x in testes_no_canal.abrir(cfg).items():
-        if NO_SHORT[t]["grupo"] in grupos or o_dono_mudou(t, tecnicas.SHORT, cfg):
+        if NO_SHORT[t]["grupo"] in grupos | _grupos_do_dono(tecnicas.SHORT) or o_dono_mudou(t, tecnicas.SHORT, cfg):
             continue
         if testes_no_canal.sorteio(projeto, inicio, t, x["desde"]):
             com[t] = x["valor"]
@@ -245,6 +245,7 @@ def preparar_shorts(aprovados: list, projeto: str, mat, cfg: dict):
     """Antes de pedir os textos: decide e guarda o que cada Short vai usar, e acerta o fim dele. Nunca para a escolha."""
     if not ligado(cfg):
         return
+    pontas = [(c["inicio"], c["fim"]) for c in aprovados]
     try:
         from aprendizado import sinais
 
@@ -259,11 +260,40 @@ def preparar_shorts(aprovados: list, projeto: str, mat, cfg: dict):
             ]  # as de antes, para a comparacao com e sem (refazer.py)
             _acertar_o_trecho(c, mat, cfg)
             c["trecho_do_studio"] = [c["inicio"], c["fim"]]
-        _anotar(mat.pasta, {c["id"]: {"trecho": c["trecho_do_studio"], **c["aprendizado"]} for c in aprovados})
     except Exception as e:  # noqa: BLE001
         registrar("aprendizado: os Shorts vão sair sem ele", e)
-        for c in aprovados:
+        for c, (a, b) in zip(aprovados, pontas):  # sem o registro do que mudou, nada pode ficar mudado
+            c["inicio"], c["fim"] = a, b
             c.pop("aprendizado", None)
+            c.pop("trecho_do_studio", None)
+        return
+    try:
+        _anotar(mat.pasta, {c["id"]: {"trecho": c["trecho_do_studio"], **c["aprendizado"]} for c in aprovados})
+    except Exception as e:  # noqa: BLE001 - o corte leva o mesmo registro: este arquivo e so o resumo do projeto
+        registrar("aprendizado: não consegui gravar o resumo", e)
+
+
+def conferir_de_novo(corte: dict, cfg: dict) -> dict:
+    """Um corte escrito dias atras vai ser usado agora: sai dele o que foi desfeito (ou tudo, se o dono desligou)."""
+    from aprendizado import sinais, testes_no_canal
+
+    usou = corte.get("aprendizado")
+    if not isinstance(usou, dict):
+        return corte
+    s, vale = testes_no_canal.situacoes(), ligado(cfg)
+    com = {t: v for t, v in (usou.get("com") or {}).items()
+           if vale and (s.get(f"short:{t}") or {}).get("situacao") not in testes_no_canal.FORA}  # fmt: skip
+    dono = {k: v for k, v in (usou.get("do_dono") or {}).items() if vale and k in sinais.valendo()}
+    if com == (usou.get("com") or {}) and dono == (usou.get("do_dono") or {}):
+        return corte
+    novo = {**corte, "aprendizado": {**usou, "com": com, "do_dono": dono}}
+    mexia = {"fim_na_reacao", "respiro_depois"} & (set(usou.get("com") or {}) - set(com))
+    if (mexia or {"fim", "comeco"} & (set(usou.get("do_dono") or {}) - set(dono))) and isinstance(
+        usou.get("pontas"), list
+    ):
+        novo["inicio"], novo["fim"] = (tempo_txt(x, True) for x in usou["pontas"])
+        novo["trecho_do_studio"] = list(usou["pontas"])
+    return novo
 
 
 def _acertar_o_trecho(c: dict, mat, cfg: dict):
@@ -272,7 +302,7 @@ def _acertar_o_trecho(c: dict, mat, cfg: dict):
 
     a, b, virada = float(c["inicio"]), float(c["fim"]), float(c["virada"])
     dono, com = c["aprendizado"].get("do_dono") or {}, c["aprendizado"]["com"]
-    novo_b = b + float(dono.get("fim") or 0)
+    novo_b = max(b + float(dono.get("fim") or 0), min(b, virada + SOBRA[0]))  # encurtar nunca corta a virada
     if "fim" not in dono and (v := com.get("fim_na_reacao") or com.get("respiro_depois")):
         novo_b = max(_ultima_coisa(mat, a, b, virada) + max(SOBRA[0], v), virada + SOBRA[0])
     novo_a = min(max(0.0, a + float(dono.get("comeco") or 0)), virada - PREPARO_MINIMO)
@@ -299,6 +329,13 @@ def _ultima_coisa(mat, a: float, b: float, virada: float) -> float:
 def _no_meio_da_palavra(mat, t: float) -> bool:
     k = bisect_right(mat.comecos, t) - 1
     return k >= 0 and mat.palavras[k][0] + 0.01 < t < mat.palavras[k][1] - 0.01
+
+
+def tirados(corte: dict) -> set:
+    """Os efeitos que o dono sempre tira: a montagem tambem nao os poe sozinha."""
+    usou = corte.get("aprendizado")
+    dono = usou.get("do_dono") if isinstance(usou, dict) else None
+    return {k.split(":", 1)[1] for k in dono or {} if k.startswith("sem_efeito:")}
 
 
 def linha_do_bloco(c: dict) -> str:
@@ -363,14 +400,17 @@ def na_musica(como: str, numeros: tuple, plano: dict | None) -> tuple:
 
 
 # ------------------------------------------------------------------ o episodio
-def no_episodio(pasta: Path, dados: dict, cfg: dict | None = None):
+def no_episodio(pasta: Path, dados: dict, cfg: dict | None = None, so_frases: bool = False):
     """Quando a edicao da live nasce: guarda NELA o que foi aprendido ate agora. Mudar o conhecimento depois nao muda esta live.
-    So na primeira vez, e nunca para a analise."""
+    So na primeira vez, e nunca para a analise. so_frases = a edicao ja existia: so anota o que foi no pedido, sem mudar numero.
+    """
     if dados.get("aprendizado") is not None:
         return
     try:
         cfg = cfg if cfg is not None else carregar_config()
         usar = candidatas(tecnicas.LONGO, cfg) if ligado(cfg) else {}
+        if so_frases:
+            usar = {t: v for t, v in usar.items() if NO_LONGO[t].get("frase")}
         if not usar:
             return
         ajustes = {}
@@ -382,7 +422,7 @@ def no_episodio(pasta: Path, dados: dict, cfg: dict | None = None):
                            episodio_contexto_antes=round(min(DO_CONFIG["episodio_contexto_antes"], max(0.5, v - depois)), 2))  # fmt: skip
         if v := usar.get("contexto_em_cartao"):
             ajustes["episodio_cartao_cada_min"] = v
-        dados["aprendizado"] = {"em": agora(), "com": usar, "ajustes": ajustes}
+        dados["aprendizado"] = {"em": agora(), "com": usar, "ajustes": {} if so_frases else ajustes}
         _anotar(pasta, longo=dados["aprendizado"])
     except Exception as e:  # noqa: BLE001
         registrar("aprendizado: o episódio vai sair sem ele", e)

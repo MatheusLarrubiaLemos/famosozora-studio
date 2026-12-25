@@ -611,7 +611,12 @@ def ler_visto(arq: Path) -> dict | None:
                 d_fora=[d["fora"]] if len(d["fora"]) else [], d_dentro=[d["dentro"]] if len(d["dentro"]) else [],
                 moldura=[d["moldura"]] if len(d["moldura"]) else [], textos=list(d["textos"]),
                 lentos=[(int(n), float(s)) for n, s in d["lentos"]], zooms={int(n): float(s) for n, s in d["zooms"]})  # fmt: skip
-            return {"olho": olho, "duracao": float(d["duracao"]), "em_pe": bool(d["em_pe"]), "tem_som": bool(d["tem_som"])}
+            return {
+                "olho": olho,
+                "duracao": float(d["duracao"]),
+                "em_pe": bool(d["em_pe"]),
+                "tem_som": bool(d["tem_som"]),
+            }
     except Exception:  # noqa: BLE001 - na duvida, mede de novo
         return None
 

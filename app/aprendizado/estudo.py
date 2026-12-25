@@ -5,6 +5,7 @@
 # do video), conhecimento.json e fora_da_lista.json. Quadros e a fala ficam em _temp e sao apagados no fim do estudo, quando o video sai da
 # pasta, quando o estudo desiste dele ou em 7 dias. O nome do arquivo so aparece no diario do dono, nunca no studio.log.
 # Uso (so pelo motor): python -m aprendizado.estudo <video> <short|longo>
+import contextlib
 import json
 import re
 import shutil
@@ -26,6 +27,7 @@ from nucleo.comum import (
     ler_json,
     rodar,
 )
+from nucleo.trava import trava
 
 SHORT_ATE = 180.0  # segundos: em pe e ate aqui = Short
 INTEIRO_ATE = 240.0  # video ate aqui e transcrito inteiro; maior, so o comeco, o fim e a volta das maiores reacoes
@@ -54,7 +56,7 @@ def criar_pastas():
         (pasta_aprender() / nome).mkdir(parents=True, exist_ok=True)
 
 
-def ler_para_gravar(arq: Path) -> dict:
+def ler_para_gravar(arq: Path, tipo=dict):
     """O arquivo, para mudar e gravar de volta. Nunca devolve vazio por engano: se o Windows (antivirus, nuvem) segurar, tenta de
     novo e depois da OSError; se estiver estragado, guarda uma copia antes de comecar outro."""
     for vez in range(6):
@@ -62,7 +64,7 @@ def ler_para_gravar(arq: Path) -> dict:
             texto = arq.read_text(encoding="utf-8")
             break
         except FileNotFoundError:
-            return {}
+            return tipo()
         except OSError:
             if vez == 5:
                 raise
@@ -71,10 +73,19 @@ def ler_para_gravar(arq: Path) -> dict:
         d = json.loads(texto)
     except ValueError:
         d = None
-    if isinstance(d, dict):
+    if isinstance(d, tipo):
         return d
     shutil.copy2(arq, arq.with_suffix(".estragado.json"))
-    return {}
+    return tipo()
+
+
+@contextlib.contextmanager
+def gravando():
+    """Um de cada vez le, muda e grava os arquivos do aprendizado: a janela e o motor sao processos diferentes. Trechos curtos."""
+    with trava(pasta_dados() / "gravando.trava", esperar=10) as minha:
+        if not minha:
+            raise OSError("os arquivos do aprendizado estão ocupados. Tente de novo em instantes.")
+        yield
 
 
 def registros() -> dict:
@@ -123,7 +134,12 @@ def e_do_canal(arq: Path) -> bool:
     tamanho, nome, codigo = arq.stat().st_size, _limpo(arq.stem), None
     for v in videos.guardados()["videos"]:  # o nome de quem baixou costuma ter o codigo, o canal ou "(1080p)" junto
         titulo, no_youtube = _limpo(v.get("titulo")), str(v.get("codigo") or "")
-        if titulo and (titulo == nome or len(titulo) >= TITULO_MIN and titulo in nome) or len(no_youtube) >= 11 and no_youtube in arq.stem:
+        if (
+            titulo
+            and (titulo == nome or len(titulo) >= TITULO_MIN and titulo in nome)
+            or len(no_youtube) >= 11
+            and no_youtube in arq.stem
+        ):
             return True
     for pasta in (PASTA_SHORTS, PASTA_CANAL / "publicar"):
         for a in pasta.rglob("*.mp4") if pasta.is_dir() else ():

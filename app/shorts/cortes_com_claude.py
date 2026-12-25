@@ -326,6 +326,7 @@ def trocar(pasta: Path, n: int, id_: str, nome: str, cfg: dict, categorias: list
         rodada = escolha.Rodada(pasta, nome, cfg, categorias, diretrizes, cancelar, None, avisar, arq=None)
         correcoes = rodada.escrever([c])
         escolha.guardar(pasta, dados)  # os textos ficam no candidato: trocar de novo nao paga outra vez
+    from aprendizado import aplicar
     from nucleo.limpeza import excluir_short
 
     mp4 = next((f.name for f in (pasta / "prontos").glob(f"{n:02d} - *.mp4")), "") if n else ""
@@ -337,7 +338,7 @@ def trocar(pasta: Path, n: int, id_: str, nome: str, cfg: dict, categorias: list
     em_uso = ct.em_uso(pasta)
     while len(atual["cortes"]) + 1 in em_uso:
         atual["cortes"].append(_vago())
-    atual["cortes"].append({**c["corte"], "do_dono": True})
+    atual["cortes"].append({**aplicar.conferir_de_novo(c["corte"], cfg), "do_dono": True})
     atual["correcoes"] = {**atual["correcoes"], **correcoes}
     gravar_json(pasta / "cortes.json", atual)
     return len(atual["cortes"])

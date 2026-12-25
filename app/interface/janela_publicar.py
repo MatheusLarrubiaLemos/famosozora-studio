@@ -12,6 +12,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
+from aprendizado import sinais
 from interface import tema
 from interface.telas import nova_janela
 from interface.utilidades import abrir, em_segundo_plano, imagem_do_video
@@ -387,6 +388,7 @@ class JanelaPublicar:
         self.progresso.pack(side="left")
         self.lbl_progresso.pack(side="left", padx=10)
         fila.adicionar(self.itens)
+        sinais.ao_postar(self.itens)
         estado = {"k": 0, "f": 0.0}
 
         def progresso(k, total, fracao):
