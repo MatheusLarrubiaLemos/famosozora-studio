@@ -7,6 +7,7 @@
 import json
 import os
 import re
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -95,6 +96,31 @@ def abrir_instalador(arquivo: Path):
 
 
 # ------------------------------------------------------------------ modo desenvolvedor: git
+def achar_git():
+    """git do PATH ou o que vem junto com o GitHub Desktop."""
+    g = shutil.which("git")
+    if g:
+        return g
+    base = Path(os.environ.get("LOCALAPPDATA", "")) / "GitHubDesktop"
+    achados = sorted(base.glob("app-*/resources/app/git/cmd/git.exe"))
+    return str(achados[-1]) if achados else None
+
+
+def baixar_codigo(pasta: Path = PASTA_APP) -> str:
+    """git pull da main (so avanca, nunca mistura). Devolve "" se baixou, ou o que deu errado em portugues."""
+    git = achar_git()
+    if not git:
+        return 'Não achei o Git. Abra o GitHub Desktop e clique em "Fetch origin" e depois em "Pull origin".'
+    try:
+        r = _git(git, pasta, "pull", "--ff-only", tempo=180)
+    except Exception as e:
+        return f"Não consegui atualizar: {e}"
+    if r.returncode != 0:
+        registrar(f"atualizacao: git pull falhou ({(r.stdout + r.stderr).strip()[-600:]})")
+        return 'Não consegui atualizar pelo Studio. Use o GitHub Desktop: "Fetch origin" e depois "Pull origin".'
+    return ""
+
+
 def _git(git: str, pasta: Path, *args, tempo=60) -> subprocess.CompletedProcess:
     ambiente = dict(os.environ, GIT_TERMINAL_PROMPT="0")  # nunca pede senha numa janela escondida
     return subprocess.run(

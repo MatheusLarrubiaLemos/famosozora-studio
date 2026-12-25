@@ -1,4 +1,4 @@
-# O que o Studio faz AO ABRIR na interface nova (1.19.0), o mesmo que a janela de antes fazia sozinha:
+# O que o Studio faz AO ABRIR (1.19.0):
 # procurar versao nova (app instalado: GitHub Releases; modo desenvolvedor: codigo novo no GitHub), mostrar as
 # novidades depois de atualizar, mandar para a Lixeira os pacotes de publicacao de video no ar ha 7 dias e avisar
 # se o espaco passou do limite. Com o canal ligado, busca os numeros do YouTube uma vez por dia. A tela chama "abertura" uma vez ao abrir e "procurar_atualizacao" de hora em hora.
@@ -8,8 +8,7 @@ from nucleo.registro import registrar
 def procurar_atualizacao(manual: bool = False) -> dict:
     """{"atualizacao": {"versao", "texto"} ou None, "situacao": "nova", "igual", "falhou" ou "desligada", "motivo"}.
     manual=True (o botao das Configuracoes): procura mesmo com a procura sozinha desligada."""
-    from interface.utilidades import achar_git
-    from nucleo.atualizacao import buscar_release, eh_mais_nova, situacao_git
+    from nucleo.atualizacao import achar_git, buscar_release, eh_mais_nova, situacao_git
     from nucleo.comum import APP_INSTALADO, ler_ajustes
     from versao import VERSAO
 
@@ -41,9 +40,8 @@ def procurar_atualizacao(manual: bool = False) -> dict:
 
 
 def _novidades() -> str:
-    """O CHANGELOG da versao nova, uma vez so depois de atualizar (como a janela "Novidades" de antes)."""
-    from interface.utilidades import ARQ_NOVIDADES
-    from nucleo.comum import ler_ajustes, salvar_ajustes
+    """O CHANGELOG da versao nova, uma vez so depois de atualizar."""
+    from nucleo.comum import PASTA_APP, ler_ajustes, salvar_ajustes
     from versao import VERSAO
 
     vista = ler_ajustes().get("ultima_versao_vista")
@@ -53,7 +51,7 @@ def _novidades() -> str:
     if not vista:  # primeira vez que abre: nada de "novidades"
         return ""
     try:
-        texto = ARQ_NOVIDADES.read_text(encoding="utf-8")
+        texto = (PASTA_APP / "CHANGELOG.md").read_text(encoding="utf-8")
     except OSError:
         return ""
     # so a secao das versoes depois da que voce tinha
@@ -114,14 +112,27 @@ def _aviso_de_espaco() -> str:
     return espaco.texto_do_aviso(r) if r["alerta"] else ""
 
 
+def codigo_daqui() -> str:
+    """Modo desenvolvedor: avisa que tem codigo mudado neste PC que ainda nao foi para o GitHub ("" = nada)."""
+    from nucleo.atualizacao import achar_git, situacao_git
+    from nucleo.comum import APP_INSTALADO, ler_ajustes
+
+    if APP_INSTALADO or not ler_ajustes().get("verificar_atualizacoes", True):
+        return ""
+    s = situacao_git(achar_git(), buscar=False)
+    if not s or not (s["mudancas"] or s["a_frente"]):
+        return ""
+    return ("Este PC tem código que ainda não foi para o GitHub "
+            f"({s['mudancas']} arquivo(s) mudado(s), {s['a_frente']} commit(s) para enviar).")  # fmt: skip
+
+
 def abertura() -> dict:
     """Tudo de uma vez (a tela pede logo depois de abrir, sem travar nada: roda na linha do pedido)."""
     from interface_web import canal, envio
-    from nucleo.comum import ler_ajustes
 
     _limpar_pedacos()
     return {"novidades": _novidades(), "atualizacao": procurar_atualizacao()["atualizacao"], "espaco": _aviso_de_espaco(),
-            "pacotes": _limpar_pacotes(), "numeros": canal.ao_abrir(), "envio": envio.ao_abrir(), "sem_pasta": not ler_ajustes().get("pasta_trabalho")}  # fmt: skip
+            "pacotes": _limpar_pacotes(), "numeros": canal.ao_abrir(), "envio": envio.ao_abrir(), "codigo": codigo_daqui()}  # fmt: skip
 
 
 def executar(acao: str, dados: dict):

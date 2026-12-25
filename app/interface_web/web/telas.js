@@ -34,7 +34,8 @@ class TelaProjetos {
   montar() {
     const shorts = this.tipo === "shorts";
     const botoes = shorts
-      ? `<button class="botao" data-b="publicar_todos">${icone("enviar")} Publicar todos os prontos</button>
+      ? `<button class="botao" data-b="lote">${icone("de_novo")} Gerar vários de uma vez</button>
+         <button class="botao" data-b="publicar_todos">${icone("enviar")} Publicar todos os prontos</button>
          <button class="botao principal" data-b="adicionar">${icone("mais")} Adicionar live</button>`
       : `<button class="botao" data-b="serie_nova">${icone("estrela")} Melhores de uma série</button>
          <button class="botao" data-b="retro_nova">${icone("estrela")} Retrospectiva</button>
@@ -55,6 +56,7 @@ class TelaProjetos {
       if (!b) return;
       const qual = b.dataset.b;
       if (qual === "adicionar") this.app.adicionarLive(this.tipo === "longos");
+      else if (qual === "lote") this.app.janelas.lote();
       else if (qual === "publicar_todos") this.app.janelas.publicarDe(api("publicar_todos"));
       else if (qual === "juntar") this.app.janelas.juntar([]);
       else if (qual === "retro_nova") this.app.janelas.novaRetrospectiva();
@@ -296,7 +298,7 @@ function tarefaHtml(t, completo = true) {
   const pct = t.pct == null ? null : Math.round(t.pct);
   const sit = t.situacao;
   const botoes = !completo ? "" : sit === "rodando"
-    ? `<button class="botao" data-t="detalhes" data-id="${t.id}">${icone("olho")} Detalhes</button>
+    ? `${t.id === "lote" ? `<button class="botao" data-t="lote" data-id="lote">${icone("olho")} Abrir o lote</button>` : `<button class="botao" data-t="detalhes" data-id="${t.id}">${icone("olho")} Detalhes</button>`}
        <button class="botao perigo-leve" data-t="parar" data-id="${t.id}">${icone("parar")} Parar</button>`
     : `<button class="botao" data-t="detalhes" data-id="${t.id}">${icone("olho")} Detalhes</button>
        <button class="botao fantasma" data-t="dispensar" data-id="${t.id}">${icone("fechar")} Tirar da lista</button>`;
@@ -326,6 +328,7 @@ class TelaTarefas {
       const b = e.target.closest("button[data-t]");
       if (!b) return;
       const id = b.dataset.id;
+      if (b.dataset.t === "lote") return this.app.janelas.lote();
       if (b.dataset.t === "detalhes") { this.abertos.has(id) ? this.abertos.delete(id) : this.abertos.add(id); this.desenhar(); }
       else if (b.dataset.t === "parar") {
         if (await app.dialogo.confirmar({ titulo: "Parar a tarefa?", texto: "O que já foi feito fica; o resto para agora.", sim: "Parar", perigo: true })) await api("parar", { id });
@@ -723,7 +726,6 @@ class TelaConfig {
     const c = await api("config", {}, { calado: true });
     if (!c) return;
     const b = (acao, texto, extra = "") => `<button class="botao config-botao" data-c="${acao}" ${extra}>${esc(texto)}</button>`;
-    const antes = (texto) => `<button class="botao config-botao" data-c="classico" title="Abre no Studio de antes">${esc(texto)} <small>· Studio de antes</small></button>`;
     const secao = (titulo, explica, corpo) => `<section class="bloco config-secao"><div class="bloco-topo"><h2>${esc(titulo)}</h2></div>
       ${explica ? `<div class="sub">${esc(explica)}</div>` : ""}<div class="config-corpo">${corpo}</div></section>`;
     const modos = Object.entries(c.modos).map(([k, t]) => `<label class="opcao"><input type="radio" name="modo" value="${k}" ${c.modo_claude === k ? "checked" : ""} data-chave="publicar_modo"><span>${esc(t)}</span></label>`).join("");
@@ -731,12 +733,12 @@ class TelaConfig {
     const numero = (chave, texto, valor) => `<label class="linha-numero"><span>${esc(texto)}</span><input class="campo curto" data-chave="${chave}" value="${esc(String(valor))}"></label>`;
     this.el.innerHTML = `${topoDaTela("Configurações", `Versão ${c.versao}`)}
       <div class="config-colunas"><div class="config-coluna">
-        ${secao("Pasta de trabalho", `Vídeos e projetos em produção ficam em: ${c.pasta}`, b("abrir:trabalho", "Abrir pasta de trabalho") + antes("Mudar pasta de trabalho…") + b("abrir:outro", "Pasta do outro (final dos vídeos longos)"))}
-        ${secao("Legenda e Shorts", "", antes("Pessoas e cores da legenda") + b("maximo", `Máximo de Shorts por vídeo… (${c.maximo_shorts || "sem limite"})`) + b("abrir:vocabulario", "Vocabulário (nomes do canal)") + b("abrir:correcoes", "Correções automáticas") + b("abrir:descricao", "Descrição padrão do canal (vídeo longo)") + antes("Marcar câmera e gameplay (formato do Short)") + b("abrir:config", "Configurações avançadas (config.json)"))}
+        ${secao("Pasta de trabalho", `Vídeos e projetos em produção ficam em: ${c.pasta}`, b("abrir:trabalho", "Abrir pasta de trabalho") + b("mudar_pasta", "Mudar pasta de trabalho…") + b("abrir:outro", "Pasta do outro (final dos vídeos longos)"))}
+        ${secao("Legenda e Shorts", "", b("pessoas", "Pessoas e cores da legenda…") + b("maximo", `Máximo de Shorts por vídeo… (${c.maximo_shorts || "sem limite"})`) + b("abrir:vocabulario", "Vocabulário (nomes do canal)") + b("abrir:correcoes", "Correções automáticas") + b("abrir:descricao", "Descrição padrão do canal (vídeo longo)") + b("camera", "Marcar a câmera e o jogo (formato do Short)…") + b("abrir:config", "Configurações avançadas (config.json)"))}
         ${secao("Transcrição", `Sem placa NVIDIA, o Whisper roda no processador. Modelo: o "Melhor texto" erra bem menos (o "Mais rápido" chega a pular trechos da fala), mas demora mais. Threads: quantas partes do processador ele usa ao mesmo tempo (0 = automático: ${c.nucleos_fisicos} = um por núcleo; este PC tem ${c.nucleos_logicos} contando o Hyper-Threading). Com o automático, o Gerenciador de Tarefas costuma mostrar uns 50% de uso: é normal.`,
           Object.entries(c.modelos_cpu).map(([k, t]) => `<label class="opcao"><input type="radio" name="modelo_cpu" value="${esc(k)}" ${c.modelo_cpu === k ? "checked" : ""} data-chave="modelo_cpu"><span>${esc(t)}</span></label>`).join("") +
           numero("whisper_threads", "Threads do processador (0 = automático)", c.whisper_threads))}
-        ${secao("Cortes automáticos (Auto-Edit)", "As regras que o editor de vídeo usa para sugerir cortes: Longo (TV) e Short (dinâmico).", antes("Cortes automáticos (predefinições)…"))}
+        ${secao("Cortes automáticos (Auto-Edit)", "As regras que o Studio usa para sugerir cortes no vídeo longo, nos Shorts e nos melhores momentos.", b("regras", "Regras dos cortes automáticos…"))}
         ${secao("Músicas e efeitos sonoros", "", b("abrir:musicas", "Músicas de fundo (por clima)") + b("abrir:efeitos", "Efeitos sonoros (a pasta)") +
           b("sons", `Sons criados pelo Studio: ouvir e aprovar…${c.sons_para_ouvir ? ` (${c.sons_para_ouvir} para ouvir)` : ""}`))}
         ${secao("Efeitos de vídeo", "O zoom da raiva, o congelado da falha, o suspense... Ligue, desligue, mude a força e veja cada um num vídeo seu.", b("efeitos", "Ver e ajustar os efeitos…"))}
@@ -756,8 +758,7 @@ class TelaConfig {
         ${secao("Placa da Intel", "Para PC sem placa NVIDIA. O Studio monta 20 segundos de um vídeo seu nos dois jeitos (processador e placa da Intel) e só passa a usar a placa se a imagem sair igual e for mais rápido. Leva alguns minutos.",
           `<div class="sub config-resultado">${esc(c.intel)}</div>` + b("intel", "Medir a placa da Intel"))}
         ${secao("Atualizações", `Você está na versão ${c.versao}.`, caixa("verificar_atualizacoes", "Procurar atualizações (ao abrir e de hora em hora)", c.verificar_atualizacoes) + b("atualizacao", "Procurar atualização agora") + `<div class="sub config-resultado" data-atualizacao></div>`)}
-        ${secao("Interface", "O Studio abre nesta interface. O Studio de antes continua aqui para o que ainda só existe nele (botão “Studio de antes” embaixo, na barra da esquerda).", caixa("interface_classica", "Abrir sempre no Studio de antes", c.interface_classica))}
-        ${secao("Ajuda", "", b("guia:como_usar", "Guia: COMO USAR") + b("guia:publicar", "Guia: PUBLICAR no YouTube") + b("guia:obs", "Guia: gravar no OBS (voz separada e atalho para marcar momentos)") + b("guia:diretrizes", "Diretrizes do canal (o que o Claude segue)") + (c.instalado ? b("gpu", "Ativar placa de vídeo NVIDIA") : antes("Atualizar dependências (modo desenvolvedor)")))}
+        ${secao("Ajuda", "", b("bug", "Reportar bug…") + b("novidades", "Novidades de cada versão") + b("guia:como_usar", "Guia: COMO USAR") + b("guia:publicar", "Guia: PUBLICAR no YouTube") + b("guia:obs", "Guia: gravar no OBS (voz separada e atalho para marcar momentos)") + b("guia:diretrizes", "Diretrizes do canal (o que o Claude segue)") + (c.instalado ? b("gpu", "Ativar placa de vídeo NVIDIA") : b("dependencias", "Atualizar dependências (modo desenvolvedor)")))}
       </div></div>`;
   }
 
@@ -768,7 +769,13 @@ class TelaConfig {
     const [acao, qual] = b.dataset.c.split(":");
     if (acao === "abrir") api("config_abrir", { qual });
     else if (acao === "guia") api("config_guia", { qual });
-    else if (acao === "classico") { const r = await api("studio_classico"); if (r) app.avisar("Abrindo o Studio de antes (esta opção ainda está só lá)."); }
+    else if (acao === "mudar_pasta") { const r = await api("config_mudar_pasta"); if (r && r.texto) app.avisar(r.texto, "info"); }
+    else if (acao === "pessoas") app.janelas.pessoas();
+    else if (acao === "camera") app.janelas.camera();
+    else if (acao === "regras") app.janelas.regrasDeCorte();
+    else if (acao === "bug") app.janelas.reportarBug();
+    else if (acao === "novidades") api("config_guia", { qual: "novidades" });
+    else if (acao === "dependencias") { if (await api("config_dependencias")) app.avisar("Abri uma janela preta que baixa o que faltar. Quando ela terminar, feche e abra o Studio."); }
     else if (acao === "espaco") app.janelas.espaco();
     else if (acao === "canal") app.janelas.ligarCanal();
     else if (acao === "comparar") app.janelas.compararVersoes();

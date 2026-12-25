@@ -432,3 +432,49 @@ def dispensado(r: dict, anotado: dict | None) -> bool:
     if r["pouco_livre"] and r["livre"] < livre / CRESCER_PARA_AVISAR_DE_NOVO:
         return False
     return True
+
+
+# ------------------------------------------------------------------ mandar para a Lixeira (tela "Liberar espaço")
+ORDEM = ("copia_leve", "episodio", "shorts", "original")  # as caixinhas de cada projeto (+ "Projeto inteiro")
+
+
+def mandar(pedidos: list) -> tuple:
+    """Em segundo plano: manda cada escolha para a Lixeira. pedidos = [(projeto de espaco.ler_projetos,
+    [categorias])]. Devolve (bytes liberados, [erros], [(id, ok, bytes)] dos pacotes de publicacao)."""
+    from nucleo import limpeza
+    from nucleo.registro import registrar
+    from publicacao import fila
+    from publicacao.pacote import mandar_pacotes_para_lixeira, pacotes_dos_videos
+
+    liberado, erros, levados = 0, [], []
+    for p, cats in pedidos:
+        pasta, uso = p["pasta"], p["uso"]
+        if "projeto" in cats:
+            modo = "tudo" if "original" in cats else "projeto"
+            itens = limpeza.itens_para_excluir(pasta, modo)
+            try:
+                liberado += limpeza.excluir_projeto(pasta, modo)
+                levados += itens
+            except OSError as e:
+                erros.append(str(e))
+            continue
+        for cat in cats:
+            itens = itens_da_categoria(pasta, cat)
+            if not itens:
+                continue
+            if limpeza.mandar_para_lixeira(itens):
+                liberado += uso.get(cat) or 0
+                levados += itens
+            else:
+                erros.append(f"“{p['nome']}”: {NOMES[cat].lower()} não foi.")
+    pacotes = []
+    if levados:  # os pacotes de publicacao dos videos daqui que ja estao no ar (o video do pacote e o mesmo arquivo)
+        try:
+            pares = pacotes_dos_videos(fila.itens(), levados)
+            pacotes = mandar_pacotes_para_lixeira(pares) if pares else []
+        except Exception as e:
+            registrar("liberar espaço: pacotes de publicação", e)
+        liberado += sum(b for _, ok, b in pacotes if ok)
+        erros += ["Um pacote de publicação não foi para a Lixeira (algum arquivo aberto?)."
+                  for _, ok, _ in pacotes if not ok]  # fmt: skip
+    return liberado, erros, pacotes

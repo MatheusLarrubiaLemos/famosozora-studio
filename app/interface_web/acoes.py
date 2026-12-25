@@ -55,7 +55,7 @@ GERUNDIO = {"Transcrever": "Transcrevendo", "Gerar Shorts": "Gerando os Shorts",
             "Arrumar as descrições": "Arrumando as descrições no canal",
             "Sugerir título e thumb": "Fazendo as sugestões de título e thumb",
             "Aprender com os números": "Aprendendo com os números",
-            "Ligar o canal": "Esperando você entrar no Google"}  # fmt: skip
+            "Atualizar o Studio": "Atualizando o Studio", "Ligar o canal": "Esperando você entrar no Google"}  # fmt: skip
 
 _tarefas = {}  # id -> Tarefa (as que terminaram ficam ate a tela dispensar ou o Studio fechar)
 _trava = threading.Lock()
@@ -188,7 +188,11 @@ def rodar_funcao(nome: str, trabalho, projeto: str = "", ao_terminar=None) -> Ta
 
 
 def tarefas() -> list:
-    return [t.retrato() for t in sorted(_tarefas.values(), key=lambda t: t.inicio, reverse=True)]
+    from interface_web import lote
+
+    do_lote = lote.tarefa()  # o lote de Shorts tem motor proprio, mas aparece junto com as outras
+    lista = [t.retrato() for t in list(_tarefas.values())] + ([do_lote] if do_lote else [])
+    return sorted(lista, key=lambda t: t["inicio"], reverse=True)
 
 
 def tarefa(id_: str) -> Tarefa | None:
@@ -196,6 +200,10 @@ def tarefa(id_: str) -> Tarefa | None:
 
 
 def detalhes(id_: str) -> dict:
+    from interface_web import lote
+
+    if id_ == lote.ID and lote.tarefa():
+        return {**lote.tarefa(), "linhas": lote.linhas()}
     t = _tarefas.get(id_)
     if not t:
         return {"erro": "tarefa não encontrada"}
@@ -205,6 +213,10 @@ def detalhes(id_: str) -> dict:
 
 
 def parar(id_: str) -> bool:
+    from interface_web import lote
+
+    if id_ == lote.ID:
+        return lote.cancelar()
     t = _tarefas.get(id_)
     if not t or t.fim is not None:
         return False
@@ -233,18 +245,29 @@ def responder(id_: str, texto: str) -> bool:
 
 
 def dispensar(id_: str):
+    from interface_web import lote
+
+    if id_ == lote.ID:
+        lote.dispensar()
     t = _tarefas.get(id_)
     if t and t.fim is not None:
         _tarefas.pop(id_, None)
 
 
 def rodando_alguma() -> bool:
-    return any(t.fim is None for t in _tarefas.values())
+    from interface_web import lote
+
+    return any(t.fim is None for t in _tarefas.values()) or lote.rodando()
 
 
-def parar_todas():
+def parar_todas(menos: str = ""):
+    """Para tudo (menos a tarefa com esse id: a propria atualizacao). O lote fica guardado para continuar depois."""
+    from interface_web import lote
+
     for t in list(_tarefas.values()):
-        parar(t.id)
+        if t.id != menos:
+            parar(t.id)
+    lote.parar_para_fechar()
 
 
 def _gravar_rodando():
@@ -488,7 +511,7 @@ def excluir(nome: str, modo: str) -> str:
 
 
 # ------------------------------------------------------------------ area de transferencia, arquivos e janelas
-JANELA = {"webview": None}  # a janela do pywebview (janela.py poe aqui): as caixas "escolher arquivo" usam ela
+JANELA = {"webview": None, "pode_fechar": False}  # a janela do pywebview (janela.py poe aqui): as caixas "escolher arquivo" usam ela
 
 
 def copiar(texto: str) -> bool:
@@ -591,15 +614,6 @@ def escolher_pasta_de_videos(titulo: str = "Escolha a pasta com as partes") -> l
     return [str(v) for v in videos]
 
 
-def abrir_studio_classico(*extra: str):
-    """Abre o Studio de antes (Tkinter), para o que ainda so existe la. "--atualizar": ja procura a versao nova."""
-    from nucleo.comum import FERRAMENTAS
-
-    pyw = PY.with_name("pythonw.exe") if PY.with_name("pythonw.exe").exists() else PY
-    subprocess.Popen([str(pyw), str(FERRAMENTAS / "main.py"), "--classico", *extra], cwd=str(FERRAMENTAS),
-                     creationflags=SEM_JANELA)  # fmt: skip
-
-
 def _arquivo_permitido(caminho: str) -> Path | None:
     """So arquivos da pasta de trabalho e os efeitos sonoros (ou o video original de um projeto ou de uma live da
     retrospectiva), nada de caminho de fora."""
@@ -647,15 +661,17 @@ def executar(acao: str, dados: dict) -> dict:
         extras,
         jogos,
         legendas,
+        lote,
         mesa,
         paginas,
+        programa,
         qualidade,
     )
 
     p = str(dados.get("p") or "")
     try:
-        telas = (paginas, legendas, extras, abertura, qualidade, efeitos, escolha, episodio, canal, envio, embalagem,
-                 conferencia, jogos, mesa)
+        telas = (programa, paginas, legendas, extras, abertura, qualidade, efeitos, escolha, episodio, canal, envio, embalagem,
+                 conferencia, jogos, mesa, lote)  # (programa antes: as acoes "config_" dele)
         for modulo in telas:  # as que tem arquivo proprio
             r = modulo.executar(acao, dados)
             if r is not None:
@@ -716,17 +732,9 @@ def executar(acao: str, dados: dict) -> dict:
             return {"ok": True, **opcoes_de_excluir(p, str(dados.get("tela") or "shorts"))}
         if acao == "excluir":
             return {"ok": True, "texto": excluir(p, str(dados.get("modo") or "shorts"))}
-        if acao == "atualizar":  # o Studio de antes baixa e instala a versao nova; esta janela fecha para liberar
-            abrir_studio_classico("--atualizar")
-            if JANELA["webview"] is not None:
-                threading.Timer(1.5, JANELA["webview"].destroy).start()
-            return {"ok": True, "texto": "Abrindo a atualização..."}
         if acao == "parar_todas":
             parar_todas()
             return {"ok": True}
-        if acao == "studio_classico":
-            abrir_studio_classico()
-            return {"ok": True, "texto": "Abrindo o Studio de antes..."}
         if acao == "parar":
             return {"ok": parar(str(dados.get("id") or ""))}
         if acao == "responder":

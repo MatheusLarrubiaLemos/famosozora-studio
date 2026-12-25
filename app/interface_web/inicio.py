@@ -105,7 +105,7 @@ def _lote_parado(rodando: list) -> dict | None:
         faltam = len(lote.pendentes(salvo))
     except Exception:
         return None
-    return {"projeto": "", "tipo": "lote", "codigo": "lote", "editor": False, "botao": "Retomar no Studio",
+    return {"projeto": "", "tipo": "lote", "codigo": "lote", "editor": False, "botao": "Continuar o lote",
             "titulo": "Lote de Shorts parado", "aviso": _plural(faltam, "1 vídeo faltando", "{n} vídeos faltando").format(n=faltam),
             "detalhe": "", "etapas": []}  # fmt: skip
 

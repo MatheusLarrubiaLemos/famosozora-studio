@@ -36,7 +36,6 @@ class App {
       this.mostrarTela(b.dataset.tela);
     };
     $("inicio-adicionar").onclick = () => this.adicionarLive(false);
-    $("studio-classico").onclick = () => api("studio_classico").then((r) => r && this.avisar(r.texto));
     $("disco").onclick = () => this.janelas.espaco();
     $("disco").onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); this.janelas.espaco(); } };
     this.projetos = [];
@@ -59,7 +58,7 @@ class App {
     setInterval(() => this.procurarAtualizacao(), 60 * 60 * 1000); // o Studio fica aberto o dia todo
   }
 
-  /** O que o Studio de antes fazia sozinho ao abrir (interface_web/abertura.py). */
+  /** O que o Studio faz sozinho ao abrir (interface_web/abertura.py). */
   async aoAbrir() {
     const r = await api("abertura", {}, { calado: true });
     for (const a of (r && r.envio) || []) this.avisar(a.texto, a.tipo);
@@ -68,7 +67,9 @@ class App {
     if (r.numeros) this.tarefas.comecou(r.numeros);
     if (r.atualizacao) this._mostrarAtualizacao(r.atualizacao);
     if (r.espaco) this.avisos.mostrar(`Pouco espaço: ${r.espaco}`, "aviso", [{ texto: "Liberar espaço", fazer: () => this.janelas.espaco() }], 0);
-    if (r.novidades) this.dialogo.texto({ titulo: `Novidades do Studio ${this.versao || ""}`, texto: r.novidades });
+    if (r.novidades) await this.dialogo.texto({ titulo: `Novidades do Studio ${this.versao || ""}`, texto: r.novidades });
+    if (r.codigo) this.avisos.mostrar(r.codigo, "aviso", [], 12);
+    this.primeiraVez(); // (programa.js)
   }
 
   async procurarAtualizacao() {
@@ -86,13 +87,6 @@ class App {
     b.title = a.texto;
     b.querySelector("span").textContent = a.versao === "código novo" ? "Baixar código novo" : `Atualizar para ${a.versao}`;
     b.onclick = () => this.atualizar();
-  }
-
-  async atualizar() {
-    if (this.tarefas.rodando().length && !(await this.dialogo.confirmar({ titulo: "Atualizar o Studio", sim: "Atualizar mesmo assim", perigo: true,
-      texto: "Tem tarefa rodando. Para atualizar, o Studio fecha e as tarefas param (o que já foi feito fica).\n\nAtualizar agora?" }))) return;
-    await api("parar_todas", {}, { calado: true });
-    if (await api("atualizar")) this.avisar("Abrindo a atualização... o Studio vai fechar e abrir de novo.");
   }
 
   mostrarTela(nome) {
@@ -196,7 +190,7 @@ class App {
       if (await api("transcrever_videos", { videos: [p.video], longo: false })) this.avisar("Transcrevendo o vídeo. Acompanhe em Rodando agora.");
       return;
     }
-    if (p.tipo === "lote") return api("studio_classico").then((r) => r && this.avisar("O lote se retoma no Studio de antes: abrindo..."));
+    if (p.tipo === "lote") return this.janelas.retomarLote();
     const tela = this.telas[p.tipo === "shorts" ? "shorts" : "longos"];
     if (!tela.item(p.projeto)) await tela.carregar();
     const i = tela.item(p.projeto);
@@ -341,7 +335,8 @@ class Busca {
       ["Melhores momentos de série", () => app.janelas.novaSerie()], ["Nova retrospectiva", () => app.janelas.novaRetrospectiva()], ["Liberar espaço", () => app.janelas.espaco()],
       ["Publicar todos os Shorts prontos", () => app.janelas.publicarDe(api("publicar_todos"))],
       ["Contas do robô (Reels e TikTok)", () => { app.mostrarTela("redes"); setTimeout(() => app.janelas.contasDoRobo(app.telas.redes), 600); }],
-      ["Abrir o Studio de antes", () => api("studio_classico")]];
+      ["Gerar os Shorts de vários vídeos (lote)", () => app.janelas.lote()], ["Pessoas e cores da legenda", () => app.janelas.pessoas()],
+      ["Marcar a câmera e o jogo", () => app.janelas.camera()], ["Reportar bug", () => app.janelas.reportarBug()]];
     for (const [texto, fazer] of acoes) lista.push({ texto, onde: "ação", fazer });
     for (const p of app._passos()) lista.push({ texto: p.titulo, onde: "próximo passo", fazer: () => app.fazer(p) });
     for (const p of app.projetos) {
@@ -378,4 +373,5 @@ class Busca {
   }
 }
 
+window.App = App;
 window.addEventListener("DOMContentLoaded", () => { window.app = new App(); });
