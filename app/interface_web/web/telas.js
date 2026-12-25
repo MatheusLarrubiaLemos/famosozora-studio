@@ -37,7 +37,7 @@ class TelaProjetos {
       ? `<button class="botao" data-b="lote">${icone("de_novo")} Gerar vários de uma vez</button>
          <button class="botao" data-b="publicar_todos">${icone("enviar")} Publicar todos os prontos</button>
          <button class="botao principal" data-b="adicionar">${icone("mais")} Adicionar live</button>`
-      : `<button class="botao" data-b="serie_nova">${icone("estrela")} Melhores de uma série</button>
+      : `<button class="botao" data-b="serie_nova">${icone("estrela")} Melhores da série</button>
          <button class="botao" data-b="retro_nova">${icone("estrela")} Retrospectiva</button>
          <button class="botao" data-b="varias">${icone("de_novo")} Analisar várias</button>
          <button class="botao" data-b="juntar">${icone("juntar")} Juntar partes</button>

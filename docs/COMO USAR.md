@@ -383,7 +383,7 @@ Uma playlist de episódios **já publicados** vira um vídeo com os melhores mom
 para isso: cada episódio tem intro, despedida e outro, e ia tudo junto.
 
 1. Ponha o vídeo do seu outro na pasta do outro (seção 5): é por ele que o Studio acha e tira o outro de cada episódio.
-2. Em **Vídeos longos > Melhores de uma série**, escolha a pasta da playlist (`01 - título.mp4`, `02 - ...`). Pode
+2. Em **Vídeos longos > Melhores da série**, escolha a pasta da playlist (`01 - título.mp4`, `02 - ...`). Pode
    escolher uma pasta com várias playlists: elas entram na fila.
 3. Clique em **Analisar** e deixe rodando. Ele transcreve o que falta, marca os momentos e monta o roteiro.
 4. Abra a série e clique em **Revisar a série**: ouça, arraste, troque por um de reserva, ajuste o começo e o fim, tire
