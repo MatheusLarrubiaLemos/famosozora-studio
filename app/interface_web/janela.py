@@ -4,7 +4,6 @@
 # de um projeto (o Studio de antes chama):   python -m interface_web.janela [nome do projeto]
 # Fechar com edicao sem salvar, ou com tarefa rodando, pergunta antes. Enquanto a janela esta aberta, a ponte para o
 # Claude (interface_web/automacao.py) atende os pedidos da pasta automacao\.
-import os
 import sys
 import threading
 from urllib.parse import quote
@@ -123,21 +122,8 @@ def abrir_studio(projeto: str = "", avisar: bool = False) -> bool:
     return abriu
 
 
-def sair(codigo: int = 0):
-    """Termina o programa na hora, depois que a janela fechou e tudo foi desligado. Do jeito normal, o Python ainda desmonta
-    as bibliotecas do Windows enquanto linhas em segundo plano (video na tela, vigia do chat) usam o que esta sendo
-    desmontado: e ai que um programa com janela do WebView2 pode travar ou quebrar na saida."""
-    for saida in (sys.stdout, sys.stderr):
-        try:
-            saida.flush()
-        except (AttributeError, OSError, ValueError):  # pythonw: nao tem tela preta
-            pass
-    os._exit(codigo)
-
-
 def main():
     abrir_studio(sys.argv[1] if len(sys.argv) > 1 else "", avisar=True)
-    sair()
 
 
 if __name__ == "__main__":
