@@ -67,12 +67,12 @@ def _pulou(volume: list, t: float) -> bool:
 
 def conferir(efeitos: list, por_id: dict, sons: Sons) -> tuple:
     """(os efeitos que ficam, quantos sairam). So os TIPOS precisam dos dois sinais."""
-    from videos_longos.imagem_melhores import _tempo
+    from videos_longos.imagem_melhores import tempo_do_efeito
 
     ficam = []
     for e in efeitos or []:
         m = por_id.get(e.get("id")) if isinstance(e, dict) else None
-        if m and e.get("tipo") in TIPOS and not sons.confirma(m, _tempo(e, m)):
+        if m and e.get("tipo") in TIPOS and not sons.confirma(m, tempo_do_efeito(e, m)):
             continue
         ficam.append(e)
     return ficam, len(efeitos or []) - len(ficam)
