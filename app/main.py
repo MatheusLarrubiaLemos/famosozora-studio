@@ -32,7 +32,7 @@ if __name__ == "__main__":
         except SystemExit:
             sys.exit(0)
         if janela.abrir_studio():
-            sys.exit(0)
+            janela.sair()
     from interface.janela_principal import abrir_studio
 
     abrir_studio(atualizar="--atualizar" in sys.argv)

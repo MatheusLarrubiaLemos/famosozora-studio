@@ -4,6 +4,7 @@ import os
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -46,6 +47,56 @@ def test_a_janela_de_verdade_fecha_sem_travar(tmp_path):
         saida, _ = p.communicate()
         pytest.fail(f"a janela travou ao fechar:\n{saida}")
     assert "ABRIU" in saida and "FECHOU" in saida, saida
+
+
+CLICAR_NO_X = """
+import ctypes, faulthandler, runpy, sys, threading, time
+faulthandler.enable()
+from interface import janela_principal
+from interface_web import acoes, janela
+janela_principal.sincronizar_antes_de_abrir = lambda: None
+
+def clicar():
+    while acoes.JANELA["webview"] is None:
+        time.sleep(0.2)
+    tela = acoes.JANELA["webview"]
+    tela.events.loaded.wait(40)
+    time.sleep(2)
+    if "ocupada" in sys.argv:  # a tela pedindo coisas ao motor sem parar, como com um video tocando
+        tela.evaluate_js("setInterval(() => fetch('/api/projetos').catch(() => 0), 15); 1")
+        time.sleep(1)
+    print("CLICOU", time.time(), flush=True)
+    ctypes.windll.user32.PostMessageW(ctypes.windll.user32.FindWindowW(None, janela.TITULO), 0x10, 0, 0)
+
+threading.Thread(target=clicar, daemon=True).start()
+runpy.run_path("main.py", run_name="__main__")
+"""
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="a janela de verdade só existe no Windows")
+@pytest.mark.parametrize("como", ["parada", "ocupada"])
+def test_clicar_no_x_fecha_rapido_e_sem_quebrar(tmp_path, como):
+    """O programa inteiro, do jeito que o dono fecha: o processo some logo e termina sem erro (código 0)."""
+    env = dict(os.environ, LOCALAPPDATA=str(tmp_path / "dados"), PYTHONPATH=str(APP), PYTHONIOENCODING="utf-8")
+    trabalho = tmp_path / "trabalho"
+    trabalho.mkdir()
+    ajustar = f"from nucleo.comum import salvar_ajustes; salvar_ajustes({{'pasta_trabalho': {str(trabalho)!r}}})"
+    subprocess.run([sys.executable, "-c", ajustar], env=env, cwd=APP, check=True, timeout=60)
+    medidas = []
+    for _ in range(3):  # quebrar ao fechar pode ser de vez em quando
+        p = subprocess.Popen([sys.executable, "-c", CLICAR_NO_X, como], env=env, cwd=APP, text=True, encoding="utf-8",
+                             errors="replace", stdout=subprocess.PIPE, stderr=subprocess.STDOUT)  # fmt: skip
+        try:
+            saida, _ = p.communicate(timeout=60)
+        except subprocess.TimeoutExpired:
+            p.kill()
+            saida, _ = p.communicate()
+            saida += "\nTRAVOU"
+        fim = time.time()
+        clicou = [float(x.split()[1]) for x in saida.splitlines() if x.startswith("CLICOU")]
+        medidas.append((p.returncode, round(fim - clicou[0], 1) if clicou else None, saida[-1500:]))
+    print(medidas)
+    assert all(codigo == 0 and seg is not None and seg < 8 for codigo, seg, _ in medidas), medidas
 
 
 class _Janela:
