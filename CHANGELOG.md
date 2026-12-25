@@ -8,7 +8,7 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
-## [1.31.2] - em andamento
+## [1.31.2] - 2026-12-25
 
 - **A revisão da série abre de novo.** Ela parava com "Deu erro: could not convert string to float: '00:00:04'" quando o Claude escrevia o
   tempo de um efeito como hora, minuto e segundo. Não precisa analisar de novo: o roteiro que já está pronto abre.
