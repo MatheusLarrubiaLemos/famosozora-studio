@@ -204,10 +204,13 @@ def conferir(item: dict, itens: list):
         motivos = [x["detalhe"] or x["texto"] for x in r["itens"] if x["para"] and not x["espera"]]
         if r["pede_motivo"]:
             motivos.append(f"{r['repetido']['mesmo']}% dele já saiu em outro vídeo do canal.")
-        conferidos[chave_do_video(it["video"])] = {"arquivo": Path(it["video"]).name, "motivos": motivos,
+        conferidos[chave_do_video(it["video"])] = {"arquivo": Path(it["video"]).name, "motivos": motivos, "caminho": str(it["video"]),
                                                    "em": datetime.now().isoformat(timespec="seconds")}  # fmt: skip
         if motivos:
             diario.anotar(f"Separei “{it['titulo']}”: {' '.join(motivos)}", item["projeto"], "problema")
+    for k, c in list(conferidos.items()):  # o video foi gerado de novo: o que se sabia da versao velha nao vale mais
+        if c.get("caminho") and chave_do_video(c["caminho"]) != k:
+            del conferidos[k]
 
 
 # ------------------------------------------------------------------ decidir o episodio

@@ -501,6 +501,18 @@ def proximo_da_serie(nome: str) -> dict:
     return {"episodio": int(conhecida.get("episodio") or 0) + 1, "dia": series.nome_do_dia(conhecida.get("dia"))}
 
 
+def _no_meio_do_conserto(itens: list) -> list:
+    """O corretor do modo automatico esta mexendo neste video? Ele para antes, ou a pessoa espera: o que vai ao ar e o que ela viu."""
+    from automatico import motor, passos
+
+    erros = []
+    for it in itens:
+        chave = f"short:{it.get('n')}" if it["tipo"] == "short" else f"longo:{passos.ident(it)}"
+        if porque := motor.motor().vai_publicar(str(it.get("projeto") or ""), chave):
+            erros.append(f"{it['titulo'][:40] or it['video']}: {porque}")
+    return erros
+
+
 def confirmar_revisao(id_: str, campos_por_item: dict, so_arquivo: bool = False, assim_mesmo: bool = False) -> dict:
     """Poe na fila e manda. {"erros": [...]} = nao da; {"perguntar": [...]} = so com o dono dizendo que e assim mesmo."""
     from interface_web import embalagem
@@ -533,6 +545,8 @@ def confirmar_revisao(id_: str, campos_por_item: dict, so_arquivo: bool = False,
     if novos:
         _perguntados[id_] = vistos | set(novos)
         return {"perguntar": _ate_12(novos)}
+    if erros := _no_meio_do_conserto(itens):
+        return {"erros": erros}
     _perguntados.pop(id_, None)
     if _revisoes.pop(id_, None) is None:  # dois cliques ao mesmo tempo: so o primeiro vale
         raise Aviso("Essa revisão já foi confirmada.")

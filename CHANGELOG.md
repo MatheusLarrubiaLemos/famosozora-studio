@@ -18,7 +18,10 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
 - **Short sem graça é descartado**, só quando a certeza é alta. O vídeo continua no projeto.
 - **No episódio, só o pedaço que mudou é refeito.**
 - **O título é escolhido entre as sugestões**, sem prometer mais do que o vídeo mostra. As outras opções continuam guardadas.
-- O que você mexeu, pôs na fila ou publicou nunca é tocado.
+- O que você mexeu, pôs na fila ou publicou nunca é tocado. Se você publicar um vídeo no meio do conserto, o conserto para antes.
+- **Descartou um Short que você queria?** Ele volta em **Prontos > Opções > Shorts que o Studio descartou**.
+- Pausou, desligou ou o limite do Claude acabou? Os vídeos que já estavam bons continuam aparecendo em Prontos.
+- Desligar a opção no meio de um conserto põe a versão anterior de volta.
 
 ## [1.28.0] - em andamento
 

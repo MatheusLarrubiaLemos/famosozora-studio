@@ -52,7 +52,9 @@ def problema(tempo, tipo: str, certeza: str, por_que: str, de: str) -> dict:
 
 def pontos(lista: list) -> int:
     """Quanto o video esta ruim: serve para dizer se o conserto melhorou."""
-    return sum(PESO["medida"] if p["de"] == "medida" else PESO[p["certeza"]] for p in lista)
+    return sum(
+        (PESO["medida"] if p["de"] == "medida" else PESO[p["certeza"]]) * (1 + int(p.get("mais") or 0)) for p in lista
+    )
 
 
 def para_consertar(lista: list) -> list:
@@ -73,8 +75,8 @@ def das_medidas(achados: list) -> list:
 
 def das_emendas(palavras: list, lista: list, corta) -> list:
     """lista = [(segundo na live, segundo no video)] de cada ponta; corta(palavras, t) = conferencia.corta."""
-    return [problema(v, "palavra_cortada", "alta", "Uma palavra fica pela metade nesta emenda.", "medida")
-            for t, v in lista if corta(palavras, t)]  # fmt: skip
+    return [{**problema(v, "palavra_cortada", "alta", "Uma palavra fica pela metade nesta emenda.", "medida"),
+             "na_live_em": t} for t, v in lista if corta(palavras, t)]  # fmt: skip
 
 
 # ------------------------------------------------------------------ 2. as contas da edicao
@@ -163,8 +165,12 @@ def trechos_parados(mapa: list, palavras: list, eventos: list, acao: list) -> li
 
 
 def do_episodio(parados: list) -> list:
-    return [{**problema(v, "trecho_parado", "alta", f"{b - a:.0f} segundos sem fala, sem reação e sem ação.", "conta"),
-             "na_live": [round(a, 2), round(b, 2)]} for a, b, v in parados[:MAX_TRECHOS]]  # fmt: skip
+    """Conserta no maximo MAX_TRECHOS, mas conta todos ("mais"): senao os que sobram esconderiam que o video melhorou."""
+    out = [{**problema(v, "trecho_parado", "alta", f"{b - a:.0f} segundos sem fala, sem reação e sem ação.", "conta"),
+            "na_live": [round(a, 2), round(b, 2)]} for a, b, v in parados[:MAX_TRECHOS]]  # fmt: skip
+    if len(parados) > MAX_TRECHOS:
+        out[-1]["mais"] = len(parados) - MAX_TRECHOS
+    return out
 
 
 # ------------------------------------------------------------------ 3. o olho de editor (Claude)
@@ -297,6 +303,7 @@ def consertar_short(corte: dict, m: dict, lista: list, mat, cfg: dict, tem_camer
     elif "fim_arrastado" in tipos:
         piso = max((virada if virada is not None else a) + SOBRA[1], a + 5)
         ditas = [w[1] for w in mat.palavras_em(max(a, b - 30), b - 0.2)]
+        ditas += [min(b, e["fim"]) for e in na_janela(mat.eventos, max(a, b - 30), b - 0.2, REACOES)]
         alvo = _pausa_antes(max(piso, b - FIM_S), b, max([*ditas, piso]) + SOBRA[0], pausas)
         if alvo is not None and piso <= alvo < b - 0.3:
             b = alvo
@@ -405,10 +412,10 @@ def consertar_episodio(lista: list, mapa: list, palavras: list) -> dict:
 
 def pedacos_com(tempos: list, partes: list, fps: float) -> set:
     """Os numeros (1 = o primeiro) dos pedacos do render que passam por estes segundos do video, e os vizinhos. partes =
-    plano.json do temporario: [quadro na live, quantos quadros, ...]."""
+    plano.json do temporario: [quadro na live, quantos quadros da live, aparece, some, velocidade, ...]."""
     fins, t = [], 0.0
     for p in partes:
-        t += int(p[1]) / fps
+        t += int(p[1]) / fps / (float(p[4]) if len(p) > 4 and p[4] else 1.0)
         fins.append(t)
     out = set()
     for x in tempos:

@@ -24,7 +24,7 @@ def _motor():
 
 
 SO_LER = ("automatico_estado", "automatico_diario", "automatico_antigas", "automatico_series", "automatico_musicas", "prontos_postar",
-          "automatico_segurar")  # fmt: skip
+          "automatico_segurar", "automatico_descartados")  # fmt: skip
 
 
 def _na_segunda_janela(acao: str):
@@ -65,11 +65,9 @@ def _do_item(item: dict) -> list:
     out = []
     for tipo, itens in (("short", [] if item["tipo"] == "serie" else passos.rascunhos_shorts(item)),
                         ("longo", passos.rascunhos_longos(item))):  # fmt: skip
-        if _motor().corrigindo(item, tipo):  # o corretor ainda pode trocar o video: so aparece quando ele terminar
-            continue
         for it in _aprovados(item, itens):
             nome = f"short:{it['n']}" if tipo == "short" else f"longo:{passos.ident(it)}"
-            if nome in fora:
+            if nome in fora or _motor().corrigindo(item, nome):
                 continue
             titulo, thumb, opcoes = it["titulo"], str(it.get("thumb") or ""), {"titulos": [], "thumbs": []}
             if tipo == "longo":
@@ -180,7 +178,17 @@ def descartar(dados: dict) -> dict:
     return {"texto": "Tirei da lista. O vídeo continua no projeto."}
 
 
+def descartados() -> dict:
+    """Os Shorts que o corretor descartou sozinho."""
+    from automatico import corretor
+
+    return {"videos": [{"item": i["id"], "video": k, "titulo": titulo, "live": i["nome"]} for i in _motor().dados["itens"]
+                       if i["situacao"] != "tirado" for k, titulo in corretor.descartados(i)]}  # fmt: skip
+
+
 def trazer_de_volta(dados: dict) -> dict:
+    from automatico import corretor, passos
+
     m = _motor()
     item = m.item(str(dados.get("item") or ""))
     video = str(dados.get("video") or "")
@@ -188,6 +196,7 @@ def trazer_de_volta(dados: dict) -> dict:
         raise Aviso("Esse vídeo não está mais entre os descartados.")
     with m.trava:
         item["descartados"].remove(video)
+        corretor.trazer_de_volta(passos.pasta(item), video)
         m.salvar()
     tirar_sinal(item["projeto"], video)
     return {}
@@ -367,7 +376,8 @@ def executar(acao: str, dados: dict) -> dict | None:
         "automatico_antigas": antigas,
         "automatico_incluir": lambda: fazer(_motor().incluir(str(dados.get("chave") or ""))),
         "automatico_papo": papo,
-        "automatico_corretor": lambda: salvar_config({"automatico_corretor": bool(dados.get("sim"))}) or {},
+        "automatico_corretor": lambda: _motor().ligar_corretor(bool(dados.get("sim"))) or {},
+        "automatico_descartados": descartados,
         "automatico_musicas": musicas,
         "automatico_segurar": segurar,
         "automatico_series": lambda: {"series": series_paradas()},

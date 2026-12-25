@@ -383,7 +383,10 @@ def test_conserto_que_nao_melhora_volta_inteiro(live, segunda):
 def test_render_que_falha_tenta_mais_uma_vez_e_volta(live):
     live.respostas, live.falhar = [_resposta(("rosto_ou_acao_cortados", "alta"))], True
     corretor.olhar_agora(live.item, "short", pedir=live.pedir)
-    assert corretor.consertar(live.item, "short") and corretor.consertar(live.item, "short")
+    assert corretor.consertar(live.item, "short")
+    live.item["passos"] = {"consertar_shorts": {"tentativas": 1}}
+    assert corretor.consertar(live.item, "short")
+    live.item["passos"]["consertar_shorts"]["tentativas"] = 2
     assert corretor.consertar(live.item, "short") is None
     assert len(live.gerou) == 2 and live.video.read_bytes() == b"antes" and _corte_agora(live) == live.corte
     assert not corretor.por_consertar(live.item, "short")
@@ -464,3 +467,279 @@ def test_desligado_nao_muda_a_ordem_dos_passos(monkeypatch, tmp_path):
     )
     assert depois.index("comparar_episodio") < depois.index("textos")
     assert Path(motor.__file__).exists() and all(p.desistir for p in motor.DA_GRAVACAO if p.nome not in antes)
+
+
+# ------------------------------------------------------------------ o que o revisor de fora achou na 1.29.0
+RUIM, BOM = [("rosto_ou_acao_cortados", "alta")], []
+
+
+def _ate_comparar(live, *respostas):
+    live.respostas = [_resposta(*RUIM), *(_resposta(*r) for r in respostas)]
+    corretor.olhar_agora(live.item, "short", pedir=live.pedir)
+    corretor.consertar(live.item, "short")
+    corretor.por_consertar(live.item, "short")
+
+
+def _prender(monkeypatch):
+    """O Windows segurando o video: a troca do .mp4 falha."""
+    real, preso = corretor.trocar_arquivo, {"sim": True}
+
+    def trocar(novo, arq):
+        if arq.suffix == ".mp4" and preso["sim"]:
+            novo.unlink(missing_ok=True)
+            raise PermissionError("em uso")
+        return real(novo, arq)
+
+    monkeypatch.setattr(corretor, "trocar_arquivo", trocar)
+    return preso
+
+
+def test_video_aberto_no_player_volta_depois_sem_gastar_claude(live, monkeypatch):
+    preso = _prender(monkeypatch)
+    _ate_comparar(live, RUIM)
+    corretor.comparar_agora(live.item, "short", pedir=live.pedir)
+    assert _estado(live)["fase"] == "voltando" and not corretor.por_comparar(live.item, "short")
+    assert "aberto em outro programa" in " ".join(d["texto"] for d in diario.ler()[:2])
+    corretor.desistir(live.item, "short")  # nem isto da erro
+    corretor.terminar_voltas(live.item)
+    preso["sim"] = False
+    corretor.terminar_voltas(live.item)
+    assert _estado(live)["resultado"] == "ficou a versão anterior"
+    assert live.video.read_bytes() == b"antes" and _corte_agora(live) == live.corte
+
+
+def test_queda_no_meio_da_volta_so_termina_a_volta(live, monkeypatch):
+    _ate_comparar(live, RUIM)
+    monkeypatch.setattr(corretor, "terminar_volta", lambda *a: "")  # caiu logo depois de gravar a fase
+    corretor.comparar_agora(live.item, "short", pedir=live.pedir)
+    monkeypatch.undo()
+    corretor._por_no_lugar(live.p / "corretor" / "01" / live.video.name, live.video)  # o video ja tinha voltado
+    assert (
+        corretor.voltar(live.p, "short:1") and _corte_agora(live) == live.corte and live.video.read_bytes() == b"antes"
+    )
+
+
+def test_parar_no_meio_nao_conta_como_falha(live):
+    live.falhar, live.respostas = True, [_resposta(*RUIM)]
+    corretor.olhar_agora(live.item, "short", pedir=live.pedir)
+    for _ in range(5):  # o dono precisou da vez cinco vezes
+        assert corretor.consertar(live.item, "short")
+
+
+def test_menos_pontos_mas_impede_publicar_volta(live):
+    corretor._guardar(
+        live.p, "short:1", {"fase": "consertar", "titulo": "x", "problemas": [_olho("rosto_ou_acao_cortados")] * 4}
+    )
+    corretor.consertar(live.item, "short")
+    corretor.por_consertar(live.item, "short")
+    corretor._decidir(
+        live.item, live.p, "short:1", [problemas.problema(1, "volume", "alta", "x", "medida")]
+    )  # 10 pontos contra 12
+    assert _estado(live)["resultado"] == "ficou a versão anterior" and live.video.read_bytes() == b"antes"
+
+
+def test_publicar_no_meio_do_conserto(live):
+    live.falhar, live.respostas = True, [_resposta(*RUIM)]
+    corretor.olhar_agora(live.item, "short", pedir=live.pedir)
+    corretor.consertar(live.item, "short")
+    parou = []
+    assert corretor.antes_de_publicar(live.p, "short:1", lambda: parou.append(1)) == "" and parou
+    assert _estado(live)["resultado"] == "publicado" and _corte_agora(live) == live.corte
+    corretor._guardar(live.p, "short:1", {**_estado(live), "fase": "comparar"})
+    assert "Espere" in corretor.antes_de_publicar(live.p, "short:1", list)
+    assert corretor.antes_de_publicar(live.p, "short:9", list) == ""
+
+
+def test_descartado_pelo_corretor_volta(live):
+    test_sem_graca_vira_descartado_e_da_para_desfazer(live)
+    assert corretor.descartados(live.item) == [("short:1", "Caiu do nada")]
+    corretor.trazer_de_volta(live.p, "short:1")
+    assert not _corte_agora(live).get("descartado") and not corretor.por_olhar(live.item, "short")
+
+
+def _motor(live, monkeypatch, **mais):
+    from automatico import motor
+
+    monkeypatch.setattr(motor, "PASTA_SHORTS", live.p.parent)
+    monkeypatch.setattr(motor, "salvar_config", lambda d: None)  # nunca o config.json de verdade
+    m = motor.Motor()
+    m.dados["itens"], m.corretor, m.ligado = [], True, True
+    m.dados["claude"], m.dados["pausado"] = {}, False
+    return m, m._novo("live", "live", episodio=False, **mais)
+
+
+def test_prontos_so_esconde_o_que_pode_mudar(live, monkeypatch):
+    m, item = _motor(live, monkeypatch)
+    assert m.corrigindo(item, "short:1")  # ainda vai olhar
+    m._claude_parou("login")
+    assert not m.corrigindo(item, "short:1")
+    m.dados["claude"], m.dados["pausado"] = {}, True
+    assert not m.corrigindo(item, "short:1")
+    m.dados["pausado"], m.ligado = False, False
+    assert not m.corrigindo(item, "short:1")
+    corretor._guardar(live.p, "short:1", {"fase": "comparar"})
+    assert m.corrigindo(item, "short:1")
+
+
+def test_desligar_a_chave_devolve_a_versao_de_antes(live, monkeypatch):
+    _ate_comparar(live)
+    m, item = _motor(live, monkeypatch)
+    m.ligar_corretor(False)
+    assert (
+        _corte_agora(live) == live.corte and live.video.read_bytes() == b"antes" and _estado(live)["fase"] == "pronto"
+    )
+    m.ligar_corretor(False)  # de novo: nada a fazer
+
+
+def test_ligar_nao_mexe_no_que_ja_estava_pronto(live, monkeypatch):
+    m, item = _motor(live, monkeypatch, situacao="pronto")
+    m.ligar_corretor(True)
+    assert not corretor.por_olhar(item, "short")
+    m.ligar_corretor(False)
+
+
+def test_desistir_que_quebra_nao_para_a_fila(live, monkeypatch):
+    from automatico import motor
+
+    m, item = _motor(live, monkeypatch)
+
+    def quebra(item):
+        raise PermissionError("em uso")
+
+    passo = motor.Passo("olhar_shorts", "x", "shorts", (), None, None, desistir=quebra)
+    m._erro(item, passo, "a")
+    m._erro(item, passo, "b")
+    assert item["passos"]["olhar_shorts"]["situacao"] == "feito"
+
+
+def test_conferido_da_versao_velha_nao_pede_o_dono(live, monkeypatch):
+    from publicacao import conferencia, medir_video
+
+    velho = passos.chave_do_video(live.video)
+    item = {
+        "projeto": "live",
+        "conferidos": {velho: {"arquivo": live.video.name, "motivos": ["x"], "caminho": str(live.video)}},
+    }
+    live.video.write_bytes(b"consertado")
+    monkeypatch.setattr(medir_video, "guardado", lambda v: {"medida": {}})
+    monkeypatch.setattr(conferencia, "conferir", lambda it, cfg: {"itens": [], "pede_motivo": False})
+    passos.conferir(item, passos.rascunhos_shorts(item))
+    assert [c["motivos"] for c in item["conferidos"].values()] == [[]]
+
+
+@pytest.fixture
+def dois(tmp_path, monkeypatch):
+    """Uma live em dois episodios, com o video de cada um."""
+    from videos_longos.episodios import pasta_saida
+
+    monkeypatch.setattr(passos, "PASTA_SHORTS", tmp_path)
+    p = tmp_path / "live"
+    p.mkdir()
+    gravar_json(p / "projeto.json", {"video": "x", "duracao": 7200})
+    gravar_json(
+        p / "edicao.json", {"versao": 3, "episodios": [{"id": "aa", "inicio": 0}, {"id": "bb", "inicio": 3600}]}
+    )
+    passos.edicao_e_minha(p)
+    videos = {}
+    for k, ident in ((1, "aa"), (2, "bb")):
+        d = pasta_saida(p, k, 2)
+        d.mkdir(parents=True)
+        (d / "v.mp4").write_bytes(b"antes")
+        gravar_json(d / "episodio.json", {"arquivo": "v.mp4"})
+        videos[ident] = d / "v.mp4"
+    return SimpleNamespace(p=p, videos=videos, item={"projeto": "live", "id": "a", "conferidos": {}})
+
+
+def _consertar_ep(m, ident):
+    chave = f"longo:{ident}"
+    lista = [problemas.problema(1, "trecho_parado", "alta", "x", "conta")]
+    assert corretor._ligar_copia(m.p, chave) and corretor._copia_pronta(m.p, chave)
+    antes = corretor._copiar_episodio(m.p, chave, lista)
+    dados = ler_json(m.p / "edicao.json", {})
+    dados.setdefault("cortes", []).append({"inicio": ident})
+    gravar_json(m.p / "edicao.json", dados)
+    passos.edicao_e_minha(m.p)
+    corretor._guardar(m.p, chave, {"fase": "comparar", "titulo": ident, "feitos": ["x"], "problemas": lista, "antes": antes,
+                                   "depois": passos.marca(m.p / "edicao.json")})  # fmt: skip
+    m.videos[ident].unlink()
+    m.videos[ident].write_bytes(b"novo")
+
+
+def test_episodios_sao_consertados_um_por_vez(dois):
+    from automatico import motor
+
+    ruim = [problemas.problema(1, "trecho_parado", "alta", "x", "conta")] * 2
+    corretor._guardar(dois.p, "longo:bb", {"fase": "consertar"})
+    _consertar_ep(dois, "aa")
+    assert corretor.por_consertar(dois.item, "longo") == []  # o segundo espera a decisao do primeiro
+    comparar = next(p for p in motor.DA_GRAVACAO if p.nome == "comparar_episodio")
+    dois.item["passos"] = {"consertar_episodio": {}, "medir_episodio": {}}
+    corretor._decidir(dois.item, dois.p, "longo:aa", ruim)
+    comparar.depois(dois.item)
+    assert dois.item["passos"] == {} and not comparar.feito(dois.item)
+    assert corretor.por_consertar(dois.item, "longo") == ["longo:bb"]
+    _consertar_ep(dois, "bb")
+    corretor._decidir(dois.item, dois.p, "longo:bb", [])
+    assert ler_json(dois.p / "edicao.json", {})["cortes"] == [{"inicio": "bb"}]  # so o conserto que ficou
+    assert dois.videos["aa"].read_bytes() == b"antes" and dois.videos["bb"].read_bytes() == b"novo"
+
+
+def test_episodio_na_fila_de_publicacao_nao_e_trocado(dois, monkeypatch):
+    from publicacao import fila
+
+    _consertar_ep(dois, "aa")
+    monkeypatch.setattr(fila, "na_fila", lambda v: {"id": 1} if Path(v) == dois.videos["aa"] else None)
+    corretor._decidir(dois.item, dois.p, "longo:aa", [problemas.problema(1, "preto", "alta", "x", "medida")])
+    assert (
+        dois.videos["aa"].read_bytes() == b"novo" and corretor.estado(dois.p)["longo:aa"]["resultado"] == "você mexeu"
+    )
+
+
+def test_queda_logo_depois_de_mudar_a_edicao(dois):
+    _consertar_ep(dois, "aa")
+    e = corretor.estado(dois.p)["longo:aa"]
+    corretor._guardar(dois.p, "longo:aa", {**e, "fase": "gerando", "depois": e["antes"]["edicao"], "mexendo": True})
+    passos.anotar(dois.p, minha_marca="outra")
+    assert corretor.voltar(dois.p, "longo:aa") and "cortes" not in ler_json(dois.p / "edicao.json", {})
+
+
+def test_hd_sem_ligacao_de_arquivo(dois, monkeypatch):
+    def nao_da(*a):
+        raise OSError("este HD não aceita")
+
+    monkeypatch.setattr(corretor.os, "link", nao_da)
+    assert not corretor._ligar_copia(dois.p, "longo:aa") and not corretor._copia_pronta(dois.p, "longo:aa")
+    corretor._copiar_video(dois.p, "longo:aa")
+    assert corretor._copia_pronta(dois.p, "longo:aa")
+    dois.videos["aa"].write_bytes(b"novo")
+    corretor._por_no_lugar(dois.p / "corretor" / "ep_aa" / "v.mp4", dois.videos["aa"])
+    assert dois.videos["aa"].read_bytes() == b"antes"
+
+
+def test_muitos_trechos_parados_contam_todos():
+    palavras = [(float(t), t + 0.3) for k in range(16) for t in range(k * 60, k * 60 + 20)]
+    parados = problemas.trechos_parados([[0.0, 960.0, 0.0, 1.0]], palavras, [], [])
+    assert len(parados) == 16 and len(problemas.do_episodio(parados)) == problemas.MAX_TRECHOS
+    assert problemas.pontos(problemas.do_episodio(parados[6:])) < problemas.pontos(problemas.do_episodio(parados))
+
+
+def test_pedaco_acelerado_conta_menos_tempo():
+    partes = [
+        [0, 18000, 0, 0, 4.0, False, False],
+        *([18000 + k * 300, 300, 0, 0, 1.0, False, False] for k in range(60)),
+    ]
+    assert problemas.pedacos_com([301.0], partes, 30) == {16, 17, 18}
+
+
+def test_palavra_cortada_na_entrada_da_emenda():
+    from publicacao import conferencia
+
+    palavras, mapa = [(0.0, 1.0), (20.0, 21.0)], [[0.0, 10.0, 0.0, 1.0], [10.0, 10.0, 20.5, 1.0]]
+    lista = problemas.das_emendas(palavras, conferencia.pontos_cortados(mapa), conferencia.corta)
+    assert problemas.consertar_episodio(lista, mapa, palavras)["mudancas"] == [("manter", 19.9, 21.1)]
+
+
+def test_fim_arrastado_nao_corta_a_risada():
+    mat = Mat(_fala(100, 124), [_risada(124, 131)])
+    r = _conserta(_corte(100, 132, 123), _m(100.0, 132.0), [_olho("fim_arrastado", 30)], mat)
+    assert ler_tempo(r["corte"]["fim"]) >= 131

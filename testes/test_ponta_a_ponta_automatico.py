@@ -42,7 +42,7 @@ def _matar_no_meio(amb: dict) -> list:
 def rodou():
     amb = {n: amostra.montar(TEMP / f"automatico_{n}") for n in ("direto", "caindo")}
     video = TEMP / "live da amostra.mp4"
-    amostra_autoedit.gerar(video, largura=1280, altura=720)
+    amostra_autoedit.gerar(video, largura=640, altura=360)
     shutil.copy2(video, amb["caindo"]["gravacoes"] / "Live da amostra.mp4")
     shutil.copy2(video, amb["direto"]["gravacoes"] / f"{NOME}.mp4")
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(video), "-t", "130", "-c", "copy",

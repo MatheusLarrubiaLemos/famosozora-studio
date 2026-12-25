@@ -65,14 +65,24 @@ def _corrigir(tipo, cadeia, rascunhos, pistas):
     desistir = partial(corretor.desistir, tipo=tipo)
     medir = _conferir(f"medir_{nome}", "Conferindo o que foi consertado", cadeia, rascunhos)
     medir.desistir = desistir
+
+    def a_decidir(item):
+        return len(corretor.por_comparar(item, tipo)) + len(corretor.a_consertar(item, tipo))
+
+    def outra_rodada(item):
+        """Os episodios sao consertados um por vez: decidiu este, volta para o proximo."""
+        if corretor.a_consertar(item, tipo):
+            for p in (f"consertar_{nome}", f"medir_{nome}"):
+                item["passos"].pop(p, None)
+
     return [
         Passo(f"olhar_{nome}", f"Olhando {oque} como um editor", cadeia, (CLAUDE,), lambda i: not corretor.por_olhar(i, tipo),
               lambda i: corretor.olhar(i, tipo), falta=lambda i: len(corretor.por_olhar(i, tipo)), desistir=desistir),
         Passo(f"consertar_{nome}", f"Consertando {oque}", cadeia, pistas, lambda i: not corretor.por_consertar(i, tipo),
-              lambda i: corretor.consertar(i, tipo), falta=lambda i: len(corretor.por_consertar(i, tipo)), desistir=desistir),
+              lambda i: corretor.consertar(i, tipo), falta=lambda i: corretor.quanto_falta(i, tipo), desistir=desistir),
         medir,
-        Passo(f"comparar_{nome}", "Vendo se o conserto ficou melhor", cadeia, (CLAUDE,), lambda i: not corretor.por_comparar(i, tipo),
-              lambda i: corretor.comparar(i, tipo), falta=lambda i: len(corretor.por_comparar(i, tipo)), desistir=desistir),
+        Passo(f"comparar_{nome}", "Vendo se o conserto ficou melhor", cadeia, (CLAUDE,), lambda i: not a_decidir(i),
+              lambda i: corretor.comparar(i, tipo), falta=a_decidir, depois=outra_rodada, desistir=desistir),
         Passo(f"remedir_{nome}", "Conferindo o que voltou", cadeia, (PESADO,), medir.feito, medir.rodar, medir.falta, medir.depois,
               desistir=desistir),
     ]  # fmt: skip
@@ -123,7 +133,9 @@ class Motor:
         self.segurar = False  # vai atualizar o Studio: nao comeca passo novo
         self.reservados = {}  # projeto -> ate quando o dono tem a vez, depois de um clique
         self.espera = {}  # id do item -> por que ele esta esperando agora
-        self.corretor = corretor.ligado()  # a chave automatico_corretor, relida a cada volta
+        cfg = carregar_config()
+        self.corretor, self.ligado = corretor.ligado(cfg), bool(cfg.get("automatico_ligado"))  # relidos a cada volta
+        self.ultima_largada = float("-inf")
         self.dados = self._ler()
 
     # ------------------------------------------------------------------ o arquivo
@@ -376,8 +388,12 @@ class Motor:
     def tick(self, cfg: dict | None = None):
         cfg = cfg if cfg is not None else carregar_config()
         self._recolher(cfg)
-        self.corretor = corretor.ligado(cfg)
-        if not cfg.get("automatico_ligado"):
+        self.corretor, self.ligado = corretor.ligado(cfg), bool(cfg.get("automatico_ligado"))
+        if not (self.corretor and self.ligado) and self.monotonico() - self.ultima_largada >= vigia.A_CADA:
+            self.ultima_largada = self.monotonico()
+            with self.trava:
+                self._largar_consertos()
+        if not self.ligado:
             return
         if self.ultima_olhada is None or self.monotonico() - self.ultima_olhada >= vigia.A_CADA:
             self.ultima_olhada = self.monotonico()
@@ -390,7 +406,10 @@ class Motor:
         """O dono gerou um video de novo depois que o automatico terminou: confere de novo, senao ele some de Prontos."""
         with self.trava:
             for item in self.dados["itens"]:
-                if item["situacao"] not in ("pronto", "precisa") or not passos.pasta(item).exists():
+                if item["situacao"] == "tirado" or not passos.pasta(item).exists():
+                    continue
+                corretor.terminar_voltas(item)
+                if item["situacao"] not in ("pronto", "precisa"):
                     continue
                 for p in self._passos(item):
                     if p.nome.startswith("conferir_") and (item["passos"].get(p.nome) or {}).get("situacao") == FEITO:
@@ -400,6 +419,8 @@ class Motor:
                             registrar(f"modo automático: não consegui olhar {item['projeto']}", e)
                             continue
                         if falta:
+                            if self.corretor:  # foi o dono que gerou: confere os numeros, mas nao refaz
+                                corretor.ja_aprovados(item)
                             del item["passos"][p.nome]
                             item["situacao"] = "andando"
 
@@ -415,14 +436,50 @@ class Motor:
             if (p.cadeia != "episodio" or item.get("episodio")) and (self.corretor or not p.desistir)
         ]
 
-    def corrigindo(self, item: dict, tipo: str) -> bool:
-        """O corretor ainda esta cuidando dos Shorts ("short") ou do episodio ("longo") desta live? Eles nao aparecem em Prontos."""
-        if item["situacao"] != "andando" or not self.corretor:
+    def corrigindo(self, item: dict, chave: str) -> bool:
+        """O corretor ainda pode trocar este video ("short:3", "longo:ep")? Entao ele nao aparece em Prontos. Com a fila parada (pausa,
+        limite do Claude, modo desligado), o video que ja estava bom aparece: ninguem fica esperando sem saber por que.
+        """
+        fase = (corretor.estado(passos.pasta(item)).get(chave) or {}).get("fase")
+        if fase in ("comparar", "voltando"):
+            return True
+        if item["situacao"] != "andando" or not self.corretor or not self.ligado:
             return False
-        cadeia = "shorts" if tipo == corretor.SHORT else "episodio"
-        faltam = [p for p in self._passos(item) if p.cadeia == cadeia and p.desistir
-                  and (item["passos"].get(p.nome) or {}).get("situacao") != FEITO]  # fmt: skip
-        return bool(faltam) and not self._quebrou(item, cadeia)
+        tipo = chave.split(":")[0]
+        cadeia, nome = ("shorts", "olhar_shorts") if tipo == corretor.SHORT else ("episodio", "olhar_episodio")
+        if self.dados["pausado"] or self._claude_parado() or self._quebrou(item, cadeia):
+            return False
+        olhou = (item["passos"].get(nome) or {}).get("situacao") == FEITO
+        return fase in ("consertar", "gerando") or (fase is None and not olhou)
+
+    def ligar_corretor(self, sim: bool):
+        """Ligar vale para o que vier daqui para a frente; desligar larga o que estava no meio e fica a versao de antes."""
+        salvar_config({"automatico_corretor": sim})
+        with self.trava:
+            self.corretor = sim
+            for item in self.dados["itens"]:
+                if sim and item["situacao"] in ("pronto", "precisa"):
+                    corretor.ja_aprovados(item)
+            if not sim:
+                self._largar_consertos()
+            self.salvar()
+
+    def _largar_consertos(self):
+        """Sem o corretor (ou com o modo desligado), nenhum video fica com a edicao pela metade."""
+        for item in self.dados["itens"]:
+            if item["situacao"] == "tirado" or not corretor.em_andamento(item):
+                continue
+            if any(id_ == item["id"] and self._passo(n).desistir for id_, n in self.rodando):
+                self._parar_item(item)
+            for tipo in (corretor.SHORT, corretor.LONGO):
+                corretor.desistir(item, tipo)
+
+    def vai_publicar(self, projeto: str, chave: str) -> str:
+        """O dono confirmou a publicacao: "" = pode. Para o conserto deste video antes, para o arquivo da fila nao mudar depois."""
+        if outro_studio() and (corretor.estado(PASTA_SHORTS / projeto).get(chave) or {}).get("fase") == "gerando":
+            return "o Studio está consertando este vídeo em outra janela. Publique por lá"
+        with self.trava:
+            return corretor.antes_de_publicar(PASTA_SHORTS / projeto, chave, lambda: self.ceder(projeto))
 
     def _falta(self, item: dict, cadeia: str) -> Passo | None:
         """O proximo passo desta cadeia (None = ela acabou ou parou numa falha)."""
@@ -608,6 +665,7 @@ class Motor:
             item["passos"].pop("decidir", None)
             return None
         if passo.falta(item) < r["faltava"]:
+            (item["passos"].get(passo.nome) or {}).pop("tentativas", None)
             return None  # andou (fez um dos episodios): continua sem contar como tentativa
         linhas = "\n".join(getattr(t, "linhas", [])[-60:])
         return self._erro(
@@ -638,7 +696,10 @@ class Motor:
         estado["erro"] = " ".join(str(texto).split())[:400]
         if estado["tentativas"] >= TENTATIVAS:
             if passo.desistir:
-                passo.desistir(item)
+                try:
+                    passo.desistir(item)
+                except Exception as e:  # noqa: BLE001 - nem a desistencia pode parar a fila
+                    registrar(f"modo automático: não consegui desistir de {passo.nome} em {item['projeto']}", e)
                 diario.anotar(f"“{passo.frase}” não deu certo, então os vídeos ficam como estavam.", item["projeto"])
                 registrar(f"modo automático: {passo.nome} de {item['projeto']}: {estado['erro']}")
                 return self._feito(item, passo)
@@ -684,7 +745,9 @@ class Motor:
         return out
 
     def _frase_do_fim(self, item: dict, problemas: list) -> str:
-        por_nome = {c.get("arquivo"): c for c in (item.get("conferidos") or {}).values()}  # gerado de novo: conta uma vez so
+        por_nome = {
+            c.get("arquivo"): c for c in (item.get("conferidos") or {}).values()
+        }  # gerado de novo: conta uma vez so
         n, bons = len(por_nome), sum(1 for c in por_nome.values() if not c.get("motivos"))
         if bons:
             quantos = "1 vídeo pronto" if bons == 1 else f"{bons} vídeos prontos"

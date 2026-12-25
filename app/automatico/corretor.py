@@ -2,7 +2,9 @@
 # pronto: olhar (os numeros, as contas e um "olho de editor" do Claude), consertar no maximo UMA vez, conferir de novo e ficar
 # com a melhor das duas versoes. As contas e os consertos ficam em automatico/problemas.py; a ordem, no motor.
 # Estado e versao anterior de cada video: <projeto>\corretor\ (estado.json, NN\ de cada Short, ep_ID\ de cada episodio).
-# Fases: "bom" (nada a fazer) | "consertar" | "gerando" | "comparar" | "pronto" (com o que aconteceu em "resultado").
+# Fases: "bom" (nada a fazer) | "consertar" | "gerando" | "comparar" | "voltando" (a versao anterior esta indo para o lugar: se cair
+# ou o Windows segurar o video, termina depois) | "pronto" (com o que aconteceu em "resultado").
+# Os episodios de uma live dividem o mesmo edicao.json: um so entra em conserto depois que o anterior foi decidido.
 # O que o dono mexeu nunca e tocado, e a versao anterior so vai para a Lixeira quando a nova ganha.
 import json
 import os
@@ -118,17 +120,30 @@ def _texto_novo(p: Path, it: dict, lista: list, mat: dict, cancelar, avisar, ped
 def do_dono(p: Path, tipo: str) -> set:
     """As chaves dos videos em que o dono mexeu, que estao na fila ou no ar: estes ninguem toca."""
     if tipo == LONGO:
-        return (
-            {f"{LONGO}:{x}" for x in _ids(p)}
-            if passos.anotado(p).get("do_dono") or passos.mexida_pelo_dono(p)
-            else set()
-        )
+        if passos.anotado(p).get("do_dono") or passos.mexida_pelo_dono(p):
+            return {f"{LONGO}:{x}" for x in _ids(p)}
+        return _na_publicacao(p)
     from shorts import cortes
 
     lista = (cortes.ler_cortes(p, gravar_migracao=False) or {}).get("cortes") or []
     fora = {n for n, porque in cortes.em_uso(p).items() if porque != "gerado"}
     fora |= {n for n, c in enumerate(lista, 1) if cortes.do_dono(c)}
     return {f"{SHORT}:{n}" for n in fora}
+
+
+def _na_publicacao(p: Path) -> set:
+    """Os episodios que estao na fila de publicacao ou no ar."""
+    from publicacao import fila
+    from publicacao.rascunhos import episodios_da_live, publicados
+
+    lista = episodios_da_live(p)
+    saiu = publicados(ler_json(p / "projeto.json", {}) or {}, lista)
+    fora = {f"{LONGO}:{x}" for x in saiu}
+    for ident in _ids(p):
+        video = _video_de(p, f"{LONGO}:{ident}")
+        if video and fila.na_fila(video):
+            fora.add(f"{LONGO}:{ident}")
+    return fora
 
 
 def _ids(p: Path) -> list:
@@ -251,8 +266,6 @@ def _do_episodio(p: Path, it: dict, cfg: dict) -> dict:
     palavras = [w[:2] for w in mat.palavras]
     pontas = conferencia.pontos_cortados(mapa)
     cortadas = problemas.das_emendas(palavras, pontas, conferencia.corta)
-    for x in cortadas:  # o segundo na live, para devolver a palavra inteira
-        x["na_live_em"] = next(t for t, v in pontas if round(max(0.0, v), 2) == x["tempo"])
     parados = (
         problemas.trechos_parados(mapa, palavras, _eventos(p), acao)
         if sons is not None and acao is not None and palavras
@@ -319,7 +332,20 @@ def por_consertar(item: dict, tipo: str) -> list:
         novo = _video_de(p, chave)
         if novo and passos.chave_do_video(novo) != e["antes"]["chave"]:
             _guardar(p, chave, {**e, "fase": "comparar"})
-    return [k for k, _ in _na_fase(item, tipo, "consertar", "gerando")]
+    gerando = [k for k, _ in _na_fase(item, tipo, "gerando")]
+    if tipo == LONGO and (gerando or por_comparar(item, tipo)):
+        return gerando
+    return gerando + a_consertar(item, tipo)
+
+
+def a_consertar(item: dict, tipo: str) -> list:
+    return [k for k, _ in _na_fase(item, tipo, "consertar")]
+
+
+def quanto_falta(item: dict, tipo: str) -> int:
+    """Para o motor ver que andou: a copia de seguranca feita conta como meio caminho."""
+    faltam, p = por_consertar(item, tipo), passos.pasta(item)
+    return 2 * len(faltam) - (1 if tipo == LONGO and faltam and _copia_pronta(p, faltam[0]) else 0)
 
 
 def _video_de(p: Path, chave: str) -> Path | None:
@@ -347,19 +373,36 @@ def consertar(item: dict, tipo: str):
     p, cfg = passos.pasta(item), carregar_config()
     chave = por_consertar(item, tipo)[0]
     e = estado(p)[chave]
-    if e["fase"] == "gerando":  # o Studio fechou, ou a geracao deu erro: volta tudo e tenta mais uma vez
-        voltar(p, chave)
-        if int(e.get("vezes") or 1) >= 2:
-            _guardar(p, chave, {**e, "fase": "pronto", "resultado": "ficou a versão anterior"})
+    erros = _erros_do_motor(item, tipo)
+    if (
+        e["fase"] == "gerando"
+    ):  # o Studio fechou, o dono precisou da vez ou a geracao deu erro: volta tudo e tenta de novo
+        falhas = int(e.get("falhas") or 0) + max(0, erros - int(e.get("erros_antes") or 0))
+        if falhas >= 2:
+            devolver(item, p, chave)
             diario.anotar(
                 f"O conserto de “{e.get('titulo')}” não gerou o vídeo. Fiquei com a versão que já estava pronta.",
                 item["projeto"],
             )
             return None
+        try:
+            voltar(p, chave)
+        except OSError:  # o video esta aberto: volta quando der, e fica por isso mesmo
+            devolver(item, p, chave)
+            return None
+        e = {**e, "fase": "consertar", "falhas": falhas}
+        _guardar(p, chave, e)
+    e["erros_antes"] = erros
     if chave in do_dono(p, tipo):
         _guardar(p, chave, {**e, "fase": "pronto", "resultado": "você mexeu"})
         return None
     return (_consertar_short if tipo == SHORT else _consertar_episodio)(item, p, chave, e, cfg)
+
+
+def _erros_do_motor(item: dict, tipo: str) -> int:
+    """Quantas vezes o passo de conserto deu erro mesmo (parar no meio nao conta)."""
+    nome = "consertar_shorts" if tipo == SHORT else "consertar_episodio"
+    return int(((item.get("passos") or {}).get(nome) or {}).get("tentativas") or 0)
 
 
 def _consertar_short(item: dict, p: Path, chave: str, e: dict, cfg: dict):
@@ -389,9 +432,8 @@ def _consertar_short(item: dict, p: Path, chave: str, e: dict, cfg: dict):
     if r["texto"]:
         r["corte"]["texto_tela"] = e.get("texto_novo") or ""  # sem texto e melhor que um texto que conta o final
         r["feitos"].append("troquei o texto da tela" if e.get("texto_novo") else "tirei o texto da tela")
-    antes = _copiar_short(p, chave, n, corte, e["problemas"])
-    _guardar(p, chave, {**e, "fase": "gerando", "antes": antes, "depois": r["corte"], "feitos": r["feitos"],
-                        "vezes": int(e.get("vezes") or 0) + 1})  # fmt: skip
+    antes = {**_copiar_short(p, chave, n, corte, e["problemas"]), "barrado": bool(_motivos(item, _video_de(p, chave)))}
+    _guardar(p, chave, {**e, "fase": "gerando", "antes": antes, "depois": r["corte"], "feitos": r["feitos"]})
     dados = ler_cortes(p)
     dados["cortes"][n - 1] = r["corte"]
     gravar_json(p / "cortes.json", dados)
@@ -433,9 +475,15 @@ def _consertar_episodio(item: dict, p: Path, chave: str, e: dict, cfg: dict):
         diario.anotar(f"Reparei no episódio “{e.get('titulo')}”: {por_que} Não tenho conserto seguro para isso, deixei como estava.",
                       item["projeto"])  # fmt: skip
         return None
-    antes = _copiar_episodio(p, chave, e["problemas"])
-    novo = {**e, "fase": "gerando", "antes": antes, "feitos": r["feitos"], "vezes": int(e.get("vezes") or 0) + 1}
-    _guardar(p, chave, {**novo, "depois": antes["edicao"]})
+    if not _copia_pronta(p, chave) and not _ligar_copia(
+        p, chave
+    ):  # HD sem ligacao de arquivo: copia de verdade, sem prender a tela
+        return acoes.rodar_funcao(
+            "Guardar a versão anterior", lambda t: _copiar_video(p, chave), item["projeto"], automatico=True
+        )
+    antes = {**_copiar_episodio(p, chave, e["problemas"]), "barrado": bool(_motivos(item, _video_de(p, chave)))}
+    novo = {**e, "fase": "gerando", "antes": antes, "feitos": r["feitos"]}
+    _guardar(p, chave, {**novo, "depois": antes["edicao"], "mexendo": True})
     for o_que, a, b in r["mudancas"]:
         rev.mudar(p, None, o_que, {"inicio": a, "fim": b, "motivo": "trecho parado: sem fala, reação nem ação"})
     passos.edicao_e_minha(p)
@@ -448,14 +496,33 @@ def _consertar_episodio(item: dict, p: Path, chave: str, e: dict, cfg: dict):
     )
 
 
-def _copiar_episodio(p: Path, chave: str, lista: list) -> dict:
+def _copia_pronta(p: Path, chave: str) -> bool:
+    video = _video_de(p, chave)
+    guardado = _copia(p, chave) / video.name if video else None
+    return bool(guardado) and guardado.is_file() and guardado.stat().st_size == video.stat().st_size
+
+
+def _ligar_copia(p: Path, chave: str) -> bool:
+    """A versao anterior sem gastar espaco: o render novo troca o arquivo, nao escreve por cima."""
     destino, video = _copia(p, chave), _video_de(p, chave)
     shutil.rmtree(destino, ignore_errors=True)
     destino.mkdir(parents=True)
     try:
-        os.link(video, destino / video.name)  # nao gasta espaco: o render novo troca o arquivo, nao escreve por cima
+        os.link(video, destino / video.name)
+        return True
     except OSError:
-        shutil.copy2(video, destino / video.name)
+        return False
+
+
+def _copiar_video(p: Path, chave: str):
+    destino, video = _copia(p, chave), _video_de(p, chave)
+    meio = destino / f"{video.name}.parte"
+    shutil.copy2(video, meio)
+    os.replace(meio, destino / video.name)
+
+
+def _copiar_episodio(p: Path, chave: str, lista: list) -> dict:
+    destino, video = _copia(p, chave), _video_de(p, chave)
     for nome in ("episodio.json", "textos_episodio.txt"):
         if (video.parent / nome).is_file():
             shutil.copy2(video.parent / nome, destino / nome)
@@ -505,21 +572,24 @@ def comparar_agora(item: dict, tipo: str, cancelar=None, avisar=print, pedir=Non
             _guardar(p, chave, {**estado(p)[chave], "fase": "pronto", "resultado": "publicado"})
 
 
+def _motivos(item: dict, video) -> list:
+    """O que a conferencia achou neste video que impede de publicar."""
+    c = (item.get("conferidos") or {}).get(passos.chave_do_video(video)) if video else None
+    return (c or {}).get("motivos") or []
+
+
 def _decidir(item: dict, p: Path, chave: str, agora: list):
     e = estado(p)[chave]
     feitos, titulo = ", ".join(e["feitos"]), e.get("titulo")
-    if problemas.pontos(agora) < e["antes"]["pontos"]:
+    barrou = bool(_motivos(item, _video_de(p, chave))) or any(x["de"] == "medida" for x in agora)
+    era_ruim = e["antes"].get("barrado") or any(x["de"] == "medida" for x in e["problemas"])
+    if problemas.pontos(agora) < e["antes"]["pontos"] and not (barrou and not era_ruim):
         _guardar(p, chave, {**e, "fase": "pronto", "resultado": "consertado", "sobrou": agora})
         _jogar_fora(p, chave)
         diario.anotar(f"Consertei “{titulo}”: {feitos}.", item["projeto"])
         return
-    voltou = voltar(p, chave)
-    _guardar(
-        p,
-        chave,
-        {**e, "fase": "pronto", "resultado": "ficou a versão anterior" if voltou else "você mexeu", "sobrou": agora},
-    )
-    if voltou:
+    _guardar(p, chave, {**e, "sobrou": agora})
+    if devolver(item, p, chave) != "você mexeu":
         diario.anotar(
             f"Tentei consertar “{titulo}” ({feitos}), mas não ficou melhor. Voltei para a versão anterior.",
             item["projeto"],
@@ -533,11 +603,40 @@ def _jogar_fora(p: Path, chave: str):
         registrar(f"corretor: a versão anterior de {chave} ficou em {_copia(p, chave)}", None)
 
 
+def devolver(item: dict, p: Path, chave: str, resultado: str = "ficou a versão anterior") -> str:
+    """Poe a versao anterior de volta e encerra. A fase "voltando" fica gravada antes: se cair no meio, so termina a volta."""
+    _guardar(p, chave, {**estado(p)[chave], "fase": "voltando", "resultado": resultado})
+    return terminar_volta(item, p, chave)
+
+
+def terminar_volta(item: dict, p: Path, chave: str) -> str:
+    e = estado(p)[chave]
+    try:
+        ok = voltar(p, chave)
+    except OSError as erro:
+        if not e.get("avisou"):
+            registrar(f"corretor: não consegui voltar {chave} de {p.name} agora", erro)
+            diario.anotar(f"O vídeo “{e.get('titulo')}” está aberto em outro programa. Feche ele para eu pôr a versão anterior de volta.",
+                          item["projeto"], "problema")  # fmt: skip
+            _guardar(p, chave, {**e, "avisou": True})
+        return ""
+    e["resultado"] = e.get("resultado") if ok else "você mexeu"
+    _guardar(p, chave, {**e, "fase": "pronto"})
+    return e["resultado"]
+
+
+def terminar_voltas(item: dict):
+    """As que ficaram pela metade (o Studio caiu, ou o video estava aberto num player)."""
+    for tipo in (SHORT, LONGO):
+        for chave, _ in _na_fase(item, tipo, "voltando"):
+            terminar_volta(item, passos.pasta(item), chave)
+
+
 def voltar(p: Path, chave: str) -> bool:
-    """Poe a versao anterior de volta. False = o dono mexeu no meio: vale o que ele fez."""
+    """Poe a versao anterior de volta. False = o dono mexeu ou publicou no meio: vale o que ele fez. Pode ser chamada de novo se
+    parar no meio."""
     e, copia = estado(p)[chave], _copia(p, chave)
-    antes = e["antes"]
-    if not (copia / antes["arquivo"]).is_file():
+    if not (copia / e["antes"]["arquivo"]).is_file() and e["fase"] != "voltando":
         return False
     ok = _voltar_short(p, chave, e, copia) if chave.startswith(SHORT) else _voltar_episodio(p, chave, e, copia)
     if ok:
@@ -558,8 +657,9 @@ def _voltar_short(p: Path, chave: str, e: dict, copia: Path) -> bool:
     if not _igual(agora, e["depois"]) and not _igual(agora, antes["corte"]) or chave in do_dono(p, SHORT):
         return False
     dados["cortes"][n - 1] = antes["corte"]
-    novo = _video_de(p, chave)
-    _por_no_lugar(copia / antes["arquivo"], p / "prontos" / antes["arquivo"])
+    novo, velho = _video_de(p, chave), copia / antes["arquivo"]
+    if velho.is_file():  # (ja voltou, se parou no meio da outra vez)
+        _por_no_lugar(velho, p / "prontos" / antes["arquivo"])
     if novo and novo.name != antes["arquivo"]:
         novo.unlink(missing_ok=True)
     for a in _arquivos_do_short(p, n):
@@ -577,39 +677,103 @@ def _voltar_short(p: Path, chave: str, e: dict, copia: Path) -> bool:
 
 
 def _voltar_episodio(p: Path, chave: str, e: dict, copia: Path) -> bool:
-    if passos.marca(p / "edicao.json") not in (e["depois"], e["antes"]["edicao"]) and passos.mexida_pelo_dono(p):
+    minhas = (e["depois"], e["antes"]["edicao"])
+    if not e.get("mexendo") and passos.marca(p / "edicao.json") not in minhas and passos.mexida_pelo_dono(p):
+        return False
+    if chave in _na_publicacao(p):
         return False
     pasta_ep, _ = _onde_fica(p, chave.split(":", 1)[1])
     if not pasta_ep:
         return False
+    if (
+        copia / "edicao.json"
+    ).is_file():  # primeiro a edicao, uma vez so: se o video estiver preso, o proximo episodio parte da certa
+        _por_no_lugar(copia / "edicao.json", p / "edicao.json")
+        passos.edicao_e_minha(p)
+        (copia / "edicao.json").unlink(missing_ok=True)
     for nome in (e["antes"]["arquivo"], "episodio.json", "textos_episodio.txt"):
         if (copia / nome).is_file():
             _por_no_lugar(copia / nome, pasta_ep / nome)
-    _por_no_lugar(copia / "edicao.json", p / "edicao.json")
-    passos.edicao_e_minha(p)
     return True
 
 
 def _por_no_lugar(de: Path, para: Path):
-    """Troca por uma copia: se o Windows estiver segurando o arquivo (video aberto), a versao guardada continua inteira."""
+    """Troca por uma ligacao: se o Windows estiver segurando o arquivo (video aberto), a versao guardada continua inteira."""
     para.parent.mkdir(parents=True, exist_ok=True)
     meio = para.with_name(f"{para.name}.voltando")
     meio.unlink(missing_ok=True)
     try:
         os.link(de, meio)
-    except OSError:
-        shutil.copy2(de, meio)
+    except OSError:  # HD sem ligacao: o proprio arquivo muda de lugar (copiar varios GB prenderia a tela)
+        os.replace(de, para)
+        return
     trocar_arquivo(meio, para)
 
 
-# ------------------------------------------------------------------ desistir (o passo falhou duas vezes)
+# ------------------------------------------------------------------ desistir, publicar, e o que ja estava aprovado
 def desistir(item: dict, tipo: str):
-    """O corretor nunca atrapalha: se ele mesmo der erro, vale o video como estava antes."""
+    """O corretor nunca atrapalha: se ele mesmo der erro (ou for desligado), vale o video como estava antes."""
     p = passos.pasta(item)
     for chave, e in _na_fase(item, tipo, "consertar", "gerando", "comparar"):
-        if e["fase"] != "consertar":
-            voltar(p, chave)
-        _guardar(p, chave, {**e, "fase": "pronto", "resultado": "ficou a versão anterior"})
+        if e["fase"] == "consertar":
+            _guardar(p, chave, {**e, "fase": "pronto", "resultado": "ficou a versão anterior"})
+        else:
+            devolver(item, p, chave)
+
+
+def em_andamento(item: dict) -> bool:
+    return any(_na_fase(item, tipo, "consertar", "gerando", "comparar") for tipo in (SHORT, LONGO))
+
+
+def antes_de_publicar(p: Path, chave: str, parar) -> str:
+    """O dono confirmou a publicacao deste video. "" = pode; senao, a frase do porque esperar. parar() = para o passo que esta
+    rodando no projeto. Sem isto, o conserto trocaria o arquivo que ja esta na fila."""
+    fase = (estado(p).get(chave) or {}).get("fase")
+    if fase == "gerando":
+        parar()
+        e, video = estado(p)[chave], _video_de(p, chave)
+        fase = e["fase"]
+        if fase == "gerando" and video and passos.chave_do_video(video) == e["antes"]["chave"]:
+            try:
+                voltar(p, chave)
+                fase = "consertar"
+            except OSError:
+                pass
+    if fase == "consertar":
+        _guardar(p, chave, {**estado(p)[chave], "fase": "pronto", "resultado": "publicado"})
+        return ""
+    if fase in ("gerando", "comparar", "voltando"):
+        return ("o Studio acabou de consertar este vídeo e ainda vai escolher a melhor versão. Espere ele aparecer em Prontos, ou "
+                "desligue “Conferir e consertar sozinho” nas Opções da tela Prontos")  # fmt: skip
+    return ""
+
+
+def ja_aprovados(item: dict):
+    """Os videos que ja estavam prontos quando o corretor foi ligado, ou que o dono gerou de novo: ficam como estao."""
+    p, e = passos.pasta(item), estado(passos.pasta(item))
+    for tipo in (SHORT, LONGO):
+        for it in _rascunhos(item, tipo):
+            if _chave(tipo, it) not in e:
+                _guardar(p, _chave(tipo, it), {"fase": "bom", "do_dono": True, "problemas": []})
+
+
+def descartados(item: dict) -> list:
+    """[(chave, titulo)] dos Shorts que o corretor descartou e o dono pode trazer de volta."""
+    fora = set(item.get("descartados") or [])
+    return [
+        (k, e.get("titulo") or k)
+        for k, e in _na_fase(item, SHORT, "pronto")
+        if e.get("resultado") == "descartado" and k in fora
+    ]
+
+
+def trazer_de_volta(p: Path, chave: str):
+    from shorts.cortes import descartar_corte
+
+    e = estado(p).get(chave) or {}
+    if e.get("resultado") == "descartado":
+        descartar_corte(p, int(chave.split(":")[1]), False)
+        _guardar(p, chave, {**e, "fase": "bom", "resultado": "você trouxe de volta", "do_dono": True})
 
 
 # ------------------------------------------------------------------ o titulo

@@ -196,10 +196,11 @@ class TelaProntos {
   async opcoes() {
     const s = this.estado, o = await this.app.dialogo.escolher({ titulo: "Edição automática", texto: `Pasta das gravações:\n${s.pasta}`, opcoes: [
       { valor: null, texto: "Fechar" }, { valor: "pasta", texto: "Trocar a pasta" }, ...(s.ja_estavam ? [{ valor: "antigas", texto: "Editar uma gravação antiga" }] : []),
-      { valor: "serie", texto: "Melhores momentos de uma série" }, { valor: "papo", texto: "Papo sem graça" }, { valor: "corretor", texto: s.corretor ? "Parar de consertar sozinho" : "Conferir e consertar sozinho" }, { valor: "desligar", texto: "Desligar" }] });
+      { valor: "serie", texto: "Melhores momentos de uma série" }, { valor: "papo", texto: "Papo sem graça" }, { valor: "corretor", texto: s.corretor ? "Parar de consertar sozinho" : "Conferir e consertar sozinho" }, { valor: "descartados", texto: "Shorts que o Studio descartou" }, { valor: "desligar", texto: "Desligar" }] });
     if (o === "pasta") this.ligar(true);
     else if (o === "papo") this.soVoce("papo");
     else if (o === "corretor") this._corretor(!s.corretor);
+    else if (o === "descartados") this._escolherDaLista("Shorts que o Studio descartou", "Ele achou sem graça ou impossível de entender. O vídeo continua no projeto.", (await api("automatico_descartados")).videos.map((v) => ({ nome: `${v.titulo} · ${v.live}`, dados: { item: v.item, video: v.video } })), "prontos_voltar", "Trazer de volta", "Voltou");
     else if (o === "antigas") this._escolherDaLista("Editar uma gravação antiga", "Estas já estavam na pasta quando você ligou, então ficaram de fora.", (await api("automatico_antigas")).gravacoes.map((g) => ({ nome: g.nome, dados: { chave: g.chave } })), "automatico_incluir", "Editar");
     else if (o === "serie") this._escolherDaLista("Melhores momentos de uma série", "Séries sem episódio novo há 14 dias ou mais. O resto é automático.", (await api("automatico_series")).series.map((x) => ({ nome: x, dados: { serie: x } })), "automatico_serie", "Fazer");
     else if (o === "desligar" && await this.app.dialogo.confirmar({ titulo: "Desligar a edição automática?", texto: "O que está rodando para. Os vídeos prontos continuam nos projetos.", sim: "Desligar" })) this._fazer("automatico_desligar");
@@ -211,14 +212,14 @@ class TelaProntos {
     this._fazer("automatico_corretor", { sim: liga });
   }
 
-  _escolherDaLista(titulo, sub, lista, acao, botao) {
+  _escolherDaLista(titulo, sub, lista, acao, botao, feito = "Na fila") {
     const el = this.app.janelas.abrir({ titulo, sub, tamanho: "m" });
     el.innerHTML = `<div class="pr-janela">${lista.map((x, k) => `<div class="pr-linha"><div><strong>${esc(x.nome)}</strong></div><button class="botao" data-k="${k}">${botao}</button></div>`).join("") || '<div class="nada">Nada para mostrar agora.</div>'}</div>`;
     el.onclick = async (e) => {
       const b = e.target.closest("button[data-k]");
       if (!b) return;
       b.disabled = true;
-      if (await this._fazer(acao, lista[Number(b.dataset.k)].dados)) b.textContent = "Na fila";
+      if (await this._fazer(acao, lista[Number(b.dataset.k)].dados)) b.textContent = feito;
       else b.disabled = false;
     };
   }
