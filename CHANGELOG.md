@@ -8,6 +8,11 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
+## [1.31.5] - em andamento
+
+- **Mais segurança nos relatos de bug:** o Claude só lê do GitHub o que o dono escreveu. O texto de outras pessoas nem é aberto: ele avisa
+  que existe e só olha se o dono pedir.
+
 ## [1.31.4] - 2026-12-26
 
 **O título e a descrição seguem o jeito do canal.** Os melhores momentos de série saíam com um título genérico e uma descrição sem a sua
