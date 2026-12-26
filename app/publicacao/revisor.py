@@ -1,5 +1,5 @@
 # REVISOR de titulo, descricao e texto da thumb (1.24.0): confere na hora, sem o Claude, o que ja deu problema no canal:
-#   - titulo que so grita e nao conta nada, titulo todo em maiusculas, titulo repetido, titulo de live sem o jogo;
+#   - titulo que so grita e nao conta nada, titulo todo em maiusculas (se o canal nao usa), titulo repetido, titulo de live sem o jogo;
 #   - palavrao forte em titulo ou thumb (o YouTube corta os anuncios; na fala pode);
 #   - erro de portugues conhecido na descricao (um "increvam-se" no texto padrao vai para todos os videos);
 #   - texto que fala mal do proprio video.
@@ -84,7 +84,7 @@ def grito_vazio(titulo, jogo: str = "") -> bool:
     return len([p for p in miolo(titulo) if p not in do_jogo]) < 2
 
 
-def _tudo_maiusculo(titulo: str) -> bool:
+def tudo_maiusculo(titulo: str) -> bool:
     letras = [c for c in titulo if c.isalpha()]
     return len(letras) >= 12 and sum(c.isupper() for c in letras) > 0.7 * len(letras)
 
@@ -106,7 +106,8 @@ def titulo_repetido(titulo, outros, serie: str = "") -> str:
     return ""
 
 
-def do_titulo(titulo, outros=(), jogo: str = "", serie: str = "", live: bool = False) -> list:
+def do_titulo(titulo, outros=(), jogo: str = "", serie: str = "", live: bool = False, maiusculas=False) -> list:
+    """maiusculas = o canal escreve o titulo todo em maiusculas (jeito_do_canal.em_maiusculas): ai nao e defeito."""
     titulo, out = str(titulo or "").strip(), []
     if not titulo:
         return out
@@ -122,7 +123,7 @@ def do_titulo(titulo, outros=(), jogo: str = "", serie: str = "", live: bool = F
     if grito_vazio(titulo, jogo or serie):
         out.append(_achado("avisa", "titulo", "O título não conta o que acontece. Diga um fato do vídeo: o que deu certo, o que deu "
                            "errado, quem apareceu."))  # fmt: skip
-    if _tudo_maiusculo(titulo):
+    if not maiusculas and tudo_maiusculo(titulo):
         out.append(
             _achado(
                 "avisa",
@@ -225,5 +226,9 @@ def titulos_do_canal(menos=()) -> list:
 
 def do_item(item: dict, outros=()) -> list:
     """Tudo o que ha para acertar num video da revisao (titulo e descricao)."""
+    from publicacao import jeito_do_canal
+
     serie = str((item.get("serie") or {}).get("nome") or "")
-    return do_titulo(item.get("titulo"), outros, serie=serie) + da_descricao(item.get("descricao"))
+    # so le os titulos do canal quando o titulo grita (a revisao confere a cada letra digitada)
+    maiusculas = tudo_maiusculo(str(item.get("titulo") or "")) and jeito_do_canal.em_maiusculas()
+    return do_titulo(item.get("titulo"), outros, serie=serie, maiusculas=maiusculas) + da_descricao(item.get("descricao"))

@@ -591,6 +591,7 @@ def test_emendas_com_transicao_e_sem_gancho(monkeypatch):
 def test_rascunho_do_video_longo_com_capitulos(fila_temp, tmp_path):
     import json
 
+    from nucleo import comum
     from publicacao import rascunhos
 
     pasta = tmp_path / "live"
@@ -605,7 +606,8 @@ def test_rascunho_do_video_longo_com_capitulos(fila_temp, tmp_path):
                                                    "descricao": "Zerando.", "tags": "bully, rpg"}))  # fmt: skip
     r = rascunhos.rascunho_longo(info)
     assert r["tipo"] == "longo" and r["titulo"] == "Bully ep 4" and r["tags"] == ["bully", "rpg"]
-    assert r["descricao"] == "Zerando.\n\n0:00 Começo\n1:15 Missão\n1:02:05 Final"
+    fim = comum.ler_descricao_padrao()  # 1.31.3: o texto padrao do canal vem preenchido com o Studio
+    assert fim and r["descricao"] == "Zerando.\n\n0:00 Começo\n1:15 Missão\n1:02:05 Final\n\n" + fim
 
 
 # ------------------------------------------------------------------ 1.5.1: legenda adiantada e titulo

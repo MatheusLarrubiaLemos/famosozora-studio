@@ -3,7 +3,7 @@
 # janelas abertas, os ultimos cliques (a "trilha"), os ultimos erros e o fim do registro (studio.log).
 # O relato e guardado num arquivo em %LOCALAPPDATA%\FamosoZora Studio\bugs e vira uma "issue" no GitHub
 # (o navegador abre com tudo preenchido; e so clicar em enviar). Antes de cada versao nova, o Claude le
-# essas issues e corrige o que der (ver CLAUDE.md).
+# as que o DONO do repositorio abriu e corrige o que der; as de outras pessoas so com o sim dele (ver CLAUDE.md).
 import os
 import platform
 import re

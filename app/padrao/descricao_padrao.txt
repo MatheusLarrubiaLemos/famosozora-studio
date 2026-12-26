@@ -2,4 +2,12 @@
 // O texto abaixo destas linhas com // vai sozinho no FIM da descrição de todo vídeo longo (depois dos capítulos),
 // e o Claude recebe ele como "padrão do canal" para escrever no mesmo estilo.
 // Pode ter links e hashtags. {canal} vira o link do canal. Linhas que começam com // são ignoradas.
-// Deixe vazio (só estas linhas) para não acrescentar nada.
+// Só com estas linhas (sem texto embaixo), vale o texto que vem com o Studio. Para não acrescentar nada, apague o arquivo
+// inteiro por dentro, inclusive estas linhas.
+
+Dá like, inscreva-se e compartilha.
+
+Me siga nestas redes:
+TikTok: @famosozora
+Instagram: @famosozora
+Twitter: @famosozora

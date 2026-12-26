@@ -15,7 +15,7 @@ from pathlib import Path
 
 from nucleo import claude_local
 from nucleo.comum import carregar_config, com_ingles, gravar_json, ler_json, nome_seguro, rodar, tempo_txt
-from publicacao import revisor
+from publicacao import jeito_do_canal, revisor
 
 PASTA, ARQUIVO = "embalagem", "embalagem.json"
 TITULOS, THUMBS = 5, 3
@@ -128,7 +128,9 @@ def material(item: dict) -> dict:
     return {"nome": pasta.name, "jogo": jogo, "serie": str(serie.get("nome") or ""), "numero": serie.get("episodio"),
             "titulo": item.get("titulo") or "", "resumo": str((item.get("partes") or {}).get("resumo") or ""),
             "capitulos": [str(c.get("titulo") or "") for c in ep.get("capitulos") or []], "momentos": momentos[:MOMENTOS],
-            "falas": falas, "outros": revisor.titulos_do_canal({item.get("id")})[:60]}  # fmt: skip
+            "falas": falas, "outros": revisor.titulos_do_canal({item.get("id")})[:60],
+            "maiusculas": jeito_do_canal.em_maiusculas(),
+            "melhores": projeto.get("tipo") == "melhores_serie" and projeto.get("modo") != "retrospectiva" and ident != "top10"}  # fmt: skip
 
 
 # ------------------------------------------------------------------ o pedido
@@ -148,14 +150,18 @@ def texto_pedido(mat: dict) -> str:
         + (f", e fala o jogo ({mat['jogo']}) quando couber" if mat["jogo"] else "") + ". Ex.: \"Cavei reto pra baixo e perdi 3 horas de "
         "ferro\".\n"
         "- Só o que acontece mesmo neste vídeo. Não prometa o que não aparece e não conte o final de graça.\n"
-        '- Nada de grito vazio ("VOCÊ NÃO VAI ACREDITAR", "INSANO", "olha no que deu"), nada todo em maiúsculas, sem palavrão forte.\n'
+        '- Nada de grito vazio ("VOCÊ NÃO VAI ACREDITAR", "INSANO", "olha no que deu"), sem palavrão forte.\n'
         "- Até 70 letras de preferência (o máximo é 100). Sem o número do episódio: o Studio põe.\n"
         "- Não repita os títulos que já existem (a lista está abaixo).\n"
-        '- "prova": de 4 a 15 palavras copiadas IGUAIS da FALA (ou o texto de um MOMENTO) que mostram que o fato acontece.\n\n'
+        '- "prova": de 4 a 15 palavras copiadas IGUAIS da FALA (ou o texto de um MOMENTO) que mostram que o fato acontece.\n'
+        + (jeito_do_canal.titulos_dos_melhores() if mat.get("melhores") else jeito_do_canal.dos_titulos())
+        + "\n"
         "RESUMO (o começo da descrição)\n"
-        "- 2 a 4 frases: do que é o vídeo, o que eu tento fazer e o que dá de errado ou de engraçado. A primeira frase é a que aparece na "
+        + "- 1 a 3 frases curtas: do que é o vídeo, o que eu tento fazer e o que dá de errado ou de engraçado. A primeira frase é a que aparece na "
         "busca: põe o jogo e o assunto nela.\n"
-        "- Português certo, sem capítulos, sem links e sem hashtag (o Studio põe). Nunca fale mal do vídeo nem peça desculpa por ele.\n\n"
+        "- Português certo, sem capítulos, sem links e sem hashtag (o Studio põe). Nunca fale mal do vídeo nem peça desculpa por ele.\n"
+        + jeito_do_canal.das_descricoes()
+        + "\n"
         f"THUMBS ({THUMBS} ideias, de momentos diferentes)\n"
         '- "momento": o código (M01...) do momento com a reação mais forte ou a cena mais fácil de entender numa imagem pequena.\n'
         '- "texto": de 1 a 4 palavras que completam o título sem repetir ele. Sem palavrão forte.\n\n'
@@ -196,7 +202,8 @@ def erro_do_titulo(t, mat: dict, texto: str, prontos: list) -> str:
         return (
             f"“{titulo}”: a prova “{t.get('prova')}” não está na fala nem nos momentos; copie igual ou troque o título"
         )
-    ruins = [a["texto"] for a in revisor.do_titulo(titulo, [*mat["outros"], *prontos], mat["jogo"], mat["serie"])]
+    ruins = [a["texto"] for a in revisor.do_titulo(titulo, [*mat["outros"], *prontos], mat["jogo"], mat["serie"],
+                                                  maiusculas=mat.get("maiusculas", False))]  # fmt: skip
     return f"“{titulo}”: {ruins[0]}" if ruins else ""
 
 

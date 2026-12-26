@@ -134,15 +134,11 @@ def _o_que_o_publico_fez() -> str:
 
 
 def _padrao_do_canal() -> str:
-    """O texto padrao da descricao do canal (Configuracoes): o Claude escreve no mesmo estilo e NAO repete
-    (o Studio poe ele no fim sozinho). Issue #7/#8."""
-    from nucleo.comum import ler_descricao_padrao
+    """O jeito do canal nos titulos e na descricao, com o texto padrao do fim (Configuracoes), que o Studio poe sozinho e o
+    Claude NAO repete. Issue #7/#8."""
+    from publicacao import jeito_do_canal
 
-    padrao = ler_descricao_padrao()
-    if not padrao:
-        return ""
-    return ("- PADRÃO DO CANAL: toda descrição termina com o texto abaixo (o Studio coloca sozinho; NÃO repita). "
-            "Escreva a sua parte da descrição no mesmo estilo dele:\n<<<\n" + padrao + "\n>>>\n")
+    return jeito_do_canal.dos_titulos() + jeito_do_canal.das_descricoes()
 
 
 def pedido_automatico(nome: str, duracao: float, diretrizes: str, transcricao: str, parte: int = 1, total: int = 1,

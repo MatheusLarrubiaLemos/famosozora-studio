@@ -617,12 +617,15 @@ def arquivo_descricao_padrao() -> Path:
 
 
 def ler_descricao_padrao() -> str:
-    """Texto padrao do canal para o fim da descricao do video longo (sem as linhas //). Vazio = nada."""
+    """Texto padrao do canal para o fim da descricao do video longo (sem as linhas //). O arquivo deste PC so com as linhas
+    // = ninguem escreveu nada ainda: vale o que vem com o programa. Totalmente vazio = o dono nao quer nada."""
     for arq in (PASTA_CONFIG / ARQ_DESCRICAO_PADRAO, PASTA_PADRAO / ARQ_DESCRICAO_PADRAO):
         if arq.exists():
-            linhas = [linha for linha in arq.read_text(encoding="utf-8").splitlines()
-                      if not linha.lstrip().startswith("//")]  # fmt: skip
-            return "\n".join(linhas).strip().replace("{canal}", CANAL_URL)
+            tudo = arq.read_text(encoding="utf-8").strip()
+            linhas = [linha for linha in tudo.splitlines() if not linha.lstrip().startswith("//")]
+            texto = "\n".join(linhas).strip()
+            if texto or not tudo:
+                return texto.replace("{canal}", CANAL_URL)
     return ""
 
 

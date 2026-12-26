@@ -8,6 +8,23 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
+## [1.31.3] - em andamento
+
+**O título e a descrição seguem o jeito do canal.** Os melhores momentos de série saíam com um título genérico e uma descrição sem a sua
+cara, porque o Studio não mostrava ao Claude como o canal escreve.
+
+- **Títulos:** o Claude agora recebe exemplos de títulos do canal e imita o jeito: frase sua sobre algo que acontece + nome do jogo. Com o
+  canal ligado na tela Canal, os exemplos são os vídeos mais novos; sem ele, vale uma lista que vem com o Studio. Serve para episódio,
+  melhores momentos, "Sugestões de título e thumb" e live.
+- **Descrições:** uma ou duas frases curtas, como você fala, e no fim o texto de sempre (like, inscrição e redes). Quem nunca escreveu a
+  "Descrição padrão do canal" passa a usar a que vem com o Studio. Para mudar: Configurações > Descrição padrão do canal. Para não pôr
+  nada: deixe esse arquivo totalmente vazio.
+- **"Modelo do título" do perfil da série** vale sempre que você escreve um. Vazio, quem escreve é o Claude.
+- **O aviso "título quase todo em maiúsculas"** não aparece mais quando o canal costuma escrever assim.
+- Vídeo que já estava pronto não muda sozinho: use "Sugestões de título e thumb" ou edite na revisão.
+- **Relato de bug com segurança:** só o bug enviado pelo dono do repositório é corrigido direto. O de outra pessoa é mostrado ao dono antes,
+  e nada é mexido sem o sim dele.
+
 ## [1.31.2] - 2026-12-25
 
 - **A revisão da série abre de novo.** Ela parava com "Deu erro: could not convert string to float: '00:00:04'" quando o Claude escrevia o

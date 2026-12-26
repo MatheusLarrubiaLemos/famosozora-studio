@@ -140,8 +140,9 @@ repetida irrita: **se dá para notar a edição, ela atrapalha.** [C, E]
   (é só dos Shorts; a opção de ligar saiu na 1.31.1). Sobem as legendas CC em PT e EN (`.srt`).
 
 ### B9. Título, thumb, capítulos, descrição
-- Título honesto e chamativo: **tema da emoção + jogo**, no estilo do nicho ("MEGA COMPILAÇÃO DE SUSTO #2").
-  Exemplo: `CRASH BANDICOOT: OS MOMENTOS MAIS INSANOS DA SÉRIE`, mais o título em inglês.
+- Título honesto, **no jeito dos títulos do canal** (o Studio manda exemplos no pedido): uma frase do dono sobre algo que acontece no
+  vídeo + "MELHORES MOMENTOS" + jogo. Exemplo: `CAÍ DA PONTE DE NOVO | MELHORES MOMENTOS - Crash Bandicoot`, mais o título em inglês.
+- Descrição: 1 ou 2 frases curtas do dono. Os capítulos e o texto fixo do canal o Studio põe.
 - Capítulos: um por episódio, com nomes que não entregam o resultado ("EP 7 · A ponte", não "EP 7 · morri 12 vezes").
 - Thumb: 3 sugestões a partir dos frames de maior reação (rosto grande + jogo).
 

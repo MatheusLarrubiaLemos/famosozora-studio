@@ -764,6 +764,10 @@ O plano, as decisões e as medições ficam em `docs/PLANO QUALIDADE.md`. Aqui f
   quadros do vídeo), em `<projeto>\embalagem\<id>\`. A thumb escolhida vira `escolhida *.png`, que "Fazer outras" não troca. `revisor.py`
   é só código (sem Claude): `do_item` dá os avisos da revisão; nível `para` faz o `confirmar_revisao` devolver `perguntar` até vir
   `assim_mesmo`. `thumbs_usadas.json` guarda o desenho (24x14 em cinza) das que foram para o YouTube, para avisar de parecida.
+- **Jeito do canal** (`publicacao/jeito_do_canal.py`): exemplos de títulos e de começos de descrição que entram em todo pedido que cria
+  esses textos (`criterios()`, `roteiro_melhores.pedido`, retrospectiva, `embalagem`, `pacote_live`). Vêm do `canal\videos.json`; com menos
+  de 5 longos lá, de `padrao/titulos_do_canal.txt`. `em_maiusculas()` diz ao revisor se título em maiúsculas é normal no canal. O modelo
+  de título do perfil só vence o Claude se o dono escreveu um (`perfil_serie.titulos_do_dono`).
 - **Links da série** (`publicacao/ligacoes.py`): o anterior e a playlist entram no rascunho quando a série muda (`series.aplicar`); o
   próximo entra pela correção dos antigos. O código das playlists fica nos ajustes (`playlists_do_canal`).
 - **Correção dos antigos** (`canal/corrigir.py`): lê a descrição **na hora**, troca só o que o revisor conhece, guarda o texto de antes

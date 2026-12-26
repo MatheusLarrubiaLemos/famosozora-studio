@@ -108,3 +108,13 @@ def titulo(perfil: dict, serie: str, ingles: bool = False) -> str:
     chave = "modelo_titulo_en" if ingles else "modelo_titulo"
     modelo = perfil.get(chave) or padrao().get(chave) or "{JOGO}"
     return modelo.replace("{JOGO}", jogo).replace("{SERIE}", str(serie or "").strip())
+
+
+def titulos_do_dono(perfil: dict, serie: str) -> dict:
+    """{"titulo", "titulo_en"} dos modelos que o dono escreveu no perfil. Modelo vazio ou igual ao que vem com o programa nao
+    entra: ninguem escolheu, entao quem escreve o titulo e o Claude, no jeito do canal."""
+    base, out = ler_json(ARQ_PADRAO_APP, {}) or {}, {}
+    for chave, modelo in (("titulo", "modelo_titulo"), ("titulo_en", "modelo_titulo_en")):
+        if perfil.get(modelo) and perfil[modelo] != base.get(modelo):
+            out[chave] = titulo(perfil, serie, ingles=chave == "titulo_en")
+    return out

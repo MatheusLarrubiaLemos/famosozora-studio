@@ -265,7 +265,9 @@ def perfil(nome: str, dados: dict | None) -> dict:
         atual = perfil_serie.carregar(qual)
         if "top10" in dados:
             gravar_json(pasta / "projeto.json", {**projeto, "top10": bool(atual["top10"])})
-    return {"perfil": {k: atual.get(k) for k in CAMPOS_PERFIL}, "nome_perfil": qual, "climas": climas(),
+    proprios = perfil_serie.titulos_do_dono(atual, qual)  # modelo que o dono nao escreveu aparece vazio (o Claude escreve)
+    vazios = {m: "" for t, m in (("titulo", "modelo_titulo"), ("titulo_en", "modelo_titulo_en")) if t not in proprios}
+    return {"perfil": {**{k: atual.get(k) for k in CAMPOS_PERFIL}, **vazios}, "nome_perfil": qual, "climas": climas(),
             "modo": projeto.get("modo") or "serie"}  # fmt: skip
 
 

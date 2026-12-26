@@ -284,7 +284,7 @@ Object.assign(Janelas.prototype, {
       <div><label class="rotulo-campo">Música</label><select class="campo" data-f="musica_modo"><option value="pontual" ${f.musica_modo === "pontual" ? "selected" : ""}>Só em alguns pontos</option><option value="cama" ${f.musica_modo === "cama" ? "selected" : ""}>O tempo todo, baixinha</option></select></div>
       ${texto("clima_musica", "Climas de música", f.clima_musica, r.climas.join(", "))}
       ${texto("duracao_alvo_min", "Duração do vídeo (min)", f.duracao_alvo_min, "vazio = o Studio calcula")}
-      ${texto("modelo_titulo", "Modelo do título", f.modelo_titulo)}
+      ${texto("modelo_titulo", "Modelo do título", f.modelo_titulo, "vazio = o Claude escreve no jeito do canal")}
       ${texto("palavras_intro", "Frases da sua intro", f.palavras_intro, "separe por vírgula")}${texto("palavras_despedida", "Frases da despedida", f.palavras_despedida, "separe por vírgula")}</div>
       <label class="opcao"><input type="checkbox" data-f="top10" ${f.top10 ? "checked" : ""}><span>Fazer o Top 10</span></label></div>
       <footer class="janela-pe"><span class="espaco"></span><button class="botao" data-b="voltar">Voltar</button><button class="botao principal" data-b="salvar">Salvar</button></footer>`;

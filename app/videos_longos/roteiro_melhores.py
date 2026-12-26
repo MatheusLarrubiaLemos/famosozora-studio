@@ -18,7 +18,8 @@ from pathlib import Path
 from autoedit import momentos_v2
 from autoedit import zonas as zn
 from nucleo.comum import carregar_config, gravar_json, ler_json, tempo_txt
-from videos_longos import dois_sinais, video_inteiro
+from publicacao import jeito_do_canal
+from videos_longos import dois_sinais, perfil_serie, video_inteiro
 
 VERSAO = 1
 ARQUIVO = "roteiro.json"
@@ -286,8 +287,9 @@ def pedido(candidatos: list, titulos_ep: dict, duracao: dict, perfil: dict, seri
         + ("- top10: as 10 melhores posições (1 = a melhor), ids da ordem.\n" if conf["top10"] else
            "- top10: deixe a lista vazia (desligado nesta série).\n")
         + "- capitulos: um por bloco, na ordem, com o texto da cartela e o titulo_en (o Studio calcula os tempos).\n"
-        "- thumbs: 3 ideias nos momentos de maior reação. shorts: os momentos que viram Short sozinhos.\n\n"
-        "Episódios:\n" + eps + "\n\n"
+        "- thumbs: 3 ideias nos momentos de maior reação. shorts: os momentos que viram Short sozinhos.\n"
+        + jeito_do_canal.titulos_dos_melhores() + jeito_do_canal.das_descricoes() + "\n"
+        + "Episódios:\n" + eps + "\n\n"
         + sobre_os_marcados(candidatos) +
         "Candidatos (id | episódio | duração | nota | tipo | clima | título | progresso | som | por quê):\n"
         + "\n".join(_linha_candidato(m, sons.do_momento(m) if sons else "") for m in candidatos)
@@ -481,8 +483,6 @@ def pelo_studio(candidatos: list, alvo: float, titulos_ep: dict, perfil: dict, s
                 sons=None) -> dict:  # fmt: skip
     """Roteiro simples com as mesmas regras: as notas mais altas ate o alvo; um bloco por episodio abrindo com o
     primeiro momento forte dele; o resto em ordem cronologica; termina no melhor momento do ultimo bloco."""
-    from videos_longos import perfil_serie
-
     escolhidos, total = [], 0.0
     por_nota = sorted(candidatos, key=lambda m: (-m["nota"], m["ep"], m["inicio"]))
     melhor_do_ep = {}
@@ -622,6 +622,7 @@ def montar(pasta: Path, episodios: list, perfil: dict, serie: str, pedir=None, c
         roteiro = pelo_studio(candidatos, duracao["alvo"], titulos_ep, perfil, serie, conf, sons)
         if not claude_local.disponivel() and pedir is None:
             avisos.append("Sem o Claude Code: o Studio montou o roteiro sozinho (mais simples).")
+    roteiro.update(perfil_serie.titulos_do_dono(perfil, serie))  # o modelo que o dono escreveu vale mais que o do Claude
     por_id = {m["id"]: m for m in candidatos}
     if conf["inteiro"]:
         ordem = video_inteiro.em_ordem(roteiro["ordem"], por_id)

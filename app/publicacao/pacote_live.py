@@ -13,7 +13,7 @@ from pathlib import Path
 
 from nucleo import claude_local
 from nucleo.comum import carregar_config, gravar_json, ler_descricao_padrao, ler_json, nome_seguro, rodar
-from publicacao import embalagem, fila, revisor
+from publicacao import embalagem, fila, jeito_do_canal, revisor
 
 PASTA, ARQUIVO = "pacote_live", "pacote.json"
 MOMENTOS = 12
@@ -53,7 +53,8 @@ def _momentos(jogo: str) -> list:
 def material(pedido: dict) -> dict:
     jogo = " ".join(str(pedido.get("jogo") or "").split())
     return {"nome": f"Live de {jogo}", "jogo": jogo, "desafio": str(pedido.get("desafio") or "").strip(), "titulo": "",
-            "com": " ".join(str(pedido.get("com") or "").split()), "momentos": _momentos(jogo), "outros": revisor.titulos_do_canal()[:60]}  # fmt: skip
+            "com": " ".join(str(pedido.get("com") or "").split()), "momentos": _momentos(jogo), "outros": revisor.titulos_do_canal()[:60],
+            "maiusculas": jeito_do_canal.em_maiusculas()}  # fmt: skip
 
 
 def texto_pedido(mat: dict) -> str:
@@ -71,8 +72,10 @@ def texto_pedido(mat: dict) -> str:
         "TÍTULOS (5 opções, bem diferentes entre si)\n"
         f"- Todos falam o jogo ({mat['jogo']}) e o desafio de hoje, com palavras simples.\n"
         "- Use SÓ o que está escrito acima. A live ainda não aconteceu: não invente número, resultado, prêmio nem convidado.\n"
-        '- Nada de "LIVE DE HOJE", grito vazio, tudo em maiúsculas ou palavrão forte. Até 70 letras de preferência (máximo 100).\n'
-        "- Não repita os títulos que já existem.\n\n"
+        '- Nada de "LIVE DE HOJE", grito vazio ou palavrão forte. Até 70 letras de preferência (máximo 100).\n'
+        "- Não repita os títulos que já existem.\n"
+        + jeito_do_canal.dos_titulos()
+        + "\n"
         "DESCRIÇÃO\n- 2 a 3 frases: o jogo, o que eu vou tentar hoje e o que pode dar errado. A primeira frase tem o jogo e o desafio.\n"
         "- Português certo, sem links e sem hashtag (o Studio põe). Nunca fale mal da live.\n\n"
         + (thumbs if mat["momentos"] else "")
@@ -95,7 +98,8 @@ def erro_do_titulo(t, mat: dict, prontos: list) -> str:
     novos = _numeros_novos(titulo, mat)
     if novos:
         return f"“{titulo}”: o número {sorted(novos)[0]} não está no que o dono escreveu"
-    ruins = [a["texto"] for a in revisor.do_titulo(titulo, [*mat["outros"], *prontos], mat["jogo"], live=True)]
+    ruins = [a["texto"] for a in revisor.do_titulo(titulo, [*mat["outros"], *prontos], mat["jogo"], live=True,
+                                                  maiusculas=mat.get("maiusculas", False))]  # fmt: skip
     return f"“{titulo}”: {ruins[0]}" if ruins else ""
 
 
