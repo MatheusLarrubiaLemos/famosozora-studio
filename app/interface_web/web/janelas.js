@@ -95,13 +95,14 @@ class Janelas {
         <div class="pub-cabeca">
           <div class="pub-mini ${short ? "em-pe" : ""}">${it.tem_video ? `<video controls preload="none" poster="${mini(it.video, l, a)}" src="${arq(it.video)}"></video>` : '<div class="sub">sem imagem</div>'}</div>
           <div class="pub-cabeca-campos">
-            <div class="pub-tipo">${short ? "SHORT" : "VÍDEO LONGO"} · ${esc(it.projeto)}</div>
+            <div class="linha"><div class="pub-tipo">${short ? "SHORT" : "VÍDEO LONGO"} · ${esc(it.projeto)}</div><span class="espaco"></span>
+              <button class="botao" data-tirar="${estado.atual}">${icone("fechar")} Não publicar este</button></div>
             <label class="rotulo-campo">Título <span class="conta" data-conta></span></label>
             <input class="campo grande" name="titulo" value="${esc(it.titulo)}">
             <div class="erro-linha escondida" data-grande></div>
             ${short ? "" : `<div class="linha"><button class="botao" data-sugestoes>${icone("ideia")} Sugestões de título e thumb</button></div>`}
             <label class="rotulo-campo">Data e hora (horário de Brasília)</label>
-            <div class="linha"><input class="campo medio" name="horario" data-calendario autocomplete="off" value="${esc(it.horario)}"><span class="sub" data-dia>${esc(it.quando)}</span></div>
+            <div class="linha"><input class="campo medio" name="horario" data-calendario autocomplete="off" value="${esc(it.horario)}"><button class="botao" data-abrir-calendario>${icone("calendario")} Calendário</button><span class="sub" data-dia>${esc(it.quando)}</span></div>
           </div></div>
         ${achadosDoRevisor(it)}
         <section class="conf" data-conferencia aria-label="Pronto para publicar?"></section>
@@ -170,6 +171,7 @@ class Janelas {
       if (fora) return tirar(Number(fora.dataset.tirar));
       const item = e.target.closest(".pub-item");
       if (item) { if (await mandar()) { estado.atual = Number(item.dataset.k); desenhar(); } return; }
+      if (e.target.closest("[data-abrir-calendario]")) return Calendario.abrir(el.querySelector("[name=horario]"));
       if (e.target.closest("[data-serie]")) { if (await mandar({ aplicar_serie: estado.rev.itens[estado.atual].id })) desenhar(); return; }
       if (e.target.closest("[data-thumb]")) {
         const r = await api("escolher_imagem");
@@ -707,7 +709,9 @@ class Janelas {
         <div><div class="espaco-uso ${d.passou ? "aviso" : ""}">Usando ${esc(d.total)}${d.limite ? ` de ${esc(d.limite)}` : " (sem limite)"}</div>
         <div class="sub ${d.pouco_livre ? "aviso" : ""}">Disco: ${esc(d.livre)} livres${d.pouco_livre ? ` (menos que os ${esc(d.minimo)} do aviso: gerar um episódio longo pode não caber)` : ""}</div></div>
         <div class="barra espaco-barra"><div class="barra-cheia" style="width:${d.pct}%"></div></div></div>
-      <div class="espaco-lista">${d.projetos.map((p) => `<section class="espaco-projeto ${p.travado ? "travado" : ""}">
+      ${d.projetos.length ? `<div class="linha"><button class="botao" data-b="todos">${icone("feito")} Marcar todos</button><button class="botao" data-b="nenhum">Desmarcar todos</button>
+        <span class="sub">Clique em qualquer lugar da barra de um projeto para marcar ou desmarcar tudo dele.</span></div>` : ""}
+      <div class="espaco-lista">${d.projetos.map((p) => `<section class="espaco-projeto ${p.travado ? "travado" : ""}" ${p.aviso ? "data-com-aviso" : ""}>
         <div class="linha"><strong>${esc(p.nome)}</strong><span class="selo selo-${p.codigo}">${esc(p.situacao)}</span><span class="espaco"></span><span class="sub">último uso: ${esc(p.ultimo_uso)}</span></div>
         ${p.aviso ? `<div class="aviso-amarelo">${esc(p.aviso)}</div>` : ""}
         <div class="espaco-caixas">${p.caixas.map((c) => `<label class="opcao"><input type="checkbox" data-nome="${esc(p.nome)}" data-cat="${c.cat}" ${c.marcado ? "checked" : ""} ${p.travado ? "disabled" : ""}><span>${esc(c.nome)} <span class="sub">(${esc(c.tamanho)})</span></span></label>`).join("")}</div></section>`).join("")
@@ -721,15 +725,28 @@ class Janelas {
       el.querySelector("[data-total]").textContent = c.texto;
       el.querySelector('[data-b="ok"]').disabled = !c.livre;
     };
+    const marcar = (caixas, sim) => { caixas.forEach((c) => { c.checked = sim; }); conta(); };
     el.onchange = conta;
     el.onclick = async (e) => {
       const b = e.target.closest("[data-b]");
+      const barra = e.target.closest(".espaco-projeto");
+      if (barra && !e.target.closest(".opcao")) { // a barra toda marca (issue #45); a caixinha continua marcando so o dela
+        const caixas = [...barra.querySelectorAll("input[data-cat]:not(:disabled)")];
+        return marcar(caixas, !caixas.every((c) => c.checked));
+      }
       if (!b) return;
       if (b.dataset.b === "cancelar") return this.fechar();
+      if (b.dataset.b === "nenhum") return marcar(el.querySelectorAll("input[data-cat]"), false);
+      if (b.dataset.b === "todos") { // o que esta na fila de publicacao ou com tarefa rodando fica de fora (issue #44)
+        const fora = el.querySelectorAll(".espaco-projeto[data-com-aviso]").length;
+        marcar(el.querySelectorAll(".espaco-projeto:not([data-com-aviso]) input[data-cat]"), true);
+        if (fora) app.avisar(`${fora} projeto(s) com vídeo na fila de publicação ou tarefa rodando não foram marcados. Se quiser, marque na mão.`);
+        return;
+      }
       const m = marcados();
       const perigosos = [...new Set(m.filter((x) => ["original", "projeto"].includes(x.cat)).map((x) => x.nome))];
-      if (perigosos.length && !(await app.dialogo.confirmar({ titulo: "Liberar espaço", perigo: true, sim: "Continuar", lista: perigosos.slice(0, 8),
-        texto: "Vão para a Lixeira lives originais ou projetos inteiros de:\n\nDá para restaurar pela Lixeira, mas só até ela ser esvaziada." }))) return;
+      if (perigosos.length && !(await app.dialogo.confirmar({ titulo: "Liberar espaço", perigo: true, sim: "Continuar", lista: [...perigosos.slice(0, 8), ...(perigosos.length > 8 ? [`e mais ${perigosos.length - 8} projeto(s)`] : [])],
+        texto: `Vão para a Lixeira lives originais ou projetos inteiros de ${perigosos.length} projeto(s):\n\nDá para restaurar pela Lixeira, mas só até ela ser esvaziada.` }))) return;
       const x = await api("espaco_mandar", { marcados: m });
       if (x) { this._fecharJa(); app.avisar("Mandando para a Lixeira... (acompanhe em Rodando agora)"); }
     };

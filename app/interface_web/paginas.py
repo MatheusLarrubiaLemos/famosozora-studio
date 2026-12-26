@@ -508,15 +508,12 @@ def tirar_da_revisao(id_: str, item: str, campos_por_item: dict, excluir: bool =
     if it is None:
         raise Aviso("Esse vídeo não está mais na lista.")
     texto = "Tirado da lista. O vídeo continua no PC."
+    for outro in itens:  # antes de excluir: data errada na caixa de outro video avisa sem ter mexido em nada
+        if outro is not it and outro["id"] in (campos_por_item or {}):
+            _guardar(outro, campos_por_item[outro["id"]])
     if excluir:
         _excluir_da_serie(it)
         texto = "O vídeo foi para a Lixeira."
-    for outro in itens:
-        if outro is not it and outro["id"] in (campos_por_item or {}):
-            try:
-                _guardar(outro, campos_por_item[outro["id"]])
-            except Aviso:  # data pela metade na caixa de outro video: nao impede de tirar este (o Confirmar cobra)
-                pass
     _revisoes[id_] = [i for i in itens if i is not it]
     return {"revisao": _retrato_revisao(id_), "texto": texto}
 

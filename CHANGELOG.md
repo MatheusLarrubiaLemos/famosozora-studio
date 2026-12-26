@@ -8,7 +8,7 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
-## [1.31.3] - em andamento
+## [1.31.4] - 2026-12-26
 
 **O título e a descrição seguem o jeito do canal.** Os melhores momentos de série saíam com um título genérico e uma descrição sem a sua
 cara, porque o Studio não mostrava ao Claude como o canal escreve.
@@ -21,16 +21,27 @@ cara, porque o Studio não mostrava ao Claude como o canal escreve.
   nada: deixe esse arquivo totalmente vazio.
 - **"Modelo do título" do perfil da série** vale sempre que você escreve um. Vazio, quem escreve é o Claude.
 - **O aviso "título quase todo em maiúsculas"** não aparece mais quando o canal costuma escrever assim.
-- **Tirar ou excluir um vídeo na hora de postar** (issue #41). Cada vídeo da lista em "Revisar antes de publicar" tem uma lixeirinha (ou
-  botão direito). "Tirar da lista" deixa o vídeo no PC para outra hora. Nos melhores momentos, "Excluir o vídeo" manda só aquele
-  arquivo, como o Top 10, para a Lixeira.
-- **Calendário na data de publicar** (issue #42). Clique no campo da data para escolher o dia e a hora. Escrever continua valendo. Também
-  aparece em "Mudar a data", na tela Publicação.
+- **Excluir um vídeo na hora de postar** (issue #41). **Não publicar este** agora pergunta: só tirar da lista (o vídeo fica no PC) ou, nos
+  melhores momentos, excluir só aquele arquivo, como o Top 10 (vai para a Lixeira). Também dá pela lixeirinha ou pelo botão direito em
+  cada vídeo da lista, e funciona até com o último.
+- **Calendário melhor** (issue #42). Abre também ao clicar na data, em português, com a hora junto e os dias que já passaram apagados.
+  Aparece também em "Mudar a data", na tela Publicação.
 - **Excluir pelo botão direito** (issue #43) nas listas de Shorts e de Vídeos longos. Na tela Publicação, o botão direito tem "Tirar da
   fila".
+- **Liberar espaço: "Marcar todos" e "Desmarcar todos"** (issue #44). Projeto com vídeo na fila de publicação ou com tarefa rodando fica de
+  fora. Nada vai para a Lixeira antes de você confirmar.
+- **Liberar espaço: a barra toda do projeto é clicável** (issue #45), não só o quadradinho.
 - Vídeo que já estava pronto não muda sozinho: use "Sugestões de título e thumb" ou edite na revisão.
 - **Relato de bug com segurança:** só o bug enviado pelo dono do repositório é corrigido direto. O de outra pessoa é mostrado ao dono antes,
   e nada é mexido sem o sim dele.
+## [1.31.3] - 2026-12-26
+
+- **Postar gasta menos do plano do Claude.** A janela que posta no YouTube abre no Sonnet pensando pouco, em vez do modelo padrão do
+  Claude Code (que podia ser o Opus). Os cortes e a edição continuam com o modelo de antes. Para trocar: `modelo_postar` no `config.json`.
+- **Calendário na hora de publicar** (issue #42). Em Revisar antes de publicar, o botão **Calendário** ao lado da data abre o mês para você
+  clicar no dia. A hora que estava na caixa fica, e dá para continuar digitando.
+- **Dá para tirar um vídeo da publicação** (issue #41). Com mais de um vídeo na revisão, o botão **Não publicar este** tira só aquele (o
+  Top 10, por exemplo) e os outros seguem. O arquivo não é apagado: ele aparece de novo quando você clicar em Publicar outra vez.
 
 ## [1.31.2] - 2026-12-25
 

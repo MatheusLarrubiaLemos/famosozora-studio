@@ -12,6 +12,7 @@ const ICONES = {
   tocar: '<path d="M7 4.5v15l12-7.5z"/>',
   enviar: '<path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/>',
   feito: '<path d="m5 12 5 5L20 7"/>',
+  calendario: '<path d="M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM4 10h16M8 3v4M16 3v4"/>',
   fechar: '<path d="M6 6l12 12M18 6 6 18"/>',
   editar: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
   de_novo: '<path d="M4 4v6h6"/><path d="M20 12a8 8 0 0 0-14.9-4L4 10"/><path d="M20 20v-6h-6"/><path d="M4 12a8 8 0 0 0 14.9 4l1.1-2"/>',

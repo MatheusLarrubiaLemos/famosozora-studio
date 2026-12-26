@@ -11,7 +11,7 @@ import subprocess
 import webbrowser
 from pathlib import Path
 
-from nucleo.comum import PASTA_PUBLICAR, ler_ajustes
+from nucleo.comum import PASTA_PUBLICAR, carregar_config, ler_ajustes
 from publicacao import fila
 from publicacao.pacote import gravar_pedido, juntar_para_enviar, montar_pacote, pasta_enviar, texto_pedido
 
@@ -168,7 +168,11 @@ def comando_claude_code(claude: str, pedido: Path) -> list:
     # enviar ao YouTube e gravar o resultado.json), sem parar para pedir permissao.
     # "Bash(explorer.exe:*)" liberado: o Claude abre a pasta dos videos NA HORA de pedir para arrastar (antes o
     # Studio abria no comeco e ela ficava escondida atras das outras janelas). Fica ANTES do --add-dir (veja acima).
-    base = [claude, instrucao, "--chrome", "--allowedTools", "Bash(explorer.exe:*)", "--add-dir", str(PASTA_PUBLICAR)]
+    # o modelo e so desta janela ("modelo_postar" do config.json, "modelo:esforco"): postar e seguir um pedido pronto,
+    # nao precisa do modelo mais caro. Vazio = o padrao do Claude Code.
+    modelo, _, esforco = str(carregar_config().get("modelo_postar") or "").strip().partition(":")
+    escolha = (["--model", modelo] if modelo else []) + (["--effort", esforco] if esforco else [])
+    base = [claude, instrucao, "--chrome", *escolha, "--allowedTools", "Bash(explorer.exe:*)", "--add-dir", str(PASTA_PUBLICAR)]
     if os.name == "nt":
         return ["cmd", "/c", "start", "Claude - publicando no YouTube", "/D", str(pedido.parent), "cmd", "/k", *base]
     return base

@@ -322,6 +322,11 @@ def test_comando_do_claude_code_no_windows(monkeypatch, tmp_path):
     assert cmd[-2] == "--add-dir" and cmd[-1] == str(claude_pc.PASTA_PUBLICAR)
     # 1.11.3: o Claude pode abrir a pasta dos videos sem pedir licenca (e so o explorer.exe)
     assert cmd[cmd.index("--allowedTools") + 1] == "Bash(explorer.exe:*)"
+    # postar abre no modelo que gasta menos, sem depender do padrao do Claude Code
+    assert cmd[cmd.index("--model") + 1] == "sonnet" and cmd[cmd.index("--effort") + 1] == "low"
+    monkeypatch.setattr(claude_pc, "carregar_config", lambda: {"modelo_postar": ""})
+    cmd = claude_pc.comando_claude_code("C:/claude.exe", tmp_path / "pedido.txt")
+    assert "--model" not in cmd and "--effort" not in cmd  # vazio = o padrao do Claude Code
 
 
 def test_rascunhos_dos_shorts_e_marcar_publicado(fila_temp, tmp_path, monkeypatch):

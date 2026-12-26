@@ -1,5 +1,5 @@
-# Issues #41, #42 e #43: tirar ou excluir um video na revisao antes de publicar, o calendario do campo de data e o Excluir no botao
-# direito das listas. O navegador e o do test_studio_unico.
+# Issues #41 a #45: tirar ou excluir um video na revisao antes de publicar, o calendario do campo de data e o Excluir no botao
+# direito das listas; marcar todos e a barra clicavel em Liberar espaco. O navegador e o do test_studio_unico.
 import shutil
 from datetime import timedelta
 from pathlib import Path
@@ -133,3 +133,43 @@ def test_botao_direito_calendario_e_tirar_na_tela(navegador, kit):  # noqa: F811
     pag.click(".dialogo-botoes >> text=Tirar da lista")
     pag.wait_for_function("document.getElementById('janela').classList.contains('escondida')")
     assert (kit[0] / "episodio" / "completo.mp4").exists()
+
+
+@pytest.mark.lento
+def test_liberar_espaco_marca_todos_e_pela_barra(navegador, monkeypatch):  # noqa: F811
+    def proj(nome, aviso="", travado=False):
+        caixas = [{"cat": c, "nome": c, "tamanho": "1 GB", "marcado": False} for c in ("original", "projeto")]
+        return {"nome": nome, "situacao": "Publicado", "codigo": "publicado", "ultimo_uso": "hoje", "aviso": aviso,
+                "travado": travado, "caixas": caixas}  # fmt: skip
+
+    projetos = [proj(f"Live {i}") for i in range(10)] + [
+        proj("Na fila", "Tem vídeo daqui na fila"),
+        proj("Rodando", "Espere", True),
+    ]
+    monkeypatch.setattr(paginas, "espaco_da_tela", lambda: {"total": "9 GB", "livre": "45 GB", "limite": "", "passou": False,
+                        "pouco_livre": False, "minimo": "20 GB", "pct": 0, "projetos": projetos})  # fmt: skip
+    monkeypatch.setattr(paginas, "espaco_conta", lambda m: {"texto": f"{len(m)} marcados", "livre": len(m)})
+    mandados = []
+    monkeypatch.setattr(paginas, "espaco_mandar", lambda m: mandados.append(m) or {"ok": True})
+    pag = navegador
+    pag.evaluate("() => { app.janelas.espaco(); }")
+    total = lambda n: pag.locator("[data-total]", has_text=f"{n} marcados").wait_for()  # noqa: E731
+    barra = pag.locator(".espaco-projeto").nth(0)
+    barra.locator("strong").click()  # o nome do projeto, longe do quadradinho
+    assert barra.locator("input:checked").count() == 2
+    barra.locator("strong").click()
+    assert barra.locator("input:checked").count() == 0
+    barra.locator(".opcao span").first.click()  # o texto da caixinha marca so ela
+    assert barra.locator("input:checked").count() == 1
+    pag.locator(".espaco-projeto.travado strong").click()
+    assert pag.locator("input[data-cat]:checked").count() == 1
+    pag.click('#janela [data-b="todos"]')
+    total(20)
+    assert pag.locator("[data-com-aviso] input:checked").count() == 0  # fila e tarefa rodando ficam de fora
+    _foto(pag, "marcar_todos")
+    pag.click('#janela [data-b="ok"]')
+    pag.locator(".dialogo-lista", has_text="e mais 2 projeto(s)").wait_for()
+    pag.click(".dialogo-botoes >> text=Cancelar")
+    assert not mandados  # sem confirmar, nada vai
+    pag.click('#janela [data-b="nenhum"]')
+    assert pag.locator("input[data-cat]:checked").count() == 0

@@ -281,6 +281,8 @@ body:has(#janela:not(.escondida)) .avisos { bottom: 108px; } /* com uma janela a
 .espaco-barra { flex: 1; height: 10px; border-radius: 5px; }
 .espaco-lista { display: flex; flex-direction: column; gap: 10px; }
 .espaco-projeto { background: var(--painel); border: 1px solid var(--borda); border-radius: var(--raio-g); padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+.espaco-projeto:not(.travado) { cursor: pointer; }
+.espaco-projeto:not(.travado):hover { border-color: var(--texto-2); }
 .espaco-projeto.travado { opacity: .55; }
 .espaco-caixas { display: flex; flex-wrap: wrap; gap: 4px 22px; }
 

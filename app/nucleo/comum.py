@@ -395,6 +395,7 @@ def carregar_config() -> dict:
         "conferir_repetido_maximo": 50,  # % do video que ja saiu no mesmo formato; acima disso pede um motivo
         "canal_contas": None,  # comparar com a mediana e apontar quedas: None = ainda nao escolheu (docs/LIGAR O CANAL.html)
         "canal_chat": False,  # acompanha o chat enquanto a live esta no ar (canal/chat.py): so a hora e as risadas
+        "modelo_postar": "sonnet:low",  # Claude que posta no YouTube Studio (modelo:esforco); "" = padrao do Claude Code
         "publicar_limpar_pacotes_dias": 7,  # pacote de video no ar ha X dias vai para a Lixeira (0 = nunca)
         # espaco em disco (nucleo/espaco.py): passou do limite ou o disco ficou com pouco espaco livre = aviso no
         # Inicio e a tela "Liberar espaco". Limite = projetos + lives originais dos projetos. 0 = desligado.
