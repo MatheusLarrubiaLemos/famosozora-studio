@@ -8,10 +8,14 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
-## [1.31.3] - em andamento
+## [1.31.3] - 2026-12-26
 
 - **Postar gasta menos do plano do Claude.** A janela que posta no YouTube abre no Sonnet pensando pouco, em vez do modelo padrão do
   Claude Code (que podia ser o Opus). Os cortes e a edição continuam com o modelo de antes. Para trocar: `modelo_postar` no `config.json`.
+- **Calendário na hora de publicar** (issue #42). Em Revisar antes de publicar, o botão **Calendário** ao lado da data abre o mês para você
+  clicar no dia. A hora que estava na caixa fica, e dá para continuar digitando.
+- **Dá para tirar um vídeo da publicação** (issue #41). Com mais de um vídeo na revisão, o botão **Não publicar este** tira só aquele (o
+  Top 10, por exemplo) e os outros seguem. O arquivo não é apagado: ele aparece de novo quando você clicar em Publicar outra vez.
 
 ## [1.31.2] - 2026-12-25
 

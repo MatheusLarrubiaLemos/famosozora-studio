@@ -56,8 +56,9 @@ class Janelas {
   publicar(rev) {
     const app = this.app;
     const estado = { rev, atual: 0, campos: {}, enviando: false };
-    const n = rev.itens.length;
-    const el = this.abrir({ titulo: `Revisar antes de publicar${n > 1 ? `  (${n} vídeos)` : ""}`, tamanho: "g",
+    const quantos = () => estado.rev.itens.length;
+    const tituloDaJanela = () => `Revisar antes de publicar${quantos() > 1 ? `  (${quantos()} vídeos)` : ""}`;
+    const el = this.abrir({ titulo: tituloDaJanela(), tamanho: "g",
       sub: `Nada vai para o YouTube antes de você clicar em Confirmar. Vai por: ${rev.modo} (mude em Configurações).`,
       antesDeFechar: async () => !estado.enviando,
       aoFechar: () => { if (!estado.enviado) api("revisao_fechar", { id: estado.rev.id }); } });
@@ -94,13 +95,15 @@ class Janelas {
         <div class="pub-cabeca">
           <div class="pub-mini ${short ? "em-pe" : ""}">${it.tem_video ? `<video controls preload="none" poster="${mini(it.video, l, a)}" src="${arq(it.video)}"></video>` : '<div class="sub">sem imagem</div>'}</div>
           <div class="pub-cabeca-campos">
-            <div class="pub-tipo">${short ? "SHORT" : "VÍDEO LONGO"} · ${esc(it.projeto)}</div>
+            <div class="linha"><div class="pub-tipo">${short ? "SHORT" : "VÍDEO LONGO"} · ${esc(it.projeto)}</div><span class="espaco"></span>
+              ${quantos() > 1 ? `<button class="botao" data-tirar title="Ele só sai desta lista. O arquivo do vídeo continua no projeto.">${icone("fechar")} Não publicar este</button>` : ""}</div>
             <label class="rotulo-campo">Título <span class="conta" data-conta></span></label>
             <input class="campo grande" name="titulo" value="${esc(it.titulo)}">
             <div class="erro-linha escondida" data-grande></div>
             ${short ? "" : `<div class="linha"><button class="botao" data-sugestoes>${icone("ideia")} Sugestões de título e thumb</button></div>`}
             <label class="rotulo-campo">Data e hora (horário de Brasília)</label>
-            <div class="linha"><input class="campo medio" name="horario" value="${esc(it.horario)}"><span class="sub" data-dia>${esc(it.quando)}</span></div>
+            <div class="linha"><input class="campo medio" name="horario" value="${esc(it.horario)}">
+              <span class="pub-calendario"><button class="botao" data-calendario>${icone("calendario")} Calendário</button><input type="date" data-dia-calendario tabindex="-1" aria-hidden="true"></span><span class="sub" data-dia>${esc(it.quando)}</span></div>
           </div></div>
         ${achadosDoRevisor(it)}
         <section class="conf" data-conferencia aria-label="Pronto para publicar?"></section>
@@ -133,10 +136,30 @@ class Janelas {
       g.classList.toggle("escondida", !passou);
       g.textContent = passou ? `O título passou ${nl - it.limite} letra(s) do limite do YouTube (${it.limite}). Encurte antes de confirmar.` : "";
     };
-    const desenhar = () => { lista(); form(); el.querySelector("[data-pe]").textContent = n > 1 ? "Clique num vídeo da lista para revisar cada um." : ""; };
+    const desenhar = () => { lista(); form(); el.querySelector("[data-pe]").textContent = quantos() > 1 ? "Clique num vídeo da lista para revisar cada um." : ""; };
+    // o calendario so troca o dia: a hora que esta na caixa fica
+    const abrirCalendario = () => {
+      const dia = el.querySelector("[data-dia-calendario]");
+      const [d, m, a] = el.querySelector("[name=horario]").value.trim().split(" ")[0].split("/");
+      dia.value = a && a.length === 4 ? `${a}-${m.padStart(2, "0")}-${d.padStart(2, "0")}` : "";
+      dia.showPicker();
+    };
+    const tirar = async () => {
+      if (estado.enviando) return;
+      guardar();
+      const id = estado.rev.itens[estado.atual].id;
+      delete estado.campos[id];
+      const r = await api("revisao_mudar", { id: estado.rev.id, campos: estado.campos, tirar: id });
+      if (!r) return;
+      Object.assign(estado, { rev: r.revisao, campos: {}, atual: Math.min(estado.atual, r.revisao.itens.length - 1) });
+      this.fundo.querySelector(".janela-topo h2").textContent = tituloDaJanela();
+      desenhar();
+    };
     el.onclick = async (e) => {
       const item = e.target.closest(".pub-item");
       if (item) { if (await mandar()) { estado.atual = Number(item.dataset.k); desenhar(); } return; }
+      if (e.target.closest("[data-calendario]")) return abrirCalendario();
+      if (e.target.closest("[data-tirar]")) return tirar();
       if (e.target.closest("[data-serie]")) { if (await mandar({ aplicar_serie: estado.rev.itens[estado.atual].id })) desenhar(); return; }
       if (e.target.closest("[data-thumb]")) {
         const r = await api("escolher_imagem");
@@ -158,6 +181,14 @@ class Janelas {
     };
     el.oninput = (e) => { if (e.target.name === "titulo") contar(); };
     el.onchange = async (e) => {
+      if (e.target.matches("[data-dia-calendario]")) {
+        if (!e.target.value) return;
+        const caixa = el.querySelector("[name=horario]");
+        const hora = (caixa.value.match(/\d{1,2}:\d{2}/) || [estado.rev.itens[estado.atual].tipo === "short" ? "12:00" : "18:00"])[0];
+        caixa.value = `${e.target.value.split("-").reverse().join("/")} ${hora}`;
+        caixa.dispatchEvent(new Event("change", { bubbles: true }));
+        return;
+      }
       if (e.target.name === "horario") { if (await mandar()) { lista(); el.querySelector("[data-dia]").textContent = estado.rev.itens[estado.atual].quando; } }
       if (e.target.name === "serie_nome") {
         const r = await api("revisao_serie", { nome: e.target.value });

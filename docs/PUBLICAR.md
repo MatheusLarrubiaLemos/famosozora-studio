@@ -48,11 +48,13 @@ Antes de qualquer coisa ir para o YouTube, aparece a revisão com cada vídeo:
 | Campo | O que fazer |
 |---|---|
 | **Título** | Até 100 caracteres (o contador fica vermelho se passar). Sem `<` nem `>`. |
-| **Data e hora** | `dia/mês/ano hora:minuto`, horário de Brasília. Do lado aparece o dia da semana. |
+| **Data e hora** | `dia/mês/ano hora:minuto`, horário de Brasília. Do lado aparece o dia da semana. O botão **Calendário** troca só o dia. |
 | **Descrição** | Já vem com o link do vídeo completo (o que você colocou em "Link do vídeo completo..."). |
 | **Tags** | Separadas por vírgula. |
 | **Playlist** | Opcional. O Studio lembra a última que você usou. |
 | **Thumb** | Shorts: o YouTube não deixa trocar pelo computador (fica um quadro do vídeo). Vídeo longo: "Escolher thumb..." (senão vai um quadro do vídeo). |
+
+**Não quer postar um deles?** Com vários vídeos na lista, clique nele e em **Não publicar este**. O arquivo não é apagado.
 
 **Sugestões de título e thumb** (vídeo longo): 5 títulos, cada um com a frase do vídeo que prova o que ele diz, um resumo para a
 descrição e 3 thumbs. Clique em **Usar** no que gostar. Leva uns minutos e nada muda sem o seu clique.

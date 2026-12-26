@@ -471,13 +471,17 @@ def _guardar(it: dict, campos: dict):
               tags=[t.strip().lstrip("#") for t in str(campos.get("tags") or "").split(",") if t.strip()])  # fmt: skip
 
 
-def mudar_revisao(id_: str, campos_por_item: dict, aplicar_serie: str = "") -> dict:
-    """Guarda as caixas (de todos os itens que a tela mandou) e, com aplicar_serie, poe o #N e o dia fixo."""
+def mudar_revisao(id_: str, campos_por_item: dict, aplicar_serie: str = "", tirar: str = "") -> dict:
+    """Guarda as caixas (de todos os itens que a tela mandou) e, com aplicar_serie, poe o #N e o dia fixo.
+    tirar = o video que nao vai desta vez: sai so da revisao (o arquivo fica, e ele volta na proxima vez)."""
     from publicacao import series
 
     if id_ not in _revisoes:
         raise Aviso("Essa revisão já foi fechada. Abra de novo.")
-    itens = {i["id"]: i for i in _revisoes[id_]}
+    ficam = [i for i in _revisoes[id_] if i["id"] != tirar]
+    if not ficam:
+        raise Aviso("Só sobrou este vídeo. Para não publicar nada, clique em Cancelar.")
+    itens = {i["id"]: i for i in ficam}
     for k, campos in (campos_por_item or {}).items():
         if k in itens:
             _guardar(itens[k], campos)
@@ -487,6 +491,7 @@ def mudar_revisao(id_: str, campos_por_item: dict, aplicar_serie: str = "") -> d
         if serie:
             serie["playlist"] = series.da_serie(serie["nome"]).get("playlist", "")
         series.aplicar(it, serie)
+    _revisoes[id_] = ficam
     return _retrato_revisao(id_)
 
 
@@ -1071,7 +1076,7 @@ def executar(acao: str, dados: dict) -> dict | None:
         return {"pergunta": r} if "pergunta_shorts" in r else {"revisao": r}
     if acao == "revisao_mudar":
         return {"revisao": mudar_revisao(str(dados.get("id")), dados.get("campos") or {},
-                                         str(dados.get("aplicar_serie") or ""))}  # fmt: skip
+                                         str(dados.get("aplicar_serie") or ""), str(dados.get("tirar") or ""))}  # fmt: skip
     if acao == "revisao_serie":
         return {"serie": proximo_da_serie(str(dados.get("nome") or ""))}
     if acao == "revisao_confirmar":
