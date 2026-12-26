@@ -9,15 +9,47 @@
       "Bash(git log:*)",
       "Bash(git show:*)",
       "Bash(git branch:*)",
-      "Bash(gh api repos/MatheusLarrubiaLemos/famosozora-studio/issues:*)"
+      "Bash(python .claude/ferramentas/ler_issues.py:*)"
     ],
     "deny": [
-      "Read(./.env)",
+      "Read(**/.env)",
+      "Read(**/.env/**)",
+      "Read(**/.env.*)",
+      "Read(!**/.env.example)",
+      "Read(**/*.pem)",
+      "Read(**/*.pfx)",
+      "Read(**/*.keystore)",
+      "Read(**/*.cofre)",
+      "Read(**/jwt-secret.txt)",
+      "Read(~/.ssh/**)",
+      "Read(~/.aws/**)",
       "Read(./**/*token*)",
       "Read(./**/ajustes.json)"
     ]
   },
   "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell|WebFetch|mcp__.*[gG]it[hH]ub.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/barrar_github.py\"",
+            "timeout": 30
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/proteger_segredos.py\"",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
     "Stop": [
       {
         "hooks": [
