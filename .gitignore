@@ -29,7 +29,6 @@ previa_short.png
 
 # dados pessoais e segredos
 ajustes.json
-.env
 *token*
 
 # Windows
@@ -38,3 +37,15 @@ desktop.ini
 
 # configuracao pessoal do Claude Code (cada PC tem a sua)
 .claude/settings.local.json
+
+# segredos: NUNCA vao para o GitHub (o .env.example pode: e so o modelo, sem valor de verdade)
+.env
+.env.*
+!.env.example
+*.pem
+*.pfx
+*.p12
+*.keystore
+*.jks
+*.cofre
+jwt-secret.txt

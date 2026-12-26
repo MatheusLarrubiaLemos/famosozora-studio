@@ -107,3 +107,38 @@ def test_robo_do_github_com_o_minimo_de_permissao():
     usos = re.findall(r"uses: (\S+)", yml)
     assert usos and all(re.search(r"@[0-9a-f]{40}$", u) for u in usos)
     assert yml.count("persist-credentials: false") == yml.count("actions/checkout@")
+
+
+segredos = _carregar(".claude/hooks/proteger_segredos.py")
+
+
+@pytest.mark.parametrize("comando, barra", [
+    ("cat .env", True),
+    ("type backend\\.env", True),
+    ("Get-Content ./backend/.env.local", True),
+    ("cp .env /tmp/x", True),
+    ("cat .env*", True),
+    ('python -c "print(open(\'.env\').read())"', True),
+    ("ls && cat backend/data/jwt-secret.txt", True),
+    ("type canal\\google.cofre", True),
+    ("git add -f .env", True),
+    ("printenv", True),
+    ("env", True),
+    ("Get-ChildItem env:", True),
+    ("cat .env.example", False),
+    ("grep -rn process.env backend", False),
+    ("env FOO=1 python x.py", False),
+    ("git check-ignore .env", False),
+    ('git commit -m "proteger .env"', False),
+    ("python -m pytest -q", False),
+    ("ls .venv", False),
+])  # fmt: skip
+def test_hook_dos_segredos(comando, barra):
+    assert segredos.barrado(comando) is barra
+
+
+def test_segredo_nao_vai_para_o_github():
+    regras = json.loads((RAIZ / ".claude/settings.json").read_text(encoding="utf-8"))["permissions"]["deny"]
+    assert "Read(**/.env)" in regras
+    ignorados = (RAIZ / ".gitignore").read_text(encoding="utf-8").splitlines()
+    assert {".env", ".env.*", "*.cofre"} <= set(ignorados)

@@ -6,6 +6,7 @@
 - Nomes e comentários do código em português; cada arquivo novo começa com um comentário dizendo para que serve.
 - Toda mudança entra no `CHANGELOG.md`, na seção da versão em andamento.
 - **O repositório é PÚBLICO: nada pessoal nele** (nome, e-mail, caminhos com o nome de usuário, chaves, senhas).
+- **Segredos (`.env`, chaves, cofre):** nunca ler, mostrar, copiar nem mandar para o GitHub. Precisou mudar um valor: dizer ao dono qual linha mudar, e ele mesmo abre o arquivo. O hook `.claude/hooks/proteger_segredos.py` e as regras do `.claude/settings.json` barram; se barrar, não procurar outro jeito.
 - **Bugs reportados pelo app — revisar antes de TODA versão nova:** o botão direito > "🐞 Reportar bug" do Studio
   abre issues no GitHub com a etiqueta `bug-do-app` e a marca `<!-- relato-do-app: bug-do-app -->` no texto
   (procurar pelas duas: a etiqueta só entra se existir no repositório). O relato traz versão, tela, vídeos
