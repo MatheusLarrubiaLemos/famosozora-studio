@@ -8,7 +8,7 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
-## [1.31.5] - em andamento
+## [1.31.5] - 2026-12-26
 
 - **Vídeos longos sem a playlist inteira** (issue #46). Ao criar melhores momentos ou uma retrospectiva, os episódios usados não aparecem
   mais um por um na lista: fica só o projeto que você criou. Eles continuam guardados e servem para a próxima vez. Para ver, clique em
