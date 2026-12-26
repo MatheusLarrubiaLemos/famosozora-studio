@@ -131,7 +131,8 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   `shorts/cortes_com_claude.py` e `videos_longos/edicao_com_claude.py`.
 - **Publicar** (`publicacao/`): `rascunhos.py` (título, descrição, horário) → revisão (`interface_web/paginas.py`) →
   `fila.py` (status na fila/enviando/agendado/publicado/erro) → `pacote.py` (pasta em `publicar\` com o vídeo
-  LIGADO por hard link ou copiado, thumb, `dados.txt`) → `claude_pc.py` (abre o Claude Code com `--chrome`, ou
+  LIGADO por hard link ou copiado, thumb, `dados.txt`) → `claude_pc.py` (abre o Claude Code com `--chrome`
+  no modelo de `modelo_postar`, ou
   copia o pedido para o Cowork). O Claude grava `resultado.json` no pacote; a tela Publicação confere a cada 4 s.
   "Limpar a lista" só marca `oculto`; "Apagar tudo" (1.15.0, `fila.apagar_tudo`) zera a fila e leva os pacotes
   (`pacote.pasta_segura`) para a Lixeira: some também da aba Reels e TikTok e libera os dias dos Shorts.

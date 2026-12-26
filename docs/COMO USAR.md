@@ -663,6 +663,7 @@ Abra em *Configurações → Configurações avançadas (config.json)* (Bloco de
 | `redes_sociais_dias_na_lista` / `redes_sociais_liberar_antes` | Dias que a aba mostra / `true` = pode postar antes do horário do YouTube | `7` / `false` |
 | `modelo_claude` | Modelo do Claude para cortes e edição (vazio = o padrão do Claude Code) | vazio |
 | `claude_limite_caracteres` | Tamanho de cada parte da transcrição mandada ao Claude | `250000` |
+| `modelo_postar` | Modelo do Claude na janela que posta no YouTube e quanto ele pensa (`modelo:esforço`). Não muda os cortes. Vazio = o padrão do Claude Code | `sonnet:low` |
 | `modelo_analise` | Análise da live: o modelo do Claude que lê a conversa e quanto ele pensa (`modelo:esforço`) | `sonnet:medium` |
 | `modelo_cenas` | Análise da live: o modelo do Claude que olha as miniaturas (menu, carregamento...) | `haiku:low` |
 | `claude_pedidos_simultaneos` | Live longa (dividida em partes): quantas partes vão ao Claude ao mesmo tempo (`1` = uma de cada vez) | `2` |

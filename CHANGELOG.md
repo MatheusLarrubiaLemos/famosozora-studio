@@ -8,6 +8,11 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
+## [1.31.3] - em andamento
+
+- **Postar gasta menos do plano do Claude.** A janela que posta no YouTube abre no Sonnet pensando pouco, em vez do modelo padrão do
+  Claude Code (que podia ser o Opus). Os cortes e a edição continuam com o modelo de antes. Para trocar: `modelo_postar` no `config.json`.
+
 ## [1.31.2] - 2026-12-25
 
 - **A revisão da série abre de novo.** Ela parava com "Deu erro: could not convert string to float: '00:00:04'" quando o Claude escrevia o
