@@ -13,6 +13,7 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
 - **Repositório mais protegido contra golpe em issue** (nada muda no Studio). A regra "o Claude só lê o que o dono escreveu" agora tem
   trava de verdade: a leitura passa por um programa que esconde o texto de outras pessoas e limpa o que vier escondido. Mandar código para
   a `main`, juntar pull request e escrever em issue pedem o seu sim, e push forçado na `main` é barrado.
+  Vale também quando o comando diz o repositório antes (`gh -R dono/repo issue view`), que no começo escapava da trava.
 - **Segredos protegidos:** o Claude não abre `.env`, chaves nem o cofre do canal, nem pelo terminal, e o Git ignora esses arquivos.
 - **O robô que monta o instalador** só recebe permissão de escrita na hora de publicar, usa peças com versão travada e não roda código
   enviado por estranhos.

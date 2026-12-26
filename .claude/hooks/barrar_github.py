@@ -55,6 +55,9 @@ def _um_comando(c: str, ramo) -> tuple | None:
         return conferir_push(c, ramo)
     if re.search(r"\b(?:curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\b", c, re.I) and PAGINA.search(c):
         return "deny", SO_O_DONO
+    # "gh -R dono/repo issue view" e "gh issue -R dono/repo view" valem o mesmo que "gh issue view"
+    if re.search(r"\bgh(?:\.exe)?\s", c):
+        c = re.sub(r"\s(?:-R|--repo)(?:\s+|=)?\S+", " ", c)
     gh = re.search(r"\bgh(?:\.exe)?\s+(\w+)(?:\s+(\S+))?(.*)", c, re.DOTALL)
     if not gh:
         return None
