@@ -28,6 +28,7 @@ class TelaProjetos {
     this.itens = [];
     this.escolhido = null;
     this.filtro = "";
+    this.verFontes = false; // os episodios que so alimentam melhores momentos e retrospectiva (issue #46)
     this.montar();
   }
 
@@ -48,6 +49,7 @@ class TelaProjetos {
           <div class="proj-filtro"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
             <input type="text" placeholder="Filtrar pelo nome…" data-filtro aria-label="Filtrar"></div>
           <div class="proj-lista" data-lista></div>
+          <button class="botao fantasma escondida" data-fontes></button>
         </section>
         <section class="proj-detalhe" data-detalhe></section>
       </div>`;
@@ -59,10 +61,16 @@ class TelaProjetos {
       if (qual === "adicionar") this.app.adicionarLive(this.tipo === "longos");
       else if (qual === "lote") this.app.janelas.lote();
       else if (qual === "publicar_todos") this.app.janelas.publicarDe(api("publicar_todos"));
-      else if (qual === "varias") this.app.janelas.analisarVarias(this.itens);
+      else if (qual === "varias") this.app.janelas.analisarVarias(this.visiveis());
       else if (qual === "juntar") this.app.janelas.juntar([]);
       else if (qual === "retro_nova") this.app.janelas.novaRetrospectiva();
       else if (qual === "serie_nova") this.app.janelas.novaSerie();
+    };
+    this.el.querySelector("[data-fontes]").onclick = () => {
+      this.verFontes = !this.verFontes;
+      this.arrumarEscolhido();
+      this.desenharLista();
+      this.desenharDetalhe();
     };
     this.el.querySelector("[data-lista]").onclick = (e) => {
       const linha = e.target.closest("[data-nome]");
@@ -90,11 +98,20 @@ class TelaProjetos {
     const sub = this.el.querySelector("[data-sub]") || Object.assign(document.createElement("div"), { className: "sub" });
     sub.dataset.sub = "";
     if (!sub.parentElement) this.el.querySelector(".tela-topo div").appendChild(sub);
-    const faltam = this.itens.filter((i) => i.codigo !== "pronto" && i.codigo !== "sem_corte").length;
-    sub.textContent = `${this.itens.length} projeto${this.itens.length === 1 ? "" : "s"}` + (faltam ? ` · ${faltam} esperando você` : "");
-    if (!this.escolhido || !this.itens.find((i) => i.nome === this.escolhido)) this.escolhido = this.itens.length ? this.itens[0].nome : null;
+    const meus = this.itens.filter((i) => !i.so_fonte);
+    const faltam = meus.filter((i) => i.codigo !== "pronto" && i.codigo !== "sem_corte").length;
+    sub.textContent = `${meus.length} projeto${meus.length === 1 ? "" : "s"}` + (faltam ? ` · ${faltam} esperando você` : "");
+    this.arrumarEscolhido();
     this.desenharLista();
     this.desenharDetalhe();
+  }
+
+  /** O que a lista mostra. Os episodios que so servem de fonte ficam de fora, a nao ser que voce peca ou procure pelo nome. */
+  visiveis() { return this.itens.filter((i) => !i.so_fonte || this.verFontes || this.filtro.trim()); }
+
+  arrumarEscolhido() {
+    const lista = this.visiveis();
+    if (!lista.find((i) => i.nome === this.escolhido)) this.escolhido = lista.length ? lista[0].nome : null;
   }
 
   escolher(nome) {
@@ -108,9 +125,13 @@ class TelaProjetos {
   desenharLista() {
     const sem = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
     const f = sem(this.filtro.trim());
-    const lista = this.itens.filter((i) => !f || sem(i.nome).includes(f));
+    const lista = this.visiveis().filter((i) => !f || sem(i.nome).includes(f));
     const caixa = this.el.querySelector("[data-lista]");
-    if (!this.itens.length) {
+    const fontes = this.itens.filter((i) => i.so_fonte).length, bt = this.el.querySelector("[data-fontes]");
+    bt.classList.toggle("escondida", !fontes || !!f);
+    bt.textContent = this.verFontes ? "Esconder os episódios das séries" : `Mostrar os episódios das séries (${fontes})`;
+    bt.title = "São os vídeos que o Studio usa para montar os melhores momentos e as retrospectivas. Você não precisa editar nenhum.";
+    if (!f && !lista.length) {
       caixa.innerHTML = `<div class="nada" style="padding:16px">Nenhum projeto ainda. Clique em “Adicionar live”.</div>`;
       return;
     }

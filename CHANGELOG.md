@@ -10,6 +10,9 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
 
 ## [1.31.5] - em andamento
 
+- **Vídeos longos sem a playlist inteira** (issue #46). Ao criar melhores momentos ou uma retrospectiva, os episódios usados não aparecem
+  mais um por um na lista: fica só o projeto que você criou. Eles continuam guardados e servem para a próxima vez. Para ver, clique em
+  "Mostrar os episódios das séries" no fim da lista ou procure pelo nome. Se você editar um deles, ele volta para a lista.
 - **Mais segurança nos relatos de bug:** o Claude só lê do GitHub o que o dono escreveu. O texto de outras pessoas nem é aberto: ele avisa
   que existe e só olha se o dono pedir.
 

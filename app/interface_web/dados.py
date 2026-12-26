@@ -161,6 +161,8 @@ def item_shorts(i: dict) -> dict:
 
 
 def item_longo(i: dict) -> dict:
+    from nucleo.projetos import so_fonte
+
     codigo = i.get("proximo_longo", "")
     texto, acao = BOTAO_LONGO.get(codigo, ("Abrir", "pasta"))
     if i.get("tipo") == "compilacao":
@@ -176,7 +178,7 @@ def item_longo(i: dict) -> dict:
     return {"nome": i["nome"], "situacao": situacao, "codigo": codigo, "edicao": edicao,
             "etapas": _trilha(i.get("etapas_longo")), "linhas": _linhas_longo(i),
             "botao": {"texto": texto, "acao": acao}, "tipo": i.get("tipo") or "", "do_ano": etapas.e_do_ano(i),
-            "transcrito": i.get("transcrito"),
+            "transcrito": i.get("transcrito"), "so_fonte": so_fonte(i),
             "tem_episodio": (i["pasta"] / "episodio").exists()}  # fmt: skip
 
 

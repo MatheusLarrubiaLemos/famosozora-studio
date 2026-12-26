@@ -140,6 +140,12 @@ def so_video_longo(info: dict) -> bool:
         bool(info.get("fonte_baixada")) and not info.get("n_cortes") and not info.get("n_sugestoes"))  # fmt: skip
 
 
+def so_fonte(info: dict) -> bool:
+    """Episodio de playlist (ou live baixada) que so existe para alimentar melhores momentos e retrospectiva: ninguem editou
+    ele (issue #46). A tela Videos longos esconde. Editou ou gerou o episodio dele = volta a ser um projeto normal."""
+    return bool(info.get("fonte_baixada")) and info.get("episodio", "-") == "-"
+
+
 def _passo_da_fonte_baixada(info: dict):
     """Live antiga baixada do YouTube: so serve de fonte para as retrospectivas (fica fora da aba Shorts)."""
     if not info.get("n_cortes") and not info.get("n_sugestoes"):

@@ -547,6 +547,8 @@ Plano, regras e andamento em `docs/PLANO AUTOMATICO.md`. Chave `automatico_ligad
   lê o código e barra. De ponta a ponta, com quedas no meio: `testes/test_ponta_a_ponta_automatico.py`.
 
 ## Melhores momentos de série (1.20.0)
+- **Lista limpa** (1.31.5): `projetos.so_fonte(info)` = `fonte_baixada` sem edição nem episódio. A tela Vídeos longos esconde esses
+  (`TelaProjetos.visiveis` em `telas.js`); a lista de `/api/lista` e "Liberar espaço" continuam com todos.
 Plano completo nas fases da 1.20.0 (CHANGELOG). O diagnóstico do jeito antigo está em
 `docs/relatorios/DIAGNOSTICO-1.20.0-fase0.md`.
 - **Por que existe:** o "Juntar partes" + versão "Melhores momentos" tratava a playlist como uma live só e misturava
