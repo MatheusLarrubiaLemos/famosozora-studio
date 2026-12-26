@@ -12,8 +12,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# por padrao o robo so LE o codigo; so quem publica o Release (o "build") pode escrever
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: build-app-${{ github.ref }}
@@ -21,12 +22,17 @@ concurrency:
 
 jobs:
   testes:
+    # pull request vindo de copia (fork) de estranho nao roda aqui
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     # maquina separada: as ferramentas de teste nao entram no Python que vai dentro do instalador
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v5
+      # versao travada pelo codigo do commit: se alguem trocar a etiqueta v5, nada muda aqui
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: "3.12"
 
@@ -48,18 +54,23 @@ jobs:
     needs: testes
     if: github.event_name != 'pull_request'
     runs-on: windows-latest
-    env:
-      GH_TOKEN: ${{ github.token }}
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v5
+      # versao travada pelo codigo do commit: se alguem trocar a etiqueta v5, nada muda aqui
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: "3.12"
 
       - name: Ler a versao
         id: v
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}  # so este passo recebe a chave
         run: |
           $v = (python build/ler_versao.py).Trim()
           "versao=$v" >> $env:GITHUB_OUTPUT
@@ -96,6 +107,8 @@ jobs:
       - name: Publicar o Release
         if: steps.v.outputs.existe == 'nao'
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}  # so este passo recebe a chave
         run: |
           $v = "${{ steps.v.outputs.versao }}"
           gh release create "v$v" "dist/FamosoZora-Studio-Setup-$v.exe" --title "FamosoZora Studio $v" --notes-file notas.md --target "${{ github.sha }}"

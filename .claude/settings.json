@@ -9,7 +9,7 @@
       "Bash(git log:*)",
       "Bash(git show:*)",
       "Bash(git branch:*)",
-      "Bash(gh api repos/MatheusLarrubiaLemos/famosozora-studio/issues:*)"
+      "Bash(python .claude/ferramentas/ler_issues.py:*)"
     ],
     "deny": [
       "Read(./.env)",
@@ -18,6 +18,18 @@
     ]
   },
   "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell|WebFetch|mcp__.*[gG]it[hH]ub.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/barrar_github.py\"",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
     "Stop": [
       {
         "hooks": [

@@ -8,6 +8,14 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
+## [Em andamento]
+
+- **Repositório mais protegido contra golpe em issue** (nada muda no Studio). A regra "o Claude só lê o que o dono escreveu" agora tem
+  trava de verdade: a leitura passa por um programa que esconde o texto de outras pessoas e limpa o que vier escondido. Mandar código para
+  a `main`, juntar pull request e escrever em issue pedem o seu sim, e push forçado na `main` é barrado.
+- **O robô que monta o instalador** só recebe permissão de escrita na hora de publicar, usa peças com versão travada e não roda código
+  enviado por estranhos.
+
 ## [1.31.5] - 2026-12-26
 
 - **Vídeos longos sem a playlist inteira** (issue #46). Ao criar melhores momentos ou uma retrospectiva, os episódios usados não aparecem
