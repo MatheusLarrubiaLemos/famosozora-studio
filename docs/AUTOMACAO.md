@@ -287,7 +287,7 @@ Para descobrir qual modelo e quantas threads transcrevem mais rápido aqui, sem 
 **Só a pessoa faz, na tela.** O que não está na tabela acima a ponte recusa, porque abre janela do Windows, apaga coisas, muda
 configuração ou posta nas redes: `adicionar_live`, `escolher_videos`, `escolher_pasta`, `retro_pasta`, `escolher_imagem`,
 `excluir`, `fila_apagar_tudo`, `espaco_mandar`, `parar_todas`, `atualizar`, `studio_classico`, `assistir`, `pasta`, `copiar`,
-`revisao_confirmar` (use `publicar_confirmar`), as de ligar o canal (`canal_ligar`, `canal_desligar`, `canal_credencial`,
+`revisao_tirar`, `revisao_confirmar` (use `publicar_confirmar`), as de ligar o canal (`canal_ligar`, `canal_desligar`, `canal_credencial`,
 `canal_contas`, `canal_anotar`, `canal_abrir`, `canal_peso`, `canal_final`, `canal_chat`), decidir em “Que jogo gravar”
 (`jogos_prever`, `jogos_anotar`, `jogos_pesos`, `jogos_conferi`, `jogos_tirar`, `jogos_pesquisar`), as que mudam vídeo do canal (`canal_corrigir`,
 `acabamento_fazer`), ligar, desligar e escolher na edição automática (`automatico_ligar`, `automatico_desligar`,

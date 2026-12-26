@@ -764,6 +764,9 @@ O plano, as decisões e as medições ficam em `docs/PLANO QUALIDADE.md`. Aqui f
   quadros do vídeo), em `<projeto>\embalagem\<id>\`. A thumb escolhida vira `escolhida *.png`, que "Fazer outras" não troca. `revisor.py`
   é só código (sem Claude): `do_item` dá os avisos da revisão; nível `para` faz o `confirmar_revisao` devolver `perguntar` até vir
   `assim_mesmo`. `thumbs_usadas.json` guarda o desenho (24x14 em cinza) das que foram para o YouTube, para avisar de parecida.
+- **Tirar da revisão** (`paginas.tirar_da_revisao`, ação `revisao_tirar`): só tira da lista ou, nos vídeos de `melhores_serie`, manda o
+  arquivo para a Lixeira. O projeto conta os vídeos que existem no disco, então o `melhores.json` não muda.
+- **Calendário** (`web/calendario.js`): qualquer `<input data-calendario>` com `DD/MM/AAAA HH:MM` abre ele ao clicar.
 - **Jeito do canal** (`publicacao/jeito_do_canal.py`): exemplos de títulos e de começos de descrição que entram em todo pedido que cria
   esses textos (`criterios()`, `roteiro_melhores.pedido`, retrospectiva, `embalagem`, `pacote_live`). Vêm do `canal\videos.json`; com menos
   de 5 longos lá, de `padrao/titulos_do_canal.txt`. `em_maiusculas()` diz ao revisor se título em maiúsculas é normal no canal. O modelo

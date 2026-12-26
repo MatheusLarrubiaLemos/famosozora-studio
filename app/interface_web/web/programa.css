@@ -96,3 +96,24 @@
 @media (max-width: 1850px) { .legenda { display: none; } }
 @media (max-width: 1500px) { .ed-topo .pilula { display: none; } .versao { padding: 5px 8px; font-size: 12px; } .ed-nome { max-width: 200px; } .ed-topo { gap: 10px; padding: 10px 14px; } }
 @media (max-width: 1250px) { #ed-gerar { display: none; } .ed-nome { max-width: 130px; } .ed-duracao > span:first-child, .ed-duracao > svg { display: none; } .versao { padding: 5px 6px; } #tl-zoom { width: 90px; } }
+
+/* o calendario dos campos de data (calendario.js) */
+.calendario { position: fixed; z-index: 95; width: 272px; background: var(--painel-2); border: 1px solid var(--borda); border-radius: var(--raio-g); box-shadow: var(--sombra); padding: 12px; }
+.calendario button { background: none; border: 0; border-radius: 8px; height: 32px; cursor: pointer; }
+.calendario button:hover:not(:disabled), .calendario button:focus-visible { background: var(--botao-hover); outline: none; }
+.calendario button:disabled { opacity: .3; cursor: default; }
+.cal-topo { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.cal-topo button { width: 32px; font-size: 20px; line-height: 1; }
+.cal-dias { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+.cal-dias small { color: var(--texto-2); padding: 4px 0; }
+.cal-dias .hoje { box-shadow: inset 0 0 0 1px var(--borda); font-weight: 600; }
+.cal-dias .escolhido, .cal-dias .escolhido:hover:not(:disabled) { background: var(--destaque); color: var(--texto-escuro); font-weight: 600; }
+.cal-hora { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--borda); }
+.cal-hora .campo { width: 140px; color-scheme: dark; }
+
+/* tirar ou excluir um video na revisao antes de publicar */
+.pub-linha { position: relative; display: flex; flex-direction: column; flex: none; }
+.pub-linha .pub-item { padding-right: 40px; }
+.pub-linha > .pub-tirar { position: absolute; right: 6px; top: 6px; padding: 5px; background: none; border: 0; border-radius: 6px; color: var(--texto-2); cursor: pointer; line-height: 0; }
+.pub-linha > .pub-tirar:hover, .pub-linha > .pub-tirar:focus-visible { background: var(--botao-hover); color: var(--vermelho); outline: none; }
+.pub-tirar svg { width: 16px; height: 16px; }

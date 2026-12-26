@@ -56,8 +56,8 @@ class Janelas {
   publicar(rev) {
     const app = this.app;
     const estado = { rev, atual: 0, campos: {}, enviando: false };
-    const n = rev.itens.length;
-    const el = this.abrir({ titulo: `Revisar antes de publicar${n > 1 ? `  (${n} vídeos)` : ""}`, tamanho: "g",
+    const nomeDaJanela = () => `Revisar antes de publicar${estado.rev.itens.length > 1 ? `  (${estado.rev.itens.length} vídeos)` : ""}`;
+    const el = this.abrir({ titulo: nomeDaJanela(), tamanho: "g",
       sub: `Nada vai para o YouTube antes de você clicar em Confirmar. Vai por: ${rev.modo} (mude em Configurações).`,
       antesDeFechar: async () => !estado.enviando,
       aoFechar: () => { if (!estado.enviado) api("revisao_fechar", { id: estado.rev.id }); } });
@@ -83,8 +83,9 @@ class Janelas {
     };
     const lista = () => {
       const aviso = estado.rev.aviso ? `<div class="aviso-amarelo pub-aviso">${esc(estado.rev.aviso)}</div>` : "";
-      el.querySelector("[data-lista]").innerHTML = aviso + estado.rev.itens.map((it, k) => `<button class="pub-item ${k === estado.atual ? "escolhido" : ""} ${it.titulo.length > it.limite ? "grande-demais" : ""}" data-k="${k}">
-        <small>${esc(it.quando)} · ${it.tipo === "short" ? "Short" : "Vídeo longo"}</small><span>${esc(it.titulo_lista)}</span></button>`).join("");
+      el.querySelector("[data-lista]").innerHTML = aviso + estado.rev.itens.map((it, k) => `<div class="pub-linha"><button class="pub-item ${k === estado.atual ? "escolhido" : ""} ${it.titulo.length > it.limite ? "grande-demais" : ""}" data-k="${k}">
+        <small>${esc(it.quando)} · ${it.tipo === "short" ? "Short" : "Vídeo longo"}</small><span>${esc(it.titulo_lista)}</span></button>
+        <button class="pub-tirar" data-tirar="${k}" title="Tirar ou excluir…" aria-label="Tirar ou excluir ${esc(it.titulo_lista)}">${icone("lixo")}</button></div>`).join("");
     };
     const form = () => {
       const it = estado.rev.itens[estado.atual];
@@ -100,7 +101,7 @@ class Janelas {
             <div class="erro-linha escondida" data-grande></div>
             ${short ? "" : `<div class="linha"><button class="botao" data-sugestoes>${icone("ideia")} Sugestões de título e thumb</button></div>`}
             <label class="rotulo-campo">Data e hora (horário de Brasília)</label>
-            <div class="linha"><input class="campo medio" name="horario" value="${esc(it.horario)}"><span class="sub" data-dia>${esc(it.quando)}</span></div>
+            <div class="linha"><input class="campo medio" name="horario" data-calendario autocomplete="off" value="${esc(it.horario)}"><span class="sub" data-dia>${esc(it.quando)}</span></div>
           </div></div>
         ${achadosDoRevisor(it)}
         <section class="conf" data-conferencia aria-label="Pronto para publicar?"></section>
@@ -133,8 +134,40 @@ class Janelas {
       g.classList.toggle("escondida", !passou);
       g.textContent = passou ? `O título passou ${nl - it.limite} letra(s) do limite do YouTube (${it.limite}). Encurte antes de confirmar.` : "";
     };
-    const desenhar = () => { lista(); form(); el.querySelector("[data-pe]").textContent = n > 1 ? "Clique num vídeo da lista para revisar cada um." : ""; };
+    const desenhar = () => { lista(); form(); el.querySelector("[data-pe]").textContent = estado.rev.itens.length > 1 ? "Clique num vídeo da lista para revisar cada um." : ""; };
+    /** Tira um video desta revisao; o que e so um arquivo de serie (Completo, Top 10) tambem da para mandar para a Lixeira. */
+    const tirar = async (k) => {
+      const it = estado.rev.itens[k];
+      if (!it || estado.enviando) return;
+      const qual = await app.dialogo.escolher({ titulo: "Não publicar este vídeo?", texto: `“${it.titulo_lista}”\n\nTirar da lista: ele continua no PC e aparece de novo quando você clicar em Publicar.`
+        + (it.pode_excluir ? "\nExcluir o vídeo: o arquivo vai para a Lixeira. Os outros vídeos do projeto ficam." : ""),
+        opcoes: [{ valor: null, texto: "Cancelar" }, ...(it.pode_excluir ? [{ valor: "excluir", texto: "Excluir o vídeo", tipo: "perigo" }] : []),
+          { valor: "tirar", texto: "Tirar da lista", tipo: "principal" }] });
+      if (!qual || estado.enviando) return;
+      guardar();
+      if (qual === "excluir") el.querySelectorAll("video").forEach((v) => { v.pause(); v.removeAttribute("src"); v.load(); }); // (o Windows nao exclui arquivo aberto)
+      const aberto = (estado.rev.itens[estado.atual] || {}).id;
+      const r = await api("revisao_tirar", { id: estado.rev.id, item: it.id, campos: estado.campos, excluir: qual === "excluir" });
+      if (!r) return form();
+      app.avisar(r.texto, "ok");
+      estado.rev = r.revisao;
+      estado.campos = {};
+      if (!estado.rev.itens.length) return this.fechar();
+      const onde = estado.rev.itens.findIndex((x) => x.id === aberto);
+      estado.atual = onde >= 0 ? onde : Math.min(k, estado.rev.itens.length - 1);
+      this.fundo.querySelector(".janela-topo h2").textContent = nomeDaJanela();
+      desenhar();
+    };
+    el.querySelector("[data-lista]").oncontextmenu = (e) => {
+      const linha = e.target.closest(".pub-linha");
+      if (!linha) return;
+      e.preventDefault();
+      const k = Number(linha.querySelector("[data-k]").dataset.k);
+      abrirMenu(e.clientX, e.clientY, [{ texto: "Tirar ou excluir…", fazer: () => tirar(k) }]);
+    };
     el.onclick = async (e) => {
+      const fora = e.target.closest("[data-tirar]");
+      if (fora) return tirar(Number(fora.dataset.tirar));
       const item = e.target.closest(".pub-item");
       if (item) { if (await mandar()) { estado.atual = Number(item.dataset.k); desenhar(); } return; }
       if (e.target.closest("[data-serie]")) { if (await mandar({ aplicar_serie: estado.rev.itens[estado.atual].id })) desenhar(); return; }

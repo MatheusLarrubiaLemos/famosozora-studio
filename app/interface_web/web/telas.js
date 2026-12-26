@@ -68,6 +68,15 @@ class TelaProjetos {
       const linha = e.target.closest("[data-nome]");
       if (linha) this.escolher(linha.dataset.nome);
     };
+    this.el.querySelector("[data-lista]").oncontextmenu = (e) => {
+      const linha = e.target.closest("[data-nome]");
+      if (!linha) return;
+      e.preventDefault();
+      const nome = linha.dataset.nome;
+      this.escolher(nome);
+      abrirMenu(e.clientX, e.clientY, [{ texto: "Abrir a pasta", fazer: () => this.fazer("pasta", nome) }, null,
+        { texto: "Excluir…", fazer: () => this.fazer("excluir", nome) }]);
+    };
     this.el.querySelector("[data-detalhe]").onclick = (e) => {
       const b = e.target.closest("button[data-acao]");
       if (b && this.escolhido) this.fazer(b.dataset.acao, this.escolhido);
@@ -438,6 +447,15 @@ class TelaPublicacao {
     this.el.querySelector("[data-ver]").onclick = () => app.janelas.relacionados(this);
     this.el.querySelector("[data-corpo]").onclick = (e) => this._clicou(e);
     this.el.querySelector("[data-corpo]").ondblclick = (e) => { const tr = e.target.closest("tr[data-id]"); if (tr) this._acao("fila_abrir", [tr.dataset.id]); };
+    this.el.querySelector("[data-corpo]").oncontextmenu = (e) => {
+      const tr = e.target.closest("tr[data-id]");
+      if (!tr) return;
+      e.preventDefault();
+      if (!this.sel.has(tr.dataset.id)) { this.sel = new Set([tr.dataset.id]); this.ultimo = tr.dataset.id; this.desenhar(); }
+      const ids = [...this.sel];
+      abrirMenu(e.clientX, e.clientY, [...(ids.length === 1 ? [{ texto: "Assistir o vídeo", fazer: () => this._acao("fila_assistir", ids) }, null] : []),
+        { texto: ids.length > 1 ? `Tirar da fila (${ids.length})…` : "Tirar da fila…", fazer: () => this._acao("fila_tirar", ids) }]);
+    };
     this.el.querySelector("[data-acoes]").onclick = (e) => { const b = e.target.closest("button[data-a]"); if (b) this._acao(b.dataset.a, [...this.sel]); };
     window.addEventListener("keydown", (e) => {
       if (app.tela !== "publicacao" || app.ocupado()) return;
@@ -573,7 +591,7 @@ class TelaPublicacao {
       if (link === null) return;
       dados.link = link;
     } else if (acao === "envio_data") {
-      const v = await app.dialogo.perguntar({ titulo: "Mudar a data", texto: sel[0].enviado ? "Dia e hora novos (horário de Brasília). Muda também no YouTube." : "Dia e hora novos (horário de Brasília):", valor: sel[0].caixa, sim: "Mudar" });
+      const v = await app.dialogo.perguntar({ titulo: "Mudar a data", texto: sel[0].enviado ? "Dia e hora novos (horário de Brasília). Muda também no YouTube." : "Dia e hora novos (horário de Brasília):", valor: sel[0].caixa, sim: "Mudar", calendario: true });
       if (v === null) return;
       dados.horario = v;
     } else if (acao === "fila_mandar_de_novo" || acao === "fila_mandar_todos") {

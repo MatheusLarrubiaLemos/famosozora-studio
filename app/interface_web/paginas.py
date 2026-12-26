@@ -259,6 +259,14 @@ _revisoes = {}  # id -> lista de rascunhos (ainda nao gravados na fila)
 _perguntados = {}  # id -> as frases que ja foram mostradas em "Publicar assim mesmo?"
 
 
+def _da_serie(it: dict) -> bool:
+    """Video de melhores momentos (Completo, Parte 1, Top 10): cada um e um arquivo solto, que da para excluir sozinho."""
+    from nucleo.comum import PASTA_SHORTS, ler_json
+
+    projeto = ler_json(PASTA_SHORTS / str(it.get("projeto") or "_") / "projeto.json", {}) or {}
+    return it["tipo"] == "longo" and projeto.get("tipo") == "melhores_serie"
+
+
 def _para_tela(it: dict, todos: list, contexto, direto: bool = False, titulos=()) -> dict:
     from interface_web.embalagem import achados
     from publicacao import fila, series
@@ -290,7 +298,7 @@ def _para_tela(it: dict, todos: list, contexto, direto: bool = False, titulos=()
                       "dia": series.nome_do_dia(serie.get("dia"))},
             "video": video, "tem_video": bool(video) and Path(video).exists(), "avisos": avisos,
             "relacionado": frase_da_revisao(it, contexto, direto) if it["tipo"] == "short" else "",
-            "pode_thumb": direto or it["tipo"] == "longo",
+            "pode_thumb": direto or it["tipo"] == "longo", "pode_excluir": _da_serie(it),
             "achados": achados(it, [*titulos, *(x["titulo"] for x in todos if x is not it)]),
             "limite": LIMITE_TITULO}  # fmt: skip
 
@@ -488,6 +496,45 @@ def mudar_revisao(id_: str, campos_por_item: dict, aplicar_serie: str = "") -> d
             serie["playlist"] = series.da_serie(serie["nome"]).get("playlist", "")
         series.aplicar(it, serie)
     return _retrato_revisao(id_)
+
+
+def tirar_da_revisao(id_: str, item: str, campos_por_item: dict, excluir: bool = False) -> dict:
+    """Tira um video da revisao (issue #41). excluir = manda tambem o arquivo para a Lixeira (so os de melhores momentos; episodio
+    e Short tem o Excluir deles). O que estava escrito nas caixas dos outros videos fica."""
+    itens = _revisoes.get(id_)
+    if itens is None:
+        raise Aviso("Essa revisão já foi fechada. Abra de novo.")
+    it = next((i for i in itens if i["id"] == item), None)
+    if it is None:
+        raise Aviso("Esse vídeo não está mais na lista.")
+    texto = "Tirado da lista. O vídeo continua no PC."
+    if excluir:
+        _excluir_da_serie(it)
+        texto = "O vídeo foi para a Lixeira."
+    for outro in itens:
+        if outro is not it and outro["id"] in (campos_por_item or {}):
+            try:
+                _guardar(outro, campos_por_item[outro["id"]])
+            except Aviso:  # data pela metade na caixa de outro video: nao impede de tirar este (o Confirmar cobra)
+                pass
+    _revisoes[id_] = [i for i in itens if i is not it]
+    return {"revisao": _retrato_revisao(id_), "texto": texto}
+
+
+def _excluir_da_serie(it: dict):
+    from interface_web import serie
+    from nucleo.limpeza import mandar_para_lixeira
+    from publicacao import fila
+
+    if not _da_serie(it):
+        raise Aviso("Este vídeo não dá para excluir por aqui.")
+    serie._livre(it["projeto"])
+    video = Path(it["video"])
+    if fila.na_fila(video):
+        raise Aviso("Esse vídeo já está na fila de publicação (veja a tela Publicação).")
+    if not mandar_para_lixeira([video]):
+        raise Aviso("Não consegui mandar para a Lixeira. Feche o vídeo se ele estiver aberto e tente de novo.")
+    mandar_para_lixeira([Path(a) for a in it.get("legendas") or []])
 
 
 def proximo_da_serie(nome: str) -> dict:
@@ -1072,6 +1119,8 @@ def executar(acao: str, dados: dict) -> dict | None:
     if acao == "revisao_mudar":
         return {"revisao": mudar_revisao(str(dados.get("id")), dados.get("campos") or {},
                                          str(dados.get("aplicar_serie") or ""))}  # fmt: skip
+    if acao == "revisao_tirar":
+        return tirar_da_revisao(str(dados.get("id")), str(dados.get("item")), dados.get("campos") or {}, bool(dados.get("excluir")))
     if acao == "revisao_serie":
         return {"serie": proximo_da_serie(str(dados.get("nome") or ""))}
     if acao == "revisao_confirmar":

@@ -113,10 +113,10 @@ class Dialogo {
   }
 
   /** Uma caixa para escrever. Devolve o texto (pode ser "") ou null se cancelou. */
-  perguntar({ titulo, texto = "", valor = "", sim = "Salvar", multilinha = false, dica = "" }) {
+  perguntar({ titulo, texto = "", valor = "", sim = "Salvar", multilinha = false, dica = "", calendario = false }) {
     const campo = multilinha
       ? `<textarea class="campo" rows="8">${esc(valor)}</textarea>`
-      : `<input class="campo" type="text" value="${esc(valor)}" placeholder="${esc(dica)}">`;
+      : `<input class="campo" type="text" value="${esc(valor)}" placeholder="${esc(dica)}" ${calendario ? "data-calendario" : ""}>`;
     const html = `<h2>${esc(titulo)}</h2>${texto ? `<div class="dialogo-texto">${esc(texto).replace(/\n/g, "<br>")}</div>` : ""}
       ${campo}<div class="dialogo-botoes"><button class="botao" data-nao>Cancelar</button>
       <button class="botao principal" data-sim>${esc(sim)}</button></div>`;

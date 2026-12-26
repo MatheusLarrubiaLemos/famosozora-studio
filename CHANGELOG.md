@@ -21,6 +21,13 @@ cara, porque o Studio não mostrava ao Claude como o canal escreve.
   nada: deixe esse arquivo totalmente vazio.
 - **"Modelo do título" do perfil da série** vale sempre que você escreve um. Vazio, quem escreve é o Claude.
 - **O aviso "título quase todo em maiúsculas"** não aparece mais quando o canal costuma escrever assim.
+- **Tirar ou excluir um vídeo na hora de postar** (issue #41). Cada vídeo da lista em "Revisar antes de publicar" tem uma lixeirinha (ou
+  botão direito). "Tirar da lista" deixa o vídeo no PC para outra hora. Nos melhores momentos, "Excluir o vídeo" manda só aquele
+  arquivo, como o Top 10, para a Lixeira.
+- **Calendário na data de publicar** (issue #42). Clique no campo da data para escolher o dia e a hora. Escrever continua valendo. Também
+  aparece em "Mudar a data", na tela Publicação.
+- **Excluir pelo botão direito** (issue #43) nas listas de Shorts e de Vídeos longos. Na tela Publicação, o botão direito tem "Tirar da
+  fila".
 - Vídeo que já estava pronto não muda sozinho: use "Sugestões de título e thumb" ou edite na revisão.
 - **Relato de bug com segurança:** só o bug enviado pelo dono do repositório é corrigido direto. O de outra pessoa é mostrado ao dono antes,
   e nada é mexido sem o sim dele.
