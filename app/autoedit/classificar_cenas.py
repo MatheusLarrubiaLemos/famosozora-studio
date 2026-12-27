@@ -88,6 +88,23 @@ def grupos(numeros: list, cinza=None, maximo: int = MAX_MINIATURAS) -> list:
     return sorted(longos)
 
 
+def montar(escolhidas: Path, destino: Path, numero: str):
+    """Junta as fotos (escolhidas\\000001.jpg...) em mosaicos 4x4 (destino\\mosaico_001.jpg...), com o numero de cada uma
+    escrito. numero = a conta do ffmpeg para o numero da foto n (que comeca do 0)."""
+    entrada = ("-framerate", "1", "-i", _numerados(escolhidas, "%06d.jpg"))
+    saida = ("-q:v", "4", _numerados(destino, "mosaico_%03d.jpg"))
+    fonte_txt, r = _fonte(), None
+    if fonte_txt:
+        fonte_esc = fonte_txt.replace(":", "\\:")
+        texto = (f"drawtext=fontfile='{fonte_esc}':text='%{{eif\\:{numero}\\:d}}':x=6:y=6:fontsize=28:"
+                 "fontcolor=yellow:box=1:boxcolor=black@0.7,")  # fmt: skip
+        r = _ffmpeg(*entrada, "-vf", f"{texto}tile=4x4", *saida)
+    if r is None or r.returncode != 0:  # sem o texto (fonte com problema): tenta de novo
+        r = _ffmpeg(*entrada, "-vf", "tile=4x4", *saida)
+    if r.returncode != 0:
+        raise RuntimeError("não consegui montar os mosaicos: " + r.stderr.decode("utf-8", "ignore")[-300:])
+
+
 def gerar_mosaicos(fonte: Path, pasta_analise: Path, duracao: float, sem_certeza, camera=None, gameplay=None,
                    etapa=(1, 1)) -> list:  # fmt: skip
     """Cria os mosaicos so com o que precisa ser olhado (lidos do proxy, rapido).
@@ -124,18 +141,7 @@ def gerar_mosaicos(fonte: Path, pasta_analise: Path, duracao: float, sem_certeza
             return []
         for k, g in enumerate(feitos, 1):
             trocar_arquivo(soltas / f"{g[0] + 1:06d}.jpg", escolhidas / f"{k:06d}.jpg")
-        entrada = ("-framerate", "1", "-i", _numerados(escolhidas, "%06d.jpg"))
-        saida = ("-q:v", "4", _numerados(pasta, "mosaico_%03d.jpg"))
-        fonte_txt, r = _fonte(), None
-        if fonte_txt:
-            fonte_esc = fonte_txt.replace(":", "\\:")
-            texto = (f"drawtext=fontfile='{fonte_esc}':text='%{{eif\\:mod(n\\,16)+1\\:d}}':x=6:y=6:fontsize=28:"
-                     "fontcolor=yellow:box=1:boxcolor=black@0.7,")  # fmt: skip
-            r = _ffmpeg(*entrada, "-vf", f"{texto}tile=4x4", *saida)
-        if r is None or r.returncode != 0:  # sem o texto (fonte com problema): tenta de novo
-            r = _ffmpeg(*entrada, "-vf", "tile=4x4", *saida)
-        if r.returncode != 0:
-            raise RuntimeError("não consegui montar os mosaicos: " + r.stderr.decode("utf-8", "ignore")[-300:])
+        montar(escolhidas, pasta, "mod(n\\,16)+1")
     finally:
         for p in (soltas, escolhidas):
             shutil.rmtree(p, ignore_errors=True)
