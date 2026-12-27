@@ -46,6 +46,12 @@ def recomendado(categoria: str) -> dict:
             "papo_chato": d["papo_chato"]}  # fmt: skip
 
 
+def tira_papo() -> bool:
+    """"Tirar" o papo ja faz diferenca? So quando o Studio olha a live e ja pode cortar sozinho."""
+    cfg = carregar_config()
+    return bool(cfg.get("olhar_live")) and cfg.get("serie_modo") == "cortar"
+
+
 def _videos(caminhos) -> list:
     achados = [Path(str(c)) for c in caminhos or []]
     bons = [a for a in dict.fromkeys(achados) if a.suffix.lower() in EXTENSOES_VIDEO and a.is_file()]
@@ -102,7 +108,8 @@ def opcoes(dados: dict) -> dict:
     return {
         "pedido": d, "item": item["id"] if item else "", **_dos_videos(arqs), "series": pedido.series_conhecidas(),
         "da_serie": da_serie(d["serie"], (item or {}).get("pasta_playlist") or "") if d["serie"] else None,
-        "pasta_playlist": (item or {}).get("pasta_playlist") or "", "categorias": categorias(), "papo": list(cat.PAPO),
+        "pasta_playlist": (item or {}).get("pasta_playlist") or "", "categorias": categorias(), "papo": [p for p in cat.PAPO if p != "tirar" or tira_papo()],
+        "da_ponte": bool(item and item.get("da_ponte")),
         "campos": {t: list(pedido.campos(t)) for t in pedido.TIPOS}, "nomes": pedido.NOMES, "explica": EXPLICA,
         "zoeira": _zoeira(), "observacao_max": pedido.OBSERVACAO_MAX, "ano": _ano_da_retrospectiva()}  # fmt: skip
 
@@ -133,9 +140,9 @@ def frase(d: dict) -> str:
             faz.append(("cortar " if carregar_config().get("serie_modo") == "cortar" else "marcar ") + " e ".join(tira))
         if "resumir_farm" in novas and d["resumir_farm"]:
             faz.append("resumir o farm" if carregar_config().get("serie_modo") == "cortar" else "marcar o farm")
-        if d["papo_chato"] == "tirar":
+        if d["papo_chato"] == "tirar" and tira_papo():
             faz.append("tirar papo sem graça")
-        elif d["papo_chato"] == "avisa":
+        elif d["papo_chato"] in ("avisa", "tirar"):
             faz.append("avisar onde tem papo sem graça")
     elif d["tipo"] == "melhores":
         faz.append("juntar os melhores momentos dos episódios marcados")
@@ -202,7 +209,7 @@ def perguntar_categoria(jogo: str, pedir=None) -> str:
 
 
 # ------------------------------------------------------------------ preparar e confirmar
-def _entrar(dados: dict, d: dict) -> dict:
+def _entrar(dados: dict, d: dict, da_ponte: bool = False) -> dict:
     """O item da fila deste pedido, criado agora ou o que ja estava esperando. Ainda sem confirmar."""
     m = _motor()
     if d["tipo"] == "episodio":
@@ -214,7 +221,7 @@ def _entrar(dados: dict, d: dict) -> dict:
             return esperando
         if not arqs:
             raise Aviso("Escolha o vídeo primeiro.")
-        return m.novo_do_dono(arqs, d)
+        return m.novo_do_dono(arqs, d, da_ponte)
     if d["tipo"] == "melhores":
         return _entrar_melhores(dados, d)
     return _entrar_retrospectiva(dados, d)
@@ -265,7 +272,9 @@ def confirmar(dados: dict) -> dict:
     d = _pedido_de(dados)
     if faltam := pedido.faltam(d):
         raise Aviso("Falta responder: " + ", ".join(pedido.NOMES[c] for c in faltam) + ".")
-    if d["tipo"] != "retrospectiva" and pedido.da_serie(d["serie"]) and dados.get("conferi") is not True:
+    esperando = _motor().item(str(dados.get("item") or "")) or {}  # preenchido pelo Claude tambem precisa do "Conferi tudo"
+    lembrado = d["tipo"] != "retrospectiva" and pedido.da_serie(d["serie"])
+    if (lembrado or esperando.get("da_ponte")) and dados.get("conferi") is not True:
         raise Aviso("Confira as respostas e marque “Conferi tudo” antes de fazer.")
     item = _entrar(dados, d)
     if item.get("pergunta"):
@@ -282,7 +291,7 @@ def preparar(dados: dict) -> dict:
     d = {**_pedido_de(dados), "origem": "serie"}
     if d["tipo"] != "episodio":
         raise Aviso("Pela automação só dá para preparar episódio de série. Os outros dois tipos o dono faz na tela.")
-    item = _entrar({**dados, "videos": _caminhos_da_ponte(dados.get("videos"))}, d)
+    item = _entrar({**dados, "videos": _caminhos_da_ponte(dados.get("videos"))}, d, da_ponte=True)
     return {"item": item["id"], "projeto": item["projeto"], "faltam": pedido.faltam(d),
             "recado": "Ficou esperando o dono conferir na tela. Só ele pode mandar fazer."}  # fmt: skip
 

@@ -143,6 +143,14 @@ def analisou(item: dict) -> bool:
 
 
 def analisar(item: dict):
+    p = pasta(item)
+    dele = (p / "edicao.json").exists() and mexida_pelo_dono(p)
+    if dele and item.get("reanalisar"):  # ele mexeu depois de pedir (a vez na fila demora): vale o que ele deixou
+        item.pop("reanalisar")
+        diario.anotar("Você mexeu na edição desta live antes de chegar a vez dela: não analisei de novo.", item["projeto"])
+        if analisou(item):
+            return None
+    item["edicao_do_dono"] = dele
     return rodar_modulo("autoedit.analisar", pasta(item), projeto=item["projeto"])
 
 
@@ -269,7 +277,10 @@ def mexida_pelo_dono(p: Path) -> bool:
     minha = anotado(p).get("minha_marca")
     if minha:
         return minha != marca(p / "edicao.json")
-    return any(t.get("revisado") for t in trechos) or bool(dados.get("costura"))
+    from autoedit import versoes
+
+    escolheu = dados.get("versao_edicao") not in (None, "", versoes.PADRAO, carregar_config().get("autoedit_versao_padrao"))
+    return escolheu or any(t.get("revisado") for t in trechos) or bool(dados.get("costura"))
 
 
 def edicao_e_minha(p: Path):
@@ -372,11 +383,19 @@ def _conversas(p: Path, nome: str, cfg: dict):
         def tem_reacao(a, b):
             return bool(eventos.na_janela(sons, a, b, eventos.REACOES))
 
+    from autoedit import decidir_serie, olhar_live
     from videos_longos import categorias
 
-    # com pedido, quem manda e ele. Tirar exige saber o que acontecia na tela naquela hora: sem isso, continua so sugestao
-    tirar = False if categorias.pedido_do_episodio(p) else bool(cfg.get("automatico_tirar_papo"))
-    for m in decisoes.conversas(_visao(p, cfg), tem_reacao, tirar):
+    d = categorias.pedido_do_episodio(p)
+    tirar, segura = bool(cfg.get("automatico_tirar_papo")), tem_reacao
+    if d:  # com pedido, quem manda e ele. So sai o papo de quando ninguem jogava: sem ter olhado a live, continua so sugestao
+        tirar = d["papo_chato"] == "tirar" and cfg.get("serie_modo") == "cortar" and bool(decidir_serie.ligado(p, cfg))
+        jogo = [x for x in olhar_live.acontecimentos(p) if x["tipo"] in decidir_serie.JOGO and x["tipo"] != "farm"] if tirar else []
+
+        def segura(a, b):
+            return tem_reacao(a, b) or any(x["inicio"] < b and x["fim"] > a for x in jogo)
+
+    for m in decisoes.conversas(_visao(p, cfg), segura, tirar):
         rev.mudar(p, None, m["o_que"], {"inicio": m["inicio"], "fim": m["fim"], "motivo": m["motivo"]})
         edicao_e_minha(p)
         diario.anotar(m["texto"], nome)

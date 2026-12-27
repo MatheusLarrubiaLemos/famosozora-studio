@@ -16,7 +16,7 @@ Object.assign(Janelas.prototype, {
     if (!r) return;
     const app = this.app, d = r.pedido;
     if (tipo) d.tipo = tipo;
-    let partes = r.partes, mesmaLive = r.mesma_live, serie = r.da_serie, playlist = r.pasta_playlist, lives = null, conferi = false, vez = 0, faltam = [];
+    let partes = r.partes, mesmaLive = r.mesma_live, serie = r.da_serie, playlist = r.pasta_playlist, lives = null, conferi = false, vez = 0, vezSerie = 0, faltam = [];
     const el = this.abrir({ titulo: "Novo vídeo", sub: "Preencha, confira e deixe com o Studio.", tamanho: "g" });
     el.innerHTML = `<div class="nv"><fieldset class="nv-tipos" data-c="tipo" aria-label="O que é"></fieldset><div class="nv-caixas" data-caixas></div><section class="nv-fazer" data-fazer></section></div>
       <div class="nv-frase" data-frase aria-live="polite"></div>
@@ -28,6 +28,16 @@ Object.assign(Janelas.prototype, {
       <span>${esc(nome)}${v === sugestao ? " <small>Recomendado</small>" : ""}${frase ? `<small> ${esc(frase)}</small>` : ""}</span></label>`).join("");
     const grupo = (campo, lista, sugestao) => `<fieldset class="nv-grupo" aria-label="${esc(r.nomes[campo])}">${opcoes(campo, lista, sugestao)}</fieldset>`;
     const caixa = (campo, nome, html, larga = false) => `<div class="nv-caixa ${larga ? "larga" : ""}" data-c="${campo}"><span class="rotulo-campo">${esc(nome)}</span>${html}</div>`;
+    const precisaConferir = () => conhecida() || r.da_ponte; // preenchido pela memória da série ou pelo Claude: o dono olha antes
+    /** Redesenha sem perder o lugar de quem está usando o teclado. */
+    const semPerderFoco = (desenhar) => {
+      const a = document.activeElement, dono = el.contains(a) && a.closest("[data-c]"), lista = (x) => [...x.querySelectorAll("input, button")];
+      const n = dono ? lista(dono).indexOf(a) : -1, meio = a && a.type === "text" ? a.selectionStart : null;
+      desenhar();
+      if (n < 0 || document.contains(a)) return;
+      const novo = q(`.nv [data-c="${dono.dataset.c}"]`), x = novo && lista(novo)[n];
+      if (x) { x.focus(); if (meio !== null && x.type === "text") x.setSelectionRange(meio, meio); }
+    };
     const conhecida = () => d.tipo !== "retrospectiva" && !!(serie && serie.lembra);
     const categoria = () => r.categorias.find((c) => c.id === (d.categoria || (serie && serie.categoria) || "plataforma"));
 
@@ -45,7 +55,8 @@ Object.assign(Janelas.prototype, {
     const duracao = () => caixa("duracao", "Duração em minutos", `<input class="campo curto" data-duracao inputmode="numeric" value="${d.duracao_alvo_min || ""}" aria-label="Duração em minutos"> <span class="sub">Vazio: o Studio decide.</span>`);
     const zoeira = () => (tem("zoeira") ? caixa("zoeira", "Zoeira", grupo("zoeira", r.zoeira.map((z) => [z.id, z.nome]), "normal")) : "");
     const shorts = () => (tem("shorts") ? caixa("shorts", "Quer Shorts?", grupo("shorts", NV_SIM_NAO)) : "");
-    const caixas = () => {
+    const caixas = () => semPerderFoco(desenharCaixas), fazer = () => semPerderFoco(desenharFazer);
+    const desenharCaixas = () => {
       let h = "";
       if (d.tipo === "episodio") {
         h = video() + campoSerie() + caixa("episodio", "Número do episódio", `<input class="campo curto" data-episodio inputmode="numeric" value="${d.episodio ?? ""}" aria-label="Número do episódio">`)
@@ -61,14 +72,14 @@ Object.assign(Janelas.prototype, {
       }
       q("[data-caixas]").innerHTML = h;
     };
-    const fazer = () => {
+    const desenharFazer = () => {
       const linhas = NV_LINHAS.filter(tem), sugere = categoria().recomendado, lembra = conhecida() ? serie.lembra : null;
-      q("[data-fazer]").innerHTML = linhas.length ? `<h3>O que o Studio vai fazer</h3>${linhas.map((c) => `<div class="nv-linha ${lembra && lembra[c] !== null && d[c] !== lembra[c] ? "nv-mudou" : ""}" data-c="${c}"><div><strong>${esc(r.nomes[c])}</strong><span class="sub">${esc(r.explica[c])}</span></div>${grupo(c, c === "papo_chato" ? NV_PAPO : NV_SIM_NAO, lembra ? undefined : sugere[c])}</div>`).join("")}` : "";
+      q("[data-fazer]").innerHTML = linhas.length ? `<h3>O que o Studio vai fazer</h3>${linhas.map((c) => `<div class="nv-linha ${lembra && lembra[c] !== null && d[c] !== lembra[c] ? "nv-mudou" : ""}" data-c="${c}"><div><strong>${esc(r.nomes[c])}</strong><span class="sub">${esc(r.explica[c])}</span></div>${grupo(c, c === "papo_chato" ? NV_PAPO.filter(([v]) => r.papo.includes(v) || d.papo_chato === v) : NV_SIM_NAO, lembra && lembra[c] !== null ? undefined : sugere[c])}</div>`).join("")}` : "";
     };
     const botao = () => {
-      const n = faltam.length + (conhecida() && !conferi ? 1 : 0), f = q('[data-b="faltam"]');
+      const n = faltam.length + (precisaConferir() && !conferi ? 1 : 0), f = q('[data-b="faltam"]');
       q('[data-b="fazer"]').disabled = n > 0;
-      q("[data-conferi]").classList.toggle("escondida", !conhecida());
+      q("[data-conferi]").classList.toggle("escondida", !precisaConferir());
       q("[data-conferi] input").checked = conferi;
       f.classList.toggle("escondida", !n);
       f.textContent = faltam.length ? (faltam.length === 1 ? "Falta 1 campo" : `Faltam ${faltam.length} campos`) : "Marque Conferi tudo";
@@ -94,16 +105,17 @@ Object.assign(Janelas.prototype, {
       if (d.tipo === "retrospectiva") { caixas(); conferir(); }
     };
     const usarSerie = async (nome, pasta = "") => {
+      const minha = ++vezSerie, antes = serie && serie.lembra;
       d.serie = nome.trim().replace(/\s+/g, " ");
       conferi = false;
       playlist = pasta;
       const x = d.serie ? await api("novo_video_serie", { serie: d.serie, pasta }) : null;
-      if (!document.contains(el)) return;
+      if (!document.contains(el) || minha !== vezSerie) return; // já trocou de série outra vez: esta resposta não vale
       serie = x ? x.da_serie : null;
       const l = serie && serie.lembra;
-      for (const c of ["categoria", "shorts", "zoeira", ...NV_LINHAS]) d[c] = l ? l[c] : null;
+      for (const c of ["categoria", "shorts", "zoeira", ...NV_LINHAS]) d[c] = l ? l[c] : antes ? null : d[c]; // série nova: fica o que ele respondeu, nunca a memória da outra
       d.jogo = serie ? serie.jogo : "";
-      d.episodio = serie ? serie.proximo : null;
+      d.episodio = (serie && serie.proximo) || (antes ? null : d.episodio);
       d.episodios = serie ? serie.episodios.map((e) => e.ep) : null;
       caixas(); fazer(); conferir();
       if (serie && !serie.categoria && d.tipo === "episodio") { // jogo que o Studio não conhece: pergunta uma vez ao Claude, sem segurar a tela
@@ -114,8 +126,12 @@ Object.assign(Janelas.prototype, {
     const trocarVideos = async (caminhos) => {
       const x = await api("novo_video_opcoes", { videos: caminhos });
       if (!x || !document.contains(el)) return;
-      partes = x.partes; mesmaLive = x.mesma_live; item = "";
-      if (!d.serie && x.pedido.serie) { Object.assign(d, x.pedido, { tipo: d.tipo }); serie = x.da_serie; conferi = false; fazer(); }
+      const outro = !partes.length || !x.partes.some((p) => partes.some((y) => y.caminho === p.caminho));
+      partes = x.partes; mesmaLive = x.mesma_live; item = ""; conferi = false;
+      if (x.pedido.serie && (outro || !d.serie)) { // outro vídeo, e o nome dele diz a série: a observação já escrita fica
+        const { observacao: o, observacao_nenhuma: n } = d;
+        vezSerie += 1; Object.assign(d, x.pedido, { tipo: d.tipo, observacao: o, observacao_nenhuma: n }); serie = x.da_serie; fazer();
+      }
       caixas(); conferir();
     };
 

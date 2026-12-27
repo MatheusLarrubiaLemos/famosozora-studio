@@ -167,6 +167,18 @@ def _ler_processo(t: Tarefa):
             t.aviso_final = f"Pronto, mas não consegui começar o passo seguinte: {e}"
     t.fim = fim
     _gravar_rodando()
+    if fim != 0:  # parado a forca no meio da analise: as fotos da live nao podem ficar no disco
+        apagar_fotos_da_analise()
+
+
+def apagar_fotos_da_analise():
+    """As fotos que uma analise fechada a forca deixou (as de uma analise viva ficam). Nunca da erro."""
+    try:
+        from autoedit import presenca
+
+        presenca.limpar_sobras()
+    except Exception as e:  # noqa: BLE001 - e so faxina
+        registrar("não consegui apagar as fotos da análise", e)
 
 
 # O modo automatico poe aqui uma funcao(projeto, modulo, nome): chamada ANTES de um clique do dono comecar um passo, para ele ceder

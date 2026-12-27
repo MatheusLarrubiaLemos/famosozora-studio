@@ -190,7 +190,7 @@ def lembrar(serie: str, dados: dict):
     if not str(serie or "").strip():
         return
     perfil = perfil_serie.carregar(serie)
-    novo = {k: d[k] for k in LEMBRA if d[k] is not None}
+    novo = {k: d[k] for k in LEMBRA if d[k] is not None and (d["tipo"] == "episodio" or k == "zoeira")}
     if d["jogo"] and not perfil.get("jogo"):
         novo["jogo"] = d["jogo"]
     if d["tipo"] == "episodio" and d["episodio"]:

@@ -149,6 +149,7 @@ def abrir_studio(projeto: str = "") -> bool:
         from interface_web import aviso_windows
 
         automatico.iniciar(aviso_windows.mostrar)  # o modo automatico (desligado, so espera o dono ligar)
+        threading.Thread(target=acoes.apagar_fotos_da_analise, daemon=True).start()
         automacao.iniciar()  # a ponte para o Claude (pasta automacao\ na pasta de trabalho; docs/AUTOMACAO.md)
     porta = motor.server_address[1]
     url = f"http://127.0.0.1:{porta}/" + (f"?p={quote(projeto)}" if projeto else "")

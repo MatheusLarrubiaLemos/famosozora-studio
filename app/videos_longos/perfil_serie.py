@@ -32,6 +32,8 @@ def arquivo(nome: str) -> Path:
     """O arquivo da serie. Dois nomes diferentes que viram o mesmo nome de arquivo ("Mario: 2" e "Mario 2") nao se misturam."""
     nome = " ".join(str(nome or "").split())
     base = nome_seguro(nome) or NOME_PADRAO_CANAL
+    if nome and nome != NOME_PADRAO_CANAL and base.casefold() == NOME_PADRAO_CANAL:  # "_Padrao" nao e o padrao do canal
+        base += " (série)"
     arq = PASTA / f"{base}.json"
     if nome and nome != NOME_PADRAO_CANAL and arq.exists():
         dono = ler_json(arq, None)

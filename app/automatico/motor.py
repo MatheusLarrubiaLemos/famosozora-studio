@@ -167,6 +167,9 @@ class Motor:
             d["vistos"] if isinstance(d.get("vistos"), dict) else {}
         )  # chave da gravacao -> o que foi feito dela
         d["itens"] = [i for i in d.get("itens") or [] if isinstance(i, dict) and i.get("id") and i.get("projeto")]
+        for i in d["itens"]:
+            if "pedido" in i and not isinstance(i["pedido"], dict):  # mexido a mao: volta a esperar o dono conferir
+                i["pedido"] = pedido.normalizar({}) if i["pedido"] is not None else None
         return d
 
     def salvar(self):
@@ -247,6 +250,8 @@ class Motor:
                 item["passos"].pop(p, None)
             item.update(situacao="andando", avisado=False)
             item.pop("esperar_ate", None)
+            if not carregar_config().get("automatico_ligado"):
+                self.dados["pausado"] = False  # com o modo desligado, a tela nem mostra o botao de tirar a pausa
             self.salvar()
             return True
 
@@ -295,8 +300,9 @@ class Motor:
         diario.anotar(f"Você conferiu e mandou fazer: {item['nome']}.", item["projeto"])
         return item
 
-    def novo_do_dono(self, arquivos: list, d: dict) -> dict:
-        """Os videos que o dono escolheu (um, ou as partes em ordem) entram na fila com o pedido, ainda sem confirmar."""
+    def novo_do_dono(self, arquivos: list, d: dict, da_ponte: bool = False) -> dict:
+        """Os videos que o dono escolheu (um, ou as partes em ordem) entram na fila com o pedido, ainda sem confirmar.
+        da_ponte = quem pediu foi o Claude, pela automacao: nunca tira da lista um video que o dono ja mandou fazer."""
         arqs = [Path(a) for a in arquivos]
         alvo = {str(a.resolve()).casefold() for a in arqs}
         with self.trava:
@@ -306,10 +312,16 @@ class Motor:
                     continue
                 if self.falta_conferir(i) and [Path(a) for a in i["arquivos"]] == arqs:
                     i["pedido"] = pedido.normalizar({**d, "confirmado_em": ""})
+                    if da_ponte:
+                        i["da_ponte"] = True
                     self.salvar()
                     return i
                 if i["situacao"] in ("andando", "parado") and not self.falta_conferir(i):
                     raise acoes.Aviso(f"{i['nome']} já está na fila. Veja em Prontos.")
+                if da_ponte and not self.falta_conferir(i):
+                    raise acoes.Aviso(f"O dono já mandou fazer {i['nome']}. Só ele pode começar de novo, na tela.")
+                if passos.pasta(i).exists():  # o que ele ja editou, ou ja ficou pronto, nao sai da lista calado
+                    passos.da_para_refazer(passos.pasta(i))
                 trocar.append(i)
         grupo = []
         for a in arqs:  # (o ffprobe roda fora da trava: a tela nao espera)
@@ -320,7 +332,9 @@ class Motor:
                 raise acoes.Aviso(f"Não consegui ler {a.name}: o arquivo pode ter ficado pela metade.")
             grupo.append({**ficha, "arquivo": str(a), "chave": vigia.chave(a), "acabou": a.stat().st_mtime})
         with self.trava:
-            livres = {i["projeto"].casefold() for i in trocar}
+            livres = {i["projeto"].casefold() for i in trocar}  # e o projeto de quando ele tirou este mesmo video da fila
+            livres |= {i["projeto"].casefold() for i in self.dados["itens"] if i["situacao"] == "tirado"
+                       and alvo == {str(Path(a).resolve()).casefold() for a in i["arquivos"]}}  # fmt: skip
             projeto = passos.projeto_livre(arqs[0].stem, arqs[0], self._nomes() - livres) if len(arqs) == 1 else ""
             refazer = passos.da_para_refazer(PASTA_SHORTS / projeto) if projeto else False
             for i in trocar:
@@ -329,6 +343,8 @@ class Motor:
             item = self._novo_da_pasta(grupo, {**d, "confirmado_em": ""}, projeto)
             if refazer:
                 item["reanalisar"] = True
+            if da_ponte:
+                item["da_ponte"] = True
             self.salvar()
             return item
 
@@ -794,7 +810,7 @@ class Motor:
         )
 
     def _feito(self, item: dict, passo: Passo):
-        if passo.nome == "analisar" and not passos.anotado(passos.pasta(item)).get("minha_marca"):
+        if passo.nome == "analisar" and item.pop("edicao_do_dono", None) is False:  # foi o automatico que analisou, e nada era do dono
             passos.edicao_e_minha(passos.pasta(item))
         if passo.nome == "embalar":
             passos.escolher_embalagem(item)
