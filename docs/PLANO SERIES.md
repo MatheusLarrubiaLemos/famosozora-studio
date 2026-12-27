@@ -879,6 +879,9 @@ isso `olhar_live` fica desligado e `serie_modo` fica em `marcar`.
 
 - `classificar_cenas` marca a foto uns 5 segundos antes da hora certa (o `fps` do ffmpeg pega o meio do intervalo). Não mexi; no olhar novo a hora é exata.
 
+- **Testes lentos:** 159 de 161 passaram na rodada completa. `test_short_montagem::test_o_pedaco_certo_da_tela_aparece_no_video_pronto[3]` falha
+  igual na `main` (a medida passa 0,001 do limite). `test_lista_sem_fontes::test_a_tela_esconde_mostra_e_procura` estourou o tempo com o PC cheio
+  e passou nas duas vezes seguintes. Depois dos consertos da Fase 6 rodaram de novo só os 18 das partes que mudaram: todos passaram.
 - `test_mesa.py::test_serie_cada_reserva_entra_no_lugar_prometido` falha quando os testes rodam em paralelo (depende da ordem). Em ordem, passa. É
   o mesmo que o `PLANO AUTOMATICO.md` já anotava.
 
