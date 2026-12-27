@@ -107,7 +107,7 @@ Object.assign(Janelas.prototype, {
     const usarSerie = async (nome, pasta = "") => {
       const minha = ++vezSerie, antes = serie && serie.lembra;
       d.serie = nome.trim().replace(/\s+/g, " ");
-      conferi = false;
+      conferi = false; botao();
       playlist = pasta;
       const x = d.serie ? await api("novo_video_serie", { serie: d.serie, pasta }) : null;
       if (!document.contains(el) || minha !== vezSerie) return; // já trocou de série outra vez: esta resposta não vale
@@ -127,7 +127,7 @@ Object.assign(Janelas.prototype, {
       const x = await api("novo_video_opcoes", { videos: caminhos });
       if (!x || !document.contains(el)) return;
       const outro = !partes.length || !x.partes.some((p) => partes.some((y) => y.caminho === p.caminho));
-      partes = x.partes; mesmaLive = x.mesma_live; item = ""; conferi = false;
+      partes = x.partes; mesmaLive = x.mesma_live; item = ""; conferi = false; botao();
       if (x.pedido.serie && (outro || !d.serie)) { // outro vídeo, e o nome dele diz a série: a observação já escrita fica
         const { observacao: o, observacao_nenhuma: n } = d;
         vezSerie += 1; Object.assign(d, x.pedido, { tipo: d.tipo, observacao: o, observacao_nenhuma: n }); serie = x.da_serie; fazer();

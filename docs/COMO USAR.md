@@ -694,6 +694,11 @@ Abra em *Configurações → Configurações avançadas (config.json)* (Bloco de
 | `mm_video_inteiro` | Série sai como um vídeo só: na ordem em que aconteceu, sem cartela nem texto, com corte e música pelo ritmo de cada cena (`false` = blocos separados por cartela) | `true` |
 | `mm_cartela_duracao` / `mm_respiro` / `mm_jl_cut` | Segundos da cartela "EP 3 · título" / do respiro entre dois momentos / do som de um momento que continua por cima do próximo (L-cut) | `1.2` / `0.7` / `0.3` |
 | `mm_teto_flash_min` / `mm_teto_camera_min` / `mm_teto_zoom_min` | Efeitos: 1 flash a cada tantos minutos (série de terror: livre) / câmera em destaque / zoom | `15` / `3` / `1` |
+| `mm_memes` / `mm_teto_meme_min` | Usar os memes da pasta `memes` / 1 meme a cada tantos minutos, no nível Normal | `true` / `4` |
+| `olhar_live` | Episódio de série: olha a live inteira para achar saída, espera e farm (gasta mais do seu plano do Claude) | `false` |
+| `serie_modo` | O que fazer com isso: `marcar` = só mostra em Prontos; `cortar` = tira sozinho. Também em *Configurações → Regras dos cortes automáticos* | `marcar` |
+| `serie_farm_mostra_s` | Segundos do farm que aparecem antes do pulo | `30` |
+| `aprender_series` | Aprende com os cortes que você devolve nos episódios | `true` |
 | `mm_texto_impacto` / `mm_top10` / `mm_shorts_nota` | Texto grande de impacto ("NOCAUTE!") / Top 10 da série (o perfil da série manda) / nota para um momento virar Short | `false` / `true` / `9` |
 | `mm_musica_modo` / `mm_musica_fracao` | Trilha: `pontual` (cartela, clímax, montagem e ação sem fala), `cama` (o vídeo todo) ou `nenhuma` / quanto do vídeo tem música no modo pontual | `"pontual"` / `[0.10, 0.25]` |
 | `mm_musica_db_fala` / `mm_musica_db_acao` | Volume da música em relação à voz: quando tem fala / na ação sem fala (mais negativo = mais baixa) | `-22` / `-12` |

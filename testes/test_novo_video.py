@@ -399,3 +399,53 @@ def test_melhores_momentos_nao_muda_o_proximo_episodio():
     assert pedido.da_serie("Serie dos dois")["shorts"] is True
     assert perfil_serie.arquivo("_Padrao").name.lower() != "_padrao.json"
     perfil_serie.arquivo("Serie dos dois").unlink()
+
+
+@pytest.mark.lento
+def test_trocar_o_video_troca_a_serie_e_digitar_depressa_nao_mistura(navegador, fila, monkeypatch):  # noqa: F811
+    import time
+
+    pag = navegador
+    pedido.lembrar("Jogo Tal", cheio())
+    pedido.lembrar("Bully", cheio(serie="Bully", categoria="terror", episodio=6, shorts=False))
+    PASTA_VIDEOS.mkdir(parents=True, exist_ok=True)
+    qual = [_gravar(PASTA_VIDEOS / "Jogo Tal ep 5.mp4")]
+    outro = _gravar(PASTA_VIDEOS / "Bully ep 7.mp4")
+    monkeypatch.setattr(acoes, "escolher_arquivos", lambda *a, **k: [str(qual[0])])
+    pag.click("#inicio-novo")
+    pag.fill("[data-observacao]", "joguei com um amigo")
+    pag.click('[data-b="videos"]')
+    pag.wait_for_function("document.querySelector('[data-serie]').value === 'Jogo Tal'")
+    assert pag.input_value("[data-observacao]") == "joguei com um amigo"
+    pag.wait_for_selector("[data-conferi]:not(.escondida)")
+    pag.check("[data-conferi] input", force=True)
+    pag.wait_for_function("!document.querySelector('[data-b=\"fazer\"]').disabled")
+    pag.click('[data-b="tirar"]')
+    qual[0] = outro
+    pag.click('[data-b="videos"]')
+    pag.wait_for_function("document.querySelector('[data-serie]').value === 'Bully'")
+    assert pag.input_value("[data-episodio]") == "7" and pag.is_checked('input[name="nv-categoria"][value="terror"]')
+    assert not pag.is_checked("[data-conferi] input") and pag.is_disabled('[data-b="fazer"]')
+    assert pag.input_value("[data-observacao]") == "joguei com um amigo"
+
+    certo = novo_video.da_serie
+
+    def devagar(serie, pasta=""):
+        if serie == "Bully":
+            time.sleep(1.2)
+        return certo(serie, pasta)
+
+    monkeypatch.setattr(novo_video, "da_serie", devagar)
+    for nome in ("Jogo Novo", "Bully", "Jogo Tal"):
+        pag.fill("[data-serie]", nome)
+        pag.press("[data-serie]", "Enter")
+        pag.evaluate("document.querySelector('[data-serie]').dispatchEvent(new Event('change', { bubbles: true }))")
+        pag.wait_for_timeout(100)
+    pag.wait_for_timeout(1800)
+    assert pag.input_value("[data-serie]") == "Jogo Tal" and pag.input_value("[data-episodio]") == "5"
+    assert pag.is_checked('input[name="nv-categoria"][value="plataforma"]')
+    pag.focus("[data-serie]")
+    pag.fill("[data-serie]", "Bully")
+    pag.keyboard.press("Tab")
+    pag.wait_for_timeout(1600)
+    assert pag.evaluate("document.activeElement.closest('[data-c]')?.dataset.c") == "episodio"
