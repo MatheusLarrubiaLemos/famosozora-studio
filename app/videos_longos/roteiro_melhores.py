@@ -959,7 +959,7 @@ def montar(pasta: Path, episodios: list, perfil: dict, serie: str, pedir=None, c
                       "gancho.")  # fmt: skip
     fonte, roteiro, sons = "claude", None, dois_sinais.Sons(episodios)
     if pedir is not None or claude_local.disponivel():
-        texto = pedido(candidatos, titulos_ep, duracao, perfil, serie, conf, partes, sons)
+        texto = pedido(candidatos, titulos_ep, duracao, perfil, serie, conf, partes, sons) + pedido_do_video.para_o_claude(pasta)
         validar = validador(candidatos, duracao["alvo"], conf)
         try:
             if pedir:

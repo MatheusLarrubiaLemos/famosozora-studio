@@ -101,6 +101,7 @@ def editar_longo(pasta: Path, nome: str, cfg: dict, diretrizes: Path, cancelar, 
 
 def textos_longo(pasta: Path, nome: str, cfg: dict, cancelar, progresso=None, avisar=None) -> dict:
     """So os textos do episodio (titulo, descricao, tags, ingles...), sem mexer nos cortes. Um pedido so."""
+    from nucleo.pedido import para_o_claude
     from videos_longos.pedido_edicao import amostra_da_transcricao
 
     arq = pasta / "transcricao_para_claude.txt"
@@ -109,7 +110,7 @@ def textos_longo(pasta: Path, nome: str, cfg: dict, cancelar, progresso=None, av
     limite = min(int(cfg.get("claude_limite_caracteres") or claude_local.LIMITE_PARTE), LIMITE_TEXTOS)
     if progresso:
         progresso(0, 1, "Pedindo o título, a descrição e as tags ao Claude...")
-    resposta = claude_local.pedir_json(pedido_textos(nome, amostra_da_transcricao(arq.read_text(encoding="utf-8"), limite)),
+    resposta = claude_local.pedir_json(pedido_textos(nome, amostra_da_transcricao(arq.read_text(encoding="utf-8"), limite)) + para_o_claude(pasta),
                                        validar_resumo, cancelar, avisar, str(cfg.get("modelo_claude") or ""))  # fmt: skip
     if progresso:
         progresso(1, 1, "Pronto.")

@@ -40,6 +40,7 @@ def contexto(pasta: Path) -> dict:
         perfil = {**perfil, "top10": bool(projeto["top10"])}
     eps = {f["ep"]: {**f, "zonas": zn.da_fonte(f["pasta"])} for f in fontes(pasta)}
     conf = (rr.config_retrospectiva if projeto.get("modo") == rr.MODO else rm.config_roteiro)(cfg, perfil)
+    conf = rm.config_do_projeto(conf, pasta, perfil, cfg)  # os tetos do nivel de zoeira deste projeto
     return {"pasta": pasta, "cfg": cfg, "projeto": projeto, "perfil": perfil, "eps": eps, "conf": conf,
             "serie": str(projeto.get("serie") or pasta.name)}  # fmt: skip
 

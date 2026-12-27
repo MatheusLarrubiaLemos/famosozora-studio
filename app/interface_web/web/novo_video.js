@@ -53,7 +53,7 @@ Object.assign(Janelas.prototype, {
     const campoSerie = () => caixa("serie", "Série", `<input class="campo" data-serie list="nv-series" value="${esc(d.serie)}" placeholder="Nome da série" aria-label="Série"><datalist id="nv-series">${r.series.map((s) => `<option value="${esc(s)}">`).join("")}</datalist>
       ${d.tipo === "melhores" ? `<button class="botao fantasma" data-b="playlist">${icone("pasta")} Usar a pasta de uma playlist</button>` : ""}`);
     const duracao = () => caixa("duracao", "Duração em minutos", `<input class="campo curto" data-duracao inputmode="numeric" value="${d.duracao_alvo_min || ""}" aria-label="Duração em minutos"> <span class="sub">Vazio: o Studio decide.</span>`);
-    const zoeira = () => (tem("zoeira") ? caixa("zoeira", "Zoeira", grupo("zoeira", r.zoeira.map((z) => [z.id, z.nome]), "normal")) : "");
+    const zoeira = () => (tem("zoeira") ? caixa("zoeira", "Zoeira", grupo("zoeira", r.zoeira.map((z) => [z.id, z.nome, z.frase]), "normal")) : "");
     const shorts = () => (tem("shorts") ? caixa("shorts", "Quer Shorts?", grupo("shorts", NV_SIM_NAO)) : "");
     const caixas = () => semPerderFoco(desenharCaixas), fazer = () => semPerderFoco(desenharFazer);
     const desenharCaixas = () => {

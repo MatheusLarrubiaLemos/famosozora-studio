@@ -2,6 +2,7 @@
 # video, a ponte que prepara mas nao confirma e a janela clicada num navegador de verdade (os lentos).
 import os
 import shutil
+from pathlib import Path
 
 import pytest
 from test_automatico import _gravar, mundo, pasta  # noqa: F401 - o PC de mentira da fila
@@ -303,3 +304,98 @@ def test_a_gravacao_da_pasta_aparece_no_inicio_com_um_clique(navegador, fila):  
     navegador.check('input[name="nv-tipo"][value="melhores"]', force=True)
     navegador.keyboard.press("Escape")
     assert os.path.exists(fila.pasta / "2026-12-27 20-15-03.mp4") and PASTA_SHORTS
+
+
+# ------------------------------------------------------------------ o que a revisao de fora achou
+def _editado(nome, **mais):
+    p = PASTA_SHORTS / nome
+    (p / "analise").mkdir(parents=True, exist_ok=True)
+    gravar_json(p / "analise" / "analise.json", {})
+    gravar_json(p / "edicao.json", {"trechos": [{"inicio": 1, "fim": 9, "acao": "manter", "motivo": "silencio", "origem": "auto", "revisado": True}], **mais})
+    return p
+
+
+def test_a_edicao_do_dono_nunca_e_assinada_pelo_automatico(tmp_path):
+    """Ele editou enquanto a gravacao esperava, ou depois de pedir para analisar de novo: vale a dele."""
+    import shutil
+
+    from automatico import motor, passos
+
+    m = motor.Motor()
+    passo = next(x for x in motor.DA_GRAVACAO if x.nome == "analisar")
+    p = _editado("Esperou editado")
+    try:
+        item = m._novo(p.name, p.name, pedido=pedido.normalizar({"tipo": "episodio"}))
+        assert passo.feito(item)  # a analise ja estava la: o automatico nao fez nada
+        m._feito(item, passo)
+        assert passos.mexida_pelo_dono(p)
+        item["reanalisar"] = True
+        assert passo.rodar(item) is None and "reanalisar" not in item and passos.analisou(item)
+        assert passos.mexida_pelo_dono(p)
+    finally:
+        shutil.rmtree(p, ignore_errors=True)
+
+
+def test_so_trocar_a_versao_ja_e_do_dono():
+    import shutil
+
+    from automatico import passos
+
+    p = _editado("So a versao", trechos=[], versao_edicao="enxuto")
+    try:
+        assert passos.mexida_pelo_dono(p)
+        gravar_json(p / "edicao.json", {"trechos": [], "versao_edicao": "padrao"})
+        assert not passos.mexida_pelo_dono(p)
+    finally:
+        shutil.rmtree(p, ignore_errors=True)
+
+
+def test_continuar_com_o_modo_desligado_tira_a_pausa(monkeypatch):
+    from automatico import motor
+
+    monkeypatch.setattr(motor, "carregar_config", lambda: {"automatico_ligado": False})
+    m = motor.Motor()
+    item = m._novo("x", "x", do_dono=True, situacao="parado")
+    m.dados["pausado"] = True
+    assert m.tentar_de_novo(item["id"]) and m.dados["pausado"] is False
+
+
+def test_fila_mexida_a_mao_nao_derruba_a_volta(monkeypatch):
+    from automatico import motor
+
+    monkeypatch.setattr(motor, "ler_json", lambda *a: {"itens": [{"id": "a", "projeto": "p", "situacao": "andando", "passos": {}, "pedido": "texto"}]})
+    monkeypatch.setattr(motor.Motor, "arquivo", staticmethod(lambda: Path("nao_existe.json")))
+    m = motor.Motor()
+    assert m.falta_conferir(m.dados["itens"][0])
+
+
+def test_o_que_o_claude_preencheu_exige_conferi_tudo(monkeypatch):
+    completo = pedido.normalizar({"tipo": "episodio", "serie": "Serie nunca vista", "jogo": "x", "episodio": 1, "categoria": "terror", "shorts": False,
+                                  "observacao_nenhuma": True, "corretor": True, "papo_chato": "fica"})  # fmt: skip
+
+    class Fila:
+        def item(self, id_):
+            return {"id": id_, "pedido": completo, "da_ponte": True} if id_ else None
+
+    monkeypatch.setattr(novo_video, "_motor", lambda: Fila())
+    assert not pedido.faltam(completo)
+    with pytest.raises(novo_video.Aviso, match="Conferi tudo"):
+        novo_video.confirmar({"pedido": completo, "item": "a"})
+
+
+def test_tirar_papo_so_promete_quando_faz(monkeypatch):
+    d = {"tipo": "episodio", "categoria": "farm", "papo_chato": "tirar"}
+    monkeypatch.setattr(novo_video, "carregar_config", lambda: {"olhar_live": False, "serie_modo": "cortar"})
+    assert "avisar onde tem papo" in novo_video.frase(d)
+    monkeypatch.setattr(novo_video, "carregar_config", lambda: {"olhar_live": True, "serie_modo": "cortar"})
+    assert "tirar papo" in novo_video.frase(d)
+
+
+def test_melhores_momentos_nao_muda_o_proximo_episodio():
+    from videos_longos import perfil_serie
+
+    pedido.lembrar("Serie dos dois", {"tipo": "episodio", "episodio": 1, "shorts": True, "categoria": "terror"})
+    pedido.lembrar("Serie dos dois", {"tipo": "melhores", "shorts": False})
+    assert pedido.da_serie("Serie dos dois")["shorts"] is True
+    assert perfil_serie.arquivo("_Padrao").name.lower() != "_padrao.json"
+    perfil_serie.arquivo("Serie dos dois").unlink()

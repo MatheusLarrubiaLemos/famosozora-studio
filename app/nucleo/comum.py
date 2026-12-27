@@ -312,6 +312,8 @@ def carregar_config() -> dict:
         "mm_jl_cut": 0.3,  # o som do momento anterior entra 0,3 s por cima do proximo (L-cut; render da Fase 6)
         "mm_teto_flash_min": 15,  # 1 flash a cada 15 min
         "mm_teto_camera_min": 3,  # camera em destaque: 1 a cada 3 min
+        "mm_memes": True,  # os memes da pasta memes\ (pasta vazia = nada muda)
+        "mm_teto_meme_min": 4,  # no normal, 1 meme a cada 4 min
         "mm_teto_zoom_min": 1,  # zoom: 1 por minuto
         "mm_camera_destaque": True,  # a camera cresce na grande reacao
         "mm_zoom": True,  # zoom leve

@@ -141,6 +141,9 @@ def abrir_studio(projeto: str = "") -> bool:
     if ler_ajustes().get("pasta_trabalho"):  # (na primeira vez a tela pergunta qual pasta usar: programa.py)
         try:
             preparar_pasta_trabalho()
+            from nucleo import memes
+
+            memes.preparar_pasta()
         except OSError as e:
             registrar("não consegui preparar a pasta de trabalho", e)
     motor = servidor.iniciar()

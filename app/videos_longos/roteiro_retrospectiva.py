@@ -20,6 +20,7 @@ from pathlib import Path
 
 from autoedit import momentos_v2
 from autoedit.banco_momentos import chave_do_nome as chave_do_jogo
+from nucleo import pedido as pedido_do_video
 from nucleo.comum import carregar_config, gravar_json, tempo_txt
 from publicacao import jeito_do_canal
 from videos_longos import dois_sinais
@@ -754,7 +755,7 @@ def montar(pasta: Path, fontes: list, perfil: dict, projeto: dict, pedir=None, c
         return dados
     fonte, roteiro, sons = "claude", None, dois_sinais.Sons(fontes)
     if (pedir is not None or claude_local.disponivel()) and len(candidatos) > 2:
-        texto = pedido(candidatos, jogos, duracao, perfil, conf, ano, sons)
+        texto = pedido(candidatos, jogos, duracao, perfil, conf, ano, sons) + pedido_do_video.para_o_claude(pasta)
         validar = validador(candidatos, duracao, jogos, conf, ano)
         try:
             resposta = pedir(texto, validar) if pedir else claude_local.pedir_json(

@@ -120,9 +120,9 @@ def _ano_da_retrospectiva() -> int:
 
 
 def _zoeira() -> list:
-    return [{"id": "leve", "nome": "Leve", "frase": "Poucos efeitos, mais calmo."},
-            {"id": "normal", "nome": "Normal", "frase": "O de todo dia."},
-            {"id": "doido", "nome": "Doido", "frase": "Muito efeito. Para vídeo raro."}]  # fmt: skip
+    from nucleo import efeitos_video
+
+    return [{"id": z["nivel"], "nome": z["nome"], "frase": z["frase"]} for z in efeitos_video.niveis_de_zoeira()]
 
 
 def frase(d: dict) -> str:

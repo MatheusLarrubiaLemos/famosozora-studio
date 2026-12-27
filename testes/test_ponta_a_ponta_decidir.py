@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 from test_olhar_live import CORES, _claude_que_ve_cores
 
-from autoedit import analisar, decidir_serie, versoes
+from autoedit import analisar, decidir_serie, trechos, versoes
 from nucleo import comum, pedido
 from nucleo.comum import carregar_config, gravar_json, ler_json
 from videos_longos import categorias
@@ -163,11 +163,12 @@ def test_cortar_tira_os_tres_e_deixa_o_jogo_calado(feitos):
     assert not any(t["inicio"] < 159 and t["fim"] > 101 for t in corta)  # 60 s jogados sem falar
     farm = next(t for t in corta if t["motivo"] == "farm")
     assert farm["inicio"] >= 289 and farm["fim"] <= 486 and farm["cartao"] == "minerando ferro"
-    assert _ep(p)["duracao"] == pytest.approx(DUR - sum(t["fim"] - t["inicio"] for t in corta), abs=6)
+    fica = trechos.duracao_final(ler_json(p / "edicao.json")["trechos"], DUR)
+    assert _ep(p)["duracao"] == pytest.approx(fica + 2.5, abs=1)  # + o cartao
 
 
 def test_o_cartao_do_farm_aparece_no_video(feitos):
-    texto = str(ler_json(feitos["cortar"] / "episodio" / "episodio.json")) + str(
-        ler_json(feitos["cortar"] / "edicao.json").get("costura")
-    )
-    assert "minerando ferro depois" in texto, [a.name for a in (feitos["cortar"] / "episodio").rglob("*")]
+    from videos_longos import revisao_episodio
+
+    plano = revisao_episodio.contexto(feitos["cortar"])["plano"]
+    assert [c["texto"] for c in plano["cartoes"].values()] == ["3 minutos minerando ferro depois..."]
