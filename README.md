@@ -146,7 +146,7 @@ testes/                 testes automáticos (pytest)
 | Quando uma técnica em teste é aprovada ou desfeita | `app/aprendizado/testes_no_canal.py` |
 | O que dá para aprender com um vídeo de referência, e até onde | `app/aprendizado/tecnicas.py` (faixas) e `conhecimento.py` (quando vale) |
 | Quando uma gravação está pronta e quais são partes da mesma live | `app/automatico/vigia.py` e `partes.py` |
-| A tela Prontos para postar | `app/interface_web/web/prontos.js` e `prontos.css` (tela), `app/interface_web/prontos.py` (motor) |
+| A tela Automático (vídeos prontos para postar) | `app/interface_web/web/prontos.js` e `prontos.css` (tela), `app/interface_web/prontos.py` (motor) |
 | O login do Google e onde a autorização fica guardada | `app/canal/login.py` e `cofre.py` (guia para o dono: `docs/LIGAR O CANAL.html`) |
 | Os números do YouTube (o que buscar, quando, por quanto tempo guardar) | `app/canal/videos.py`, `numeros.py`, `alcance.py`, `coletar.py`, `guarda.py` |
 | Achar onde o público saiu, pulou ou voltou, e o que passava ali | `app/canal/retencao.py` e `partes.py` |

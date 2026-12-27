@@ -1,4 +1,4 @@
-// PRONTOS PARA POSTAR (1.31.0): a tela do modo automatico. Cada video pronto com player, titulo, thumb e um botao Postar (que
+// TELA AUTOMÁTICO (no codigo, "prontos"; 1.31.0): a tela do modo automatico. Cada video pronto com player, titulo, thumb e um botao Postar (que
 // abre a revisao de sempre: nada vai para o YouTube sem o dono confirmar); embaixo, o que o Studio esta fazendo, o que precisa
 // do dono e o que so ele pode fazer. O motor e interface_web/prontos.py. Aqui tambem ficam o botao "Editar sozinho" do Inicio
 // e a pergunta ao fechar a janela com a fila rodando.
@@ -82,7 +82,7 @@ class TelaProntos {
   _topo(s) {
     const n = s.prontos.length, parado = s.pausado || s.segurando;
     const sub = !s.ligado ? "A edição automática está desligada" : n ? `${n} ${n > 1 ? "vídeos prontos" : "vídeo pronto"}. Nada é postado sem você.` : "Os vídeos que o Studio edita sozinho aparecem aqui. Nada é postado sem você.";
-    return topoDaTela("Prontos para postar", sub, s.ligado
+    return topoDaTela("Automático", sub, s.ligado
       ? `<button class="botao ${parado ? "" : "principal"}" data-pr="escolher">Escolher vídeo</button><button class="botao" data-pr="opcoes">Opções</button><button class="botao ${parado ? "principal" : ""}" data-pr="${parado ? "continuar" : "pausar"}">${parado ? `${icone("tocar")} Continuar` : "Pausar"}</button>`
       : `<button class="botao principal" data-pr="ligar">Editar sozinho</button>`);
   }
@@ -104,7 +104,7 @@ class TelaProntos {
   _lista(s) {
     if (!s.prontos.length && s.ligado && !s.agora.length && !s.fila.length && !s.precisa.length) return this._comoFunciona(s);
     if (!s.prontos.length) return `<div class="nada">${s.ligado ? "Nenhum vídeo pronto ainda. Quando a edição terminar, ele aparece aqui." : "Quando você liga, o Studio olha a pasta das gravações, edita o que chegar e põe os vídeos prontos aqui."}</div>`;
-    return s.prontos.map((v) => { const quem = `data-item="${v.item}" data-video="${esc(v.video)}"`; return `<article class="pr-cartao ${v.tipo}">
+    return `<h2 class="pr-titulo">Prontos para postar</h2>` + s.prontos.map((v) => { const quem = `data-item="${v.item}" data-video="${esc(v.video)}"`; return `<article class="pr-cartao ${v.tipo}">
       <button class="pr-capa" data-pr="tocar" ${quem} aria-label="Assistir ${esc(v.titulo)}" style="background-image:url('${esc((v.thumb ? arq(v.thumb) : v.tipo === "short" ? mini(v.arquivo, 270, 480) : mini(v.arquivo, 640, 360)).replaceAll("'", "%27"))}')"><span>${icone("tocar")}</span></button>
       <div class="pr-texto"><small>${v.serie ? "Melhores momentos" : v.tipo === "short" ? "Short" : "Vídeo longo"} · ${esc(v.live)}</small><h3>${esc(v.titulo)}</h3>
         ${v.marcas ? `<div class="pr-marcas"><span>Eu teria cortado ${v.marcas.trechos} ${v.marcas.trechos > 1 ? "trechos" : "trecho"} (${duraTxt(v.marcas.segundos)}).</span><button class="botao pequeno" data-pr="marcas" ${quem}>Ver</button></div>` : ""}

@@ -343,6 +343,7 @@ class Busca {
     const app = this.app;
     const telas = [["inicio", "Início"], ["shorts", "Shorts"], ["longos", "Vídeos longos"], ["publicacao", "Publicação"],
       ["redes", "Reels e TikTok"], ["tarefas", "Rodando agora"], ["config", "Configurações"]];
+    if (!app.telas.prontos.menu.classList.contains("escondida")) telas.splice(1, 0, ["prontos", "Automático"]);
     const lista = telas.map(([t, nome]) => ({ texto: nome, onde: "tela", fazer: () => app.mostrarTela(t) }));
     const acoes = [["Novo vídeo", () => app.janelas.novoVideo()], ["Adicionar live para Shorts", () => app.adicionarLive(false)], ["Juntar partes de uma live", () => app.janelas.juntar([])],
       ["Melhores momentos de série", () => app.janelas.novaSerie()], ["Nova retrospectiva", () => app.janelas.novaRetrospectiva()], ["Liberar espaço", () => app.janelas.espaco()],

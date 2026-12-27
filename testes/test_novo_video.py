@@ -59,6 +59,28 @@ def test_cada_campo_sem_resposta_e_recusado_e_nada_entra_na_fila(fila, tmp_path)
     assert fila.motor.dados["itens"] == []
 
 
+def test_sem_serie_e_sem_numero_o_video_e_solto(fila, tmp_path):
+    from publicacao import series
+
+    video = _gravar(tmp_path / "solto.mp4")
+    d = cheio(serie="", episodio=None)
+    assert acao("novo_video_conferir", pedido=d)["faltam"] == []
+    assert acao("novo_video_confirmar", pedido=d, videos=[str(video)])["ok"]
+    assert perfil_serie.listar() == []  # nao cria perfil de uma serie sem nome
+    item = fila.motor.dados["itens"][0]
+    p = passos.pasta(item)
+    p.mkdir(parents=True, exist_ok=True)
+    gravar_json(p / "projeto.json", {"video": str(video), "jogo": "Roblox"})
+    passos.guardar_pedido(item)
+    projeto = ler_json(p / "projeto.json", {})
+    assert "serie" not in projeto and projeto["jogo"] == "Roblox"  # senao a publicacao poria a ultima serie usada
+    # com serie e sem numero: a publicacao sugere o proximo
+    item["pedido"] = pedido.normalizar(cheio(episodio=None, confirmado_em="2026-12-27T10:00:00"))
+    passos.guardar_pedido(item)
+    assert series.sugestao(ler_json(p / "projeto.json", {}))["episodio"] == 1
+    assert pedido.faltam({"tipo": "melhores", "serie": ""})[0] == "serie"  # nos melhores momentos a serie continua obrigatoria
+
+
 def test_a_confirmacao_que_vem_de_fora_nao_vale(fila, tmp_path):
     video = _gravar(tmp_path / "solto.mp4")
     r = acao("novo_video_preparar", pedido=cheio(confirmado_em="2026-12-27T10:00:00"), videos=[str(video)])
@@ -253,10 +275,10 @@ def test_a_janela_do_comeco_ao_fim(navegador, fila, monkeypatch):  # noqa: F811
     )
     assert pag.is_disabled('[data-b="fazer"]')
     pag.click('[data-b="faltam"]')
-    assert pag.evaluate("document.activeElement.closest('[data-c]').dataset.c") == "episodio"
+    assert pag.evaluate("document.activeElement.closest('[data-c]').dataset.c") == "categoria"
     pag.fill("[data-episodio]", "4")
     for campo, valor in cheio().items():
-        if campo in pedido.campos("episodio") and campo not in ("serie", "episodio"):
+        if campo in pedido.campos("episodio"):
             valor = {True: "true", False: "false"}.get(valor, valor) if isinstance(valor, bool) else valor
             pag.check(f'input[name="nv-{campo}"][value="{valor}"]', force=True)
     pag.wait_for_function("document.querySelector('[data-b=\"faltam\"]').textContent === 'Falta 1 campo'")

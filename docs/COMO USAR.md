@@ -696,7 +696,7 @@ Abra em *Configurações → Configurações avançadas (config.json)* (Bloco de
 | `mm_teto_flash_min` / `mm_teto_camera_min` / `mm_teto_zoom_min` | Efeitos: 1 flash a cada tantos minutos (série de terror: livre) / câmera em destaque / zoom | `15` / `3` / `1` |
 | `mm_memes` / `mm_teto_meme_min` | Usar os memes da pasta `memes` / 1 meme a cada tantos minutos, no nível Normal | `true` / `4` |
 | `olhar_live` | Episódio de série: olha a live inteira para achar saída, espera e farm (gasta mais do seu plano do Claude) | `false` |
-| `serie_modo` | O que fazer com isso: `marcar` = só mostra em Prontos; `cortar` = tira sozinho. Também em *Configurações → Regras dos cortes automáticos* | `marcar` |
+| `serie_modo` | O que fazer com isso: `marcar` = só mostra em Automático; `cortar` = tira sozinho. Também em *Configurações → Regras dos cortes automáticos* | `marcar` |
 | `serie_farm_mostra_s` | Segundos do farm que aparecem antes do pulo | `30` |
 | `aprender_series` | Aprende com os cortes que você devolve nos episódios | `true` |
 | `mm_texto_impacto` / `mm_top10` / `mm_shorts_nota` | Texto grande de impacto ("NOCAUTE!") / Top 10 da série (o perfil da série manda) / nota para um momento virar Short | `false` / `true` / `9` |
@@ -964,10 +964,10 @@ O botão fica na tela Canal, em cima da lista de vídeos (só com as contas do S
 ## 21. Editar sozinho (desde a 1.31.0)
 
 1. Em **Início**, clique em **Editar sozinho** e escolha a pasta onde o OBS salva as gravações. É só na primeira vez.
-2. Na tela **Prontos**, clique em **Escolher vídeo** e escolha uma ou mais gravações, de qualquer pasta. Gravação nova na pasta do OBS
+2. Na tela **Automático**, clique em **Escolher vídeo** e escolha uma ou mais gravações, de qualquer pasta. Gravação nova na pasta do OBS
    entra sozinha. As duas esperam você conferir, na janela Novo vídeo, e clicar em **Fazer tudo**. O Studio transcreve, analisa, faz os Shorts e o episódio, confere e escolhe
    título e thumb. O PC precisa ficar ligado, com o Studio aberto (pode minimizar).
-3. Quando uma gravação fica pronta, o Windows avisa. Abra **Prontos**, assista e clique em **Postar**. Abre a mesma revisão de sempre: só
+3. Quando uma gravação fica pronta, o Windows avisa. Abra **Automático**, assista e clique em **Postar**. Abre a mesma revisão de sempre: só
    vai para o YouTube depois que você confirma.
 
 - **O que ele faz com cada gravação:** 20 minutos ou mais, Shorts e episódio; de 2 a 20 minutos, só Shorts; menos de 2 minutos ou vídeo em pé
@@ -977,13 +977,13 @@ O botão fica na tela Canal, em cima da lista de vídeos (só com as contas do S
 - **Gravações que já estavam na pasta** não são editadas sozinhas. Para pedir uma, use **Escolher vídeo**.
 - **Escolher vídeo** recusa, dizendo por quê, o vídeo que já tem projeto no Studio: esse você continua em **Shorts** ou **Vídeos longos**.
 - **Não gostou do que ele tirou?** Em **Mais opções**, use **Mexer na edição** ou **Desfazer as decisões** e gere de novo.
-- **Gravação nova da pasta** é transcrita e espera você em **Falta você conferir**, no Início e em Prontos. Um clique abre a janela **Novo vídeo**.
+- **Gravação nova da pasta** é transcrita e espera você em **Falta você conferir**, no Início e em Automático. Um clique abre a janela **Novo vídeo**.
 - **Papo sem graça** e **Conferir e consertar sozinho** agora são escolhidos em cada vídeo, na janela **Novo vídeo**.
 - **Live em partes:** ele junta quando os nomes têm data e hora em sequência (ou números seguidos), o intervalo é menor que 15 minutos e o
   formato é igual. Depois da última parte, espera 20 minutos.
 - **Aprender com vídeos de referência** (em **Opções**, desde a 1.31.0): o Studio abre a pasta `aprender`. Ponha nela vídeos editados do
   jeito que você gosta. Ele estuda um por vez, quando não tem nada para editar, e guarda só números. Com 5 vídeos de um tipo ele começa a
-  tirar conclusões, que aparecem na tela Prontos.
+  tirar conclusões, que aparecem na tela Automático.
 - **O que ele aprendeu** (desde a 1.31.0): abre a lista do que o Studio aprendeu, uma linha por coisa, com **Desfazer**. **Usar na edição** põe isso
   nos próximos vídeos. **Testar nos Shorts** deixa os números do canal decidirem o que fica; precisa do canal ligado e leva meses. O que você
   mexe num vídeo e o que você mudou nas configurações sempre mandam mais. Para ver a diferença com os seus olhos:
@@ -996,10 +996,12 @@ No **Início** ou em **Vídeos longos**, clique em **Novo vídeo** (ou arraste a
 
 1. Escolha o que é: **Episódio de série**, **Melhores momentos** ou **Retrospectiva**.
 2. Preencha as caixas. Se faltar alguma, o botão **Fazer tudo** fica apagado e o texto do lado diz quantas faltam. Clique nele para ir até a primeira.
-3. Confira **O que o Studio vai fazer** e clique em **Fazer tudo**. Dali em diante ele não pergunta mais nada: o vídeo aparece em **Prontos**.
+3. Confira **O que o Studio vai fazer** e clique em **Fazer tudo**. Dali em diante ele não pergunta mais nada: o vídeo aparece em **Automático**.
 
 - **Primeiro vídeo de uma série:** nada vem marcado, só uma sugestão escrita "Recomendado". **Do segundo em diante** tudo vem preenchido com o que
   você escolheu da última vez: confira, marque **Conferi tudo** e clique em **Fazer tudo**.
+- **Série** e **Número do episódio** são opcionais no episódio. Sem série, o vídeo é tratado como solto e o Studio não lembra as escolhas para o
+  próximo. Com série e sem número, a revisão de publicação sugere o próximo número.
 - **Categoria do jogo** é o que decide quanto pode ser cortado. Em plataforma, terror e história, jogar calado nunca sai. Na dúvida, escolha
   **Plataforma e ação**: é a que menos corta.
 - **Observação:** escreva algo que o Studio precisa saber ("joguei com um amigo", "o começo é teste de som") ou marque **Nenhuma**.
@@ -1013,7 +1015,7 @@ Vem **desligado**, porque ainda não foi medido numa live de verdade. Para exper
 `olhar_live` para `true`, salve e abra o Studio de novo. Ele gasta mais do seu plano do Claude: até uns 60 mosaicos de fotos por live.
 
 1. Faça um episódio pela janela **Novo vídeo** e responda Tirar saídas, Tirar esperas e Resumir farm.
-2. O vídeo sai **inteiro**. Em **Prontos** aparece "Eu teria cortado 6 trechos (11 min)". Clique em **Ver**, assista a cada um e marque **Certo** ou
+2. O vídeo sai **inteiro**. Em **Automático** aparece "Eu teria cortado 6 trechos (11 min)". Clique em **Ver**, assista a cada um e marque **Certo** ou
    **Errado**.
 3. Com 10 respostas e quase tudo certo, ele pergunta uma vez se pode cortar sozinho. Dá para mudar quando quiser em **Configurações > Regras dos
    cortes automáticos**.

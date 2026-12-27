@@ -333,7 +333,7 @@ def escolher_videos() -> dict:
 
 
 def estado() -> dict:
-    """Tudo o que a tela Prontos e o quadro do Inicio mostram."""
+    """Tudo o que a tela Automático e o quadro do Inicio mostram."""
     from automatico import motor
 
     cfg, e = carregar_config(), _motor().estado()

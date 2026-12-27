@@ -2,6 +2,7 @@
 .pr-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; align-items: start; }
 .pr-lista > .nada { grid-column: 1 / -1; }
 #tela-prontos > div:empty { display: none; }
+.pr-titulo { grid-column: 1 / -1; font-size: 15px; }
 .pr-como { grid-column: 1 / -1; }
 .pr-como ol { list-style: none; counter-reset: passo; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px; margin: 0; padding: 6px 0; }
 .pr-como li { counter-increment: passo; display: grid; align-content: start; grid-template-columns: auto 1fr; column-gap: 10px; row-gap: 4px; }

@@ -328,7 +328,7 @@ Object.assign(Janelas.prototype, {
     };
   },
 
-  /** So as tecnicas (tela Prontos): funciona sem o canal ligado. */
+  /** So as tecnicas (tela Automático): funciona sem o canal ligado. */
   async tecnicas() {
     const lido = await api("aprender_tecnicas");
     if (!lido) return;

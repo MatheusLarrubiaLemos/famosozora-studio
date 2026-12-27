@@ -109,7 +109,11 @@ def guardar_pedido(item: dict, so_se_faltar: bool = False):
     pedido.gravar(p, d)
     projeto = ler_json(p / "projeto.json", None)
     if d["tipo"] == "episodio" and isinstance(projeto, dict):
-        novo = {**projeto, "serie": {"nome": d["serie"], "episodio": d["episodio"]}, "jogo": d["jogo"] or d["serie"]}
+        novo = {k: v for k, v in projeto.items() if k != "serie"}
+        if d["serie"]:  # video solto, sem serie: nada de serie vazia no projeto (a publicacao poria a ultima serie usada nele)
+            novo["serie"] = {"nome": d["serie"], "episodio": d["episodio"]}
+        if d["jogo"] or d["serie"]:
+            novo["jogo"] = d["jogo"] or d["serie"]
         if novo != projeto:
             gravar_json(p / "projeto.json", novo)
 

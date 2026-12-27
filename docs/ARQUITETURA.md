@@ -516,7 +516,7 @@ Plano, regras e andamento em `docs/PLANO AUTOMATICO.md`. Chave `automatico_ligad
 - **Corretor** (1.31.0, chave `automatico_corretor`, desligada): `problemas.py` tem as contas, o pedido ao Claude e o conserto de cada problema
   (funções puras); `corretor.py` mexe nos arquivos. Passos a mais no motor: olhar → consertar → medir → comparar → medir. Estado e versão
   anterior em `<projeto>\corretor\`. A versão com menos pontos de problema fica; empate volta para a anterior. Se um passo dele falhar duas
-  vezes, o vídeo segue como estava (`Passo.desistir`). Prontos esconde só o vídeo que ainda pode mudar (`Motor.corrigindo`). Voltar é uma
+  vezes, o vídeo segue como estava (`Passo.desistir`). A tela Automático (`prontos.js`) esconde só o vídeo que ainda pode mudar (`Motor.corrigindo`). Voltar é uma
   fase própria (`voltando`), gravada antes: se cair ou o vídeo estiver aberto num player, `terminar_voltas` acaba depois. Os episódios de uma
   live dividem o `edicao.json`, então são consertados um por vez. Publicar passa por `Motor.vai_publicar`. `efeitos_desligados` no corte
   é o que ele desligou. De ponta a ponta: `testes/test_ponta_a_ponta_corretor.py`.

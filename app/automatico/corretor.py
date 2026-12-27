@@ -760,8 +760,8 @@ def antes_de_publicar(p: Path, chave: str, parar) -> str:
         _guardar(p, chave, {**estado(p)[chave], "fase": "pronto", "resultado": "publicado"})
         return ""
     if fase in ("gerando", "comparar", "voltando"):
-        return ("o Studio acabou de consertar este vídeo e ainda vai escolher a melhor versão. Espere ele aparecer em Prontos, ou "
-                "desligue “Conferir e consertar sozinho” nas Opções da tela Prontos")  # fmt: skip
+        return ("o Studio acabou de consertar este vídeo e ainda vai escolher a melhor versão. Espere ele aparecer em Automático, ou "
+                "desligue “Conferir e consertar sozinho” nas Opções da tela Automático")  # fmt: skip
     return ""
 
 

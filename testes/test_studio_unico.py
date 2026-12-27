@@ -455,6 +455,8 @@ def test_prontos_vazia_explica_e_deixa_escolher_o_video(navegador, monkeypatch):
     pag.evaluate("app.telas.prontos.carregar()")
     pag.click('.menu-item[data-tela="prontos"]')
     pag.locator("#tela-prontos >> text=Como funciona").wait_for()
+    assert pag.inner_text('.menu-item[data-tela="prontos"] span >> nth=0') == "Automático"
+    assert pag.inner_text("#tela-prontos h1") == "Automático" and pag.locator(".pr-titulo").count() == 0
     _foto(pag, "prontos_vazia")
     pag.click("#tela-prontos >> text=Escolher vídeo >> nth=0")
     pag.locator("text=Live entrou na fila.").wait_for()

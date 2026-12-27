@@ -323,13 +323,13 @@ class Motor:
                     self.salvar()
                     return i
                 if i["situacao"] in ("andando", "parado") and not self.falta_conferir(i):
-                    raise acoes.Aviso(f"{i['nome']} já está na fila. Veja em Prontos.")
+                    raise acoes.Aviso(f"{i['nome']} já está na fila. Veja em Automático.")
                 if da_ponte and not self.falta_conferir(i):
                     raise acoes.Aviso(f"O dono já mandou fazer {i['nome']}. Só ele pode começar de novo, na tela.")
                 if passos.pasta(i).exists():  # o que ele ja editou, ou ja ficou pronto, nao sai da lista calado
                     passos.da_para_refazer(passos.pasta(i))
                     if [Path(a) for a in i["arquivos"]] != arqs and passos.rascunhos_shorts(i):
-                        raise acoes.Aviso(f"{i['nome']} tem Shorts prontos esperando você em Prontos. Publique ou descarte eles antes de "
+                        raise acoes.Aviso(f"{i['nome']} tem Shorts prontos esperando você em Automático. Publique ou descarte eles antes de "
                                           "começar de novo com outras partes.")  # fmt: skip
                 trocar.append(i)
         grupo = []
@@ -363,7 +363,7 @@ class Motor:
             for i in self.dados["itens"]:
                 if i["projeto"] == projeto and i["situacao"] != "tirado":
                     if i["situacao"] == "andando" and not self.falta_conferir(i):
-                        raise acoes.Aviso(f"{i['nome']} já está na fila. Veja em Prontos.")
+                        raise acoes.Aviso(f"{i['nome']} já está na fila. Veja em Automático.")
                     i["situacao"] = "tirado"
             item = self._novo(projeto, nome, tipo="serie", serie=nome, pedido=pedido.normalizar({**d, "confirmado_em": ""}), **mais)
             self.salvar()
@@ -468,7 +468,7 @@ class Motor:
         if self.dados.pop("refazer_lista", None):  # a fila estragou: o que esta na pasta conta como antigo
             self._ja_estavam(pasta)
             diario.anotar("A lista do modo automático estava estragada e recomeçou do zero. As gravações que já estavam na "
-                          "pasta ficaram de fora: escolha na tela Prontos as que faltam editar.", tipo="problema")  # fmt: skip
+                          "pasta ficaram de fora: escolha na tela Automático as que faltam editar.", tipo="problema")  # fmt: skip
         conhecidos = set(self.dados["vistos"])
         r = self.vigia.olhar(pasta, conhecidos)  # (o ffprobe roda fora da trava: a tela nao espera)
         with self.trava:

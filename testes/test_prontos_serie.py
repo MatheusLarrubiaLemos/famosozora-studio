@@ -224,6 +224,7 @@ def test_certo_e_errado_na_tela(navegador, respostas, projeto):  # noqa: F811
     assert "Eu teria cortado 12 trechos (12 min)" in pag.inner_text(".pr-marcas")
     _foto(pag, "teria_cortado")
     pag.click('[data-pr="marcas"]')
+    pag.wait_for_selector(".pr-marca")  # a lista vem do servidor
     assert pag.locator(".pr-marca").count() == 12
     pag.click('.pr-marca[data-k="0"] [data-m="ver"]')
     assert "#t=97,163" in pag.get_attribute(".pr-clipe", "src")

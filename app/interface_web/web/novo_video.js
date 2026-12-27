@@ -51,7 +51,7 @@ Object.assign(Janelas.prototype, {
     };
     const observacao = () => caixa("observacao", "Observação sobre o vídeo", `<div class="linha"><input class="campo" data-observacao maxlength="${r.observacao_max}" value="${esc(d.observacao)}" placeholder="Algo que o Studio precisa saber" aria-label="Observação" ${d.observacao_nenhuma ? "disabled" : ""}>
       <label class="opcao"><input type="checkbox" data-nenhuma ${d.observacao_nenhuma ? "checked" : ""}><span>Nenhuma</span></label></div>`, true);
-    const campoSerie = () => caixa("serie", "Série", `<input class="campo" data-serie list="nv-series" value="${esc(d.serie)}" placeholder="Nome da série" aria-label="Série"><datalist id="nv-series">${r.series.map((s) => `<option value="${esc(s)}">`).join("")}</datalist>
+    const campoSerie = () => caixa("serie", "Série", `<input class="campo" data-serie list="nv-series" value="${esc(d.serie)}" placeholder="${d.tipo === "episodio" ? "Nome da série (opcional)" : "Nome da série"}" aria-label="Série"><datalist id="nv-series">${r.series.map((s) => `<option value="${esc(s)}">`).join("")}</datalist>
       ${d.tipo === "melhores" ? `<button class="botao fantasma" data-b="playlist">${icone("pasta")} Usar a pasta de uma playlist</button>` : ""}`);
     const duracao = () => caixa("duracao", "Duração em minutos", `<input class="campo curto" data-duracao inputmode="numeric" value="${d.duracao_alvo_min || ""}" aria-label="Duração em minutos"> <span class="sub">Vazio: o Studio decide.</span>`);
     const zoeira = () => (tem("zoeira") ? caixa("zoeira", "Zoeira", grupo("zoeira", r.zoeira.map((z) => [z.id, z.nome, z.frase]), "normal")) : "");
@@ -60,7 +60,7 @@ Object.assign(Janelas.prototype, {
     const desenharCaixas = () => {
       let h = "";
       if (d.tipo === "episodio") {
-        h = video() + campoSerie() + caixa("episodio", "Número do episódio", `<input class="campo curto" data-episodio inputmode="numeric" value="${d.episodio ?? ""}" aria-label="Número do episódio">`)
+        h = video() + campoSerie() + caixa("episodio", "Número do episódio", `<input class="campo curto" data-episodio inputmode="numeric" value="${d.episodio ?? ""}" aria-label="Número do episódio"> <span class="sub">Opcional.</span>`)
           + caixa("categoria", "Categoria do jogo", `${grupo("categoria", r.categorias.map((c) => [c.id, c.nome]), (serie && serie.categoria) || (serie ? "plataforma" : null))}<div class="sub" data-da-categoria>${d.categoria ? esc(categoria().frase) : ""}</div>`, true) + shorts() + observacao();
       } else if (d.tipo === "melhores") {
         const eps = (serie && serie.episodios) || [];
@@ -192,7 +192,7 @@ Object.assign(Janelas.prototype, {
       if (!x) return botao();
       this._fecharJa();
       app.telas.prontos.carregar();
-      app.avisar(x.pausada ? "Na fila. A edição automática está pausada: clique em Continuar na tela Prontos." : "Pronto. Agora é com o Studio: o vídeo aparece em Prontos quando terminar.", "ok");
+      app.avisar(x.pausada ? "Na fila. A edição automática está pausada: clique em Continuar na tela Automático." : "Pronto. Agora é com o Studio: o vídeo aparece em Automático quando terminar.", "ok");
     };
     if (d.tipo === "retrospectiva" && !d.ano) d.ano = r.ano;
     if (d.tipo === "retrospectiva") buscarLives();

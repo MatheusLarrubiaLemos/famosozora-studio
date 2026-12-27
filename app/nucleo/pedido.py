@@ -19,7 +19,8 @@ ORIGENS = ("dono", "serie")
 SIM_NAO = ("shorts", "corretor", "tirar_saidas", "tirar_esperas", "resumir_farm", "top10")
 # o que cada tipo precisa ter respondido. As tres da serie so sao pedidas quando o Studio ja sabe fazer (tem_decisao_da_serie)
 OBRIGATORIOS = {
-    "episodio": ("serie", "episodio", "categoria", "shorts", "observacao", "corretor", "tirar_saidas", "tirar_esperas",
+    # (a serie e o numero do episodio sao opcionais: video solto tambem vale. Sem numero, a publicacao sugere o proximo da serie)
+    "episodio": ("categoria", "shorts", "observacao", "corretor", "tirar_saidas", "tirar_esperas",
                  "resumir_farm", "papo_chato"),
     # (o corretor ainda nao sabe consertar melhores momentos, e a retrospectiva nao gera Shorts: campo que nao faz nada nao aparece)
     "melhores": ("serie", "episodios", "top10", "zoeira", "shorts", "observacao"),
