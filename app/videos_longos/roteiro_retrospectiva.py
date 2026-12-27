@@ -354,8 +354,8 @@ def pedido(candidatos: list, jogos: list, duracao: dict, perfil: dict, conf: dic
             linhas += [f"\n## Jogo {j['n']}: {j['jogo']} ({periodo(j['datas'], ano) or 'data incerta'}; "
                        f"{len(j['eps'])} live(s))" + ("" if j["n"] in obrigatorios else " (opcional)"),
                        *(_linha_candidato(m, ano, sons.do_momento(m) if sons else "") for m in dele)]  # fmt: skip
-    efeitos = (f"camera no máximo 1 a cada {conf['camera_min']:g} min, zoom 1 a cada {conf['zoom_min']:g} min, flash 1 a "
-               f"cada {conf['flash_min']:g} min" + ("" if conf["texto_impacto"] else "; tipo texto DESLIGADO (não use)"))  # fmt: skip
+    efeitos = (f"camera no máximo 1 a cada {conf['camera_min']:g} min, zoom 1 a cada {conf['zoom_min']:g} min, "
+               + rm._regra_do_flash({**conf, "flash_livre": False}) + ("" if conf["texto_impacto"] else "; tipo texto DESLIGADO (não use)"))  # fmt: skip
     return (
         f"Você é o editor-chefe do canal FamosoZora. Monte o ROTEIRO da RETROSPECTIVA {ano}: os melhores momentos do ano, "
         "de várias lives e jogos, num vídeo só. Quem assiste pode nunca ter visto o canal: ele precisa rir, entender e "
@@ -391,7 +391,7 @@ def pedido(candidatos: list, jogos: list, duracao: dict, perfil: dict, conf: dic
         f"- NÚMEROS: só os que estão na lista (nome do jogo, título do momento) ou o ano {ano}. Nada de \"500 mortes\" ou "
         "\"200 lives\": o Studio não tem como provar.\n"
         f"- clima_musica: um de {', '.join(momentos_v2.CLIMAS)}. climax: de 1 a 3 ids, com o último momento do vídeo.\n"
-        f"- efeitos ({', '.join(rm.EFEITOS)}; tempo relativo ao começo do momento): {efeitos}.\n" + dois_sinais.REGRA
+        f"- efeitos ({', '.join(rm.EFEITOS)}; tempo relativo ao começo do momento): {efeitos}.\n" + dois_sinais.REGRA + rm.regra_da_zoeira(conf)
         + ("- top10: as 10 melhores posições do ano (1 = a melhor), ids que estão no vídeo.\n" if conf["top10"] else
            "- top10: deixe a lista vazia (desligado).\n")
         + "- titulo: honesto e chamativo, com o ano. thumbs: 3 ideias nos momentos de maior reação.\n"
@@ -731,6 +731,9 @@ def montar(pasta: Path, fontes: list, perfil: dict, projeto: dict, pedir=None, c
 
     cfg = cfg if cfg is not None else carregar_config()
     conf, ano = config_retrospectiva(cfg, perfil), str(projeto.get("ano") or "")
+    conf, dos_memes = rm.com_ofertas(rm.config_do_projeto(conf, pasta, perfil, cfg), cfg)
+    if conf["confirmado"]:  # cada momento comeca na preparacao e termina depois da reacao
+        fontes = [{**f, "momentos": rm.cortes_melhores(f["momentos"], f, conf, cfg)} if f.get("momentos") else f for f in fontes]
     serie = str(projeto.get("serie") or Path(pasta).name)
     jogos = jogos_do_ano(fontes)
     nomes = {j["n"]: j["jogo"] for j in jogos}
@@ -739,7 +742,7 @@ def montar(pasta: Path, fontes: list, perfil: dict, projeto: dict, pedir=None, c
     todos, repetidos = sem_repetidos(todos, palavras)
     duracao = duracao_alvo(todos, sum(float(f.get("duracao") or 0) for f in fontes) / 3600, conf, nomes)
     candidatos, avisos = pre_selecionar(todos, duracao, conf, nomes)
-    avisos = duracao.pop("avisos") + avisos
+    avisos = duracao.pop("avisos") + avisos + dos_memes
     if repetidos:
         avisos.append(f"{repetidos} momento(s) apareciam em dois vídeos (a live e o episódio dela): ficou um de cada.")
     comum = {"versao": rm.VERSAO, "modo": MODO, "ano": ano, "serie": serie, "duracao": duracao,
@@ -766,10 +769,14 @@ def montar(pasta: Path, fontes: list, perfil: dict, projeto: dict, pedir=None, c
         roteiro = pelo_studio(candidatos, duracao, jogos, perfil, serie, conf, ano, sons)
         if not claude_local.disponivel() and pedir is None:
             avisos.append("Sem o Claude Code: o Studio montou o roteiro sozinho (mais simples).")
-    roteiro["efeitos"], sairam = dois_sinais.conferir(roteiro.get("efeitos"), {m["id"]: m for m in candidatos}, sons)
+    por_id = {m["id"]: m for m in candidatos}
+    roteiro["efeitos"], sairam = dois_sinais.conferir(roteiro.get("efeitos"), por_id, sons)
     avisos += dois_sinais.aviso(sairam)
     bloco_do = roteiro.pop("bloco_do")
     candidatos = [{**m, "bloco": bloco_do.get(m["id"], m["bloco_jogo"])} for m in candidatos]
+    if conf["confirmado"]:
+        roteiro["ordem"] = rm.variar_a_graca(roteiro["ordem"], {m["id"]: m for m in candidatos}, conf)
+    roteiro["efeitos"] = rm.efeitos_da_zoeira(roteiro["efeitos"], roteiro["ordem"], por_id, conf, sons)
     linha, caps = tempos(roteiro["ordem"], candidatos, roteiro["blocos"], conf)
     dados = {
         **comum, "fonte": fonte, "abertura": conf["abertura"], "candidatos": candidatos, **roteiro,

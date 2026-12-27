@@ -9,6 +9,7 @@
 #   python -m qualidade.comparar --serie "nome"     -> os melhores momentos da serie
 #   python -m qualidade.comparar --amostra          -> videos de mentira (so prova que a ferramenta funciona)
 #   python -m qualidade.comparar --conhecimento --projeto "nome"  -> o MESMO Studio, sem e com o que ele aprendeu
+#   python -m qualidade.comparar --cortes --serie "nome"           -> o MESMO roteiro, com o corte antigo e o novo
 #   Opcoes: --antes v1.20.0    --so shorts,episodio,serie    --shorts 6 (0 = todos)    --minutos 10
 #           --escolha (o Claude escolhe os cortes de novo, uma vez por versao: gasta uso)    --do-zero    --nao-abrir
 #
@@ -47,6 +48,7 @@ MODELO = Path(__file__).with_name("resultado.html")
 NOME_DADOS = comum.DADOS_APP.name
 LADOS = {"antes": "Versão anterior", "depois": "Versão nova"}
 CONHECIMENTO = {"antes": "sem o que aprendeu", "depois": "com o que aprendeu"}  # --conhecimento: o codigo e o mesmo
+CORTES = {"antes": "corte antigo", "depois": "corte novo"}  # --cortes: o codigo e o roteiro sao os mesmos
 # cada material: o arquivo que o projeto precisa ter, o passo que gera (o mesmo do Studio) e o tipo (medidas.julgar)
 MATERIAIS = {
     "shorts": {"nome": "Shorts", "precisa": "cortes.json", "tipo": "short",
@@ -188,7 +190,10 @@ def preparar_lado(raiz: Path, dados: Path, trabalho: Path, projetos: list, maxim
     for nome in ("perfis_series", "outro"):
         if (trabalho / nome).is_dir():
             shutil.copytree(trabalho / nome, copia / nome, dirs_exist_ok=True)
-    for nome in ("musicas_usadas.json", "aprendizado_melhores.json"):
+    if (trabalho / "memes").is_dir():  # so lidos: o mesmo arquivo, sem ocupar espaco de novo
+        shutil.copytree(trabalho / "memes", copia / "memes", dirs_exist_ok=True,
+                        copy_function=lambda a, b: ligar(Path(a), Path(b)))  # fmt: skip
+    for nome in ("musicas_usadas.json", "memes_usados.json", "aprendizado_melhores.json"):
         if (trabalho / nome).exists():
             copia.mkdir(parents=True, exist_ok=True)
             shutil.copy2(trabalho / nome, copia / nome)
@@ -372,8 +377,8 @@ def montar_pagina(pasta: Path, estado: dict) -> Path:
             "erros": {x: " ".join(filter(None, (gerou[x].get("erro"), lados[x].get("erro")))) for x in LADOS}})  # fmt: skip
     gravar_json(pasta / "estado.json", estado)
     versoes = {"antes": pedido["antes"].lstrip("v"), "depois": VERSAO}
-    if pedido.get("conhecimento"):
-        versoes = dict(CONHECIMENTO)
+    if pedido.get("conhecimento") or pedido.get("cortes"):
+        versoes = dict(CONHECIMENTO if pedido.get("conhecimento") else CORTES)
     elif versoes["antes"] == versoes["depois"]:
         versoes["depois"] += " em desenvolvimento"
     aberto = {"versoes": versoes, "materiais": materiais}
@@ -410,10 +415,11 @@ def abrir_resultado(pedido: dict, do_zero: bool) -> tuple:
 
 def comparar(pedido: dict, do_zero: bool = False) -> Path:
     """Faz (ou continua) a comparacao e devolve a pagina. pedido = o que o montar_pedido devolve."""
-    aprendeu, nomes = pedido.get("conhecimento"), LADOS
-    if aprendeu:
-        nomes = {x: nome.capitalize() for x, nome in CONHECIMENTO.items()}
-    codigos = {"antes": comum.FERRAMENTAS if aprendeu else codigo_da_versao(pedido["antes"]), "depois": comum.FERRAMENTAS}
+    aprendeu, cortes, nomes = pedido.get("conhecimento"), pedido.get("cortes"), LADOS
+    if aprendeu or cortes:
+        nomes = {x: nome.capitalize() for x, nome in (CONHECIMENTO if aprendeu else CORTES).items()}
+    codigos = {"antes": comum.FERRAMENTAS if aprendeu or cortes else codigo_da_versao(pedido["antes"]),
+               "depois": comum.FERRAMENTAS}  # fmt: skip
     pasta, estado = abrir_resultado(pedido, do_zero)
     tarefas = ["escolher", "gerar", "medir"] if pedido["escolha"] else ["gerar", "medir"]
     passos = [
@@ -453,6 +459,13 @@ def comparar(pedido: dict, do_zero: bool = False) -> Path:
                 if r["erro"]:
                     raise RuntimeError(f"Não consegui preparar a comparação: {r['erro']}")
             guardar(f"conhecimento/{lado}", {"erro": ""})
+        if cortes and f"cortes/{lado}" not in estado["feitos"]:
+            quais = "novos" if lado == "depois" else "antigos"
+            r = rodar_lado(pasta / lado, comum.FERRAMENTAS, ["videos_longos.roteiro_melhores", "--cortes", quais,
+                                                             pasta / lado / "_t" / "shorts" / pedido["trabalhos"]["serie"]])  # fmt: skip
+            if r["erro"]:
+                raise RuntimeError(f"Não consegui preparar a comparação: {r['erro']}")
+            guardar(f"cortes/{lado}", {"erro": ""})
 
     for n, (material, lado, tarefa) in enumerate(passos, 1 + pedido["amostra"]):
         chave = f"{material}/{lado}/{tarefa}"
@@ -506,7 +519,7 @@ def comparar(pedido: dict, do_zero: bool = False) -> Path:
 
 # ------------------------------------------------------------------ o que comparar
 def montar_pedido(projeto="", serie="", antes="", so=(), shorts=6, minutos=10.0, escolha=False, amostra=False,
-                  conhecimento=False) -> dict:  # fmt: skip
+                  conhecimento=False, cortes=False) -> dict:  # fmt: skip
     """Confere e junta o que foi pedido. "trabalhos" = {material: nome do projeto}."""
     if amostra:
         if not (comum.PASTA_APP / "testes" / "amostra_playlist.py").exists():
@@ -528,6 +541,13 @@ def montar_pedido(projeto="", serie="", antes="", so=(), shorts=6, minutos=10.0,
                 raise RuntimeError(f"Não achei o projeto “{nome}” na pasta de trabalho.")
             conferir_videos(pasta)
             trabalhos |= {m: pasta.name for m in materiais_do_projeto(pasta)}
+    if cortes and conhecimento:
+        raise RuntimeError("Compare uma coisa de cada vez: --cortes ou --conhecimento.")
+    if cortes:
+        trabalhos = {m: nome for m, nome in trabalhos.items() if m == "serie"}
+        if not trabalhos:
+            raise RuntimeError("O corte antigo e o novo só existem nos melhores momentos de série e na retrospectiva. Use --serie "
+                               "com o nome dela.")  # fmt: skip
     if conhecimento:
         trabalhos.pop("serie", None)  # na serie o aprendizado so entra no pedido do roteiro, que aqui nao e refeito
         if not amostra and not any((comum.PASTA_CANAL / "aprendizado" / nome).exists()
@@ -537,9 +557,10 @@ def montar_pedido(projeto="", serie="", antes="", so=(), shorts=6, minutos=10.0,
     if not trabalhos:
         raise RuntimeError("Esse projeto ainda não tem o que comparar: escolha os cortes, revise o episódio ou monte o "
                            "roteiro da série antes.")  # fmt: skip
-    return {"trabalhos": trabalhos, "antes": f"v{VERSAO}" if conhecimento else antes or versao_anterior(), "depois": assinatura_do_codigo(),
+    return {"trabalhos": trabalhos, "antes": f"v{VERSAO}" if conhecimento or cortes else antes or versao_anterior(), "depois": assinatura_do_codigo(),
             "shorts": int(shorts), "minutos": float(minutos), "escolha": bool(escolha and "shorts" in trabalhos),
-            "amostra": bool(amostra), **({"conhecimento": True} if conhecimento else {})}  # fmt: skip
+            "amostra": bool(amostra), **({"conhecimento": True} if conhecimento else {}),
+            **({"cortes": True} if cortes else {})}  # fmt: skip
 
 
 def conferir_videos(pasta: Path):
@@ -591,6 +612,7 @@ def ler_e_comparar():
     p.add_argument("--minutos", type=float, default=10, help="tamanho da prévia do episódio")
     p.add_argument("--escolha", action="store_true", help="o Claude escolhe os cortes de novo nas duas versões")
     p.add_argument("--conhecimento", action="store_true", help="o mesmo Studio, sem e com o que ele aprendeu")
+    p.add_argument("--cortes", action="store_true", help="a mesma série, com o corte antigo e com o corte novo")
     p.add_argument("--amostra", action="store_true", help="usa vídeos de mentira")
     p.add_argument("--do-zero", action="store_true", help="não continua a comparação que parou")
     p.add_argument("--nao-abrir", action="store_true", help="não abre a página no fim")
@@ -603,7 +625,7 @@ def ler_e_comparar():
     if set(so) - set(MATERIAIS):
         raise RuntimeError("Em --so use: " + ", ".join(MATERIAIS))
     pedido = montar_pedido(a.projeto, a.serie, a.antes, so, a.shorts, a.minutos, a.escolha, a.amostra,
-                           a.conhecimento)  # fmt: skip
+                           a.conhecimento, a.cortes)  # fmt: skip
     if pedido["escolha"]:
         print("O Claude vai escolher os cortes desse vídeo DUAS vezes (uma por versão). Isso gasta o uso do seu plano.")
         if input("Pode continuar? (s/n) ").strip().lower() not in ("s", "sim"):
@@ -612,6 +634,8 @@ def ler_e_comparar():
     nomes = ", ".join(MATERIAIS[m]["nome"] for m in pedido["trabalhos"])
     if pedido.get("conhecimento"):
         print(f"Comparando sem e com o que o Studio aprendeu: {nomes}.")
+    elif pedido.get("cortes"):
+        print(f"Comparando o corte antigo com o corte novo: {nomes}.")
     else:
         print(f"Comparando a {pedido['antes']} com a versão nova: {nomes}.")
     print("Cada vídeo é gerado duas vezes, então demora. Pode fechar: depois ele continua de onde parou.\n", flush=True)

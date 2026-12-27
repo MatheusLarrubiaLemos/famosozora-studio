@@ -11,7 +11,7 @@ import hashlib
 from bisect import bisect_left
 from pathlib import Path
 
-from nucleo import efeitos_video
+from nucleo import efeitos_video, memes
 from nucleo.comum import ler_json, ler_tempo
 from videos_longos import transicoes, video_inteiro
 
@@ -23,6 +23,7 @@ CONTEXTO_SEG = 2.5
 MONTAGEM_SEG = 1.2  # cada tentativa do meio
 MONTAGEM_MIN = 4  # menos tentativas que isso: o momento fica inteiro
 LINHA_MAX = 42
+MEME_ATRASO = 3.0  # o meme espera ate isso (s) por um lugar sem outro efeito e, se tem som, sem fala
 
 
 def ligados(cfg: dict) -> dict:
@@ -97,18 +98,66 @@ def janela_lenta(pico: float, x: float, y: float, palavras: list) -> tuple | Non
 # --------------------------------------------------------------------------- efeitos e textos em cada peca
 
 
-def enfeitar(pecas: list, inicios: list, roteiro: dict, cfg: dict, conf: dict, cameras: dict) -> dict:
-    """Poe "fx" (camera, zoom) e "textos" nas pecas, com os tempos de cada peca e os tetos do manual contados no
-    video final. cameras = {ep: [x, y, w, h] ou None}. Devolve quantos de cada entraram."""
+def _lugar_do_meme(p: dict, r: float, ficha: dict, palavras: list) -> tuple | None:
+    """(comeco, com som?) do meme na peca, a partir da reacao (r): nunca junto com outro efeito nem com o texto grande. Com alguem
+    falando, ele espera a pausa; sem pausa por perto, aparece sem som. palavras = as do episodio, em ordem."""
+    ocupado = [(f["a"], f["b"]) for f in p.get("fx") or []] + [(t[0], t[1]) for t in p.get("textos") or [] if t[2] == "impacto"]
+    inicios, mudo = [w[0] for w in palavras], None
+    for passo in range(int(MEME_ATRASO * 10) + 1):
+        a = r + 0.1 + passo * 0.1
+        b = a + ficha["dura"]
+        if b > p["dur"] - 0.05:
+            break
+        if any(a < y and b > x for x, y in ocupado):
+            continue
+        if not ficha["som"]:
+            return round(a, 3), False
+        k = bisect_left(inicios, p["a"] + b + 0.05)
+        if not any(w[1] > p["a"] + a - 0.05 for w in palavras[max(0, k - 4) : k]):
+            return round(a, 3), True
+        mudo = mudo or (round(a, 3), False)
+    return mudo
+
+
+def _por_meme(p: dict, r: float, categoria: str, camera, tamanho: tuple, escolha, palavras: list) -> bool:
+    """Escolhe o arquivo, o lugar e o instante do meme desta peca. False = nao coube nenhum."""
+
+    def cabe(ficha):
+        area = memes.lugar(ficha, camera, *tamanho)
+        quando = _lugar_do_meme(p, r, ficha, palavras) if area else None
+        return quando and (area, *quando)
+
+    achou = escolha.um(categoria, cabe)
+    if not achou:
+        return False
+    ficha, (area, a, som) = achou
+    p["meme"] = {"arquivo": ficha["arquivo"], "a": a, "b": round(a + ficha["dura"], 3), "area": area, "som": som,
+                 "alfa": ficha["alfa"], "categoria": categoria}  # fmt: skip
+    return True
+
+
+def enfeitar(pecas: list, inicios: list, roteiro: dict, cfg: dict, conf: dict, cameras: dict, escolha=None,
+             palavras: dict | None = None, tamanho: tuple = (1920, 1080)) -> dict:  # fmt: skip
+    """Poe "fx" (camera, zoom), "textos" e "meme" nas pecas, com os tempos de cada peca e os tetos do manual contados no
+    video final. cameras = {ep: [x, y, w, h] ou None}; escolha = memes.Escolha (None = sem memes); palavras = {ep: [(i, f)]}.
+    Devolve quantos de cada entraram."""
     usa, cat = ligados(cfg), efeitos_video.catalogo()
     usa["zoom"] = usa["zoom"] and cat["efeitos"]["zoom"].get("ligado", True)
     sem_texto = video_inteiro.ligado(cfg, roteiro)  # um video so: nem "5a tentativa", nem contador
     por_id = {m["id"]: m for m in roteiro.get("candidatos") or []}
     minimo = {"camera": conf["camera_min"] * 60, "zoom": conf["zoom_min"] * 60, "texto": 600.0, "contexto": 60.0}
+    pedidos_a_mais = {e.get("tipo") for e in roteiro.get("efeitos") or [] if isinstance(e, dict)}
+    for tipo, teto in (("falha", conf.get("pb_min")), ("meme", conf.get("meme_min"))):  # os do nivel de zoeira
+        if tipo in pedidos_a_mais:
+            minimo[tipo] = float(teto or 0) * 60
+            usa[tipo] = bool(teto) and (escolha is not None if tipo == "meme" else cat["efeitos"]["falha"].get("ligado", True))
     ultimo, conta = {}, {k: 0 for k in minimo}
 
+    def vago(tipo, t):
+        return usa[tipo] and t - ultimo.get(tipo, -1e9) >= minimo[tipo]
+
     def pode(tipo, t):
-        if not usa[tipo] or t - ultimo.get(tipo, -1e9) < minimo[tipo]:
+        if not vago(tipo, t):
             return False
         ultimo[tipo] = t
         conta[tipo] += 1
@@ -116,7 +165,7 @@ def enfeitar(pecas: list, inicios: list, roteiro: dict, cfg: dict, conf: dict, c
 
     pedidos = {}
     for e in roteiro.get("efeitos") or []:
-        if isinstance(e, dict) and e.get("tipo") in ("camera", "zoom", "texto") and e.get("id") in por_id:
+        if isinstance(e, dict) and e.get("tipo") in ("camera", "zoom", "texto", "falha", "meme") and e.get("id") in por_id:
             pedidos.setdefault(e["id"], []).append((tempo_do_efeito(e, por_id[e["id"]]), e))
     vistos = set()
     for p, t0 in zip(pecas, inicios):
@@ -135,12 +184,14 @@ def enfeitar(pecas: list, inicios: list, roteiro: dict, cfg: dict, conf: dict, c
                 if not p["a"] <= t < p["b"]:
                     continue
                 r = t - p["a"]
+                if e["tipo"] == "meme":
+                    continue  # depois dos outros: ele procura um lugar livre
                 if e["tipo"] == "texto":
                     frase = str(e.get("texto") or "").strip()
                     if frase and pode("texto", t0 + r):
                         textos.append([round(r, 2), round(min(p["dur"], r + 1.2), 2), "impacto", frase.upper()])
                     continue
-                dura = CAMERA_SEG if e["tipo"] == "camera" else float(cat["efeitos"]["zoom"]["dura"])
+                dura = CAMERA_SEG if e["tipo"] == "camera" else float(cat["efeitos"][e["tipo"]]["dura"])
                 a = max(0.0, min(r - 0.2, p["dur"] - dura))
                 b = min(p["dur"], a + dura)
                 cam = cameras.get(p["ep"])
@@ -149,7 +200,7 @@ def enfeitar(pecas: list, inicios: list, roteiro: dict, cfg: dict, conf: dict, c
                 if e["tipo"] == "camera":
                     novo = {"tipo": "camera", "a": round(a, 3), "b": round(b, 3), "area": [round(float(v), 4) for v in cam]}
                 else:
-                    novo = efeitos_video.montar("zoom", a, cat, p["dur"], cam, m.get("foco"), bool(m.get("reacao_forte")))
+                    novo = efeitos_video.montar(e["tipo"], a, cat, p["dur"], cam, m.get("foco"), bool(m.get("reacao_forte")))
                 if not novo or any(a < f["b"] and b > f["a"] for f in fx) or not pode(e["tipo"], t0 + a):
                     continue
                 fx.append(novo)
@@ -157,6 +208,12 @@ def enfeitar(pecas: list, inicios: list, roteiro: dict, cfg: dict, conf: dict, c
             p["fx"] = fx
         if textos:
             p["textos"] = textos
+        for t, e in sorted(pedidos.get(p["id"]) or [], key=lambda x: x[0]):
+            if e["tipo"] != "meme" or p.get("vel") or p.get("meme") or not p["a"] <= t < p["b"] or not vago("meme", t0 + t - p["a"]):
+                continue
+            if _por_meme(p, t - p["a"], str(e.get("categoria") or ""), cameras.get(p["ep"]), tamanho, escolha,
+                         (palavras or {}).get(p["ep"]) or []):  # fmt: skip
+                pode("meme", t0 + p["meme"]["a"])
     return conta
 
 

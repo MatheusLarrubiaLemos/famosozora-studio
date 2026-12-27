@@ -17,13 +17,24 @@ from pathlib import Path
 
 from autoedit import momentos_v2
 from autoedit import zonas as zn
-from nucleo.comum import carregar_config, gravar_json, ler_json, tempo_txt
+from nucleo import efeitos_video, memes
+from nucleo import pedido as pedido_do_video
+from nucleo.comum import carregar_config, gravar_json, ler_json, ler_tempo, rodar, tempo_txt
 from publicacao import jeito_do_canal
 from videos_longos import dois_sinais, perfil_serie, video_inteiro
 
 VERSAO = 1
 ARQUIVO = "roteiro.json"
 EFEITOS = ("camera", "zoom", "flash", "lento", "texto")
+# os do nivel de zoeira (nucleo/efeitos_video.ZOEIRA): meme do dono, preto e branco na falha e o deslize na entrada da piada
+MEME, FALHA, NA_PIADA = "meme", "falha", "whip"
+EFEITOS_ZOEIRA = (MEME, FALHA, NA_PIADA)
+MEME_DO_TIPO = {"fail": "falha", "tentativas": "falha", "risada": "risada", "susto": "susto", "clutch": "vitoria",
+                "virada": "vitoria", "chefe": "vitoria"}  # fmt: skip
+TIPOS_DE_PIADA = ("risada", "fail", "susto")
+PREPARACAO_MAX = 12.0  # o corte melhor comeca no maximo tanto antes de onde comecava (s)
+FRASE_MAX = 8.0  # ...e espera no maximo tanto a frase acabar (s)
+REACAO_MAX = 10.0  # ...ou a risada
 MOTIVOS_MUSICA = ("cartela", "montagem", "climax", "acao")
 FAIXA_DURACAO = (0.75, 1.25)  # o roteiro do Claude fica entre 75% e 125% do alvo
 GENEROS_COM_FLASH = ("terror", "horror", "susto")  # o perfil libera flash no susto
@@ -64,12 +75,54 @@ def config_roteiro(cfg: dict | None = None, perfil: dict | None = None) -> dict:
         "flash_min": num("mm_teto_flash_min", 15, 1),
         "camera_min": num("mm_teto_camera_min", 3, 0.5),
         "zoom_min": num("mm_teto_zoom_min", 1, 0.25),
+        "meme_min": num("mm_teto_meme_min", 4, 0.5),
+        "pb_min": float(efeitos_video.catalogo()["efeitos"].get(FALHA, {}).get("a_cada_min") or 6),
+        "piada_min": 1.0,  # o deslize na entrada da piada (so no "doido")
         "texto_impacto": bool(cfg.get("mm_texto_impacto", False)),
         "top10": bool(cfg.get("mm_top10", True)) if top10 is None else bool(top10),
         "shorts_nota": num("mm_shorts_nota", 9, 1, 10),
         "alvo_perfil": perfil.get("duracao_alvo_min"),
         "flash_livre": any(g in str(perfil.get("genero") or "").lower() for g in GENEROS_COM_FLASH),
     }
+
+
+def config_do_projeto(conf: dict, pasta, perfil: dict | None = None, cfg: dict | None = None) -> dict:
+    """Os numeros do roteiro com o nivel de zoeira deste projeto e "confirmado" (o dono clicou em Fazer tudo no pedido dele)."""
+    cfg = cfg if cfg is not None else carregar_config()
+    conf = efeitos_video.com_zoeira(conf, efeitos_video.nivel_da_zoeira(pasta, perfil, cfg))
+    return {**conf, "confirmado": pedido_do_video.confirmado(pedido_do_video.valendo(pasta, cfg))}
+
+
+def com_ofertas(conf: dict, cfg: dict) -> tuple:
+    """(conf com o que o roteiro pode pedir alem dos EFEITOS, avisos). Meme so existe se o nivel deixa e ha arquivo na pasta; o
+    preto e branco da falha, so com pedido confirmado (projeto de antes do pedido continua com os efeitos de sempre)."""
+    memes.preparar_pasta()
+    tem, avisos = memes.listar() if conf["meme_min"] and cfg.get("mm_memes", True) else ({}, [])
+    ofertas = ((MEME,) if tem else ()) + ((FALHA,) if conf.get("confirmado") else ())
+    return {**conf, "ofertas": ofertas, "memes": list(tem)}, avisos
+
+
+def regra_da_zoeira(conf: dict) -> str:
+    """As linhas do pedido ao Claude sobre os efeitos do nivel de zoeira ("" = nenhum: o pedido fica igual ao de antes)."""
+    out, ofertas = "", conf.get("ofertas") or ()
+    if MEME in ofertas:
+        out += (f"- efeitos do tipo meme (o canal tem os arquivos; você escolhe só a categoria e o instante): no máximo 1 a cada "
+                f"{_numero(conf['meme_min'])} min, com \"categoria\" uma de {', '.join(conf['memes'])}. Só logo depois de uma piada "
+                "ou reação que aparece em \"som\"; nunca em momento triste ou de história.\n")  # fmt: skip
+    if FALHA in ofertas:
+        out += (f"- efeitos do tipo falha (a imagem fica preto e branco por 1 s): no máximo 1 a cada {_numero(conf['pb_min'])} min, no "
+                "instante de uma morte ou erro com reação em \"som\".\n")  # fmt: skip
+    return out
+
+
+def _numero(x) -> str:
+    return f"{float(x):.3g}".replace(".", ",")
+
+
+def _regra_do_flash(conf: dict) -> str:
+    if conf["flash_min"] is None:
+        return "flash NENHUM"
+    return ("flash livre nos sustos (série de terror)" if conf["flash_livre"] else f"flash 1 a cada {conf['flash_min']:g} min")
 
 
 def _dur(m: dict) -> float:
@@ -264,8 +317,7 @@ def pedido(candidatos: list, titulos_ep: dict, duracao: dict, perfil: dict, seri
     regras = momentos_v2.secoes_do_manual("B1", "B2", "B6", "B7", "B9")
     eps = "\n".join(f"- EP {ep}: {t}" for ep, t in sorted(titulos_ep.items()))
     efeitos = (f"camera no máximo 1 a cada {conf['camera_min']:g} min, zoom 1 a cada {conf['zoom_min']:g} min, "
-               + ("flash livre nos sustos (série de terror)" if conf["flash_livre"]
-                  else f"flash 1 a cada {conf['flash_min']:g} min")
+               + _regra_do_flash(conf)
                + ("" if conf["texto_impacto"] else "; tipo texto DESLIGADO (não use)"))  # fmt: skip
     return (
         "Você é o editor-chefe do canal FamosoZora. Monte o ROTEIRO do vídeo de MELHORES MOMENTOS DA SÉRIE "
@@ -281,7 +333,7 @@ def pedido(candidatos: list, titulos_ep: dict, duracao: dict, perfil: dict, seri
         + "O que o Studio confere na sua resposta:\n"
         + _regras_da_ordem(conf)
         + f"- abertura: {conf['abertura']} (direto = sem trailer, sem intro: começa no 1º momento).\n"
-        f"- efeitos ({', '.join(EFEITOS)}; tempo relativo ao começo do momento): {efeitos}.\n" + dois_sinais.REGRA
+        f"- efeitos ({', '.join(EFEITOS)}; tempo relativo ao começo do momento): {efeitos}.\n" + dois_sinais.REGRA + regra_da_zoeira(conf)
         + f"- musica: motivo um de {', '.join(MOTIVOS_MUSICA)}; clima um de {', '.join(momentos_v2.CLIMAS)}; "
         "id_ou_cartela = um id ou \"cartela:<ep>\"; tempos relativos (s).\n"
         + ("- top10: as 10 melhores posições (1 = a melhor), ids da ordem.\n" if conf["top10"] else
@@ -400,15 +452,21 @@ def _validar_blocos(blocos, da_ordem: list) -> list:
 
 def _validar_efeitos(efeitos: list, por_id: dict, na_ordem: set, total: float, conf: dict) -> list:
     erros, conta = [], Counter()
+    # "ofertas" = o que foi oferecido ao Claude; sem ela (a conferencia do roteiro pronto), vale tudo o que o Studio sabe fazer
+    tipos = (*EFEITOS, *conf.get("ofertas", EFEITOS_ZOEIRA))
     for k, e in enumerate(efeitos, 1):
-        if not isinstance(e, dict) or e.get("tipo") not in EFEITOS or e.get("id") not in na_ordem:
-            erros.append(f"efeito {k}: tipo precisa ser um de {', '.join(EFEITOS)} num id da ordem")
+        if not isinstance(e, dict) or e.get("tipo") not in tipos or e.get("id") not in na_ordem:
+            erros.append(f"efeito {k}: tipo precisa ser um de {', '.join(t for t in tipos if t != NA_PIADA)} num id da ordem")
             continue
+        if e["tipo"] == MEME and e.get("categoria") not in conf.get("memes", memes.CATEGORIAS):
+            erros.append(f"efeito {k}: a categoria do meme precisa ser uma de {', '.join(conf.get('memes', memes.CATEGORIAS))}")
         conta[e["tipo"]] += 1
     minutos = max(1.0, total / 60)
     tetos = {"camera": max(1.0, minutos / conf["camera_min"]), "zoom": max(1.0, minutos / conf["zoom_min"]),
-             "flash": 10**6 if conf["flash_livre"] else max(1.0, minutos / conf["flash_min"]),
-             "texto": max(1.0, minutos / 10) if conf["texto_impacto"] else 0}  # fmt: skip
+             "flash": 0 if conf["flash_min"] is None else 10**6 if conf["flash_livre"] else max(1.0, minutos / conf["flash_min"]),
+             "texto": max(1.0, minutos / 10) if conf["texto_impacto"] else 0,
+             MEME: max(1.0, minutos / conf["meme_min"]) if conf["meme_min"] else 0,
+             FALHA: max(1.0, minutos / conf["pb_min"]) if conf["pb_min"] else 0}  # fmt: skip
     for tipo, teto in tetos.items():
         if conta[tipo] > math.floor(teto):
             erros.append(f"efeitos: {conta[tipo]} de {tipo} passa do teto ({math.floor(teto)} neste vídeo)")
@@ -455,17 +513,312 @@ def _efeitos_do_studio(ordem: list, por_id: dict, conf: dict, sons=None) -> list
     out, t, ultimo = [], 0.0, {}
     total = sum(_dur(por_id[i]) for i in ordem) / 60
     sobra = {"camera": max(1, math.floor(total / conf["camera_min"])), "zoom": max(1, math.floor(total / conf["zoom_min"]))}
+    ofertas = conf.get("ofertas") or ()
+    for tipo, chave in ((MEME, "meme_min"), (FALHA, "pb_min")):
+        if tipo in ofertas:
+            sobra[tipo] = max(1, math.floor(total / conf[chave]))
+
+    def cabe(tipo, chave, quando):
+        return sobra.get(tipo) and quando - ultimo.get(tipo, -1e9) >= conf[chave] * 60
+
+    def entra(tipo, quando, efeito):
+        out.append({**efeito, "tipo": tipo})
+        ultimo[tipo] = quando
+        sobra[tipo] -= 1
+
     for i in ordem:
         m = por_id[i]
         rel = max(0.0, float(m.get("pico", m["inicio"])) - m["inicio"])
         tipo = "camera" if m.get("reacao_forte") else "zoom"
-        cabe = sobra[tipo] and t + rel - ultimo.get(tipo, -1e9) >= conf[f"{tipo}_min"] * 60
-        if cabe and sons and sons.confirma(m, m["inicio"] + rel):
-            out.append({"id": i, "tipo": tipo, "tempo": round(rel, 1)})
-            ultimo[tipo] = t + rel
-            sobra[tipo] -= 1
+        if m.get("tipo") in ("fail", "tentativas") and cabe(FALHA, "pb_min", t + rel):
+            tipo = FALHA
+        chave = "pb_min" if tipo == FALHA else f"{tipo}_min"
+        categoria = MEME_DO_TIPO.get(m.get("tipo"))
+        meme = categoria in (conf.get("memes") or ()) and cabe(MEME, "meme_min", t + rel)
+        if (meme or cabe(tipo, chave, t + rel)) and sons and sons.confirma(m, m["inicio"] + rel):
+            if cabe(tipo, chave, t + rel):
+                entra(tipo, t + rel, {"id": i, "tempo": round(rel, 1)})
+            if meme:
+                entra(MEME, t + rel, {"id": i, "tempo": round(rel, 1), "categoria": categoria})
+        if conf.get("zoeira") == "doido" and sons:  # no doido, as outras reacoes do momento tambem ganham zoom
+            for r in _reacoes(sons, m):
+                perto = [x for x in out if x["id"] == i and x["tipo"] != MEME and abs(x["tempo"] - r) < 4]
+                if not perto and cabe("zoom", "zoom_min", t + r):
+                    entra("zoom", t + r, {"id": i, "tempo": round(r, 1)})
         t += _dur(m)
     return out
+
+
+def _reacoes(sons, m: dict) -> list:
+    """Os instantes (do comeco do momento) em que o detector ouviu uma reacao, em ordem."""
+    from autoedit import eventos
+
+    achados = eventos.na_janela(sons._ler(m["ep"])[0], m["inicio"], m["fim"], dois_sinais.CONFIRMAM)
+    return [e["inicio"] - m["inicio"] for e in achados if e["inicio"] >= m["inicio"]]
+
+
+def efeitos_da_zoeira(efeitos: list, ordem: list, por_id: dict, conf: dict, sons) -> list:
+    """Os efeitos ja conferidos (dois_sinais) com a regra da reacao tambem no meme e no preto e branco e, no "doido", o deslize na
+    entrada dos momentos de piada: um por minuto, no maximo."""
+    from videos_longos.imagem_melhores import tempo_do_efeito
+
+    out = [e for e in efeitos if not isinstance(e, dict) or e.get("tipo") not in (MEME, FALHA)
+           or sons.confirma(por_id[e["id"]], tempo_do_efeito(e, por_id[e["id"]]))]  # fmt: skip
+    if conf["piada_min"] is None:
+        return out
+    com_flash, t, ultimo = {e.get("id") for e in out if isinstance(e, dict) and e.get("tipo") == "flash"}, 0.0, -1e9
+    for i in ordem:
+        m = por_id[i]
+        piada = m.get("tipo") in TIPOS_DE_PIADA and i not in com_flash and t - ultimo >= conf["piada_min"] * 60
+        if t and piada and sons.confirma(m, float(m.get("pico", m["inicio"]))):
+            out.append({"id": i, "tipo": NA_PIADA, "tempo": 0.0})
+            ultimo = t
+        t += _dur(m)
+    return out
+
+
+def efeitos_do_nivel(roteiro: dict, conf: dict) -> dict:
+    """O roteiro sem o que o nivel de agora nao usa (o dono pode ter mudado a zoeira depois do roteiro): no leve, nenhuma transicao
+    diferente; o deslize da piada, so no doido. Os tetos de cada tipo sao do imagem_melhores.enfeitar."""
+    fora = ({"flash"} if conf["flash_min"] is None else set()) | (set() if conf["piada_min"] else {NA_PIADA})
+    efeitos = roteiro.get("efeitos") or []
+    if not any(isinstance(e, dict) and e.get("tipo") in fora for e in efeitos):
+        return roteiro
+    return {**roteiro, "efeitos": [e for e in efeitos if not (isinstance(e, dict) and e.get("tipo") in fora)]}
+
+
+# --------------------------------------------------------------------------- cortes melhores (so com pedido confirmado)
+
+
+def acontecimentos(pasta) -> list:
+    """O que foi visto na live inteira (analise\\acontecimentos.json), em ordem: [{"inicio", "fim", "tipo", "o_que", "confianca"}].
+    [] se o arquivo nao existe. Item quebrado e pulado."""
+    dados = ler_json(Path(pasta) / "analise" / "acontecimentos.json", None)
+    if isinstance(dados, dict):
+        dados = next((dados[k] for k in ("acontecimentos", "itens", "lista") if isinstance(dados.get(k), list)), None)
+    out = []
+    for x in dados if isinstance(dados, list) else []:
+        try:
+            a, b = float(ler_tempo(x["inicio"])), float(ler_tempo(x["fim"]))
+            certeza = {"alta": 0.9, "media": 0.6, "média": 0.6, "baixa": 0.3}.get(x.get("confianca"), x.get("confianca"))
+            certeza = 0.0 if certeza is None else float(certeza)
+            if 0 <= a < b:
+                out.append({"inicio": a, "fim": b, "tipo": str(x.get("tipo") or ""), "confianca": certeza,
+                            "o_que": str(x.get("o_que") or "").strip()[:100]})  # fmt: skip
+        except (KeyError, TypeError, ValueError, AttributeError):
+            continue
+    return sorted(out, key=lambda x: x["inicio"])
+
+
+CERTEZA_MIN = 0.6  # conquista ou derrota vista com menos certeza que isso nao vira candidato
+CANDIDATO_MAX = 45.0  # de uma conquista comprida, o fim dela (e onde ela acontece)
+
+
+def _dos_acontecimentos(momentos: list, vistos: list, ep, zonas: list, palavras: list, limite: float, limites: dict) -> list:
+    """Os momentos + as conquistas e derrotas que ninguem marcou. A que ja esta num momento so diz que ele avanca a historia."""
+    from autoedit import bordas
+
+    momentos, novos = [dict(m) for m in momentos], []
+    pausas = bordas.Pausas([w[:2] for w in palavras])
+    for k, x in enumerate((x for x in vistos if x["tipo"] in ("conquista", "derrota") and x["confianca"] >= CERTEZA_MIN), 1):
+        dentro = [m for m in momentos if m["inicio"] < x["fim"] and m["fim"] > x["inicio"]]
+        if dentro:
+            if x["tipo"] == "conquista":
+                max(dentro, key=lambda m: min(m["fim"], x["fim"]) - max(m["inicio"], x["inicio"]))["progresso"] = True
+            continue
+        a, b = max(x["inicio"], x["fim"] - CANDIDATO_MAX), x["fim"]
+        falta = max(0.0, limites["minimo"] - (b - a))
+        a, b = bordas.ajustar(max(0.0, a - 0.7 * falta), min(limite, b + 0.3 * falta), pausas, limite)
+        certo = zn.encaixar(a, b, zonas, limites["minimo"]) if b > a else None
+        if certo is None or any(m["inicio"] < certo[1] and m["fim"] > certo[0] for m in [*momentos, *novos]):
+            continue
+        a, b = certo
+        venceu = x["tipo"] == "conquista"
+        novos.append({
+            "id": f"ep{int(ep):02d}_a{k:02d}", "ep": ep, "inicio": round(a, 3), "fim": round(b, 3),
+            "pico": round(min(max(x["fim"] - 1.0, a), b), 3), "nota": 7.5 if venceu else 7.0,
+            "tipo": "clutch" if venceu else "fail", "clima": "epico" if venceu else "caotico", "titulo": x["o_que"],
+            "contexto_tela": "", "tentativas": [], "reacao_forte": False, "progresso": venceu,
+            "por_que": f"visto na tela: {x['o_que'] or x['tipo']}"})  # fmt: skip
+    return sorted(momentos + novos, key=lambda m: m["inicio"])
+
+
+def _juntar_tentativas(momentos: list, vistos: list, zonas: list, maximo: float) -> list:
+    """Dois momentos da mesma tentativa viram um so (se couber num momento): um sem o outro nao tem graca."""
+    faixas, out = [x for x in vistos if x["tipo"] == "tentativa"], []
+    k = 0
+    for m in momentos:
+        while k < len(faixas) and faixas[k]["fim"] <= m["inicio"]:
+            k += 1
+        f = faixas[k] if k < len(faixas) and faixas[k]["inicio"] <= m["inicio"] else None
+        antes = out[-1] if out else None
+        if f and antes and antes["fim"] > f["inicio"] and m["fim"] - antes["inicio"] <= maximo and not any(
+                float(z["inicio"]) < m["inicio"] and float(z["fim"]) > antes["fim"] for z in zonas):  # fmt: skip
+            forte = max(antes, m, key=lambda x: x["nota"])
+            out[-1] = {**forte, "inicio": antes["inicio"], "fim": max(antes["fim"], m["fim"]),
+                       "tentativas": [*(antes.get("tentativas") or []), *(m.get("tentativas") or [])],
+                       "progresso": bool(antes.get("progresso") or m.get("progresso")),
+                       "reacao_forte": bool(antes.get("reacao_forte") or m.get("reacao_forte"))}  # fmt: skip
+        else:
+            out.append(m)
+    return out
+
+
+def _primeira_frase(desde: float, ate: float, palavras: list, inicios: list) -> float | None:
+    """Onde comeca a primeira frase dita entre 'desde' e 'ate' (com um respiro antes). None = nenhuma frase comeca ali."""
+    from bisect import bisect_left
+
+    for k in range(bisect_left(inicios, desde), bisect_left(inicios, ate)):
+        antes = palavras[k - 1][1] if k else -1e9
+        if inicios[k] - antes >= 0.3:
+            return max(desde, inicios[k] - 0.15)
+    return None
+
+
+def _comeco_do_assunto(m: dict, leitura: dict, palavras: list, inicios: list) -> float:
+    """A preparacao ligada ao desfecho deste momento (papeis) ou, sem ela, a primeira fala do assunto. Nunca mais de PREPARACAO_MAX
+    antes, e nunca depois de onde ja comecava."""
+    from bisect import bisect_left, bisect_right
+
+    a, cedo = float(m["inicio"]), max(0.0, float(m["inicio"]) - PREPARACAO_MAX)
+    # os blocos da leitura vao em ordem e nao se cruzam: so interessam os que encostam no momento
+    k = max(0, bisect_right(leitura["inicios"], a) - 1)
+    blocos = [b for b in leitura["blocos"][k : bisect_left(leitura["inicios"], m["fim"])] if b["fim"] > a]
+    por_id = leitura["por_id"]
+    dele = [b for b in blocos if b["papel"] == "desfecho"]
+    preparam = [por_id[i] for b in dele for i in b.get("depende_de") or [] if i in por_id]
+    preparam = [p for p in preparam if p["inicio"] < a and p["fim"] > cedo]
+    if preparam:
+        comeco = min(p["inicio"] for p in preparam)
+    else:
+        bloco = next((b for b in blocos if b["inicio"] < a < b["fim"] and b["papel"] != "tempo_morto"), None)
+        if bloco:
+            comeco = bloco["inicio"]
+        else:  # sem a leitura da live: o comeco da fala que ja vinha emendada (se ele estiver perto)
+            k = bisect_left(inicios, a) - 1
+            if k < 0 or a - palavras[k][1] > 1.2:
+                return a
+            while k > 0 and inicios[k] - palavras[k - 1][1] <= 1.2 and inicios[k] >= cedo:
+                k -= 1
+            return max(cedo, inicios[k] - 0.15) if inicios[k] >= cedo else a
+    # os tempos da leitura sao segundos cheios: um segundo de folga para nao perder a primeira palavra
+    achou = _primeira_frase(max(cedo, comeco - 1.0), a, palavras, inicios)
+    return a if achou is None else achou
+
+
+def _fim_da_reacao(m: dict, eventos_do_video: list, palavras: list, inicios: list) -> float:
+    """O fim da risada (ou do grito) e da frase em que o momento acabava. Nunca antes de onde ja terminava."""
+    from bisect import bisect_right
+
+    from autoedit import eventos
+
+    fim = b = float(m["fim"])
+    for e in eventos.na_janela(eventos_do_video, b - 1.0, b + 1.0, eventos.REACOES):
+        if e["inicio"] >= m["inicio"]:
+            b = max(b, min(e["fim"], fim + REACAO_MAX))
+    k = bisect_right(inicios, b + 0.6) - 1
+    if k < 0 or palavras[k][1] <= b:
+        return b
+    acaba = palavras[k][1]
+    while k + 1 < len(palavras) and inicios[k + 1] - acaba <= 0.6:
+        k += 1
+        acaba = max(acaba, palavras[k][1])
+        if acaba - b > FRASE_MAX:
+            return fim  # fala sem parar: o fim de antes ja estava numa pausa
+    return acaba
+
+
+def cortes_melhores(momentos: list, fonte: dict, conf: dict, cfg: dict, sons=None, novos: bool = True) -> list:
+    """10.3 do plano: cada momento de UMA live comeca onde a graca se entende e termina depois da reacao, com mm_respiro. So estica:
+    nada do que ja estava no momento sai. Nao entra em zona proibida nem no momento vizinho. fonte = {"ep", "pasta", "fim_util" ou
+    "duracao"}. "corte_antigo" guarda [inicio, fim] de antes (qualidade/comparar.py). novos = False: so as bordas."""
+    from bisect import bisect_right
+
+    from autoedit import papeis
+    from videos_longos.pedido_edicao import carregar_palavras
+
+    if not momentos and not novos:
+        return []
+    pasta = Path(fonte["pasta"])
+    palavras, leitura = carregar_palavras(pasta), papeis.ler(pasta)
+    blocos = sorted(leitura.get("blocos") or [], key=lambda b: b["inicio"])
+    leitura = {"blocos": blocos, "inicios": [b["inicio"] for b in blocos], "por_id": {b["id"]: b for b in blocos}}
+    inicios = [w[0] for w in palavras]
+    ouvidos = (sons or dois_sinais.Sons([fonte]))._ler(fonte["ep"])[0]
+    zonas = zn.juntar(list(fonte.get("zonas") or zn.da_fonte(pasta)))
+    limite = float(fonte.get("fim_util") or fonte.get("duracao") or 0) or max([m["fim"] for m in momentos] + [0.0])
+    limites = momentos_v2.config_momentos(cfg)
+    lista = sorted(momentos, key=lambda m: m["inicio"])
+    if novos:
+        vistos = acontecimentos(pasta)
+        lista = _dos_acontecimentos(lista, vistos, fonte["ep"], zonas, palavras, limite, limites)
+        lista = _juntar_tentativas(lista, vistos, zonas, limites["maximo"])
+    out = []
+    for k, m in enumerate(lista):
+        a0, b0 = float(m["inicio"]), float(m["fim"])
+        cedo = max([float(z["fim"]) for z in zonas if float(z["fim"]) <= a0 + 0.01] + ([out[-1]["fim"]] if out else []), default=0.0)
+        tarde = min([limite, *(float(z["inicio"]) for z in zonas if float(z["inicio"]) >= b0 - 0.01),
+                     *([lista[k + 1]["inicio"]] if k + 1 < len(lista) else [])])  # fmt: skip
+        a, b = _comeco_do_assunto(m, leitura, palavras, inicios), _fim_da_reacao(m, ouvidos, palavras, inicios)
+        if a < cedo:  # a preparacao ja aparece no momento de antes (ou esta numa zona): a primeira frase depois dele
+            a = _primeira_frase(cedo, a0, palavras, inicios) or a0
+        a = min(a, a0)
+        b = b if b0 < b <= tarde else b0
+        j = bisect_right(inicios, b - 0.01)
+        proxima = inicios[j] - 0.05 if j < len(inicios) else limite
+        respiro = max(0.0, min(conf["respiro"], proxima - b, tarde - b))
+        maximo = max(b0 - a0, limites["maximo"])
+        if b + respiro - a > maximo:  # nao cabe tudo: a reacao vale mais que a preparacao
+            a = a0
+        if b + respiro - a > maximo:
+            b, respiro = b0, 0.0
+        novo = {**m, "inicio": round(a, 3), "fim": round(b + respiro, 3)}
+        if (novo["inicio"], novo["fim"]) != (round(a0, 3), round(b0, 3)):
+            novo["corte_antigo"], novo["respiro"] = [a0, b0], round(respiro, 3)
+        out.append(novo)
+    return out
+
+
+def variar_a_graca(ordem: list, por_id: dict, conf: dict) -> list:
+    """Dois momentos seguidos com o mesmo tipo de graca: o segundo troca de lugar com o proximo, dentro do mesmo bloco. So quando o
+    dono deixou a ordem livre (mm_ordem_por_episodio desligado); quem abre o bloco e o fim do video nao saem do lugar."""
+    if conf["ordem_por_episodio"] or conf["inteiro"]:
+        return ordem
+    ordem = list(ordem)
+    for k in range(1, len(ordem) - 2):
+        a, b, c = (por_id[i] for i in ordem[k - 1 : k + 2])
+        juntos = bloco_de(a) == bloco_de(b) == bloco_de(c)
+        if juntos and a.get("tipo") and a.get("tipo") == b.get("tipo") != c.get("tipo"):
+            ordem[k], ordem[k + 1] = ordem[k + 1], ordem[k]
+    return ordem
+
+
+def recortar(pasta: Path, novos: bool) -> int:
+    """Para o teste cego (qualidade/comparar.py, sempre numa COPIA do projeto): o MESMO roteiro com os cortes de antes ou com os
+    cortes melhores. Devolve quantos momentos do video sao diferentes entre os dois."""
+    from videos_longos import revisao_serie
+
+    rot, c = guardado(pasta), revisao_serie.contexto(pasta)
+    if not rot or not rot.get("ordem"):
+        raise RuntimeError("Ainda não tem roteiro: rode a análise da série antes.")
+    antigos = []
+    for m in rot["candidatos"]:
+        a, b = m.get("corte_antigo") or (m["inicio"], m["fim"])
+        antigos.append({**{k: v for k, v in m.items() if k not in ("corte_antigo", "respiro")}, "inicio": a, "fim": b})
+    na_ordem, novo = set(rot["ordem"]), {}
+    for ep in sorted({m["ep"] for m in antigos}):
+        if ep in c["eps"]:
+            # os que estao no video primeiro: um candidato de fora nao pode segurar a borda deles
+            dele = [m for m in antigos if m["ep"] == ep and m["id"] in na_ordem]
+            novo.update({m["id"]: m for m in cortes_melhores(dele, c["eps"][ep], c["conf"], c["cfg"], novos=False)})
+    mudaram = sum(1 for m in novo.values() if m.get("corte_antigo"))
+    candidatos = [novo.get(m["id"], m) for m in antigos] if novos else antigos
+    if c["conf"]["inteiro"]:  # os cortes antigos perderam a emenda das cenas quase coladas: junta de novo
+        zonas = {ep: zn.juntar(list(f.get("zonas") or [])) for ep, f in c["eps"].items()}
+        candidatos = video_inteiro.juntar_cenas(rot["ordem"], candidatos, zonas)
+    rot["candidatos"] = candidatos
+    gravar_json(Path(pasta) / ARQUIVO, revisao_serie.refazer(rot, c["conf"]))
+    return mudaram
 
 
 def _sem_leves_demais(bloco: list) -> list:
@@ -551,7 +904,8 @@ def linha_do_tempo(ordem: list, por_id: dict, conf: dict, sem_cartela=()) -> lis
         if novo:
             t += 0.0 if bloco_de(m) in sem_cartela else conf["cartela"]
         else:
-            t += video_inteiro.regras_de(m)["respiro"] if conf.get("inteiro") else conf["respiro"]
+            respiro = video_inteiro.regras_de(m)["respiro"] if conf.get("inteiro") else conf["respiro"]
+            t += max(0.0, respiro - float(por_id[out[-1]["id"]].get("respiro") or 0))
         out.append({"id": i, "ep": m["ep"], "inicio_video": round(t, 2), "fim_video": round(t + _dur(m), 2),
                     "cartela": novo})  # fmt: skip
         t += _dur(m)
@@ -583,15 +937,17 @@ def montar(pasta: Path, episodios: list, perfil: dict, serie: str, pedir=None, c
     from nucleo import claude_local
 
     cfg = cfg if cfg is not None else carregar_config()
-    conf = config_roteiro(cfg, perfil)
+    conf, dos_memes = com_ofertas(config_do_projeto(config_roteiro(cfg, perfil), pasta, perfil, cfg), cfg)
     momentos, titulos_ep, para_horas = [], {}, []
     for e in episodios:
         titulos_ep[e["ep"]] = e.get("titulo") or ""
-        momentos += [m for m in momentos_v2.guardados(e["pasta"]) or [] if m.get("id")]
+        dele = [m for m in momentos_v2.guardados(e["pasta"]) or [] if m.get("id")]
         para_horas.append({**e, "zonas": zn.da_fonte(e["pasta"])})
+        momentos += cortes_melhores(dele, para_horas[-1], conf, cfg) if conf["confirmado"] else dele
     horas_ep = {e["ep"]: horas_de_gameplay([e]) for e in para_horas}
     duracao = duracao_alvo(momentos, sum(horas_ep.values()), conf)
     candidatos, avisos = pre_selecionar(momentos, duracao["alvo"], conf, horas_ep)
+    avisos += dos_memes
     if not candidatos:
         dados = {"versao": VERSAO, "fonte": "", "duracao": duracao, "candidatos": [], "ordem": [],
                  "avisos": avisos + ["Nenhum momento bom para montar o vídeo."]}  # fmt: skip
@@ -629,7 +985,10 @@ def montar(pasta: Path, episodios: list, perfil: dict, serie: str, pedir=None, c
         zonas = {e["ep"]: zn.juntar(list(e.get("zonas") or [])) for e in para_horas}
         roteiro["ordem"], candidatos = ordem, video_inteiro.juntar_cenas(ordem, candidatos, zonas)
         por_id = {m["id"]: m for m in candidatos}
+    elif conf["confirmado"]:
+        roteiro["ordem"] = variar_a_graca(roteiro["ordem"], por_id, conf)
     roteiro["efeitos"], sairam = dois_sinais.conferir(roteiro.get("efeitos"), por_id, sons)
+    roteiro["efeitos"] = efeitos_da_zoeira(roteiro["efeitos"], roteiro["ordem"], por_id, conf, sons)
     avisos += dois_sinais.aviso(sairam)
     linha = linha_do_tempo(roteiro["ordem"], por_id, conf)
     blocos = roteiro.get("blocos") or []
@@ -670,3 +1029,16 @@ def anotar_analise(pasta: Path, avisos: list, de_fora: dict):
 def guardado(pasta: Path) -> dict | None:
     dados = ler_json(Path(pasta) / ARQUIVO, None)
     return dados if isinstance(dados, dict) and dados.get("versao") == VERSAO else None
+
+
+def main():
+    """So o qualidade/comparar.py usa: python -m videos_longos.roteiro_melhores --cortes antigos|novos <pasta do projeto>."""
+    import sys
+
+    if len(sys.argv) != 4 or sys.argv[1] != "--cortes" or sys.argv[2] not in ("antigos", "novos"):
+        raise SystemExit("Uso: roteiro_melhores --cortes antigos|novos <pasta do projeto da série>")
+    print(f"{recortar(Path(sys.argv[3]), sys.argv[2] == 'novos')} momento(s) do vídeo mudam com os cortes novos.", flush=True)
+
+
+if __name__ == "__main__":
+    rodar(main)

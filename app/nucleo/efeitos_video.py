@@ -509,3 +509,49 @@ def grafo(entrada: str, saida: str, lista: list, L: int, A: int, fps, nome: str 
             atual = f"{eu}f"
     out.append(f"[{atual}]null[{saida}]")
     return ";".join(out)
+
+
+# --------------------------------------------------------------------------- o nivel de zoeira
+
+# Quanto o video brinca. NAO e outro catalogo: sao multiplicadores dos tetos que ja existem (mm_teto_*_min no config.json e o
+# "a_cada_min" da falha no catalogo). 2 = metade das vezes; 1 = como sempre; None = nenhum. Todo efeito continua precisando de uma
+# reacao no lugar: o nivel so muda quantos cabem.
+ZOEIRA = {
+    "leve": {"nome": "Leve", "frase": "Calmo: poucos zooms, sem memes e sem transição diferente.",
+             "zoom_min": 2.0, "camera_min": 2.0, "flash_min": None, "meme_min": None, "pb_min": 10 / 6, "piada_min": None},
+    "normal": {"nome": "Normal", "frase": "O de todo dia: até um zoom por minuto e um meme a cada 4 minutos.",
+               "zoom_min": 1.0, "camera_min": 1.0, "flash_min": 1.0, "meme_min": 1.0, "pb_min": 1.0, "piada_min": None},
+    "doido": {"nome": "Doido", "frase": "Para vídeo raro: até 3 zooms por minuto, meme a cada minuto e meio e transição na piada.",
+              "zoom_min": 1 / 3, "camera_min": 0.5, "flash_min": 1 / 3, "meme_min": 0.375, "pb_min": 0.5, "piada_min": 1.0},
+}  # fmt: skip
+ZOEIRA_PADRAO = "normal"
+
+
+def niveis_de_zoeira(episodio: bool = False) -> list:
+    """Para a tela: [{"nivel", "nome", "frase", "padrao"}], do mais calmo ao mais doido. episodio = a pergunta e de um episodio de
+    serie: "doido" nem aparece."""
+    return [{"nivel": n, "nome": d["nome"], "frase": d["frase"], "padrao": n == ZOEIRA_PADRAO}
+            for n, d in ZOEIRA.items() if not (episodio and n == "doido")]  # fmt: skip
+
+
+def nivel_da_zoeira(pasta, perfil: dict | None = None, cfg: dict | None = None) -> str:
+    """O nivel deste projeto: o do pedido dele; sem resposta la, o que a serie lembra; sem nada, "normal". "doido" so vale quando
+    o dono pediu NESTE projeto (a memoria da serie nao repete sozinha) e nunca num episodio de serie."""
+    from nucleo import pedido
+
+    d = pedido.valendo(pasta, cfg) or {}
+    do_pedido, da_serie = d.get("zoeira"), (perfil or {}).get("zoeira")
+    if do_pedido in ZOEIRA:
+        return ZOEIRA_PADRAO if do_pedido == "doido" and d.get("tipo") == "episodio" else do_pedido
+    return da_serie if da_serie in ZOEIRA and da_serie != "doido" else ZOEIRA_PADRAO
+
+
+def com_zoeira(conf: dict, nivel: str) -> dict:
+    """Os numeros do roteiro (roteiro_melhores.config_roteiro) com os tetos deste nivel. Teto None = nenhum. Em "normal" os
+    numeros de sempre nao mudam."""
+    nivel = nivel if nivel in ZOEIRA else ZOEIRA_PADRAO
+    out = {**conf, "zoeira": nivel}
+    for chave, vezes in ZOEIRA[nivel].items():
+        if chave.endswith("_min") and chave in conf:
+            out[chave] = None if vezes is None or conf[chave] is None else conf[chave] * vezes
+    return out
