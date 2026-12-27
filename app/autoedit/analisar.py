@@ -6,6 +6,8 @@
 #   1.19.3: 2, 3 e 4 rodam AO MESMO TEMPO (so leem a versao leve, nenhuma precisa da outra), e 5, 6 e 7 tambem
 #   (cada uma faz os seus pedidos ao Claude). A tela ve uma linha so por grupo (base.em_grupo).
 #   Junto com 2, 3 e 4 roda o detector de risadas, gritos e sustos (eventos.py; desliga com detector_sons no config).
+#   Series no automatico (docs/PLANO SERIES.md, Fase 3): com "olhar_live" ligado e o pedido do episodio confirmado, a etapa 5 vira "olhar a live
+#   inteira" (olhar_live.py) e "tem alguem na camera?" (presenca.py). Desligado, tudo como sempre foi.
 # Mudar a predefinicao depois e instantaneo: sugerir() so refaz a conta com os sinais guardados.
 #
 # Uso (a tela roda escondido e le o progresso):
@@ -23,8 +25,10 @@ from autoedit import (
     decidir_cortes,
     eventos,
     melhores_momentos,
+    olhar_live,
     papeis,
     predefinicoes,
+    presenca,
     proxy,
     sinais_audio,
     sinais_video,
@@ -171,10 +175,12 @@ def juntas(tarefas: dict, evento: threading.Event) -> dict:
 
 
 def analisar_longo(pasta: Path, usar_claude: bool = True, cancelar=None, avisar=print, pedir_cenas=None,
-                   pedir_fala=None, pedir_melhores=None, adiantada=None) -> dict:  # fmt: skip
+                   pedir_fala=None, pedir_melhores=None, adiantada=None, pedir_olhar=None,
+                   pedir_presenca=None) -> dict:  # fmt: skip
     """Todas as etapas da live. Devolve {"sugestoes", "introducao", "avisos", "tempos"}.
     adiantada = proxy.VersaoLeveAdiantada que a transcricao ja comecou (a etapa 1 espera ela)."""
     pasta = Path(pasta)
+    presenca.limpar_sobras()  # fotos que uma analise fechada a forca deixou (de qualquer live): saem agora
     video, dur = info_projeto(pasta)
     if not video.exists():
         raise RuntimeError(f"Não achei o vídeo original: {video}. Ele foi movido ou renomeado?")
@@ -202,7 +208,8 @@ def analisar_longo(pasta: Path, usar_claude: bool = True, cancelar=None, avisar=
         if adiantada is not None:
             etapa("espera_versao_leve", lambda: adiantada.esperar((1, n), parar))
         return _etapas_longo(pasta, video, dur, pa, cfg, camera, jogo, evento, parar, avisos, tempos, n, etapa,
-                             usar_claude, avisar, pedir_cenas, pedir_fala, pedir_melhores)  # fmt: skip
+                             usar_claude, avisar, pedir_cenas, pedir_fala, pedir_melhores, pedir_olhar,
+                             pedir_presenca)  # fmt: skip
     finally:
         usar_pesos(None)
 
@@ -222,8 +229,42 @@ def _escutar_sons(video: Path, pasta: Path, parar, avisos: list, etapa) -> dict 
         progresso(*etapa, "Risadas e gritos", 1.0)  # ja estava guardado, ou falhou: a barra nao pode ficar parada
 
 
+class _Parar:
+    """O Cancelar da analise com a cara de um threading.Event (e o que os pedidos ao Claude olham)."""
+
+    def __init__(self, parar):
+        self.is_set = parar
+
+
+def _pedido_para_olhar(pasta: Path, cfg: dict) -> dict | None:
+    """O pedido do episodio, se e para olhar a live inteira: chave ligada e pedido confirmado pelo dono. None = como sempre."""
+    if not cfg.get("olhar_live"):
+        return None
+    from nucleo import pedido
+
+    d = categorias.pedido_do_episodio(pasta)
+    return d if d and pedido.confirmado(d) else None
+
+
+def _olhar_tudo(video, px, pasta, dur, camera, jogo, cfg, pedido_do_dono, sem_certeza, evento, avisar, n_etapa, etapa,
+                pedir_olhar, pedir_presenca) -> dict:  # fmt: skip
+    """A live inteira e, se ligado, quem esta na camera (um depois do outro: dividem a etapa 5 e o limite do Claude)."""
+    com_presenca = bool(cfg.get("presenca_ligada", True))
+    sobre = {"jogo": pedido_do_dono["jogo"], "categoria": categorias.da(pedido_do_dono["categoria"])["nome"]}
+    visto = etapa("olhar", lambda: olhar_live.olhar(
+        video, px, pasta, dur, camera, jogo, sobre, None, sem_certeza, evento, avisar, n_etapa, pedir_olhar, True,
+        (0.0, 0.8 if com_presenca else 1.0)))  # fmt: skip
+    avisos = [visto.get("aviso")]
+    if com_presenca:
+        avisos.append(etapa("presenca", lambda: presenca.procurar(
+            video, px, pasta, dur, camera, evento, avisar, n_etapa, pedir_presenca, True, (0.8, 1.0))).get("aviso"))  # fmt: skip
+    progresso(*n_etapa, olhar_live.NOME, 1.0)
+    return {"cenas": visto["cenas"], "aviso": " ".join(a for a in avisos if a)}
+
+
 def _etapas_longo(pasta, video, dur, pa, cfg, camera, jogo, evento, parar, avisos, tempos, n, etapa, usar_claude,
-                  avisar, pedir_cenas, pedir_fala, pedir_melhores) -> dict:  # fmt: skip
+                  avisar, pedir_cenas, pedir_fala, pedir_melhores, pedir_olhar=None,
+                  pedir_presenca=None) -> dict:  # fmt: skip
     px = etapa("proxy", lambda: proxy.gerar_proxy(video, pa, dur, parar, (1, n)))
     # os "ouvidos" (eventos.py) escutam junto com a etapa 2. Eles demoram mais que medir o som: a barra da etapa 2
     # passa a ser a deles, e a medida do som entra no grupo como uma etapa a mais, que quase nao pesa (n + 1)
@@ -259,9 +300,17 @@ def _etapas_longo(pasta, video, dur, pa, cfg, camera, jogo, evento, parar, aviso
                 return {"fala": lida, "melhores": etapa("melhores", lambda: melhores_momentos.classificar(
                     video, pasta, pa, evento, avisar, (7, n), pedir_melhores))}  # fmt: skip
 
+            pedido_do_dono = _pedido_para_olhar(pasta, cfg)
+
+            def olhar_cenas() -> dict:
+                if pedido_do_dono is None:
+                    return etapa("cenas", lambda: classificar_cenas.classificar(
+                        video, px, pa, dur, linha.sem_certeza, camera, jogo, evento, avisar, (5, n), pedir_cenas))
+                return _olhar_tudo(video, px, pasta, dur, camera, jogo, cfg, pedido_do_dono, linha.sem_certeza,
+                                   _Parar(parar), avisar, (5, n), etapa, pedir_olhar, pedir_presenca)  # fmt: skip
+
             r = juntas({
-                "cenas": lambda: etapa("cenas", lambda: classificar_cenas.classificar(
-                    video, px, pa, dur, linha.sem_certeza, camera, jogo, evento, avisar, (5, n), pedir_cenas)),
+                "cenas": olhar_cenas,
                 "conversa": conversa,
             }, evento)  # fmt: skip
         cenas, fala, melhores = r["cenas"], r["conversa"]["fala"], r["conversa"]["melhores"]

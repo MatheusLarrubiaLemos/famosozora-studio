@@ -1,0 +1,35 @@
+# Avisos na fala: o que se diz ao sair da frente do PC e ao voltar. Uma frase por linha; acento e maiúscula não importam.
+# Frase sozinha na linha = está SAINDO.   volta: frase = VOLTOU.   Linha com # não conta.
+# Para acrescentar as suas, crie um arquivo com este mesmo nome (avisos_saida.txt) na sua pasta de trabalho.
+# Uma frase destas sozinha nunca corta nada: ela é só um dos sinais ("já volto aqui nessa fase" é gameplay).
+já volto
+já já eu volto
+já venho
+volto já
+volto em um minuto
+peraí
+pera aí
+espera aí
+um minuto
+um minutinho
+um segundo
+um segundinho
+só um instante
+vou no banheiro
+vou ao banheiro
+vou beber água
+vou pegar água
+vou pegar uma água
+vou ali rapidinho
+vou atender
+minha mãe chamou
+minha mãe tá chamando
+meu pai chamou
+estão me chamando
+tão me chamando
+tocou a campainha
+volta: voltei
+volta: tô de volta
+volta: estou de volta
+volta: cheguei
+volta: pronto, voltei
