@@ -171,7 +171,7 @@ def _avisos(rot: dict) -> list:
     todos = [*(a for a in do_roteiro if "Desfazer" in a), *(analise.get("avisos") or []), *do_roteiro]
     nomes = list((analise.get("de_fora") or {}).values())
     fora = [a for a in todos if "ficou de fora" in a or any(a.startswith(n) for n in nomes)]
-    return _sem_repetir_o_do_outro(list(dict.fromkeys([*fora, *todos])))[:8]
+    return _sem_repetir_o_do_outro(sorted(dict.fromkeys([*fora, *todos]), key=lambda a: a.startswith("O meme ")))[:8]
 
 
 def _sem_repetir_o_do_outro(avisos: list) -> list:

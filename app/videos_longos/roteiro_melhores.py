@@ -467,6 +467,8 @@ def _validar_efeitos(efeitos: list, por_id: dict, na_ordem: set, total: float, c
              "texto": max(1.0, minutos / 10) if conf["texto_impacto"] else 0,
              MEME: max(1.0, minutos / conf["meme_min"]) if conf["meme_min"] else 0,
              FALHA: max(1.0, minutos / conf["pb_min"]) if conf["pb_min"] else 0}  # fmt: skip
+    if "ofertas" not in conf:  # o roteiro pronto: quem respeita estes dois tetos e o render (o dono tirou momentos, e o video encolheu)
+        tetos.pop(MEME), tetos.pop(FALHA)
     for tipo, teto in tetos.items():
         if conta[tipo] > math.floor(teto):
             erros.append(f"efeitos: {conta[tipo]} de {tipo} passa do teto ({math.floor(teto)} neste vídeo)")

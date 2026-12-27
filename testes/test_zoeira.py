@@ -466,3 +466,44 @@ def test_teste_cego_dos_cortes_de_ponta_a_ponta(tmp_path, monkeypatch):
         (resultado / x / par[x]["arquivo"]).stat().st_size > 50_000 for x in dura
     )
     assert (raiz / "roteiro.json").read_bytes() == antes
+
+
+# ------------------------------------------------------------------ o que a revisao de fora achou
+def test_doido_nao_volta_sozinho(tmp_path, monkeypatch):
+    from nucleo.comum import gravar_json
+    from videos_longos import serie_melhores as sm
+
+    raiz = tmp_path / "serie"
+    vistos = []
+    monkeypatch.setattr(sm, "criar", lambda *a, **k: raiz)
+    monkeypatch.setattr(sm, "analisar", lambda p: vistos.append(ev.nivel_da_zoeira(p, {}, {})) or {"episodios": [], "roteiro": {"momentos": 0}, "avisos": []})
+    for do_pedido in (True, False):  # pela janela Novo video, vale; pelo menu ou por "fazer de novo", nao
+        _confirmar(raiz, "doido")
+        gravar_json(tmp_path / "fila.json", [{"pasta": "", "serie": "Série", "do_pedido": do_pedido}])
+        sm.fila(tmp_path / "fila.json")
+    assert vistos == ["doido", "normal"]
+    pedido.lembrar("Jogo do Doido", {**pedido.ler(raiz), "serie": "Jogo do Doido", "zoeira": "leve"})
+    pedido.lembrar("Jogo do Doido", {**pedido.ler(raiz), "serie": "Jogo do Doido", "zoeira": "doido"})
+    assert pedido.da_serie("Jogo do Doido")["zoeira"] == "leve"
+
+
+def test_na_revisao_da_para_tirar_o_meme_e_tirar_momentos_nao_trava(tmp_path, pasta_dos_memes):
+    from videos_longos import revisao_serie as rev
+
+    raiz = tmp_path / "serie"
+    eps = _serie(raiz)
+    _confirmar(raiz, "normal")
+    rot = rm.montar(raiz, eps, {"jogo": "Jogo"}, "Série", cfg={"mm_video_inteiro": False})
+    conf = rm.config_do_projeto(rm.config_roteiro({}, {}), raiz, {}, {})
+    c = {"conf": conf, "eps": {}}
+    ident = next(e["id"] for e in rot["efeitos"] if e["tipo"] == "meme")
+    novo = rev.mudar(rot, "efeito", c, ident, "meme")
+    assert not [e for e in novo["efeitos"] if e["id"] == ident and e["tipo"] == "meme"]
+    with pytest.raises(ValueError):  # por um meme a mao nao tem: falta dizer qual
+        rev.mudar(novo, "efeito", c, ident, "meme")
+    muitos = [{"id": i, "tipo": t, "tempo": 1.0, "categoria": "risada"} for i in rot["ordem"] for t in ("meme", "falha")]
+    assert rm._validar_efeitos(muitos, {}, set(rot["ordem"]), 60.0, conf) == []
+    assert rm._validar_efeitos(muitos, {}, set(rot["ordem"]), 60.0, {**conf, "ofertas": ("meme", "falha")})
+    com = {**rot, "candidatos": [{**m, "respiro": 0.7, "corte_antigo": [1, 2]} for m in rot["candidatos"]]}
+    m = next(x for x in rev.mudar(com, "ajustar", c, ident, (0, -1))["candidatos"] if x["id"] == ident)
+    assert "respiro" not in m and "corte_antigo" not in m

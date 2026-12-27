@@ -217,10 +217,14 @@ def mudar(rot: dict, op: str, c: dict, ident: str = "", valor=None) -> dict:
         if b - a < 3:
             raise ValueError("O momento ficaria com menos de 3 segundos.")
         pico = min(max(float(m.get("pico", a)), a), b)
-        novo["candidatos"] = [{**x, "inicio": round(a, 3), "fim": round(b, 3), "pico": pico} if x["id"] == ident else x
+        # as bordas agora sao dele: some o respiro que o Studio tinha posto no fim e o corte de antes do teste cego
+        fora = {"corte_antigo", *(("respiro",) if db else ())}
+        meu = {**{k: v for k, v in m.items() if k not in fora}, "inicio": round(a, 3), "fim": round(b, 3), "pico": pico}
+        novo["candidatos"] = [meu if x["id"] == ident else x
                               for x in rot["candidatos"]]  # fmt: skip
     elif op == "efeito":  # liga e desliga
-        if valor not in rm.EFEITOS:
+        tem = any(e.get("id") == ident and e.get("tipo") == valor for e in rot.get("efeitos") or [])
+        if valor not in rm.EFEITOS and not (valor in rm.EFEITOS_ZOEIRA and tem):  # meme e preto e branco: so da para tirar
             raise ValueError("Esse efeito não existe.")
         m = por_id[ident]
         resto = [e for e in rot.get("efeitos") or [] if not (e.get("id") == ident and e.get("tipo") == valor)]

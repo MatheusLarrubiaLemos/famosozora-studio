@@ -328,6 +328,9 @@ class Motor:
                     raise acoes.Aviso(f"O dono já mandou fazer {i['nome']}. Só ele pode começar de novo, na tela.")
                 if passos.pasta(i).exists():  # o que ele ja editou, ou ja ficou pronto, nao sai da lista calado
                     passos.da_para_refazer(passos.pasta(i))
+                    if [Path(a) for a in i["arquivos"]] != arqs and passos.rascunhos_shorts(i):
+                        raise acoes.Aviso(f"{i['nome']} tem Shorts prontos esperando você em Prontos. Publique ou descarte eles antes de "
+                                          "começar de novo com outras partes.")  # fmt: skip
                 trocar.append(i)
         grupo = []
         for a in arqs:  # (o ffprobe roda fora da trava: a tela nao espera)
@@ -707,6 +710,8 @@ class Motor:
             if item.get("pedido") and passo.cadeia != "base":
                 passos.guardar_pedido(item, so_se_faltar=True)
             if passo.nome != "decidir" and passo.feito(item) or passo.nome == "decidir" and passos.decidiu(item):
+                if passo.nome == "analisar":  # ja estava pronta sem o automatico terminar: pode ser do dono, entao nao assina
+                    item.pop("edicao_do_dono", None)
                 self._feito(item, passo)
                 return self._seguir(item, cfg, pesada)
             if any(p in self._ocupadas() for p in passo.pistas):

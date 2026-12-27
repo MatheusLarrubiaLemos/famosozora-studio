@@ -167,6 +167,13 @@ def gravar(pasta, dados: dict) -> dict:
     return limpo
 
 
+def nao_repetir_doido(pasta):
+    """A serie vai ser feita de novo por fora da janela Novo video: o "doido" que ele pediu da outra vez nao vale para esta."""
+    d = ler(pasta)
+    if d and d["tipo"] != "episodio" and d["zoeira"] == "doido":
+        gravar(pasta, {**d, "zoeira": "normal"})
+
+
 # ------------------------------------------------------------------ a memoria da serie
 def da_serie(serie: str) -> dict | None:
     """O que a serie lembra do ultimo video dela, para preencher o proximo. None = serie nova, ou que nunca teve um pedido."""
@@ -177,7 +184,7 @@ def da_serie(serie: str) -> dict | None:
     perfil = perfil_serie.carregar(serie)
     if not perfil.get("pedido_em"):
         return None
-    d = {k: perfil.get(k) for k in LEMBRA}
+    d = {k: perfil.get(k) for k in LEMBRA if perfil.get(k) != "doido"}
     return normalizar({**d, "serie": perfil.get("nome") or serie, "jogo": perfil.get("jogo") or "", "origem": "serie",
                        "episodio": proximo_episodio(serie)})  # fmt: skip
 
@@ -191,6 +198,8 @@ def lembrar(serie: str, dados: dict):
         return
     perfil = perfil_serie.carregar(serie)
     novo = {k: d[k] for k in LEMBRA if d[k] is not None and (d["tipo"] == "episodio" or k == "zoeira")}
+    if novo.get("zoeira") == "doido":  # video raro: so quando ele pede, nunca repetido pela memoria
+        novo.pop("zoeira")
     if d["jogo"] and not perfil.get("jogo"):
         novo["jogo"] = d["jogo"]
     if d["tipo"] == "episodio" and d["episodio"]:

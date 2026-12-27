@@ -4,7 +4,7 @@
 // a mesma revisao: cada bloco e um jogo (ou um tema, a abertura, o final) e o selo de um momento e "Jogo · mes".
 "use strict";
 
-const EFEITO_NOME = { flash: "Flash", camera: "Câmera", zoom: "Zoom", lento: "Câmera lenta" };
+const EFEITO_NOME = { flash: "Flash", camera: "Câmera", zoom: "Zoom", lento: "Câmera lenta", meme: "Meme", falha: "Preto e branco", whip: "Deslize" };
 const CLIMA_NOME = { engracado: "engraçado", caotico: "caótico", epico: "épico" };
 const clima = (c) => CLIMA_NOME[c] || c;
 
@@ -87,7 +87,7 @@ Object.assign(Janelas.prototype, {
         <button class="retro-mini serie-ouvir" data-op="ouvir" title="Ouvir com as bordas de agora" ${m.existe ? "" : "disabled"}>${m.existe ? `<img loading="lazy" src="${mini(m.video, 96, 54, Math.round((m.inicio + m.fim) / 2))}" alt="">` : ""}<i>${icone("tocar")}</i></button>
         <div class="retro-textos"><strong title="${esc(m.porque)}">${esc(m.titulo || "(sem título)")}</strong>
           <small>${esc(m.rotulo)} · ${esc(m.tipo)} · ${esc(clima(m.clima))} · nota ${m.nota} · ${m.duracao.toFixed(0)} s · ${esc(m.de)}${m.top ? ` · <b>#${m.top} no Top</b>` : ""}${m.climax ? " · <b>clímax</b>" : ""}</small>
-          ${k >= 0 ? `<div class="serie-efeitos">${d.efeitos.map((f) => `<button class="ficha ${m.efeitos.includes(f) ? "ligada" : ""}" data-op="efeito" data-v="${f}" aria-pressed="${m.efeitos.includes(f)}">${esc(EFEITO_NOME[f] || f)}</button>`).join("")}${m.sem_short ? "" : `<button class="ficha ${m.short ? "ligada" : ""}" data-op="short" aria-pressed="${m.short}">Virar Short</button>`}</div>` : ""}</div>
+          ${k >= 0 ? `<div class="serie-efeitos">${[...d.efeitos, ...["meme", "falha", "whip"].filter((f) => m.efeitos.includes(f))].map((f) => `<button class="ficha ${m.efeitos.includes(f) ? "ligada" : ""}" data-op="efeito" data-v="${f}" aria-pressed="${m.efeitos.includes(f)}">${esc(EFEITO_NOME[f] || f)}</button>`).join("")}${m.sem_short ? "" : `<button class="ficha ${m.short ? "ligada" : ""}" data-op="short" aria-pressed="${m.short}">Virar Short</button>`}</div>` : ""}</div>
         ${k >= 0 ? `<div class="serie-ajustes"><div class="retro-ajuste"><span class="sub">começo</span><button class="botao pequeno" data-op="ajustar" data-v="-1,0">−1</button><button class="botao pequeno" data-op="ajustar" data-v="1,0">+1</button></div>
           <div class="retro-ajuste"><span class="sub">fim</span><button class="botao pequeno" data-op="ajustar" data-v="0,-1">−1</button><button class="botao pequeno" data-op="ajustar" data-v="0,1">+1</button></div></div>
         <button class="botao fantasma icone" data-op="trocar" title="Trocar por um de reserva" ${d.reservas.length ? "" : "disabled"}>${icone("de_novo")}</button>

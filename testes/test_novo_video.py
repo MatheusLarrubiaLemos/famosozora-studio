@@ -467,3 +467,59 @@ def test_recusar_durante_a_analise_ou_numa_tentativa_que_caiu_continua_do_dono(m
         assert passos.mexida_pelo_dono(p)
     finally:
         shutil.rmtree(p, ignore_errors=True)
+
+
+def test_a_analise_que_o_dono_fez_na_vez_dele_nao_e_assinada(fila, monkeypatch):
+    m = fila.motor
+    p = _editado("Ele analisou")
+    passo = next(x for x in motor.DA_GRAVACAO if x.nome == "analisar")
+    monkeypatch.setattr(passo, "feito", passos.analisou)
+    item = m._novo(p.name, p.name, pedido=pedido.normalizar({"tipo": "episodio"}), edicao_do_dono=False, revisados=passos.revisados(p))
+    monkeypatch.setattr(m, "_seguir", lambda *a: None)
+    m._tentar(item, passo, fila.cfg, True)  # a marca e de quando o automatico comecou e cedeu a vez
+    assert passos.mexida_pelo_dono(p)
+    shutil.rmtree(p, ignore_errors=True)
+
+
+def test_gravacao_da_pasta_preenchida_pela_ponte_precisa_do_conferi_tudo(fila):
+    _gravar(fila.pasta / "2026-12-26 20-15-03.mp4")
+    fila.andar(10)
+    item = fila.motor.dados["itens"][0]
+    novo_video.preparar({"item": item["id"], "pedido": cheio(serie="Serie Nova")})
+    assert item["da_ponte"]
+    with pytest.raises(acoes.Aviso, match="Conferi tudo"):
+        novo_video.confirmar({"item": item["id"], "pedido": cheio(serie="Serie Nova")})
+
+
+def test_shorts_prontos_nao_somem_ao_escolher_so_uma_parte(fila, tmp_path, monkeypatch):
+    partes = [_gravar(tmp_path / f"Jogo Tal parte {n}.mp4") for n in (1, 2)]
+    item = fila.motor.novo_do_dono(partes, cheio())
+    fila.motor.confirmar(item, cheio())
+    item["situacao"] = "precisa"
+    passos.pasta(item).mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(passos, "rascunhos_shorts", lambda i: [{"n": 1}])
+    with pytest.raises(acoes.Aviso, match="Shorts prontos"):
+        fila.motor.novo_do_dono(partes[:1], cheio())
+    assert item["situacao"] == "precisa"
+
+
+@pytest.mark.lento
+def test_por_o_video_novo_e_tirar_o_velho_troca_a_serie(navegador, fila, monkeypatch):  # noqa: F811
+    pag = navegador
+    pedido.lembrar("Jogo Tal", cheio())
+    pedido.lembrar("Bully", cheio(serie="Bully", categoria="terror", episodio=6))
+    PASTA_VIDEOS.mkdir(parents=True, exist_ok=True)
+    qual = [_gravar(PASTA_VIDEOS / "Jogo Tal ep 5.mp4")]
+    monkeypatch.setattr(acoes, "escolher_arquivos", lambda *a, **k: [str(qual[0])])
+    pag.click("#inicio-novo")
+    pag.click('[data-b="videos"]')
+    pag.wait_for_function("document.querySelector('[data-serie]').value === 'Jogo Tal'")
+    for arquivo, serie, ep in (("Bully ep 7.mp4", "Bully", "7"), ("gravacao solta.mp4", "", "")):
+        qual[0] = _gravar(PASTA_VIDEOS / arquivo)
+        pag.click('[data-b="videos"]')
+        pag.wait_for_function("document.querySelectorAll('.nv-parte').length === 2")
+        pag.click('[data-b="tirar"][data-k="0"]')
+        pag.wait_for_function("s => document.querySelectorAll('.nv-parte').length === 1 && document.querySelector('[data-serie]').value === s", arg=serie)
+        pag.wait_for_timeout(300)
+        assert pag.input_value("[data-episodio]") == ep and pag.is_disabled('[data-b="fazer"]')
+    assert pag.locator('input[name^="nv-"]:checked:not([name="nv-tipo"])').count() == 0  # nenhuma resposta da outra serie

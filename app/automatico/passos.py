@@ -579,8 +579,8 @@ def analisar_serie(item: dict):
     arq.parent.mkdir(parents=True, exist_ok=True)
     d = item.get("pedido") or {}
     um = {"pasta": item.get("pasta_playlist") or "", "serie": item["serie"], "perfil": "", "top10": d.get("top10"),
-          "episodios": d.get("episodios")}  # fmt: skip
-    gravar_json(arq, [{"projeto": str(pasta(item)), "serie": item["serie"]} if d.get("tipo") == "retrospectiva" else um])
+          "episodios": d.get("episodios"), "do_pedido": bool(d)}  # fmt: skip
+    gravar_json(arq, [{"projeto": str(pasta(item)), "serie": item["serie"], "do_pedido": True} if d.get("tipo") == "retrospectiva" else um])
     return rodar_modulo("videos_longos.serie_melhores", "--fila", arq, projeto=item["projeto"])
 
 

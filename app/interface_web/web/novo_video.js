@@ -17,6 +17,7 @@ Object.assign(Janelas.prototype, {
     const app = this.app, d = r.pedido;
     if (tipo) d.tipo = tipo;
     let partes = r.partes, mesmaLive = r.mesma_live, serie = r.da_serie, playlist = r.pasta_playlist, lives = null, conferi = false, vez = 0, vezSerie = 0, faltam = [];
+    let doNome = r.pedido.serie && r.partes.length ? r.partes[0].caminho : ""; // o vídeo cujo nome disse a série
     const el = this.abrir({ titulo: "Novo vídeo", sub: "Preencha, confira e deixe com o Studio.", tamanho: "g" });
     el.innerHTML = `<div class="nv"><fieldset class="nv-tipos" data-c="tipo" aria-label="O que é"></fieldset><div class="nv-caixas" data-caixas></div><section class="nv-fazer" data-fazer></section></div>
       <div class="nv-frase" data-frase aria-live="polite"></div>
@@ -111,7 +112,7 @@ Object.assign(Janelas.prototype, {
       playlist = pasta;
       const x = d.serie ? await api("novo_video_serie", { serie: d.serie, pasta }) : null;
       if (!document.contains(el) || minha !== vezSerie) return; // já trocou de série outra vez: esta resposta não vale
-      serie = x ? x.da_serie : null;
+      serie = x ? x.da_serie : null; doNome = ""; conferi = false; // o que ele marcou antes de a memória chegar não vale
       const l = serie && serie.lembra;
       for (const c of ["categoria", "shorts", "zoeira", ...NV_LINHAS]) d[c] = l ? l[c] : antes ? null : d[c]; // série nova: fica o que ele respondeu, nunca a memória da outra
       d.jogo = serie ? serie.jogo : "";
@@ -126,12 +127,13 @@ Object.assign(Janelas.prototype, {
     const trocarVideos = async (caminhos) => {
       const x = await api("novo_video_opcoes", { videos: caminhos });
       if (!x || !document.contains(el)) return;
-      const outro = !partes.length || !x.partes.some((p) => partes.some((y) => y.caminho === p.caminho));
+      const saiu = (c) => !x.partes.some((p) => p.caminho === c), foiEmbora = doNome && saiu(doNome); // o vídeo que dizia a série
+      const outro = !partes.length || partes.every((p) => saiu(p.caminho)) || foiEmbora;
       partes = x.partes; mesmaLive = x.mesma_live; item = ""; conferi = false; botao();
       if (x.pedido.serie && (outro || !d.serie)) { // outro vídeo, e o nome dele diz a série: a observação já escrita fica
         const { observacao: o, observacao_nenhuma: n } = d;
-        vezSerie += 1; Object.assign(d, x.pedido, { tipo: d.tipo, observacao: o, observacao_nenhuma: n }); serie = x.da_serie; fazer();
-      }
+        vezSerie += 1; Object.assign(d, x.pedido, { tipo: d.tipo, observacao: o, observacao_nenhuma: n }); serie = x.da_serie; doNome = x.partes[0].caminho; fazer();
+      } else if (foiEmbora) { d.episodio = null; await usarSerie(""); } // a série era do vídeo que saiu, e o novo não diz qual é
       caixas(); conferir();
     };
 

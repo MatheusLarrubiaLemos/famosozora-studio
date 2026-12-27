@@ -376,6 +376,7 @@ def ler_argumentos(args: list) -> dict:
 def fila(arq: Path) -> list:
     """Varias series, uma depois da outra (um erro numa nao para as outras). O arquivo (feito pela tela) tem
     [{"pasta", "serie", "perfil", "top10"}] e some no fim. Devolve [(serie, erro ou "")]."""
+    from nucleo import pedido
     from nucleo.registro import registrar
 
     pedidos, out = ler_json(arq, []) or [], []
@@ -386,6 +387,8 @@ def fila(arq: Path) -> list:
             pasta = Path(str(x["projeto"])) if x.get("projeto") else criar(
                 Path(str(x["pasta"])) if x.get("pasta") else None, nome, str(x.get("perfil") or ""), x.get("top10"),
                 so=x.get("episodios"))
+            if not x.get("do_pedido"):
+                pedido.nao_repetir_doido(pasta)
             r = analisar(pasta)
             print(f" {nome}: {len(r['episodios'])} episódio(s), "
                   f"{r['roteiro']['momentos']} momento(s) no roteiro", flush=True)  # fmt: skip
@@ -406,8 +409,11 @@ def main():
     if sys.argv[1:2] == ["--fila"] and len(sys.argv) > 2:
         fila(Path(sys.argv[2]))
         return
+    from nucleo import pedido
+
     a = ler_argumentos(sys.argv[1:])
     pasta = criar(a["pasta"], a["serie"], a["perfil"], a["top10"])
+    pedido.nao_repetir_doido(pasta)
     r = analisar(pasta)
     prontos = [e for e in r["episodios"] if "erro" not in e]
     print("\n" + "=" * 60)

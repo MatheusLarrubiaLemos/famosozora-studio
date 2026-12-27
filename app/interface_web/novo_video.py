@@ -217,6 +217,8 @@ def _entrar(dados: dict, d: dict, da_ponte: bool = False) -> dict:
         esperando = m.item(str(dados.get("item") or ""))
         if not arqs and esperando and m.falta_conferir(esperando):
             esperando["pedido"] = {**d, "confirmado_em": ""}
+            if da_ponte:
+                esperando["da_ponte"] = True
             m.salvar()
             return esperando
         if not arqs:

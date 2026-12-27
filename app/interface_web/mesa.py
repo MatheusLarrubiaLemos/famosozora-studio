@@ -17,7 +17,8 @@ from videos_longos import revisao_serie, video_inteiro
 JUNTAR = 15.0  # pulo menor que isso (uma pausa tirada) nao separa: na trilha e um pedaco so
 FORA_MIN = 3.0  # pedacinho que saiu e e menor que isso nao aparece embaixo
 QUASE_TODO = 0.5  # momento com menos da metade no video conta como "ficou de fora"
-EFEITOS_DA_SERIE = {"flash": "Flash", "camera": "Câmera grande", "zoom": "Zoom", "lento": "Câmera lenta"}
+EFEITOS_DA_SERIE = {"flash": "Flash", "camera": "Câmera grande", "zoom": "Zoom", "lento": "Câmera lenta",
+                    "meme": "Meme", "falha": "Preto e branco", "whip": "Deslize"}  # fmt: skip
 
 
 # --------------------------------------------------------------------------- a live
@@ -163,7 +164,7 @@ def _da_serie(nome: str, d: dict | None = None) -> dict:
              "cartao": None}  # fmt: skip
         if no_video:
             p["efeitos"] = [{"id": t, "nome": EFEITOS_DA_SERIE.get(t, t), "ligado": t in ligados, "porque": "",
-                             "tempo": m["inicio"] + ligados.get(t, 0.0)} for t in d["efeitos"]]  # fmt: skip
+                             "tempo": m["inicio"] + ligados.get(t, 0.0)} for t in [*d["efeitos"], *(t for t in ("meme", "falha", "whip") if t in ligados)]]  # fmt: skip
         return p
 
     for m in d["momentos"]:
