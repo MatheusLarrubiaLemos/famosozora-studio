@@ -36,7 +36,8 @@ def arrastar(tela):  # um video solto na janela: a tela tem que receber o caminh
         document.body.dispatchEvent(new DragEvent("drop", { dataTransfer: d, bubbles: true, cancelable: true })); })()""")
     time.sleep(3)
     print(tela.evaluate_js("window.falhou || 'sem erro'"), _dnd_state, flush=True)
-    print("PERGUNTOU" if "Para vídeo longo" in str(tela.evaluate_js("document.body.innerText")) else "NAO PERGUNTOU", flush=True)
+    aberta = str(tela.evaluate_js("(document.querySelector('#janela:not(.escondida)') || {}).innerText || ''"))
+    print("PERGUNTOU" if "solto.mp4" in aberta and "Melhores momentos" in aberta else "NAO PERGUNTOU " + aberta[:200], flush=True)
 
 def fechar():
     while acoes.JANELA["webview"] is None:

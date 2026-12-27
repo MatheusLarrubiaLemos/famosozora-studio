@@ -561,3 +561,20 @@ def test_escolher_video_em_prontos_espera_o_dono_conferir(fila, tmp_path, monkey
     fila.andar(60)
     assert {n for _, n in fila.fez} <= {"transcrever", "juntar"}  # sem o clique dele, nada e editado
     assert len(fila.motor.estado()["conferir"]) == 3
+
+
+def test_sem_o_ffprobe_a_janela_abre_assim_mesmo(fila, tmp_path, monkeypatch):
+    """No Windows do GitHub nao tem ffprobe: a janela caia (SystemExit) em vez de dizer que nao mediu."""
+    from interface_web import extras
+    from videos_longos import juntar
+
+    def sem_programa(*_a):
+        raise SystemExit(1)
+
+    monkeypatch.setattr(extras, "_medidas", {})
+    monkeypatch.setattr(juntar, "info_video", sem_programa)
+    monkeypatch.setattr("automatico.vigia.ficha_do_video", sem_programa)
+    dois = [str(_gravar(tmp_path / f"Jogo ep {n}.mp4", 90 + n)) for n in (1, 2)]
+    for videos in (dois[:1], dois):
+        r = acao("novo_video_opcoes", videos=videos)
+        assert r["ok"] and [p["detalhe"] for p in r["partes"]] == ["não consegui medir"] * len(videos)

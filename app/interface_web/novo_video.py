@@ -71,7 +71,11 @@ def _dos_videos(arqs: list) -> dict:
     por_nome = {p["caminho"]: p for p in m["partes"]}
     fichas = []
     for a in arqs if len(arqs) > 1 else []:
-        if f := vigia.ficha_do_video(a):
+        try:
+            f = vigia.ficha_do_video(a)
+        except SystemExit:  # sem o ffprobe: abre assim mesmo, e o dono diz se sao da mesma live
+            f = None
+        if f:
             fichas.append({**f, "arquivo": str(a), "acabou": a.stat().st_mtime})
     grupos = partes.agrupar(fichas)
     juntas = len(arqs) == 1 or (len(grupos) == 1 and len(grupos[0]) == len(arqs))

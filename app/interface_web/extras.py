@@ -25,7 +25,7 @@ def medir_partes(caminhos: list) -> dict:
         if str(p) not in _medidas:
             try:
                 _medidas[str(p)] = info_video(p)
-            except Exception:
+            except (Exception, SystemExit):  # (sem o ffprobe, achar_programa sai do programa: a tela nao pode cair)
                 _medidas[str(p)] = None
         i = _medidas[str(p)]
         detalhe = (f"{texto_tempo(i['duracao'])} · {i.get('largura')}x{i.get('altura')} · {i.get('codec') or ''}"
