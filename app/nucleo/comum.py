@@ -62,7 +62,7 @@ PASTA_EFEITOS = (DADOS_APP / "efeitos") if APP_INSTALADO else PASTA_EFEITOS_APP
 # entao elas ficam neste arquivo a parte, fora do repositorio. No app instalado, o config.json ja e so deste PC.
 SO_DESTE_PC = ("automatico_ligado", "automatico_pasta", "automatico_papo_respondido", "automatico_tirar_papo",
                "automatico_corretor", "aprender_ligado", "aprender_aplicar", "aprender_testar",
-               "serie_modo", "olhar_live", "aprender_series")  # fmt: skip
+               "serie_modo", "serie_modo_perguntado", "olhar_live", "aprender_series")  # fmt: skip
 ARQ_DESTE_PC = DADOS_APP / "config_deste_pc.json"
 ARQUIVOS_CONFIG = ("config.json", "vocabulario.txt", "correcoes.txt", "censura.txt")
 
@@ -408,6 +408,7 @@ def carregar_config() -> dict:
         "modelo_olhar": "sonnet:low",  # quem olha as fotos (modelo:esforco)
         "presenca_ligada": True,  # procura se tem alguem na camera (so vale com olhar_live)
         "serie_modo": "marcar",  # saida, espera e farm: "marcar" (so sugere) ou "cortar"
+        "serie_modo_perguntado": False,  # ja perguntou (ou voce ja escolheu) se pode cortar sozinho
         "serie_farm_mostra_s": 30,  # quanto do farm aparece antes do pulo
         "aprender_series": True,  # aprende com o que o dono devolve nos episodios
         # o modo automatico (app/automatico/): tudo desligado = o Studio funciona como antes. Liga no Inicio

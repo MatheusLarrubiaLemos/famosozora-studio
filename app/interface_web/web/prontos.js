@@ -4,6 +4,8 @@
 // e a pergunta ao fechar a janela com a fila rodando.
 "use strict";
 
+const duraTxt = (s) => (s < 60 ? `${Math.round(s)} s` : `${Math.round(s / 60)} min`);
+
 class TelaProntos {
   constructor(app) {
     this.app = app;
@@ -29,7 +31,7 @@ class TelaProntos {
 
   _menuEInicio() {
     const s = this.estado, falta = s.conferir || [], n = s.prontos.length + s.precisa.length + falta.length;
-    this.menu.classList.toggle("escondida", !s.ligado && !n && !s.fila.length);
+    this.menu.classList.toggle("escondida", !s.ligado && !n && !s.fila.length && !s.agora.length);
     const conta = this.menu.querySelector(".menu-conta");
     conta.textContent = n;
     conta.classList.toggle("escondida", !n);
@@ -104,6 +106,7 @@ class TelaProntos {
     return s.prontos.map((v) => { const quem = `data-item="${v.item}" data-video="${esc(v.video)}"`; return `<article class="pr-cartao ${v.tipo}">
       <button class="pr-capa" data-pr="tocar" ${quem} aria-label="Assistir ${esc(v.titulo)}" style="background-image:url('${esc((v.thumb ? arq(v.thumb) : v.tipo === "short" ? mini(v.arquivo, 270, 480) : mini(v.arquivo, 640, 360)).replaceAll("'", "%27"))}')"><span>${icone("tocar")}</span></button>
       <div class="pr-texto"><small>${v.serie ? "Melhores momentos" : v.tipo === "short" ? "Short" : "Vídeo longo"} · ${esc(v.live)}</small><h3>${esc(v.titulo)}</h3>
+        ${v.marcas ? `<div class="pr-marcas"><span>Eu teria cortado ${v.marcas.trechos} ${v.marcas.trechos > 1 ? "trechos" : "trecho"} (${duraTxt(v.marcas.segundos)}).</span><button class="botao pequeno" data-pr="marcas" ${quem}>Ver</button></div>` : ""}
         <div class="linha"><button class="botao principal" data-pr="postar" ${quem}>Postar</button><button class="botao fantasma" data-pr="mais" ${quem}>Mais opções</button></div></div></article>`; }).join("");
   }
 
@@ -160,7 +163,39 @@ class TelaProntos {
     else if (o === "voce") this.soVoce(id);
     else if (o === "tocar") this._tocar(b, v);
     else if (o === "postar") this.app.janelas.publicarDe(api("prontos_postar", { item: v.item, video: v.video }));
+    else if (o === "marcas") this.marcas(v);
     else if (o === "mais") this.mais(v);
+  }
+
+  /** O que o Studio teria tirado. A resposta não muda este vídeo: ensina se ele já pode cortar sozinho. */
+  async marcas(v) {
+    const app = this.app, r = await api("serie_marcas", { projeto: v.projeto });
+    if (!r) return;
+    const el = app.janelas.abrir({ titulo: "Eu teria cortado", sub: "O vídeo está inteiro. Diga se eu acertei: isso me ensina.", tamanho: "m" });
+    let lista = r.trechos;
+    const linha = (t, k) => `<div class="pr-marca" data-k="${k}"><div class="pr-linha"><div><strong>${esc(t.tipo[0].toUpperCase() + t.tipo.slice(1))}, ${esc(t.tempo)} (${duraTxt(t.segundos)})</strong><span>${esc(t.frase)}</span></div>
+      <button class="botao" data-m="ver">Ver</button><button class="botao ${t.certo === true ? "principal" : ""}" data-m="certo" aria-pressed="${t.certo === true}">Certo</button><button class="botao ${t.certo === false ? "principal" : ""}" data-m="errado" aria-pressed="${t.certo === false}">Errado</button></div></div>`;
+    const desenhar = () => { el.innerHTML = `<div class="pr-janela">${lista.map(linha).join("") || '<div class="nada">Nada marcado neste vídeo.</div>'}</div>`; };
+    el.onclick = async (e) => {
+      const b = e.target.closest("[data-m]"), caixa = b && b.closest("[data-k]"), t = caixa && lista[Number(caixa.dataset.k)];
+      if (!t) return;
+      if (b.dataset.m === "ver") {
+        el.querySelectorAll("video").forEach((x) => x.remove());
+        const video = document.createElement("video");
+        Object.assign(video, { className: "pr-clipe", controls: true, autoplay: true, src: `/midia/video?p=${encodeURIComponent(v.projeto)}#t=${Math.max(0, t.inicio - 3)},${t.fim + 3}` });
+        caixa.append(video);
+        return;
+      }
+      const x = await api("serie_resposta", { projeto: v.projeto, inicio: t.inicio, certo: b.dataset.m === "certo" });
+      if (!x) return;
+      lista = x.trechos;
+      caixa.outerHTML = linha(lista[Number(caixa.dataset.k)], Number(caixa.dataset.k));
+      if (x.perguntar) {
+        const sim = await app.dialogo.confirmar({ titulo: "Estou acertando", texto: "Você disse “Certo” em quase tudo. Posso cortar sozinho as saídas, as esperas e o farm dos próximos episódios? Dá para voltar atrás em Configurações > Cortes automáticos.", sim: "Pode cortar", nao: "Continue só marcando" });
+        await api("config_serie_modo", { modo: sim ? "cortar" : "marcar" });
+      }
+    };
+    desenhar();
   }
 
   _tocar(b, v) {

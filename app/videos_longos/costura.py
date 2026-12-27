@@ -127,6 +127,7 @@ def material(pasta: Path, video: Path, dados: dict, cfg: dict | None = None, rec
     from aprendizado import aplicar
     from autoedit import eventos, marcador, papeis
     from autoedit.base import areas_do_projeto
+    from autoedit.decidir_serie import cartoes_do_farm
     from videos_longos.imagem_melhores import palavras_com_texto
 
     pasta, cfg = Path(pasta), aplicar.por_cima(cfg if cfg is not None else carregar_config(), dados)
@@ -137,7 +138,7 @@ def material(pasta: Path, video: Path, dados: dict, cfg: dict | None = None, rec
     except Exception as e:  # noqa: BLE001 - marca com problema nao pode parar o episodio
         print(f"[AVISO] não consegui ler as suas marcas ({e}).")
     achados = eventos.guardados(pasta) or {}
-    return {"dados": dados, "cfg": cfg, "leitura": papeis.ler(pasta), "palavras": palavras_com_texto(pasta),
+    return {"dados": dados, "cfg": cfg, "leitura": {**papeis.ler(pasta), "farms": cartoes_do_farm(dados)}, "palavras": palavras_com_texto(pasta),
             "eventos": achados.get("eventos") or [], "marcadores": sorted(marcas), "recap": recap, "outro": outro,
             "camera": areas_do_projeto(pasta, cfg)[0],
             "numero": numero_na_serie(projeto, dados.get("titulo"), pasta.name)}  # fmt: skip
@@ -233,6 +234,10 @@ def texto_do_cartao(j: dict, leitura: dict, salto: float) -> str:
     inicios = [b["inicio"] for b in blocos]
     if j["tirado"] >= salto:
         fazendo = {}
+        for f in leitura.get("farms") or []:  # o trabalho repetido que virou um pulo (autoedit/decidir_serie.py)
+            quanto = min(j["b"], f["fim"]) - max(j["a"], f["inicio"])
+            if quanto >= 0.5 * j["tirado"]:
+                return f"{tempo_falado(j['tirado'])} {f['cartao']} depois..."
         k = max(0, bisect_right(inicios, j["a"]) - 1)
         while k < len(blocos) and blocos[k]["inicio"] < j["b"]:
             b = blocos[k]

@@ -231,6 +231,7 @@ Object.assign(Janelas.prototype, {
     const desenhar = () => {
       const t = d.tipos[qual];
       el.innerHTML = `<div class="regras"><label class="linha-numero"><span>O editor abre na versão</span><select class="campo medio" data-versao>${d.versoes.map(([c, n]) => `<option value="${c}" ${c === d.versao ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>
+        <label class="linha-numero"><span>Saídas, esperas e farm num episódio de série</span><select class="campo medio" data-serie-modo>${[["marcar", "Só marcar"], ["cortar", "Cortar sozinho"]].map(([c, n]) => `<option value="${c}" ${c === d.serie_modo ? "selected" : ""}>${n}</option>`).join("")}</select></label>
         <div class="abas">${d.tipos.map((x, k) => `<button class="aba ${k === qual ? "ativa" : ""}" data-tipo="${k}">${esc(x.nome)}</button>`).join("")}</div>
         <div>${t.campos.map((c) => (c.liga ? `<label class="opcao"><input type="checkbox" data-campo="${c.chave}" ${c.valor ? "checked" : ""}><span>${esc(c.texto)}</span></label>`
           : `<label class="linha-numero"><span>${esc(c.texto)}</span><input class="campo curto" inputmode="decimal" data-campo="${c.chave}" value="${esc(String(c.valor).replace(".", ","))}"></label>`)).join("")}</div></div>
@@ -250,7 +251,10 @@ Object.assign(Janelas.prototype, {
       const r = await api("config_regras", { tipo, regras });
       if (r) { d = r; desenhar(); app.avisar("Regras salvas.", "ok"); }
     };
-    el.onchange = async (e) => { if ("versao" in e.target.dataset && (await api("config_versao_padrao", { versao: e.target.value }))) { d.versao = e.target.value; app.avisar("Salvo.", "ok"); } };
+    el.onchange = async (e) => {
+      if ("serieModo" in e.target.dataset) { const r = await api("config_serie_modo", { modo: e.target.value }); if (r) { d.serie_modo = r.modo; app.avisar("Salvo. Vale para as próximas análises.", "ok"); } return; }
+      if ("versao" in e.target.dataset && (await api("config_versao_padrao", { versao: e.target.value }))) { d.versao = e.target.value; app.avisar("Salvo.", "ok"); }
+    };
     desenhar();
   },
 

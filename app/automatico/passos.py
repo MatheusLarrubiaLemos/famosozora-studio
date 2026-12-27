@@ -419,10 +419,28 @@ def _dividir(p: Path, nome: str, cfg: dict, cancelar, avisar):
         lista, _ = dv.sugerir_com_claude(p, nome, cfg, cancelar, None, avisar)
         if _dono_mexeu_agora(p, nome):
             return
-        dv.salvar_divisao(p, lista)
+        dv.salvar_divisao(p, _divisas_melhores(p, lista, base))
         edicao_e_minha(p)
         if len(lista) > 1:
             diario.anotar(f"Editado, o vídeo passava de 3 horas. Separei em {len(lista)} episódios.", nome)
+
+
+def _divisas_melhores(p: Path, lista: list, base: dict) -> list:
+    """Num episodio de serie com a live olhada: cada divisa vai para logo depois de uma conquista ou de um desfecho que esteja perto, e
+    nunca fica no meio de uma tentativa ou de uma cena."""
+    from autoedit import decidir_serie, papeis
+    from videos_longos import episodios as eps
+
+    m = decidir_serie.material(p, base["duracao"], d, carregar_config()) if (d := decidir_serie.ligado(p)) else None
+    if not m or len(lista) < 2:
+        return lista
+    novas, sai = [dict(e) for e in lista], eps.cortes_do_plano(base["plano"])
+    for k in range(1, len(novas)):
+        t = eps.grudar(decidir_serie.divisa(float(novas[k]["inicio"]), m["acontecimentos"], papeis.ler(p)["blocos"]), sai, base["palavras"])
+        proxima = float(novas[k + 1]["inicio"]) if k + 1 < len(novas) else float(base["duracao"])
+        if t - novas[k - 1]["inicio"] >= eps.EPISODIO_MIN and proxima - t >= eps.EPISODIO_MIN:
+            novas[k]["inicio"] = novas[k - 1]["fim"] = round(t, 3)
+    return eps.normalizar(novas, base["duracao"])
 
 
 # ------------------------------------------------------------------ gerar o episodio

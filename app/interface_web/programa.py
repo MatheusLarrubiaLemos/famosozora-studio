@@ -253,7 +253,8 @@ def regras() -> dict:
     from nucleo.comum import carregar_config
 
     return {"tipos": tipos, "versoes": [[c, n] for c, n in versoes.VERSOES],
-            "versao": carregar_config().get("autoedit_versao_padrao") or versoes.PADRAO}  # fmt: skip
+            "versao": carregar_config().get("autoedit_versao_padrao") or versoes.PADRAO,
+            "serie_modo": carregar_config().get("serie_modo") or "marcar"}  # fmt: skip
 
 
 def salvar_regras(tipo: str, novas: dict, voltar: bool = False) -> dict:

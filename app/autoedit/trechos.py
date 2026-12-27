@@ -8,9 +8,11 @@
 import copy
 
 ACOES = ("manter", "cortar", "acelerar")
-MOTIVOS = ("silencio", "sem_jogo", "sem_acao", "papo_fora", "duvida", "fora_melhores", "tentativas", "manual")
+MOTIVOS = ("silencio", "sem_jogo", "sem_acao", "papo_fora", "duvida", "fora_melhores", "tentativas", "espera_inicio", "saida",
+           "espera_amigo", "farm", "manual")
 NOMES_MOTIVO = {"silencio": "silêncio", "sem_jogo": "sem jogo", "sem_acao": "sem ação", "papo_fora": "papo fora",
                 "duvida": "dúvida", "fora_melhores": "fora dos melhores", "tentativas": "tentativas",
+                "espera_inicio": "espera do começo", "saida": "saída", "espera_amigo": "esperando", "farm": "farm",
                 "manual": "manual"}  # fmt: skip
 
 
@@ -53,7 +55,7 @@ def normalizar(trechos, duracao: float | None = None) -> list:
                 item["velocidade"] = min(4.0, max(1.1, float(t.get("velocidade", 2.0))))
             except (TypeError, ValueError):
                 item["velocidade"] = 2.0
-        for extra in ("nota", "forcar", "rodada"):
+        for extra in ("nota", "forcar", "rodada", "sinais", "teria", "cartao"):
             if t.get(extra):
                 item[extra] = t[extra]
         out.append(item)

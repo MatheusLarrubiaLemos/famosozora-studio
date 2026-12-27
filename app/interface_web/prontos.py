@@ -59,10 +59,12 @@ def _aprovados(item: dict, itens: list) -> list:
 
 def _do_item(item: dict) -> list:
     from automatico import passos
+    from interface_web import prontos_serie
     from publicacao import embalagem
 
     fora = set(item.get("descartados") or [])
     titulos = item.get("titulos") or {}
+    marcas = prontos_serie.resumo(item["projeto"]) if item["tipo"] != "serie" else None
     out = []
     for tipo, itens in (("short", [] if item["tipo"] == "serie" else passos.rascunhos_shorts(item)),
                         ("longo", passos.rascunhos_longos(item))):  # fmt: skip
@@ -80,7 +82,7 @@ def _do_item(item: dict) -> list:
                 thumb = _na_lista(opcoes["thumbs"], qual.get("thumb")) or thumb
             out.append({"item": item["id"], "video": nome, "tipo": tipo, "projeto": item["projeto"], "live": item["nome"],
                         "serie": item["tipo"] == "serie", "arquivo": it["video"], "titulo": titulos.get(nome) or titulo,
-                        "thumb": thumb, **opcoes, "gravado_em": float(item.get("gravado_em") or 0)})  # fmt: skip
+                        "thumb": thumb, **opcoes, "marcas": marcas if tipo == "longo" else None, "gravado_em": float(item.get("gravado_em") or 0)})  # fmt: skip
     return out
 
 

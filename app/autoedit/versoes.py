@@ -41,7 +41,8 @@ def _decidir(pasta: Path, versao: str, duracao: float, linha=None, papo=None, pa
 
     if linha is None:
         return analisar.sugerir(Path(pasta), "longo", regras_da_versao(versao, pasta), 0.0, duracao, duracao)
-    return decidir_cortes.decidir(linha, regras_da_versao(versao, pasta), papo or [], papeis)
+    regras = regras_da_versao(versao, pasta)
+    return analisar.da_serie(pasta, regras, decidir_cortes.decidir(linha, regras, papo or [], papeis), duracao)
 
 
 def sugestoes(pasta: Path, versao: str, duracao: float, protegidos=(), momentos=None, base=None, linha=None,

@@ -25,6 +25,7 @@ OBRIGATORIOS = {
     "melhores": ("serie", "episodios", "top10", "zoeira", "shorts", "observacao"),
     "retrospectiva": ("ano", "lives", "zoeira", "observacao"),
 }  # fmt: skip
+NOVOS = ("tirar_saidas", "tirar_esperas", "resumir_farm", "zoeira")
 DA_SERIE_NOVA = ("tirar_saidas", "tirar_esperas", "resumir_farm")
 LEMBRA = ("categoria", "shorts", "corretor", "tirar_saidas", "tirar_esperas", "resumir_farm", "papo_chato", "zoeira")
 NOMES = {"serie": "Série", "episodio": "Número do episódio", "categoria": "Categoria do jogo", "shorts": "Quer Shorts?",
@@ -38,13 +39,10 @@ PADRAO = {"versao": VERSAO, "tipo": "episodio", "serie": "", "jogo": "", "episod
 
 
 def tem_decisao_da_serie() -> bool:
-    """O Studio ja sabe achar saida, espera e farm? (nunca mostrar um campo que nao faz nada)"""
-    try:
-        import importlib.util
+    """O Studio vai procurar saida, espera e farm? So com "olhar_live" ligado (nunca mostrar um campo que nao faz nada)."""
+    from nucleo.comum import carregar_config
 
-        return importlib.util.find_spec("autoedit.decidir_serie") is not None
-    except (ImportError, ValueError):
-        return False
+    return bool(carregar_config().get("olhar_live"))
 
 
 def tem_zoeira() -> bool:
@@ -135,8 +133,9 @@ def faltam(dados) -> list:
 
 
 def confirmado(dados) -> bool:
-    """O dono conferiu este pedido e nao falta nada nele."""
-    return bool(dados and normalizar(dados)["confirmado_em"]) and not faltam(dados)
+    """O dono conferiu este pedido e nao falta nada nele. O que ele nao respondeu porque a pergunta ainda nao existia nao desfaz a
+    confirmacao: sem resposta, o Studio nao corta."""
+    return bool(dados and normalizar(dados)["confirmado_em"]) and not set(faltam(dados)) - set(NOVOS)
 
 
 # ------------------------------------------------------------------ o arquivo do projeto

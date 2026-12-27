@@ -102,8 +102,18 @@ def sugerir(pasta: Path, tipo: str, regras: dict | None = None, inicio: float = 
     linha = linha_do_tempo(pasta, inicio, fim, sinais)
     if tipo != "longo":
         return decidir_cortes.decidir(linha, regras)
-    return decidir_cortes.decidir(linha, regras, (sinais.get("fala") or {}).get("papo_fora") or [],
+    base = decidir_cortes.decidir(linha, regras, (sinais.get("fala") or {}).get("papo_fora") or [],
                                   regras_dos_papeis(pasta, sinais, linha.palavras))  # fmt: skip
+    return da_serie(pasta, regras, base, fim)
+
+
+def da_serie(pasta: Path, regras: dict, base: list, duracao: float) -> list:
+    """Num episodio com pedido e a live olhada, junta as saidas, esperas e farm (decidir_serie.py). Senao, nada muda."""
+    if not regras.get("categoria"):  # sem pedido, ou Enxuto e "Cortar mais", que sao outro pedido do dono
+        return base
+    from autoedit import decidir_serie
+
+    return decidir_serie.com_serie(pasta, base, duracao)
 
 
 def gravar_no_edicao(pasta: Path, sugestoes: list, regras: dict, introducao, video: Path, duracao: float,
