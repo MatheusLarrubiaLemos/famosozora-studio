@@ -29,10 +29,11 @@ from fractions import Fraction
 from pathlib import Path
 
 from autoedit.base import assinatura
+from nucleo import memes
 from nucleo.comum import carregar_config, gravar_json, ler_json, mover_para_antigos, nome_seguro, rodar, tempo_txt
 from nucleo.video import misturar, som_no_tempo
 from videos_longos import imagem_melhores, transicoes, video_inteiro
-from videos_longos.roteiro_melhores import ABERTURA, bloco_da_peca, bloco_de, rotulo_de
+from videos_longos.roteiro_melhores import ABERTURA, bloco_da_peca, bloco_de, efeitos_do_nivel, rotulo_de
 
 VERSAO = 5  # muda quando o jeito de montar uma peca mudar (refaz todas)
 TAXA = 48000
@@ -103,6 +104,7 @@ def planejar(roteiro: dict, fontes: dict, ident: dict, cfg: dict, sinais: dict |
     ordem = [i for i in roteiro.get("ordem") or [] if i in por_id]
     blocos = {b.get("ep"): b for b in roteiro.get("blocos") or [] if isinstance(b, dict)}
     flash = {e.get("id") for e in roteiro.get("efeitos") or [] if isinstance(e, dict) and e.get("tipo") == "flash"}
+    na_piada = {e.get("id") for e in roteiro.get("efeitos") or [] if isinstance(e, dict) and e.get("tipo") == "whip"}
     regras = predefinicoes.da("melhores")
     inteiro = not cartelas and video_inteiro.ligado(cfg, roteiro)  # um video so: nenhuma cartela, tudo emendado
     respiro = float(cfg.get("mm_respiro", 0.7) or 0)
@@ -126,6 +128,7 @@ def planejar(roteiro: dict, fontes: dict, ident: dict, cfg: dict, sinais: dict |
             # o respiro depois do momento e o som que passa por cima do proximo param antes da proxima palavra
             sobra = _livre(b, fonte, falas_de(m["ep"]), vizinho)
             pausa = video_inteiro.regras_de(m)["respiro"] if inteiro else respiro
+            pausa = max(0.0, pausa - float(m.get("respiro") or 0))  # o corte melhor ja traz o respiro dele
             mais = min(pausa, max(0.0, sobra - lcut))
             b, sobra = b + mais, sobra - mais
         momentos.append({"id": i, "ep": m["ep"], "_bloco": bloco_de(m), "video": str(fonte["video"]), "a": a, "b": b,
@@ -147,7 +150,7 @@ def planejar(roteiro: dict, fontes: dict, ident: dict, cfg: dict, sinais: dict |
             emenda = _peca_final(m, outro, falas_de(m["ep"]), fontes[m["ep"]], cfg)
             cauda = m["b"] - emenda["a"]
         elif depois is not None and not cartelas and (inteiro or depois["_bloco"] == m["_bloco"]):
-            trans = "flash" if depois["id"] in flash else entre
+            trans = "flash" if depois["id"] in flash else "whip" if depois["id"] in na_piada else entre
             j = _em_quadros(min(J, (m["b"] - m["a"]) / 3, (depois["b"] - depois["a"]) / 3), fps)
             meio = float(ident["whip"] if trans == "whip" else ident["flash"]) / 2 if trans in ("whip", "flash") else 0
             meio = min(meio, max(0.05, m["_sobra"]))
@@ -246,7 +249,8 @@ def chave(peca: dict, extra: dict) -> str:
 def _arquivos_da_peca(p: dict) -> dict:
     """Tamanho e data dos videos que a peca usa: trocar um deles por outro com o mesmo nome (exportar de novo para tapar um
     e-mail que apareceu, por exemplo) refaz as pecas; ate a 1.20.0 o video final ficava com a imagem antiga."""
-    return {k: assinatura(p[k]) for k in ("video", "video_a", "video_b", "outro") if p.get(k)}
+    out = {k: assinatura(p[k]) for k in ("video", "video_a", "video_b", "outro") if p.get(k)}
+    return {**out, "meme": assinatura(p["meme"]["arquivo"])} if p.get("meme") else out
 
 
 def quadros(dur: float, fps: Fraction) -> int:
@@ -341,6 +345,8 @@ def comando(peca: dict, ffmpeg: str, base: Path, ctx: dict) -> list:
         lento = f"setpts=(PTS-STARTPTS)/{vel}," if vel != 1 else ""
         video = f"[0:v]{lento}{_escala(L, A, fps)}[v0];" + imagem_melhores.filtros("v0", "v1", peca.get("fx") or [],
                                                                                     L, A, fps)  # fmt: skip
+        if peca.get("meme"):
+            return topo + _comando_com_meme(peca, video, legendas, ctx, n, amostras, mp4, wav)
         return topo + ["-ss", f"{peca['a']:.6f}", "-t", f"{peca['dur'] * vel + 1:.3f}", "-i", peca["video"],
                        "-filter_complex", f"{video};[v1]{legendas},format=yuv420p[v]",
                        "-map", "[v]", *_saida_video(ctx["cod_args"], fps, n, mp4),
@@ -408,6 +414,35 @@ def comando(peca: dict, ffmpeg: str, base: Path, ctx: dict) -> list:
     filtros += f";{fim_audio}{_audio_final(amostras, False, True)}[a]"
     return topo + entradas + ["-filter_complex", filtros, "-map", "[v]", *_saida_video(ctx["cod_args"], fps, n, mp4),
                               "-map", "[a]", "-vn", "-c:a", "pcm_f32le", str(wav)]  # fmt: skip
+
+
+def _comando_com_meme(peca: dict, video: str, legendas: str, ctx: dict, n: int, amostras: int, mp4: Path, wav: Path) -> list:
+    """Entradas e filtros de um trecho com meme: a mesma imagem e o mesmo som de sempre, com o meme por cima (os textos ficam na
+    frente dele) e o som dele misturado, se ali ninguem esta falando."""
+    m = peca["meme"]
+    filtros = (f"{video};{memes.filtro('v1', '1:v', 'v2', m, ctx['largura'], ctx['altura'], ctx['fps'])};"
+               f"[v2]{legendas},format=yuv420p[v];[0:a:0]{_ganho(peca.get('ganho'))}")  # fmt: skip
+    fim = _audio_final(amostras, peca["fade_in"], peca["fade_out"])
+    if m["som"]:
+        filtros += (f"{NO_TEMPO},aformat=channel_layouts=stereo[jogo];[1:a:0]{NO_TEMPO},{_ganho(m.get('ganho'))}"
+                    f"aformat=channel_layouts=stereo,atrim=duration={m['b'] - m['a']:.3f},"
+                    f"adelay={round(m['a'] * 1000)}:all=1[meme];{misturar(['[jogo]', '[meme]'], amostras)},{fim}[a]")  # fmt: skip
+    else:
+        filtros += f"{fim}[a]"
+    return ["-ss", f"{peca['a']:.6f}", "-t", f"{peca['dur'] + 1:.3f}", "-i", peca["video"], *memes.entrada(m),
+            "-filter_complex", filtros, "-map", "[v]", *_saida_video(ctx["cod_args"], ctx["fps"], n, mp4),
+            "-map", "[a]", "-vn", "-c:a", "pcm_f32le", str(wav)]  # fmt: skip
+
+
+def nivelar_memes(ffmpeg: str, pecas: list):
+    """O ganho do som de cada meme: no mesmo volume dos momentos, memes.VOLUME_DB abaixo."""
+    from videos_longos import mixagem_longo
+
+    medidos = {}
+    for m in (p["meme"] for p in pecas if p.get("meme") and p["meme"]["som"]):
+        if m["arquivo"] not in medidos:
+            medidos[m["arquivo"]] = mixagem_longo.ganho_do_clipe(ffmpeg, m["arquivo"], 0.0, m["b"] - m["a"])
+        m["ganho"] = round(medidos[m["arquivo"]] + memes.VOLUME_DB, 2)
 
 
 def _comando_do_fim(peca: dict, base: Path, ctx: dict, n: int, amostras: int) -> list:
@@ -640,7 +675,7 @@ def _contexto(pasta: Path, cod: str | None) -> dict:
             "ident": ident, "sinais": sinais, "ffmpeg": ffmpeg, "largura": largura, "altura": altura, "fps": fps,
             "cod": cod, "som": som, "cameras": cameras, "lado": lado, "selos": selos, "temp": temp, "outro": outro,
             "cod_args": ee.args_video(cod), "serie": str(projeto.get("serie") or pasta.name),
-            "conf": roteiro_melhores.config_roteiro(cfg, perfil),
+            "conf": roteiro_melhores.config_do_projeto(roteiro_melhores.config_roteiro(cfg, perfil), pasta, perfil, cfg),
             "textos": {ep: imagem_melhores.palavras_com_texto(fontes[ep]["pasta"]) for ep in usados},
             "avisos": ([aviso_som] if aviso_som else []) + ([] if outro else [texto.strip(" ⚠")])}  # fmt: skip
 
@@ -713,11 +748,20 @@ def _um_video(v: dict, c: dict) -> tuple:
     from videos_longos import mixagem_longo
     from videos_longos.pedido_edicao import metadados_capitulos
 
-    roteiro, avisos, fps = v["roteiro"], [], c["fps"]
+    roteiro, avisos, fps = efeitos_do_nivel(v["roteiro"], c["conf"]), [], c["fps"]
     pecas = planejar(roteiro, c["fontes"], c["ident"], c["cfg"], c["sinais"], v["cartelas"], c["outro"], fps)
     nivelar(c["ffmpeg"], pecas, c["temp"])
     inicios = tempos_das_pecas(pecas, fps)
-    efeitos = imagem_melhores.enfeitar(pecas, inicios, roteiro, c["cfg"], c["conf"], c["cameras"])
+    tem_meme = c["cfg"].get("mm_memes", True) and any(
+        isinstance(e, dict) and e.get("tipo") == "meme" for e in roteiro.get("efeitos") or []
+    )
+    escolha = memes.Escolha(c["pasta"].name) if tem_meme else None
+    efeitos = imagem_melhores.enfeitar(pecas, inicios, roteiro, c["cfg"], c["conf"], c["cameras"], escolha,
+                                       {ep: s["palavras"] for ep, s in c["sinais"].items()}, (c["largura"], c["altura"]))  # fmt: skip
+    if escolha:
+        nivelar_memes(c["ffmpeg"], pecas)
+        avisos += escolha.avisos
+        c.setdefault("memes", set()).update(escolha.aqui)
     extra = {"l": c["largura"], "a": c["altura"], "fps": str(fps), "cod": c["cod"], "ident": c["ident"],
              "som": [str(c["som"][0]), c["som"][1]] if c["som"] else None}  # fmt: skip
     bases = [c["temp"] / chave(p, {**extra, **_selo_da_peca(p, c), "arquivos": _arquivos_da_peca(p)}) for p in pecas]
@@ -799,6 +843,7 @@ def gerar(pasta: Path, cod: str | None = None, so: str = "", comparar: bool = Fa
         velhos = [a for a in velhos if a.name not in ficam and a.exists() and a.parent == pasta / PASTA_VIDEO]
         if velhos:
             mover_para_antigos(pasta / PASTA_VIDEO, velhos)
+    memes.registrar_usados(pasta.name, c.get("memes") or (), somar=bool(so))
     aprendizado_serie.registrar(c["roteiro"], c["serie"], c["perfil"])  # o que saiu e entrou na revisao
     n_shorts, projetos = kit_serie.sugerir_shorts(pasta, c["roteiro"], c["fontes"], c["cfg"])
     saida = {"videos": prontos, "avisos": c["avisos"] + [f"{v['rotulo']}: {a}" for v in prontos for a in v["avisos"]],
