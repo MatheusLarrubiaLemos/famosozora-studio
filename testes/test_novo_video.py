@@ -430,10 +430,10 @@ def test_trocar_o_video_troca_a_serie_e_digitar_depressa_nao_mistura(navegador, 
 
     certo = novo_video.da_serie
 
-    def devagar(serie, pasta=""):
+    def devagar(serie, onde=""):
         if serie == "Bully":
             time.sleep(1.2)
-        return certo(serie, pasta)
+        return certo(serie, onde)
 
     monkeypatch.setattr(novo_video, "da_serie", devagar)
     for nome in ("Jogo Novo", "Bully", "Jogo Tal"):
