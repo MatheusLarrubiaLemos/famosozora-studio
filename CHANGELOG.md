@@ -8,7 +8,7 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
-## [1.32.0] - 2026-12-27
+## [1.33.0] - 2026-12-27
 
 **Séries no automático** (plano em `docs/PLANO SERIES.md`; nada muda nos projetos que você já tem).
 
@@ -40,9 +40,16 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
 - **O corretor olha a tela** antes de dizer que um trecho está parado. Tela mexendo = não está parado, mesmo quando só o cursor anda num menu.
 - **Gerar sem ter analisado** não pica mais o episódio pelas pausas da fala: o Studio analisa primeiro. Se não der, sai inteiro e avisa.
 - **Morrer e tentar de novo** em plataforma, terror e história vira só sugestão. Antes, as tentativas do meio saíam sozinhas.
+- **Escolher vídeo**, na tela Prontos, agora também espera você conferir. Se for um vídeo só, a janela Novo vídeo já abre com ele.
 
-- **O botão "Calendário" saiu** de Revisar antes de publicar (issue #48): clicar na data já abre o calendário.
+## [1.32.0] - 2026-12-27
 
+- **Tela Prontos: agora dá para escolher o vídeo.** O botão novo **Escolher vídeo** abre a caixa do Windows: escolha uma ou mais gravações, de
+  qualquer pasta, e elas entram na frente da fila. Antes, só entrava o que chegasse na pasta depois de ligar a edição automática, e a
+  tela não dizia isso.
+- **Tela Prontos mais clara:** vazia, ela explica como funciona em três passos e mostra qual pasta o Studio olha. O quadro "Só você pode fazer"
+  virou "Para os vídeos ficarem melhores", porque nada ali é obrigatório.
+- **Botão “Calendário” saiu** da janela Revisar antes de publicar (issue #48): o calendário já abre quando você clica no campo da data.
 - **Repositório mais protegido contra golpe em issue** (nada muda no Studio). A regra "o Claude só lê o que o dono escreveu" agora tem
   trava de verdade: a leitura passa por um programa que esconde o texto de outras pessoas e limpa o que vier escondido. Mandar código para
   a `main`, juntar pull request e escrever em issue pedem o seu sim, e push forçado na `main` é barrado.

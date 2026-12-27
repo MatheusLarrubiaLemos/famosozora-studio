@@ -543,3 +543,21 @@ def test_mexer_enquanto_o_claude_escreve_os_textos_continua_do_dono(monkeypatch)
             assert passos.mexida_pelo_dono(p) == dele, novo
     finally:
         shutil.rmtree(p, ignore_errors=True)
+
+
+def test_escolher_video_em_prontos_espera_o_dono_conferir(fila, tmp_path, monkeypatch):
+    from interface_web import prontos
+
+    fora = tmp_path / "outra"
+    fora.mkdir()
+    lives = [_gravar(fora / f"{nome}.mp4", n) for n, nome in enumerate(("Aventura", "Corrida", "Terror"), 51)]
+    monkeypatch.setattr(prontos, "carregar_config", lambda: fila.cfg)
+    monkeypatch.setattr(acoes, "escolher_arquivos", lambda *a: [str(lives[0])])
+    r = acao("automatico_escolher")
+    item = fila.motor.dados["itens"][0]
+    assert r["ok"] and r["conferir"] == item["id"] and "Falta você conferir" in r["texto"]
+    monkeypatch.setattr(acoes, "escolher_arquivos", lambda *a: [str(a) for a in lives[1:]])
+    assert acao("automatico_escolher")["conferir"] == ""  # varios: ele confere um por um em Prontos
+    fila.andar(60)
+    assert {n for _, n in fila.fez} <= {"transcrever", "juntar"}  # sem o clique dele, nada e editado
+    assert len(fila.motor.estado()["conferir"]) == 3

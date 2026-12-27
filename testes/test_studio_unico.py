@@ -441,3 +441,21 @@ def test_arrastar_colar_analisar_varias_e_atalhos(navegador, monkeypatch, tmp_pa
         _foto(pag, "longos")
     finally:
         shutil.rmtree(pasta, ignore_errors=True)
+
+
+@pytest.mark.lento
+def test_prontos_vazia_explica_e_deixa_escolher_o_video(navegador, monkeypatch):
+    from interface_web import prontos
+
+    pag, pedidos = navegador, []
+    e = {**prontos.estado(), "ligado": True, "pasta": "D:\\Gravações", "outro_studio": False,
+         "so_voce": [{**x, "feito": False} for x in prontos.so_voce({})]}  # fmt: skip
+    monkeypatch.setattr(prontos, "estado", lambda: e)
+    monkeypatch.setattr(prontos, "escolher_videos", lambda: pedidos.append(1) or {"texto": "Live entrou na fila."})
+    pag.evaluate("app.telas.prontos.carregar()")
+    pag.click('.menu-item[data-tela="prontos"]')
+    pag.locator("#tela-prontos >> text=Como funciona").wait_for()
+    _foto(pag, "prontos_vazia")
+    pag.click("#tela-prontos >> text=Escolher vídeo >> nth=0")
+    pag.locator("text=Live entrou na fila.").wait_for()
+    assert pedidos == [1]

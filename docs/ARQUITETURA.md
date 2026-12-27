@@ -495,6 +495,8 @@ Plano, regras e andamento em `docs/PLANO AUTOMATICO.md`. Chave `automatico_ligad
 - **Linha do motor** (`motor.py`): roda dentro do Studio (`janela.abrir_studio` liga e desliga), uma por PC (`automatico\motor.lock`). A cada
   2 s, `tick()` recolhe o que terminou, olha a pasta (de minuto em minuto) e começa o que couber. Estado em
   `<pasta de trabalho>\automatico\fila.json` (itens, passos, o que já foi visto na pasta, pausa e espera do Claude).
+- **Escolher vídeo** (`automatico_escolher` → `Motor.editar_escolhidos`): o dono escolhe gravações de qualquer pasta. Entram na frente da
+  fila, juntando as partes como as da pasta; o que não entra volta com o motivo. Com `pedido_ligado`, esperam o dono conferir.
 - **Passos** (`passos.py`): cada um tem "já foi feito?", que olha o **disco** do projeto, e "rodar", que chama o mesmo módulo do botão da
   tela. Por isso uma queda não repete nada. Duas pistas: `pesado` e `claude`; analisar e gerar o episódio ocupam as duas.
   Cadeias: base → análise → Shorts e episódio. A falha numa não segura a outra.
