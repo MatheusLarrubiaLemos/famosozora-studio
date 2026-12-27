@@ -48,7 +48,7 @@ Antes de qualquer coisa ir para o YouTube, aparece a revisão com cada vídeo:
 | Campo | O que fazer |
 |---|---|
 | **Título** | Até 100 caracteres (o contador fica vermelho se passar). Sem `<` nem `>`. |
-| **Data e hora** | `dia/mês/ano hora:minuto`, horário de Brasília. Do lado aparece o dia da semana. Clique nela (ou em **Calendário**) para escolher o dia e a hora. |
+| **Data e hora** | `dia/mês/ano hora:minuto`, horário de Brasília. Do lado aparece o dia da semana. Clique nela para escolher o dia e a hora. |
 | **Descrição** | Já vem com o link do vídeo completo (o que você colocou em "Link do vídeo completo..."). |
 | **Tags** | Separadas por vírgula. |
 | **Playlist** | Opcional. O Studio lembra a última que você usou. |

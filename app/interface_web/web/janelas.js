@@ -102,7 +102,7 @@ class Janelas {
             <div class="erro-linha escondida" data-grande></div>
             ${short ? "" : `<div class="linha"><button class="botao" data-sugestoes>${icone("ideia")} Sugestões de título e thumb</button></div>`}
             <label class="rotulo-campo">Data e hora (horário de Brasília)</label>
-            <div class="linha"><input class="campo medio" name="horario" data-calendario autocomplete="off" value="${esc(it.horario)}"><button class="botao" data-abrir-calendario>${icone("calendario")} Calendário</button><span class="sub" data-dia>${esc(it.quando)}</span></div>
+            <div class="linha"><input class="campo medio" name="horario" data-calendario autocomplete="off" value="${esc(it.horario)}"><span class="sub" data-dia>${esc(it.quando)}</span></div>
           </div></div>
         ${achadosDoRevisor(it)}
         <section class="conf" data-conferencia aria-label="Pronto para publicar?"></section>
@@ -171,7 +171,6 @@ class Janelas {
       if (fora) return tirar(Number(fora.dataset.tirar));
       const item = e.target.closest(".pub-item");
       if (item) { if (await mandar()) { estado.atual = Number(item.dataset.k); desenhar(); } return; }
-      if (e.target.closest("[data-abrir-calendario]")) return Calendario.abrir(el.querySelector("[name=horario]"));
       if (e.target.closest("[data-serie]")) { if (await mandar({ aplicar_serie: estado.rev.itens[estado.atual].id })) desenhar(); return; }
       if (e.target.closest("[data-thumb]")) {
         const r = await api("escolher_imagem");

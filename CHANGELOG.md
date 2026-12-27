@@ -8,7 +8,7 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
-## [Em andamento]
+## [1.32.0] - 2026-12-27
 
 **Séries no automático** (plano em `docs/PLANO SERIES.md`; nada muda nos projetos que você já tem).
 
@@ -40,6 +40,8 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
 - **O corretor olha a tela** antes de dizer que um trecho está parado. Tela mexendo = não está parado, mesmo quando só o cursor anda num menu.
 - **Gerar sem ter analisado** não pica mais o episódio pelas pausas da fala: o Studio analisa primeiro. Se não der, sai inteiro e avisa.
 - **Morrer e tentar de novo** em plataforma, terror e história vira só sugestão. Antes, as tentativas do meio saíam sozinhas.
+
+- **O botão "Calendário" saiu** de Revisar antes de publicar (issue #48): clicar na data já abre o calendário.
 
 - **Repositório mais protegido contra golpe em issue** (nada muda no Studio). A regra "o Claude só lê o que o dono escreveu" agora tem
   trava de verdade: a leitura passa por um programa que esconde o texto de outras pessoas e limpa o que vier escondido. Mandar código para
