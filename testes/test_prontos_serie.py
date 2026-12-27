@@ -196,6 +196,19 @@ def test_divisa_depois_da_conquista_e_nunca_no_meio_de_uma_cena():
     assert ds.divisa(3000, acont, [{"papel": "desfecho", "inicio": 2800, "fim": 2900}]) == 2900
 
 
+def test_coisa_demais_para_tirar_vai_para_o_diario(monkeypatch, tmp_path):
+    from automatico import passos
+
+    m = live("plataforma", acont=[acontece(0, 200), acontece(200, 800, "espera"), acontece(800, 1200)])
+    ditos = []
+    monkeypatch.setattr(ds, "ligado", lambda p, c=None: m["pedido"])
+    monkeypatch.setattr(ds, "material", lambda *a: m)
+    monkeypatch.setattr("autoedit.analisar.info_projeto", lambda p: ("", 1200.0))
+    monkeypatch.setattr(passos.diario, "anotar", lambda texto, nome: ditos.append(texto))
+    passos._aviso_da_serie(tmp_path, "x", {})
+    assert len(ditos) == 1 and "não tirei nada" in ditos[0] and not [c for c in ds.decidir(m)["cortes"] if c["teria"]]
+
+
 # ------------------------------------------------------------------ no navegador
 @pytest.mark.lento
 def test_certo_e_errado_na_tela(navegador, respostas, projeto):  # noqa: F811

@@ -313,9 +313,19 @@ def decidir_agora(item: dict, cancelar=None, avisar=print):
     cfg = carregar_config()
     if _conferir_tamanho(item, p, cfg) == "refazer":
         return  # o motor ve que a analise saiu e comeca ela de novo
+    _aviso_da_serie(p, nome, cfg)
     _conversas(p, nome, cfg)
     _dividir(p, nome, cfg, cancelar, avisar)
     anotar(p, decidido_em=_agora())
+
+
+def _aviso_da_serie(p: Path, nome: str, cfg: dict):
+    """Achou coisa demais para tirar e recuou (as travas de decidir_serie): o dono le no diario."""
+    from autoedit import analisar, decidir_serie
+
+    d = decidir_serie.ligado(p, cfg)
+    if d and (aviso := decidir_serie.decidir(decidir_serie.material(p, analisar.info_projeto(p)[1], d, cfg))["aviso"]):
+        diario.anotar(aviso, nome)
 
 
 def _agora() -> str:
