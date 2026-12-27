@@ -328,6 +328,12 @@ e explicam, sem prometer que o YouTube vai aprovar.
 | D68 | As técnicas são testadas juntas com o peso da nota e com o final do Short. Exceção: a conta do peso não conclui se uma técnica foi aprovada no meio dela | simulado: a nota passa de 4,4% para 5,3% de erro e o final de 5,5% para 5,7%; já a técnica aprovada no meio levava a conta do peso a 17% |
 | D69 | No vídeo longo, só as duas técnicas ligadas a um tipo de trecho (conversa e contexto) são julgadas pelo público | as outras estão no vídeo inteiro: não existe um ponto da curva para olhar |
 | D70 | Descartar Shorts só tira uma técnica com 5 descartes ou mais e o triplo do que acontece sem ela | descartar é sinal fraco: pode ser só um corte ruim |
+| D71 | Episódio de série: o Studio começa só marcando saída, espera e farm. Cortar sozinho só com o sim do dono, depois de 10 respostas e 95% de "Certo" | vídeo montado prova que funciona, não que acerta |
+| D72 | Uma saída precisa de 2 de 3 sinais (aviso na fala, ninguém na câmera, jogo parado). Um só vira sugestão | cada sinal sozinho erra: calar, levantar e pausar acontecem jogando |
+| D73 | Na dúvida sobre o que a foto mostra, é jogo; na borda entre jogo e espera, fica com o jogo | perder jogo é o pior erro |
+| D74 | "Doido" nunca é lembrado pela série: precisa ser pedido em cada vídeo | é para vídeo raro |
+| D75 | Meme sem lugar livre não entra; com fala por cima, entra mudo | a fala vale mais que o meme |
+| D76 | Aprender a cortar menos: 2 devoluções na mesma série. Cortar mais: 5 cortes à mão em 3 episódios | devolver é queixa clara; cortar à mão pode ser só daquele vídeo |
 
 ---
 

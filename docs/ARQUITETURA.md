@@ -564,6 +564,25 @@ Plano, regras e andamento em `docs/PLANO AUTOMATICO.md`. Chave `automatico_ligad
 - **Projeto que já existe:** `passos.da_para_refazer` recusa se há edição do dono ou episódio gerado; se não há, `reanalisar` refaz a análise.
 - **Observação do dono:** `pedido.para_o_claude(pasta)` entra nos pedidos ao Claude como dado, dentro de `<observacao_do_dono>`.
 - Testes: `testes/test_novo_video.py`, `testes/test_series_pedido.py` e, com ffmpeg, `testes/test_ponta_a_ponta_series.py`.
+- **Olhar a live** (`autoedit/olhar_live.py`; chave `olhar_live`, desligada; só com pedido de episódio confirmado): na etapa 5, no lugar de
+  `classificar_cenas`. Passada larga (`olhar_a_cada_s`) e fina (4 s nas bordas, até 15% da live) → `analise\acontecimentos.json`, que cobre a live
+  inteira; o `cenas.json` sai dele. Respostas pela metade ficam em `acontecimentos_respostas.json`. Teto: `olhar_max_mosaicos`, 75% para a larga.
+- **Presença** (`autoedit/presenca.py`): câmera parada → 3 fotos por candidato → `analise\presenca.json`. As fotos ficam em
+  `DADOS_APP\fotos_da_analise\` só durante o pedido; `limpar_sobras()` apaga as de processo morto (ao abrir, ao parar e antes de cada análise).
+- **Avisos na fala** (`autoedit/avisos.py`): `padrao/avisos_saida.txt` + o da pasta de trabalho. É um sinal, nunca um corte.
+- **Decidir a série** (`autoedit/decidir_serie.py`): só contas. `decidir(m)` → cortes com motivo, sinais e `teria`; `com_serie` junta com as
+  sugestões da análise. `serie_modo` = `marcar` (tudo fica no vídeo) ou `cortar`. Quem nunca sai (`protegidos`) é tirado de todo corte num lugar só.
+  O farm que saiu vira cartão na costura (`cartoes_do_farm`). `divisa` escolhe onde dividir live de mais de 3 h.
+- **"Eu teria cortado"** (`interface_web/prontos_serie.py`): Certo e Errado → `configuracoes\respostas_dos_cortes.json` e um caso no kit
+  (`qualidade/kit_cortes.py`, `configuracoes\kit_cortes\<projeto>.json`). `python -m qualidade.kit_cortes --conferir` mostra se passou nas metas.
+- **Zoeira e memes:** `efeitos_video.ZOEIRA` são multiplicadores dos tetos; `roteiro_melhores.config_do_projeto` aplica o nível no roteiro, na
+  revisão e no render. Os tipos `meme`, `falha` e `whip` ficam em `EFEITOS_ZOEIRA`, fora de `EFEITOS` (que a tela usa). O roteiro escolhe a categoria e
+  o instante; `nucleo/memes.Escolha` escolhe o arquivo; `imagem_melhores.enfeitar` acha o lugar; `render_melhores` põe no vídeo.
+- **Cortes melhores:** `roteiro_melhores.cortes_melhores`, só com pedido confirmado; só esticam. `python -m qualidade.comparar --cortes --serie "nome"`
+  gera o teste cego.
+- **Aprender com o dono** (`aprendizado/sinais_longo.py`): `analise\decisoes_serie.json` é a foto do que o Studio decidiu; ao postar, compara com o
+  `edicao.json`. Sinais e ajustes em `aprendizado\series_sinais.json` e `series.json`. Entra em `categorias.regras_do_projeto` e em
+  `decidir_serie.material`. Só muda números; os protegidos e as travas continuam valendo.
 
 ## Melhores momentos de série (1.20.0)
 - **Lista limpa** (1.31.5): `projetos.so_fonte(info)` = `fonte_baixada` sem edição nem episódio. A tela Vídeos longos esconde esses

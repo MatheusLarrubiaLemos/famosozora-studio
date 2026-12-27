@@ -792,11 +792,11 @@ Nenhuma destas trava a programação. Mostre como lista curta no fim da fase.
 |---|---|---|---|---|---|
 | 0 | pronta | base: 2125 testes rápidos passando; 4 ajudantes e skills criados; o kit de prova entra na Fase 4 | | | nada |
 | 1 | pronta; a revisão de fora achou 2 casos que ainda cortavam jogo, consertados | 90 s de jogo mexendo e calado passam inteiros (análise, geração e corretor) em plataforma e farm; com a tela parada, fica em plataforma e sai em farm; sem pedido, os cortes são iguais aos de antes | não | live de verdade; Windows | passar um episódio de Mario 64 sem postar |
-| 2 | pronta, falta a revisão de fora | a janela clicada do começo ao fim em 1280x720, com mouse e teclado; os 3 tipos; fila de mentira | não | Windows; uma live inteira | começar um vídeo pela janela |
-| 3 | não começou | | | | |
-| 4 | não começou | | | | |
-| 5 | não começou | | | | |
-| 6 | não começou | | | | |
+| 2 | pronta; a revisão de fora achou 4 defeitos graves, consertados | a janela clicada do começo ao fim em 1280x720, com mouse e teclado; os 3 tipos; fila de mentira | não | Windows; uma live inteira | começar um vídeo pela janela |
+| 3 | pronta, **desligada** (`olhar_live`) | cobre a live sem buraco; espera e farm achados com borda de até 4 s; cadeira vazia achada; 9 h em 60 mosaicos e 56 MB; com a chave desligada, tudo igual a antes | não | acerto e gasto do Claude; webcam de verdade; Windows | uma live com a chave ligada |
+| 4 | pronta, começa **só marcando** (`serie_modo`) | numa live montada de 10 min: saída, espera e farm achados; em "marcar" nada disso sai; em "cortar" saem os três, 60 s jogados sem falar ficam inteiros e o cartão diz "3 minutos minerando ferro depois..." | não | se acerta em live de verdade (o kit está vazio) | responder Certo e Errado; marcar uma live para o kit |
+| 5 | pronta | os 3 níveis medidos no plano do render; vídeo inteiro no "doido" com memes; sem pedido, 60 projetos iguais aos de antes | não | memes de verdade; se o corte novo é melhor (teste cego) | pôr memes; ver o teste cego |
+| 6 | pronta | duas devoluções mudam só aquela série; Desfazer volta ao número de antes; postar duas vezes conta uma | não | meses de uso | nada: ele aprende sozinho |
 
 ### Medidas
 
@@ -824,7 +824,22 @@ Nenhuma destas trava a programação. Mostre como lista curta no fim da fase.
 - **Pela ponte** só dá para preparar episódio de série, e o vídeo espera o dono conferir.
 - **"Adicionar live"** continua só na tela Shorts, para quem quer Shorts sem episódio.
 
+- **Preview ("Eu teria cortado"):** o "clipe curto" toca o pedaço da própria live no lugar certo, em vez de gerar outro arquivo.
+- **Jogo pausado sozinho** é sinal de saída, e não de espera por amigo. A espera sai das regras de sempre: só `decidir_serie.py` decide sobre ela.
+- **Vozes:** o Studio não sabe quem falou. Qualquer fala conta como alguém presente.
+- **"Tirar" papo sem graça** só aparece com o olhar ligado e o modo "cortar", e só tira papo de quando ninguém jogava.
+- **Divisa melhor (9.8)** vale para a live de mais de 3 horas. Quando o jogo muda no meio, a divisa continua na troca de jogo.
+- **Categoria mais segura quando a série ensina:** o que o dono devolve só aumenta os mínimos; "cortar mais" vale para espera e farm, nunca para
+  silêncio nem tela parada.
+- **Transição no nível normal:** o plano dizia "só na troca de episódio", mas o Studio já punha flash em outras emendas. Ficou como era.
+- **Congelar a imagem na falha** mudaria a duração do vídeo: entrou só o preto e branco, em vídeo com pedido confirmado.
+- **A vida do jogo na tela:** o Studio não sabe onde ela fica. O meme evita o alto, o pé, os cantos, o centro e a câmera.
+- **Kit de prova:** o dono marca por Certo e Errado, ou pelo comando `python -m qualidade.kit_cortes --marcar`. As metas só passam com 3 lives.
+- **Número de episódio digitado errado** (40 no lugar de 4) faz a próxima sugestão ser 41: corrija na caixa.
+
 ### Defeitos antigos achados pelo caminho
+
+- `classificar_cenas` marca a foto uns 5 segundos antes da hora certa (o `fps` do ffmpeg pega o meio do intervalo). Não mexi; no olhar novo a hora é exata.
 
 - `test_mesa.py::test_serie_cada_reserva_entra_no_lugar_prometido` falha quando os testes rodam em paralelo (depende da ordem). Em ordem, passa. É
   o mesmo que o `PLANO AUTOMATICO.md` já anotava.

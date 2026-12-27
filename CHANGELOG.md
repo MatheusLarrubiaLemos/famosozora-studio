@@ -18,6 +18,21 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
 - **Menus mais limpos:** Vídeos longos tem só "Novo vídeo" e "Mais". No editor, as versões que cortam mais ficam em "Avançado". "Papo sem graça" e
   "Conferir e consertar" saíram das Opções de Prontos: agora são escolhidos em cada vídeo.
 
+- **O Studio aprendeu a olhar a live inteira** (vem **desligado**, até ser medido numa live de verdade: `olhar_live` no `config.json`). Ele olha uma
+  foto do jogo a cada 20 segundos e anota o que acontece: jogando, farm, conquista, derrota, espera, menu. Também vê quando não tinha ninguém na
+  câmera (não identifica ninguém e apaga as fotos no fim) e acha "já volto" e "voltei" na fala. Para acrescentar as suas frases, crie um
+  `avisos_saida.txt` na pasta de trabalho.
+- **Saída, espera e farm:** com o olhar ligado, ele decide o que sairia, mas começa **só marcando**. Em Prontos aparece "Eu teria cortado 6 trechos.
+  Ver", com **Certo** e **Errado**. Com 10 respostas e quase tudo certo, ele pergunta uma vez se pode cortar sozinho. Uma saída precisa de dois
+  sinais ao mesmo tempo. Conquista, derrota, cena, reação e conversa boa nunca saem. Farm vira um pulo com cartão ("40 minutos minerando ferro
+  depois...").
+- **Nível de zoeira** nos melhores momentos e na retrospectiva: Leve, Normal ou Doido. Muda quantos zooms, memes e cenas em preto e branco entram.
+- **Memes seus:** coloque imagens e vídeos de até 5 segundos nas pastas de `memes`, na pasta de trabalho. O Studio não baixa nada, e pasta vazia
+  não muda nada.
+- **Cortes melhores nos melhores momentos:** cada momento começa na preparação e termina depois da reação (só em vídeo pedido pela janela nova).
+- **Ele aprende com você nos episódios:** devolveu dois cortes do mesmo tipo numa série, ele passa a cortar menos aquilo nela. Aparece em "O que o
+  Studio aprendeu", com Desfazer.
+
 - **Jogar calado não é mais motivo para cortar.** Cada episódio de série passa a ter uma **categoria de jogo** (plataforma, estratégia,
   minerar e plantar, terror, história), e é ela que diz o que pode sair. Em plataforma e terror, silêncio jogando e tela parada nunca saem
   sozinhos. Jogo que o Studio não conhece usa a que menos corta.

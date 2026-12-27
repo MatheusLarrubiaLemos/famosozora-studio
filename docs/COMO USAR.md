@@ -999,3 +999,25 @@ No **Início** ou em **Vídeos longos**, clique em **Novo vídeo** (ou arraste a
 - **Partes da mesma live:** coloque todas. O Studio junta antes.
 - Funciona mesmo com o **Editar sozinho** desligado: vale só para os vídeos que você mandou.
 - Se o projeto já tem episódio gerado ou cortes seus, ele não mexe por cima e avisa.
+
+### Cortar sozinho as saídas, as esperas e o farm
+
+Vem **desligado**, porque ainda não foi medido numa live de verdade. Para experimentar, feche o Studio, abra o `config.json` (seção 11), mude
+`olhar_live` para `true`, salve e abra o Studio de novo. Ele gasta mais do seu plano do Claude: até uns 60 mosaicos de fotos por live.
+
+1. Faça um episódio pela janela **Novo vídeo** e responda Tirar saídas, Tirar esperas e Resumir farm.
+2. O vídeo sai **inteiro**. Em **Prontos** aparece "Eu teria cortado 6 trechos (11 min)". Clique em **Ver**, assista a cada um e marque **Certo** ou
+   **Errado**.
+3. Com 10 respostas e quase tudo certo, ele pergunta uma vez se pode cortar sozinho. Dá para mudar quando quiser em **Configurações > Regras dos
+   cortes automáticos**.
+
+O que nunca sai: conquista, derrota, cena do jogo, reação, conversa boa e o que você mandou manter. Se ele achar coisa demais, não corta nada.
+Se você devolver um corte, ele aprende: duas vezes na mesma série, e passa a cortar menos aquilo nela.
+
+Para ver a conta de acertos: `python -m qualidade.kit_cortes --conferir`.
+
+### Memes e zoeira
+
+Nos **Melhores momentos** e na **Retrospectiva** você escolhe **Leve**, **Normal** ou **Doido**. Para ter memes, ponha os seus arquivos nas pastas
+`memes\risada`, `memes\falha`, `memes\susto` e as outras, dentro da pasta de trabalho. Valem .png, .gif, .webm e .mp4 de até 5 segundos. Use só o que
+você pode usar. Leve não põe meme; Normal põe até 1 a cada 4 minutos; Doido, até 1 a cada 1 minuto e meio.
