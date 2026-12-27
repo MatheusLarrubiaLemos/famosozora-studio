@@ -11,5 +11,15 @@
   "top10": true,
   "modelo_titulo": "{JOGO}: OS MOMENTOS MAIS INSANOS DA SÉRIE",
   "modelo_titulo_en": "{JOGO}: THE CRAZIEST MOMENTS OF THE SERIES",
-  "cor_destaque": ""
+  "cor_destaque": "",
+  "categoria": null,
+  "shorts": null,
+  "corretor": null,
+  "tirar_saidas": null,
+  "tirar_esperas": null,
+  "resumir_farm": null,
+  "papo_chato": null,
+  "zoeira": null,
+  "ultimo_episodio": null,
+  "pedido_em": ""
 }

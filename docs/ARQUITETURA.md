@@ -546,6 +546,18 @@ Plano, regras e andamento em `docs/PLANO AUTOMATICO.md`. Chave `automatico_ligad
 - **Regra dura**: nada em `app/automatico/` posta, agenda, dá o sim pelo dono ou mexe em outro programa. `testes/test_automatico_regras.py`
   lê o código e barra. De ponta a ponta, com quedas no meio: `testes/test_ponta_a_ponta_automatico.py`.
 
+## Séries no automático (`docs/PLANO SERIES.md`)
+- **Pedido** (`nucleo/pedido.py`, `<projeto>\pedido.json`): o que o dono respondeu antes de editar. `valendo(pasta)` é por onde o resto pergunta:
+  `None` = projeto sem pedido ou chave `pedido_ligado` desligada, e tudo funciona como na 1.31.5. `faltam()` diz os campos sem resposta;
+  `confirmado_em` só é gravado pelo clique do dono. `lembrar`/`da_serie` guardam as escolhas no perfil da série.
+- **Categorias** (`videos_longos/categorias.py`, números em `padrao/categorias_jogo.json`): `regras_do_projeto(pasta)` devolve a predefinição "longo"
+  com os mínimos da categoria por cima (um mínimo só sobe) e é a **única** fonte das regras: `analisar`, `versoes`, o editor
+  (`interface_web/cortes.py`), `gerar_compilacao` e o corretor. "Enxuto" e "Cortar mais" partem da predefinição, porque são pedido do dono.
+- **Em `decidir_cortes.rotulos`**, com categoria: o que nunca sai nem ganha rótulo, menu e tela parada são contados separados, tela escura só
+  conta parada e muda, e o menu vale até a última foto em que foi visto.
+- **`tem_pedido`** entra na edição só na memória (`pedido_edicao.marcar_pedido`) e desliga o corte de pausas da fala.
+- Testes: `testes/test_series_pedido.py` e, com ffmpeg, `testes/test_ponta_a_ponta_series.py`.
+
 ## Melhores momentos de série (1.20.0)
 - **Lista limpa** (1.31.5): `projetos.so_fonte(info)` = `fonte_baixada` sem edição nem episódio. A tela Vídeos longos esconde esses
   (`TelaProjetos.visiveis` em `telas.js`); a lista de `/api/lista` e "Liberar espaço" continuam com todos.

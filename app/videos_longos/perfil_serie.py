@@ -15,6 +15,8 @@ NOME_PADRAO_CANAL = "_padrao"  # perfis_series\_padrao.json = o padrao do canal 
 MODOS_MUSICA = ("pontual", "cama")
 # campos que nao existem mais (legenda no video e so dos Shorts): o perfil antigo perde ao abrir
 SAIRAM = ("legenda_queimada",)
+# o que o pedido do video lembra de cada serie (nucleo/pedido.py): conferido la, null = ainda nao respondeu
+DO_PEDIDO = ("categoria", "shorts", "corretor", "tirar_saidas", "tirar_esperas", "resumir_farm", "papo_chato", "zoeira")
 LISTAS = ("palavras_intro", "palavras_despedida", "clima_musica")
 
 
@@ -52,6 +54,13 @@ def normalizar(dados: dict) -> dict:
             try:
                 out[chave] = None if valor in (None, "", 0) else max(5.0, min(240.0, float(valor)))
             except (TypeError, ValueError):
+                out[chave] = None
+        elif chave in DO_PEDIDO or chave == "ultimo_episodio":
+            from nucleo import pedido
+
+            try:
+                out[chave] = pedido._valor("episodio" if chave == "ultimo_episodio" else chave, valor)
+            except (TypeError, ValueError, OverflowError):
                 out[chave] = None
         else:
             out[chave] = "" if valor is None else str(valor).strip()

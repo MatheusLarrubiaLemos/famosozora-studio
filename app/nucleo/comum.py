@@ -400,6 +400,7 @@ def carregar_config() -> dict:
         # espaco em disco (nucleo/espaco.py): passou do limite ou o disco ficou com pouco espaco livre = aviso no
         # Inicio e a tela "Liberar espaco". Limite = projetos + lives originais dos projetos. 0 = desligado.
         "limite_espaco_gb": 150,
+        "pedido_ligado": True,  # usa o pedido.json e a categoria do jogo quando o projeto tem (nucleo/pedido.py)
         # o modo automatico (app/automatico/): tudo desligado = o Studio funciona como antes. Liga no Inicio
         "automatico_ligado": False,
         "automatico_pasta": "",  # a pasta das gravacoes ("" = a videos\\ da pasta de trabalho)

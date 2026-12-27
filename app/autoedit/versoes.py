@@ -20,9 +20,14 @@ PADRAO = "padrao"
 PRECISA_CLAUDE = ("melhores", "resumao")  # usam os momentos escolhidos pelo Claude (analise\melhores.json)
 
 
-def regras_da_versao(versao: str) -> dict:
-    base = predefinicoes.da("longo")
+def regras_da_versao(versao: str, pasta: Path | None = None) -> dict:
+    """Enxuto e Bem enxuto sao um pedido do dono para cortar mais: partem da predefinicao, e nao da categoria do jogo."""
+    from videos_longos import categorias
+
     rodada = {"enxuto": 2, "bem_enxuto": 3}.get(versao, 1)
+    if rodada == 1 and pasta is not None:
+        return categorias.regras_do_projeto(pasta)
+    base = predefinicoes.da("longo")
     return predefinicoes.mais_rigida(base, rodada) if rodada > 1 else base
 
 
@@ -35,8 +40,8 @@ def _decidir(pasta: Path, versao: str, duracao: float, linha=None, papo=None, pa
     from autoedit import analisar, decidir_cortes
 
     if linha is None:
-        return analisar.sugerir(Path(pasta), "longo", regras_da_versao(versao), 0.0, duracao, duracao)
-    return decidir_cortes.decidir(linha, regras_da_versao(versao), papo or [], papeis)
+        return analisar.sugerir(Path(pasta), "longo", regras_da_versao(versao, pasta), 0.0, duracao, duracao)
+    return decidir_cortes.decidir(linha, regras_da_versao(versao, pasta), papo or [], papeis)
 
 
 def sugestoes(pasta: Path, versao: str, duracao: float, protegidos=(), momentos=None, base=None, linha=None,

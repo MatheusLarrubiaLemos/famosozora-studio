@@ -250,7 +250,7 @@ def campos_novos(dados: dict) -> dict:
 
 def para_disco(dados: dict) -> dict:
     """Formato de dentro do programa -> edicao.json versao 3 (o que vai para o arquivo)."""
-    d = {k: v for k, v in dados.items() if k not in ("cortes", "abertura", "versao")}
+    d = {k: v for k, v in dados.items() if k not in ("cortes", "abertura", "versao", "tem_pedido")}
     d.update(campos_novos(dados))
     saida = {"versao": VERSAO_EDICAO, "remover": list(dados.get("cortes") or [])}
     caps = []
@@ -506,7 +506,16 @@ def ler_edicao(pasta: Path, duracao: float):
         bruto = json.loads(arq.read_text(encoding="utf-8"))
     except Exception as e:
         return None, [erro_json_amigavel(e)], []
-    return normalizar(bruto, duracao)
+    dados, erros, avisos = normalizar(bruto, duracao)
+    return (marcar_pedido(pasta, dados) if dados else dados), erros, avisos
+
+
+def marcar_pedido(pasta: Path, dados: dict) -> dict:
+    """"tem_pedido" avisa quem monta o plano que este e um episodio de serie (pausas.ligado). So na memoria: nao vai para o arquivo."""
+    from videos_longos import categorias
+
+    dados.pop("tem_pedido", None)
+    return {**dados, "tem_pedido": True} if categorias.pedido_do_episodio(pasta) else dados
 
 
 # ================================================================== video

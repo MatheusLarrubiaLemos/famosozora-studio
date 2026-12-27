@@ -558,7 +558,8 @@ def _politica(item, tipo, cfg, por, fora):
             inteiro = float(ep.get("duracao_original") or 0)
         ok = 1 - sum(m[1] for m in mapa) / inteiro >= 0.05 if inteiro and mapa else None
         por(POLITICA, ok, "Tem edição própria (não é a live de novo)", "Episódio feito numa versão anterior: não sei quanto da live saiu."
-            if ok is None else "Quase nada saiu da live: o YouTube pode ver como o mesmo vídeo repetido.")  # fmt: skip
+            if ok is None else "Este episódio é quase a live inteira. Se a live continua no ar no canal, o YouTube pode tratar os "
+            "dois como repetidos.")  # fmt: skip
         return
     v = _video_da_serie(item)
     if v:

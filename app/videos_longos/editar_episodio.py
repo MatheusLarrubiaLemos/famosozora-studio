@@ -697,9 +697,10 @@ def ler_argumentos(args):
     return pasta, "episodio", None
 
 
-def conferir_se_cortou(plano: dict, dur: float):
-    """Se quase nada sai (menos de 1% da live), avisa e pergunta antes de gastar horas renderizando a live inteira."""
-    if dur <= 0 or plano["dur_final"] < dur * 0.99:
+def conferir_se_cortou(plano: dict, dur: float, de_serie: bool = False):
+    """Se quase nada sai (menos de 1% da live), avisa e pergunta antes de gastar horas renderizando a live inteira. Episodio de serie
+    (de_serie) pode ser quase a live inteira: nao pergunta nada."""
+    if dur <= 0 or plano["dur_final"] < dur * 0.99 or de_serie:
         return
     print("\n[AVISO] Quase nada vai ser cortado: o episódio vai sair praticamente do tamanho da live "
           f"({tempo_txt(plano['dur_final'])} de {tempo_txt(dur)}).")  # fmt: skip
@@ -713,6 +714,35 @@ def conferir_se_cortou(plano: dict, dur: float):
         print("Cancelado: nada foi gerado.")
         comum.PAUSAR = False
         pausar_e_sair(0)
+
+
+def analisar_antes(pasta: Path):
+    """Episodio de serie (tem pedido) que nunca foi analisado: analisa agora. Nao deu: sai sem cortar pausa nenhuma, e o diario conta.
+    Edicao que ja tem algo do dono ou do Claude nao e tocada."""
+    from videos_longos import categorias
+    from videos_longos.pedido_edicao import tem_edicao_do_claude
+
+    if not categorias.pedido_do_episodio(pasta) or (pasta / "analise" / "analise.json").exists():
+        return
+    dados = comum.ler_json(pasta / "edicao.json", {}) or {}
+    if dados.get("trechos") or tem_edicao_do_claude(dados):
+        return
+    from autoedit import analisar
+
+    print("\nEsta live ainda não foi analisada. Analisando antes de gerar...")
+    try:
+        analisar.analisar_com_andamento(pasta)
+    except (Exception, SystemExit) as e:  # noqa: BLE001
+        from automatico import diario
+        from nucleo import claude_local
+
+        if claude_local.esperar_o_claude(e):
+            raise  # no automatico, sem limite do Claude a fila espera e tenta de novo
+        frase = f"Não consegui analisar a live antes de gerar ({e}). O episódio saiu inteiro, sem corte nenhum."
+        print(f"[AVISO] {frase}")
+        diario.anotar(frase, pasta.name, "problema")
+        if not (pasta / "edicao.json").exists():
+            gravar_json(pasta / "edicao.json", {"versao": 3, "remover": [], "capitulos": []})
 
 
 def preparar(pasta: Path, modo: str) -> dict:
@@ -741,7 +771,7 @@ def preparar(pasta: Path, modo: str) -> dict:
     if plano["pausas"]["n"]:
         print(f"Pausas sem fala cortadas: {plano['pausas']['n']} ({tempo_txt(plano['pausas']['segundos'])} a menos)")
     if modo == "episodio":
-        conferir_se_cortou(plano, dur)
+        conferir_se_cortou(plano, dur, bool(dados.get("tem_pedido")))
     pasta_ep = pasta / "episodio"
     temp_raiz = pasta_ep / "_temp"
     cod = escolher_codificador(ffmpeg)
@@ -1167,6 +1197,8 @@ def episodios_pedidos(ctx: dict, valor) -> list:
 
 def main():
     pasta, modo, valor = ler_argumentos(sys.argv[1:])
+    if modo == "episodio":
+        analisar_antes(pasta)
     ctx = preparar(pasta, modo)
     if modo == "emenda":
         modo_emenda(ctx, valor)

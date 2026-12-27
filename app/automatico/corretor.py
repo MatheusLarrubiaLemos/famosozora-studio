@@ -255,6 +255,20 @@ def _acao(p: Path, cfg: dict) -> list | None:
     return pausas.momentos_de_acao(atividade, pausas.ajuste(cfg, "episodio_acao_sensibilidade"))
 
 
+def _tela_mexendo(p: Path) -> list | None:
+    """Num episodio com pedido, onde a tela se mexe. None = nao tirar trecho parado: a categoria nao deixa, ou o movimento nunca foi
+    medido. Projeto sem pedido: [], a conta de sempre (so o som)."""
+    from videos_longos import categorias
+
+    d = categorias.pedido_do_episodio(p)
+    if not d:
+        return []
+    imagem = ler_json(p / "analise" / "imagem.json", None)
+    if not categorias.da(d["categoria"])["corretor_tira_parado"] or not (imagem or {}).get("movimento"):
+        return None
+    return problemas.tela_mexendo(imagem, float(categorias.regras(d["categoria"])["movimento_baixo"]))
+
+
 def _do_episodio(p: Path, it: dict, cfg: dict) -> dict:
     from bisect import bisect_left
 
@@ -266,9 +280,10 @@ def _do_episodio(p: Path, it: dict, cfg: dict) -> dict:
     palavras = [w[:2] for w in mat.palavras]
     pontas = conferencia.pontos_cortados(mapa)
     cortadas = problemas.das_emendas(palavras, pontas, conferencia.corta)
+    mexendo = _tela_mexendo(p)
     parados = (
-        problemas.trechos_parados(mapa, palavras, _eventos(p), acao)
-        if sons is not None and acao is not None and palavras
+        problemas.trechos_parados(mapa, palavras, _eventos(p), [*acao, *mexendo])
+        if sons is not None and acao is not None and palavras and mexendo is not None
         else []
     )
     lista = [*_medidas(it, LONGO, cfg), *cortadas, *problemas.do_episodio(parados)]

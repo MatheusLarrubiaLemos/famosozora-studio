@@ -9,6 +9,7 @@ CONVERSA_BOA = 7  # interesse daqui para cima: a conversa fica
 PAPO_RUIM = 3  # interesse ate aqui, sem reacao no som: pode sair (se o dono deixou)
 CORTOU_DEMAIS = 0.40  # sobrou menos que isso da live: desconfia
 CORTOU_NADA = 0.99  # sobrou mais que isso: a analise nao achou nada
+FICA_QUASE_INTEIRO = ("plataforma", "terror", "historia")  # categorias em que a live inteira e um bom episodio
 MAIOR_EPISODIO = 3 * 3600.0  # editado, passou disso: divide
 JOGO_MINIMO = 10 * 60.0  # um jogo com menos que isso na live nao vira episodio separado
 JOGOS_MAX = 6
@@ -49,8 +50,12 @@ def conversas(visao: dict, tem_reacao, tirar_papo: bool) -> list:
     return out
 
 
-def tamanho(original: float, ficou: float, versao: str, ja_refez: bool) -> str:
-    """ "ok", "padrao" (cortou demais: volta para a versao Padrao), "anotar" (cortou demais, e ja e a Padrao),
+def tamanho(
+    original: float, ficou: float, versao: str, ja_refez: bool, categoria: str = "", falhou: bool = False
+) -> str:
+    """categoria = a do pedido: num episodio de serie, ficar quase inteiro esta certo, a nao ser que a analise tenha falhado
+    (e, em plataforma, terror e historia, nem isso segura o video). Sem ela, a conta de sempre:
+    "ok", "padrao" (cortou demais: volta para a versao Padrao), "anotar" (cortou demais, e ja e a Padrao),
     "refazer" (quase nada saiu: analisa de novo) ou "precisa" (analisou de novo e continuou assim)."""
     if original <= 0:
         return "ok"
@@ -58,6 +63,8 @@ def tamanho(original: float, ficou: float, versao: str, ja_refez: bool) -> str:
     if parte < CORTOU_DEMAIS:
         return "anotar" if (versao or "padrao") == "padrao" else "padrao"
     if parte > CORTOU_NADA:
+        if categoria and (categoria in FICA_QUASE_INTEIRO or not falhou):
+            return "ok"
         return "precisa" if ja_refez else "refazer"
     return "ok"
 

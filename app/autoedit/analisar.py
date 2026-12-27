@@ -32,6 +32,7 @@ from autoedit import (
 )
 from autoedit.base import Cancelado, areas_do_projeto, em_grupo, pasta_analise, progresso, usar_pesos
 from nucleo.comum import carregar_config, gravar_json, ler_json, rodar
+from videos_longos import categorias
 
 ETAPAS_LONGO = 8
 # quanto cada etapa pesa no tempo total (medido por alto numa live longa): versao leve, som, imagem, miniaturas,
@@ -93,7 +94,8 @@ def linha_do_tempo(pasta: Path, inicio: float, fim: float, sinais: dict | None =
 def sugerir(pasta: Path, tipo: str, regras: dict | None = None, inicio: float = 0.0, fim: float | None = None,
             duracao: float | None = None) -> list:  # fmt: skip
     """Sugestoes de corte com os sinais guardados e a predefinicao (instantaneo, nao mede nada de novo)."""
-    regras = regras or predefinicoes.da(tipo)
+    if regras is None:
+        regras = categorias.regras_do_projeto(pasta) if tipo == "longo" else predefinicoes.da(tipo)
     if fim is None:
         fim = duracao if duracao else info_projeto(pasta)[1]
     sinais = carregar_sinais(pasta, inicio, None if tipo == "longo" else fim)
@@ -269,13 +271,15 @@ def _etapas_longo(pasta, video, dur, pa, cfg, camera, jogo, evento, parar, aviso
         registrar("análise: não consegui calcular as zonas proibidas", e)
         avisos.append(f"Não consegui marcar as zonas proibidas (intro, despedida...): {e}")
     versao = str(cfg.get("autoedit_versao_padrao") or versoes.PADRAO)
+    if categorias.pedido_do_episodio(pasta):  # episodio de serie: vale a categoria do jogo, e nunca o Enxuto
+        versao = versoes.PADRAO
     intro = papeis.na_pausa(fala.get("introducao"), linha.palavras)
     protegidos = [(intro["inicio"], intro["fim"])] if intro else []
     sugestoes = versoes.sugestoes(pasta, versao, dur, protegidos) if versao in versoes.NOMES else None
     if sugestoes is None:
         versao = versoes.PADRAO
         sugestoes = versoes.sugestoes(pasta, versao, dur, protegidos)
-    regras = predefinicoes.da("longo")
+    regras = categorias.regras_do_projeto(pasta)
     gravar_no_edicao(pasta, sugestoes, regras, intro, video, dur, versao)
     gravar_json(pa / "analise.json", {"tempos": tempos, "avisos": avisos, "duracao": dur,
                                       "predefinicao": {"nome": regras["nome"], "versao": regras["versao"]}})  # fmt: skip

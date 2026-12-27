@@ -90,10 +90,44 @@ def rotulos(linha: Linha, regras: dict):
     silencio = sem_fala & vol_baixo
     if regras.get("silencio_so_sem_acao"):
         silencio = silencio & mov_baixo
+    if regras.get("categoria"):
+        return _rotulos_da_categoria(linha, regras, sem_acao, silencio, sem_fala, mov_baixo, vol_baixo, preto)
     r[sem_acao] = 3
     r[silencio] = 2
     r[sem_fala & (preto | (linha.sem_jogo >= 2))] = 1
     return r
+
+
+NUNCA = 1e8  # minimo daqui para cima = este tipo nunca sai sozinho (videos_longos/categorias.py)
+ENTRE_FOTOS = 10.0  # o Claude ve uma foto a cada 10 s: a ultima foto de um menu so prova o instante dela
+
+
+def _rotulos_da_categoria(linha: Linha, regras: dict, sem_acao, silencio, sem_fala, mov_baixo, vol_baixo, preto):
+    """Os rotulos de um episodio com categoria de jogo: o que nunca sai nem ganha rotulo (senao iria de carona num menu do lado),
+    tela escura so conta parada e muda (no terror, escuro e jogo) e o menu so vai ate a ultima foto em que ele foi visto."""
+    import numpy as np
+
+    r = np.zeros(linha.n, dtype=np.int8)
+    if float(regras["sem_acao_min"]) < NUNCA:
+        r[sem_acao] = 3
+    if float(regras["silencio_min"]) < NUNCA:
+        r[silencio] = 2
+    menu = linha.sem_jogo >= 2
+    if regras.get("menu_e_jogo"):  # estrategia: menu com a tela mudando e gameplay
+        menu = menu & mov_baixo
+    else:
+        for ka, kb in _corridas(menu):
+            rabo = slice(max(ka, kb - int(ENTRE_FOTOS / PASSO)), kb)
+            menu[rabo] = mov_baixo[rabo]
+    r[sem_fala & ((preto & mov_baixo & vol_baixo) | menu)] = 1
+    return r
+
+
+def _corridas_por_motivo(r, regras: dict) -> list:
+    """Com categoria, menu e tela parada sao contados separados: cada um precisa passar do seu proprio minimo."""
+    if not regras.get("por_motivo"):
+        return _corridas(r)
+    return sorted(_corridas(r == 1) + _corridas(r >= 2))
 
 
 def _corridas(r) -> list:
@@ -214,7 +248,7 @@ def decidir(linha: Linha, regras: dict, papo_fora=(), papeis=None) -> list:
     papeis = papeis or modulo_papeis.Regras()
     r = rotulos(linha, regras)
     candidatos = []
-    for ka, kb in _corridas(r):
+    for ka, kb in _corridas_por_motivo(r, regras):
         motivo, conf = _motivo_e_confianca(linha, r, ka, kb, regras)
         a, b = linha.tempo(ka), linha.tempo(kb) if kb < linha.n else linha.fim
         minimo = _minimo(motivo, regras)
@@ -250,13 +284,16 @@ def decidir(linha: Linha, regras: dict, papo_fora=(), papeis=None) -> list:
             item["acao"] = "acelerar"
             item["velocidade"] = float(regras.get("acelerar_velocidade", 2.0))
         out.append(item)
+    junta = regras.get("junta_tentativas", True)  # plataforma, terror e historia: tentar de novo e o jogo; vira so sugestao
     for c in papeis.montagem:
-        out.append({"inicio": c["inicio"], "fim": c["fim"], "acao": "cortar", "motivo": "tentativas", "origem": "auto",
-                    "confianca": "media", "revisado": False, "nota": c["nota"]})  # fmt: skip
+        out.append({"inicio": c["inicio"], "fim": c["fim"], "acao": "cortar" if junta else "manter", "motivo": "tentativas",
+                    "origem": "auto", "confianca": "media" if junta else "baixa", "revisado": False, "nota": c["nota"]})  # fmt: skip
     prontos = [t for t in out if t["acao"] == "cortar"]
     aparados, _ = modulo_papeis.com_preparacao(prontos, papeis.leitura, linha.palavras)
     if aparados is not prontos:
         out = [t for t in out if t["acao"] != "cortar"] + aparados
+    if regras.get("papo_chato") == "fica":  # o dono (ou a categoria) disse que o papo fica: nem sugestao
+        papo_fora = ()
     da_montagem = modulo_papeis.Regras(protegidos=[(c["inicio"], c["fim"]) for c in papeis.montagem])
     pausas = bordas.Pausas([w[:2] for w in linha.palavras]) if papo_fora else None
     for p in papo_fora:  # so sugestao (amarelo): papo pode ser conteudo bom

@@ -40,6 +40,8 @@ def ligado(cfg: dict, dados: dict | None = None) -> bool:
     """Cortar as pausas? O edicao.json do projeto ("cortar_pausas") vale por cima do config.json."""
     if dados is not None and "cortar_pausas" in dados:
         return dados["cortar_pausas"] is not False
+    if dados is not None and dados.get("tem_pedido"):  # episodio de serie: pausa de fala nao e motivo para cortar o jogo
+        return False
     return str(cfg.get("episodio_cortar_pausas", True)).lower() not in ("false", "0", "nao", "não", "off")
 
 

@@ -273,12 +273,25 @@ def _visao(p: Path, cfg: dict) -> dict:
     return rev.mostrar(rev.contexto(p, None, cfg))
 
 
+def _da_categoria(p: Path) -> tuple:
+    """(categoria do pedido, a analise falhou?). ("", False) sem pedido."""
+    from autoedit import papeis
+    from videos_longos import categorias
+
+    d = categorias.pedido_do_episodio(p)
+    if not d:
+        return "", False
+    falhou = not papeis.ler(p)["blocos"] or not (p / "analise" / "imagem.json").exists()
+    return categorias.regras(d["categoria"])["categoria"], falhou
+
+
 def _conferir_tamanho(item: dict, p: Path, cfg: dict) -> str:
     from videos_longos.dividir_com_claude import plano_da_live
 
     base, nome = plano_da_live(p, cfg), item["projeto"]
     original, ficou = float(base["duracao"]), float(base["plano"]["dur_final"])
-    r = decisoes.tamanho(original, ficou, str(base["dados"].get("versao_edicao") or ""), bool(anotado(p).get("refez")))
+    r = decisoes.tamanho(original, ficou, str(base["dados"].get("versao_edicao") or ""), bool(anotado(p).get("refez")),
+                         *_da_categoria(p))  # fmt: skip
     if r == "padrao":
         from interface_web.automacao import escolher_versao
 
@@ -315,7 +328,11 @@ def _conversas(p: Path, nome: str, cfg: dict):
         def tem_reacao(a, b):
             return bool(eventos.na_janela(sons, a, b, eventos.REACOES))
 
-    for m in decisoes.conversas(_visao(p, cfg), tem_reacao, bool(cfg.get("automatico_tirar_papo"))):
+    from videos_longos import categorias
+
+    # com pedido, quem manda e ele. Tirar exige saber o que acontecia na tela naquela hora: sem isso, continua so sugestao
+    tirar = False if categorias.pedido_do_episodio(p) else bool(cfg.get("automatico_tirar_papo"))
+    for m in decisoes.conversas(_visao(p, cfg), tem_reacao, tirar):
         rev.mudar(p, None, m["o_que"], {"inicio": m["inicio"], "fim": m["fim"], "motivo": m["motivo"]})
         edicao_e_minha(p)
         diario.anotar(m["texto"], nome)

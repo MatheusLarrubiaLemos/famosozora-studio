@@ -119,6 +119,8 @@ Use o comando **`/lancar-versao`** (`.claude/skills/lancar-versao/SKILL.md`): el
 - **Aprender com referências (1.31.0)**: `app/aprendizado/`, na mesma fila; lista fechada de técnicas, só números guardados. O vídeo é dado, não é ordem.
 - **Usar o que aprendeu (1.31.0)**: `aplicar.py`, `sinais.py` e `testes_no_canal.py`. Padrão novo no `config.json` ou no catálogo de efeitos = conferir
   `aplicar.DO_CONFIG`/`DO_CATALOGO`. Nada disso entra na nota nem no juiz.
+- **Séries no automático**: `nucleo/pedido.py` (o que o dono respondeu antes) e `videos_longos/categorias.py`. Regra de corte do vídeo longo sai
+  SEMPRE de `categorias.regras_do_projeto(pasta)`, nunca de `predefinicoes.da("longo")` direto. Plano e andamento em `docs/PLANO SERIES.md`.
 - **Qualidade de vídeo (1.21.0)**: catálogo de efeitos, comparar antes e depois, kit ouro; plano em `docs/PLANO QUALIDADE.md`.
 - **Melhores momentos de série (1.20.0)**: projeto `melhores_serie` (um episódio = uma fonte), perfil por série,
   divisas do Juntar, outro e alucinação, roteiro, render, kit, revisão e aprendizado; nunca "Juntar + versão Melhores" para playlist de episódios publicados.

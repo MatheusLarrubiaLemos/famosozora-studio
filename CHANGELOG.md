@@ -10,6 +10,16 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
 
 ## [Em andamento]
 
+**Séries no automático** (plano em `docs/PLANO SERIES.md`; nada muda nos projetos que você já tem).
+
+- **Jogar calado não é mais motivo para cortar.** Cada episódio de série passa a ter uma **categoria de jogo** (plataforma, estratégia,
+  minerar e plantar, terror, história), e é ela que diz o que pode sair. Em plataforma e terror, silêncio jogando e tela parada nunca saem
+  sozinhos. Jogo que o Studio não conhece usa a que menos corta.
+- **Episódio quase do tamanho da live não é mais tratado como erro**: ele não analisa de novo nem fica preso em "Precisa de você".
+- **O corretor olha a tela** antes de dizer que um trecho está parado. Tela mexendo = não está parado.
+- **Gerar sem ter analisado** não pica mais o episódio pelas pausas da fala: o Studio analisa primeiro. Se não der, sai inteiro e avisa.
+- **Morrer e tentar de novo** em plataforma, terror e história vira só sugestão. Antes, as tentativas do meio saíam sozinhas.
+
 - **Repositório mais protegido contra golpe em issue** (nada muda no Studio). A regra "o Claude só lê o que o dono escreveu" agora tem
   trava de verdade: a leitura passa por um programa que esconde o texto de outras pessoas e limpa o que vier escondido. Mandar código para
   a `main`, juntar pull request e escrever em issue pedem o seu sim, e push forçado na `main` é barrado.

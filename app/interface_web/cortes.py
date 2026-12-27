@@ -32,12 +32,12 @@ def _trocas(pasta: Path) -> list:
 
 # ================================================================== a edicao que a tela mandou
 def montar_longo(pasta: Path, est: dict, com_palavras: bool = False):
-    from autoedit import predefinicoes
     from editor.arquivos import ler_edicao_longo
     from editor.estado import EstadoEditor
     from interface_web import servidor
+    from videos_longos import categorias
 
-    e = EstadoEditor("longo", servidor._duracao(pasta), predefinicoes.da("longo"), est.get("trechos") or [],
+    e = EstadoEditor("longo", servidor._duracao(pasta), categorias.regras_do_projeto(pasta), est.get("trechos") or [],
                      est.get("marcadores") or [], est.get("introducao"), episodios=est.get("episodios") or [],
                      palavras=palavras_de(pasta) if com_palavras else (),
                      trocas=_trocas(pasta) if com_palavras else ())  # fmt: skip
@@ -172,7 +172,8 @@ def _sugerir_de_novo(e, pasta: Path, op: str, d: dict) -> dict:
 
     if not (pasta / "analise" / "som.json").exists() and e.tipo == "longo":
         raise Aviso("Esta live ainda não foi analisada. Clique em “Analisar a live” primeiro.")
-    regras = predefinicoes.da(e.tipo)
+    # "Cortar mais" e um pedido do dono: aperta a predefinicao, e nao a categoria do jogo
+    regras = e.regras if op == "refazer" else predefinicoes.da(e.tipo)
     rodada = max(2, int(d.get("rodada") or 2))
     if op == "cortar_mais":
         regras = predefinicoes.mais_rigida(regras, rodada)
@@ -262,9 +263,9 @@ def lugares_para_dividir(nome: str) -> list:
 
 def antes_de_gerar(nome: str, est: dict) -> list:
     """O que vale perguntar antes de gerar (sem outro, serie sem introducao, live sem analise)."""
-    from videos_longos import outro
+    from videos_longos import categorias, outro
 
-    _pasta(nome)
+    pasta = _pasta(nome)
     avisos = []
     arq, _, texto, _ = outro.situacao(True)
     if not arq:
@@ -272,7 +273,8 @@ def antes_de_gerar(nome: str, est: dict) -> list:
     if est.get("serie") and not est.get("introducao"):
         avisos.append("É episódio de série e não tem introdução marcada.")
     if not est.get("trechos"):
-        avisos.append("Não tem nenhum corte marcado: só saem as pausas sem fala.")
+        avisos.append("Não tem nenhum corte marcado: a live sai inteira." if categorias.pedido_do_episodio(pasta)
+                      else "Não tem nenhum corte marcado: só saem as pausas sem fala.")  # fmt: skip
     return avisos
 
 

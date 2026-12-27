@@ -138,6 +138,20 @@ def _primeiro_som(ini: float, mat, reacoes: list) -> float:
     )
 
 
+def tela_mexendo(imagem: dict | None, limite: float = 0.012, junta: float = 3.0) -> list:
+    """[(inicio, fim)] em que a tela do jogo se mexe, para o trechos_parados: quem joga calado nao esta parado."""
+    passo = float((imagem or {}).get("passo") or 0.5)
+    out = []
+    for k, v in enumerate((imagem or {}).get("movimento") or []):
+        if v >= limite:
+            a, b = k * passo, (k + 1) * passo
+            if out and a - out[-1][1] <= junta:
+                out[-1] = (out[-1][0], b)
+            else:
+                out.append((a, b))
+    return out
+
+
 def trechos_parados(mapa: list, palavras: list, eventos: list, acao: list) -> list:
     """[(inicio, fim, segundo no video)] na live: pedacos que ficaram no episodio sem fala, sem reacao e sem acao por mais de
     PARADO_S. mapa = [[no video, quanto dura, na live, velocidade]]; acao = [(a, b)] onde o som do jogo sobe."""

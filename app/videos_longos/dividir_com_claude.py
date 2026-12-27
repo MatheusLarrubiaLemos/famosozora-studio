@@ -50,6 +50,7 @@ def plano_da_live(pasta: Path, cfg: dict | None = None) -> dict:
         fps_fracao,
         info_video,
         ler_edicao,
+        marcar_pedido,
         montar_plano,
     )
 
@@ -62,7 +63,7 @@ def plano_da_live(pasta: Path, cfg: dict | None = None) -> dict:
         if erros:
             raise claude_local.ErroClaude("O edicao.json tem problemas:\n- " + "\n- ".join(erros[:8]))
     else:
-        dados = {"cortes": [], "capitulos": []}
+        dados = marcar_pedido(pasta, {"cortes": [], "capitulos": []})
     palavras = carregar_palavras(pasta)
     acao = None
     atividade = ler_json(Path(pasta) / "atividade.json", None)

@@ -79,10 +79,11 @@ class Silencios:
         """Os cortes do Padrao do Auto-Edit (live analisada), ou None se ela nao foi analisada."""
         if not ((pasta / "analise" / "som.json").exists() and (pasta / "analise" / "imagem.json").exists()):
             return None
-        from autoedit import analisar, predefinicoes
+        from autoedit import analisar
+        from videos_longos import categorias
 
         try:
-            sugestoes = analisar.sugerir(pasta, "longo", predefinicoes.da("longo"))
+            sugestoes = analisar.sugerir(pasta, "longo", categorias.regras_do_projeto(pasta))
         except Exception as e:
             print(f"[AVISO] {pasta.name}: não consegui ler a análise ({e}); uso só as pausas sem fala.")
             return None
