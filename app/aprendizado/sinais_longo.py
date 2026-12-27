@@ -18,7 +18,6 @@ FOTO = "decisoes_serie.json"
 MENOS, MAIS, MAIS_EPISODIOS, SERIES = 2, 5, 3, 3
 MOLDES = 2
 SO_SUGERE = 2  # nivel: -1 corta um pouco mais, 1 so os mais compridos, 2 nunca sozinho
-MINIMO_MAX = 300.0
 DOS_ACONTECIMENTOS = {"espera": "espera_amigo", "farm": "farm"}  # o que o dono corta a mao e o Studio sabe cortar
 DAS_REGRAS = {"silencio": "silencio_min", "sem_acao": "sem_acao_min", "sem_jogo": "sem_jogo_min"}
 DA_SERIE = {
@@ -53,26 +52,60 @@ def _simples(serie) -> str:
 
 def _dicio(arq: Path) -> dict:
     d = ler_json(arq, {})
-    return {str(k): v for k, v in d.items() if isinstance(v, dict)} if isinstance(d, dict) else {}
+    return _so_os_bons(d) if isinstance(d, dict) else {}
+
+
+def _so_os_bons(d: dict) -> dict:
+    """Os ajustes que dao para usar (o arquivo pode ter sido mexido a mao)."""
+
+    def bom(a):
+        numeros = all(a.get(k) is None or isinstance(a[k], (int, float)) for k in ("nivel", "minimo"))
+        return numeros and a.get("motivo") in (*NOMES, "cartao") and isinstance(a.get("molde") or "", str)
+
+    return {str(k): v for k, v in d.items() if isinstance(v, dict) and bom(v)}
+
+
+def _vale(a: dict) -> bool:
+    """Este ajuste muda alguma coisa? O nivel 0 tambem, quando passa por cima do que a serie tinha (ou do que vinha da categoria)."""
+    return bool(a.get("molde") or a.get("nivel") or (a.get("nivel") == 0 and "era" in a))
 
 
 # ------------------------------------------------------------------ a foto do que o Studio decidiu
-def fotografar(pasta, trechos: list):
-    """Guarda os cortes como o automatico deixou. So em episodio de serie com pedido; nunca atrapalha quem chamou."""
+def fotografar(pasta, trechos: list, sugestoes: list = ()):
+    """Guarda os cortes como o automatico deixou. So em episodio de serie com pedido; nunca atrapalha quem chamou.
+    sugestoes = o que a analise de novo queria cortar: o que o dono ja tinha devolvido continua contando como devolvido.
+    """
     from videos_longos import categorias
 
     try:
         d = categorias.pedido_do_episodio(pasta)
         if not d or not (Path(pasta) / "analise").is_dir():
             return
+        recusou = {}
+        for t in trechos:
+            if t.get("revisado") and t.get("acao") == "manter":
+                recusou.setdefault(t.get("motivo"), []).append((t["inicio"], t["fim"]))
+        recusou = {m: _unir(onde) for m, onde in recusou.items()}
+        voltaram = [s for s in sugestoes if s["motivo"] in recusou
+                    and _cobre(s["inicio"], s["fim"], _perto(recusou[s["motivo"]], s["inicio"], s["fim"])) >= 0.5]  # fmt: skip
         cortes = [{k: t.get(k) for k in ("inicio", "fim", "motivo", "acao", "nota", "sinais", "teria", "cartao")}
-                  for t in trechos if t.get("origem") != "manual" and (t.get("acao") == "cortar" or t.get("teria"))]  # fmt: skip
+                  for t in [*(t for t in trechos if not t.get("revisado")), *voltaram] if t.get("origem") != "manual" and (t.get("acao") == "cortar" or t.get("teria"))]  # fmt: skip
         gravar_json(
             Path(pasta) / "analise" / FOTO,
-            {"serie": d["serie"], "categoria": d["categoria"], "em": _agora(), "cortes": cortes},
+            {
+                "serie": d["serie"],
+                "categoria": d["categoria"],
+                "em": _agora(),
+                "versao": _versao(pasta),
+                "cortes": cortes,
+            },
         )
     except Exception as e:  # noqa: BLE001
         registrar("aprendizado: não consegui guardar o que o Studio decidiu", e)
+
+
+def _versao(pasta) -> str:
+    return str((ler_json(Path(pasta) / "edicao.json", {}) or {}).get("versao_edicao") or "padrao")
 
 
 # ------------------------------------------------------------------ o que o dono mudou
@@ -82,7 +115,8 @@ def _cobre(a: float, b: float, pedacos: list) -> float:
 
 def mudancas(pasta) -> list:
     """[{"tipo": "devolveu" | "cortou" | "cartao", "motivo", "inicio", "dura", "molde"}] deste episodio. [] = nada, ou sem a foto."""
-    from autoedit import olhar_live
+    from autoedit import olhar_live, papeis
+    from autoedit.decidir_serie import _pausado
     from autoedit.trechos import normalizar
 
     pasta = Path(pasta)
@@ -91,6 +125,10 @@ def mudancas(pasta) -> list:
         return []
     dados = ler_json(pasta / "edicao.json", {}) or {}
     trechos = normalizar(dados.get("trechos"))
+    if foto.get("versao", "padrao") != _versao(
+        pasta
+    ):  # trocou para Enxuto, Momentos...: os cortes sumiram pela versao, e nao por ele
+        return _moldes(dados, trechos)
     saem = _unir((t["inicio"], t["fim"]) for t in trechos if t["acao"] == "cortar")
     eram = [c for c in foto.get("cortes") or [] if c.get("acao") == "cortar"]
     out = []
@@ -98,14 +136,18 @@ def mudancas(pasta) -> list:
         a, b = float(c["inicio"]), float(c["fim"])
         if c["motivo"] in NOMES and _cobre(a, b, _perto(saem, a, b)) < 0.5:
             out.append({"tipo": "devolveu", "motivo": c["motivo"], "inicio": a, "dura": round(b - a, 1)})
-    ja_saia = _unir((float(c["inicio"]), float(c["fim"])) for c in eram)
+    # o que o Studio so marcou ("eu teria cortado") ele ja sabia: cortar isso a mao nao ensina a cortar mais
+    ja_saia = _unir((float(c["inicio"]), float(c["fim"])) for c in foto.get("cortes") or [])
     vistos = {}
     for x in olhar_live.acontecimentos(pasta):
-        if x["tipo"] in DOS_ACONTECIMENTOS:
+        if x["tipo"] in DOS_ACONTECIMENTOS and not _pausado(x):  # (jogo pausado e saida, nao espera por amigo)
             vistos.setdefault(DOS_ACONTECIMENTOS[x["tipo"]], []).append((x["inicio"], x["fim"]))
-    for t in trechos:
-        a, b = t["inicio"], t["fim"]
-        if t["acao"] != "cortar" or t["origem"] != "manual" or _cobre(a, b, _perto(ja_saia, a, b)) > 0.5:
+    a_mao = [(t["inicio"], t["fim"]) for t in trechos if t["acao"] == "cortar" and t["origem"] == "manual"]
+    # os que ele tirou em "Revisar o episodio" ficam nos "cortes", com as duas pontas marcadas (revisao_episodio.tirar)
+    a_mao += [(c["inicio"], c["fim"]) for c in papeis._em_segundos(dados.get("cortes"))
+              if c.get("ativo", True) is not False and set(c.get("justo") or ()) >= {"inicio", "fim"}]  # fmt: skip
+    for a, b in a_mao:
+        if _cobre(a, b, _perto(ja_saia, a, b)) > 0.5:
             continue
         motivo = next((m for m, onde in vistos.items() if _cobre(a, b, _perto(onde, a, b)) >= 0.6), "")
         if motivo:
@@ -144,11 +186,11 @@ def _moldes(dados: dict, trechos: list) -> list:
             molde = re.sub(
                 re.escape(tempo_falado(t["fim"] - t["inicio"])), "{tempo}", molde, count=1, flags=re.IGNORECASE
             )
-            # sobrou numero escrito a mao: nao serve para o proximo
+            # sobrou um tempo escrito a mao (com numero ou por extenso): nao serve para o proximo
             if (
                 "{o_que}" in molde
                 and molde != "{tempo} {o_que} depois..."
-                and not re.search(r"\d", molde)
+                and not re.search(r"\d|\b(hora|minuto|segundo)s?\b", molde, re.IGNORECASE)
                 and len(molde) <= 60
             ):
                 out.append({"tipo": "cartao", "motivo": "cartao", "inicio": t["inicio"], "dura": 0.0, "molde": molde})
@@ -190,27 +232,42 @@ def respondeu(projeto: str, trecho: dict, certo: bool):
                 "inicio": trecho["inicio"],
                 "dura": round(trecho["fim"] - trecho["inicio"], 1),
             }
-            _guardar(
-                projeto, d["serie"], d["categoria"], [] if certo else [x], tirar=_chave(projeto, x) if certo else ""
-            )
+            _guardar(projeto, d["serie"], d["categoria"], [] if certo else [x], tirar=x if certo else None)
     except Exception as e:  # noqa: BLE001 - a resposta ja esta guardada
         registrar("aprendizado: não consegui aprender com a resposta", e)
 
 
-def _guardar(projeto: str, serie: str, categoria, lista: list, tirar: str = ""):
+def _ja_contado(sinais: dict, projeto: str, x: dict) -> str:
+    """A chave do mesmo corte, se ele ja foi contado (analisar de novo pode andar o comeco uns decimos)."""
+    comeco = f"{projeto}|{x['tipo']}|{x['motivo']}|"
+    return next((k for k, s in sinais.items() if k.startswith(comeco) and isinstance(s, dict)
+                 and abs(float(s.get("inicio") or 0) - float(x["inicio"])) < 10), "")  # fmt: skip
+
+
+def _guardar(projeto: str, serie: str, categoria, lista: list, tirar: dict | None = None):
     if not lista and not tirar:
         return
     with estudo.gravando():
         estudo.pasta_dados().mkdir(parents=True, exist_ok=True)
         sinais = estudo.ler_para_gravar(_arq_sinais())
-        sinais.pop(tirar, None)
+        if tirar and (
+            k := _ja_contado(sinais, projeto, tirar)
+        ):  # fica anotado: responder "Errado" outra vez nao conta de novo
+            sinais[k] = {**sinais[k], "vale": False}
         for x in lista:  # ja contado antes: fica a data da primeira vez
-            sinais.setdefault(
-                _chave(projeto, x), {**x, "projeto": projeto, "serie": serie, "categoria": categoria, "em": _agora()}
-            )
+            if k := _ja_contado(sinais, projeto, x):
+                sinais[k] = {**sinais[k], "vale": True}
+            else:
+                sinais[_chave(projeto, x)] = {
+                    **x,
+                    "projeto": projeto,
+                    "serie": serie,
+                    "categoria": categoria,
+                    "em": _agora(),
+                }
         gravar_json(_arq_sinais(), dict(list(sinais.items())[-3000:]))
-        ajustes = {str(k): v for k, v in estudo.ler_para_gravar(_arq_ajustes()).items() if isinstance(v, dict)}
-        if _juntar_licoes(ajustes, [s for s in sinais.values() if isinstance(s, dict)]):
+        ajustes = _so_os_bons(estudo.ler_para_gravar(_arq_ajustes()))
+        if _juntar_licoes(ajustes, [s for s in sinais.values() if isinstance(s, dict) and s.get("vale", True)]):
             gravar_json(_arq_ajustes(), ajustes)
 
 
@@ -233,20 +290,27 @@ def _juntar_licoes(ajustes: dict, sinais: list) -> bool:
                     "molde": molde,
                     "vezes": moldes.count(molde),
                     "em": _agora(),
-                    "era": _numeros(antes),
+                    "era": _de_antes(antes),
                 }
                 mudou = True
             continue
-        nivel = int(antes.get("nivel") or 0)
+        # sem licao propria, a serie parte do que ela estava usando: o da categoria
+        herda = (
+            {}
+            if antes.get("nivel") is not None or not novos
+            else ajustes.get(f"categoria:{base['categoria']}|{motivo}") or {}
+        )
+        nivel = int(antes.get("nivel") or herda.get("nivel") or 0)
         voltou = [s for s in novos if s["tipo"] == "devolveu"]
         cortou = [s for s in novos if s["tipo"] == "cortou"]
         if len(voltou) >= MENOS and nivel < SO_SUGERE:
             novo, vezes = nivel + 1, len(voltou)
-            minimo = min(MINIMO_MAX, max(2 * DA_SERIE.get(motivo, 0.0), *(s["dura"] for s in voltou)))
+            minimo = max(2 * DA_SERIE.get(motivo, 0.0), *(s["dura"] for s in voltou))
         elif (
             not voltou and len(cortou) >= MAIS and len({s["projeto"] for s in cortou}) >= MAIS_EPISODIOS and nivel > -1
         ):
-            novo, vezes, minimo = nivel - 1, len(cortou), antes.get("minimo") if nivel > 1 else None
+            novo, vezes = nivel - 1, len(cortou)  # do "nunca" volta para "so os compridos", com o tamanho que valia la
+            minimo = max(2 * DA_SERIE.get(motivo, 0.0), float((antes.get("era") or {}).get("minimo") or 0))
         else:
             continue
         ajustes[k] = {
@@ -254,8 +318,9 @@ def _juntar_licoes(ajustes: dict, sinais: list) -> bool:
             "nivel": novo,
             "minimo": minimo if novo == 1 else None,
             "vezes": vezes,
+            "como": "devolveu" if novo > nivel else "cortou",
             "em": _agora(),
-            "era": _numeros(antes),
+            "era": _de_antes(antes),
         }
         mudou = True
     return _da_categoria(ajustes) or mudou
@@ -263,6 +328,11 @@ def _juntar_licoes(ajustes: dict, sinais: list) -> bool:
 
 def _numeros(a: dict) -> dict:
     return {k: a[k] for k in ("nivel", "minimo", "molde") if a.get(k) is not None}
+
+
+def _de_antes(a: dict) -> dict:
+    """Tudo o que o Desfazer devolve, com o "era" de antes dentro (da para desfazer mais de uma vez)."""
+    return {k: a[k] for k in ("nivel", "minimo", "molde", "vezes", "como", "era") if a.get(k) is not None}
 
 
 def _da_categoria(ajustes: dict) -> bool:
@@ -290,7 +360,9 @@ def da_serie(serie, categoria, cfg: dict | None = None) -> dict:
         return {}
     ajustes, out = _dicio(_arq_ajustes()), {}
     for motivo in (*NOMES, "cartao"):
-        a = ajustes.get(f"{_simples(serie)}|{motivo}") or ajustes.get(f"categoria:{categoria}|{motivo}") or {}
+        a = ajustes.get(f"{_simples(serie)}|{motivo}") or {}
+        if a.get("nivel") is None and not a.get("molde"):  # nunca respondeu, ou desfez: vale o que a categoria aprendeu
+            a = ajustes.get(f"categoria:{categoria}|{motivo}") or {}
         if a.get("nivel") or a.get("molde"):
             out[motivo] = _numeros(a)
     return out
@@ -324,7 +396,7 @@ def nos_cortes(cortes: list, aprendido: dict) -> list:
 def farm_mostra(mostra: float, aprendido: dict) -> float:
     """Quanto do farm aparece antes do pulo."""
     nivel = int((aprendido.get("farm") or {}).get("nivel") or 0)
-    return min(120.0, 2 * mostra) if nivel == 1 else max(15.0, mostra / 2) if nivel < 0 else mostra
+    return max(mostra, min(120.0, 2 * mostra)) if nivel == 1 else max(15.0, mostra / 2) if nivel < 0 else mostra
 
 
 # ------------------------------------------------------------------ a janela "O que o Studio aprendeu"
@@ -337,16 +409,18 @@ def frase(a: dict) -> str:
         return f"{onde}, não corto mais {nome}: só sugiro."
     if nivel == 1:
         return f"{onde}, mostro mais do farm antes de pular." if a["motivo"] == "farm" else f"{onde}, só corto {nome} quando é bem comprida."  # fmt: skip
+    if nivel == 0:
+        return f"{onde}, voltei a cortar {nome} no tamanho de sempre."
     return f"{onde}, mostro menos do farm antes de pular." if a["motivo"] == "farm" else f"{onde}, corto {nome} a partir de um tempo menor."  # fmt: skip
 
 
 def para_a_tela() -> list:
     out = []
     for k, a in _dicio(_arq_ajustes()).items():
-        if a.get("nivel") or a.get("molde"):
+        if _vale(a):
             n = a.get("vezes") or 0
             de = (f"{n} séries suas" if not a.get("serie") else f"{n} cartões que você reescreveu" if a.get("molde")
-                  else f"você devolveu {n} vezes" if int(a["nivel"]) > 0 else f"você cortou {n} vezes à mão")  # fmt: skip
+                  else f"você devolveu {n} vezes" if a.get("como", "devolveu" if a["nivel"] > 0 else "cortou") == "devolveu" else f"você cortou {n} vezes à mão")  # fmt: skip
             out.append({"chave": f"serie:{k}", "faz": frase(a), "de_onde": de, "desde": a.get("em")})
     return out
 
@@ -355,10 +429,10 @@ def desfazer(chave: str):
     """Volta exatamente ao numero de antes. O que ja tinha sido contado nao conta de novo."""
     k = chave.removeprefix("serie:")
     with estudo.gravando():
-        d = {str(x): v for x, v in estudo.ler_para_gravar(_arq_ajustes()).items() if isinstance(v, dict)}
+        d = _so_os_bons(estudo.ler_para_gravar(_arq_ajustes()))
         a = d.get(k)
-        if not a or not (a.get("nivel") or a.get("molde")):
+        if not a or not _vale(a):
             raise ValueError("Isso já não está valendo.")
-        limpo = {x: v for x, v in a.items() if x not in ("nivel", "minimo", "molde", "era")}
+        limpo = {x: v for x, v in a.items() if x not in ("nivel", "minimo", "molde", "vezes", "como", "era")}
         d[k] = {**limpo, **(a.get("era") or {}), "em": _agora()}
         gravar_json(_arq_ajustes(), d)

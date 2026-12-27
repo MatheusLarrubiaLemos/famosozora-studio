@@ -3,6 +3,7 @@
 # tentativas ficam no motor (automatico/motor.py); as contas, em automatico/decisoes.py.
 # Regra dura: nada aqui posta, agenda ou manda video para lugar nenhum (testes/test_automatico_regras.py confere).
 import hashlib
+import json
 import os
 import shutil
 import uuid
@@ -151,7 +152,7 @@ def analisar(item: dict):
         if analisou(item):
             item["edicao_do_dono"] = True
             return None
-    item["edicao_do_dono"], item["revisados"] = dele, revisados(p)
+    item["edicao_do_dono"], item["revisados"] = dele, do_dono(p)
     return rodar_modulo("autoedit.analisar", pasta(item), projeto=item["projeto"])
 
 
@@ -284,11 +285,23 @@ def mexida_pelo_dono(p: Path) -> bool:
     return escolheu or any(t.get("revisado") for t in trechos) or bool(dados.get("costura"))
 
 
-def revisados(p: Path) -> str:
-    """Uma marca do que o dono ja aceitou ou recusou: se ela mudar enquanto a analise roda, ele mexeu."""
-    dados = ler_json(p / "edicao.json", {}) or {}
-    lista = sorted(str((t.get("inicio"), t.get("fim"), t.get("acao"))) for t in dados.get("trechos") or [] if isinstance(t, dict) and t.get("revisado"))
-    return hashlib.sha1("|".join(lista).encode()).hexdigest()  # noqa: S324
+def do_dono(p: Path) -> dict:
+    """Marcas do que so o dono muda (o que ele aceitou ou recusou, e os cartoes): se mudarem enquanto um passo roda, ele mexeu.
+    "corte" = tudo o que decide o que sai, para os passos que nao cortam nada."""
+    existe, dados = (p / "edicao.json").exists(), ler_json(p / "edicao.json", {}) or {}
+
+    def conta(x) -> str:
+        return hashlib.md5(json.dumps(x, sort_keys=True, default=str).encode()).hexdigest()  # noqa: S324
+
+    trechos = [t for t in dados.get("trechos") or [] if isinstance(t, dict)]
+    return {"revisados": conta([(t.get("inicio"), t.get("fim"), t.get("acao")) for t in trechos if t.get("revisado")]),
+            "costura": conta(dados.get("costura")) if existe else None,  # edicao nova: a analise pode por os cartoes dela
+            "corte": conta([trechos, dados.get("cortes"), dados.get("versao_edicao")])}  # fmt: skip
+
+
+def mudou_o_do_dono(p: Path, antes) -> bool:
+    agora = do_dono(p)
+    return not isinstance(antes, dict) or agora["revisados"] != antes["revisados"] or antes["costura"] not in (None, agora["costura"])
 
 
 def edicao_e_minha(p: Path):
@@ -507,13 +520,14 @@ def tem_textos(item: dict) -> bool:
 def escrever_textos(item: dict):
     from interface_web import paginas
 
-    item["edicao_era_minha"] = not mexida_pelo_dono(pasta(item))
+    item["edicao_era_minha"] = None if mexida_pelo_dono(pasta(item)) else do_dono(pasta(item))
     return paginas.pedir_textos_do_episodio(item["projeto"], automatico=True)
 
 
 def textos_escritos(item: dict):
     """Os textos entram no edicao.json: sem assinar de novo, o "Desfazer" acharia que foi o dono que mexeu."""
-    if item.pop("edicao_era_minha", False):
+    antes, p = item.pop("edicao_era_minha", None), pasta(item)
+    if isinstance(antes, dict) and not mudou_o_do_dono(p, antes) and antes["corte"] == do_dono(p)["corte"]:  # nem mexeu no meio
         edicao_e_minha(pasta(item))
 
 

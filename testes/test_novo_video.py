@@ -474,7 +474,7 @@ def test_a_analise_que_o_dono_fez_na_vez_dele_nao_e_assinada(fila, monkeypatch):
     p = _editado("Ele analisou")
     passo = next(x for x in motor.DA_GRAVACAO if x.nome == "analisar")
     monkeypatch.setattr(passo, "feito", passos.analisou)
-    item = m._novo(p.name, p.name, pedido=pedido.normalizar({"tipo": "episodio"}), edicao_do_dono=False, revisados=passos.revisados(p))
+    item = m._novo(p.name, p.name, pedido=pedido.normalizar({"tipo": "episodio"}), edicao_do_dono=False, revisados=passos.do_dono(p))
     monkeypatch.setattr(m, "_seguir", lambda *a: None)
     m._tentar(item, passo, fila.cfg, True)  # a marca e de quando o automatico comecou e cedeu a vez
     assert passos.mexida_pelo_dono(p)
@@ -523,3 +523,23 @@ def test_por_o_video_novo_e_tirar_o_velho_troca_a_serie(navegador, fila, monkeyp
         pag.wait_for_timeout(300)
         assert pag.input_value("[data-episodio]") == ep and pag.is_disabled('[data-b="fazer"]')
     assert pag.locator('input[name^="nv-"]:checked:not([name="nv-tipo"])').count() == 0  # nenhuma resposta da outra serie
+
+
+def test_mexer_enquanto_o_claude_escreve_os_textos_continua_do_dono(monkeypatch):
+    from interface_web import paginas
+
+    monkeypatch.setattr(paginas, "pedir_textos_do_episodio", lambda *a, **k: None)
+    trecho = {"inicio": 1, "fim": 9, "acao": "cortar", "motivo": "saida", "origem": "auto", "revisado": False}
+    p = _editado("Mexeu nos textos", trechos=[trecho])
+    item = {"projeto": p.name}
+    try:
+        for novo, dele in (({"titulo": "Do Claude"}, False), ({"costura": {"cartoes": [{"texto": "meu"}]}}, True),
+                           ({"trechos": [{**trecho, "acao": "manter", "revisado": True}]}, True)):  # fmt: skip
+            gravar_json(p / "edicao.json", {"trechos": [trecho]})
+            passos.edicao_e_minha(p)
+            passos.escrever_textos(item)
+            gravar_json(p / "edicao.json", {"trechos": [trecho], **novo})
+            passos.textos_escritos(item)
+            assert passos.mexida_pelo_dono(p) == dele, novo
+    finally:
+        shutil.rmtree(p, ignore_errors=True)

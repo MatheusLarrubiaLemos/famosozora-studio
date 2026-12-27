@@ -130,7 +130,7 @@ def agora() -> str:
 def _ninguem_mexeu(item: dict) -> bool:
     """O automatico rodou a analise, nada era do dono antes e ele nao aceitou nem recusou nada enquanto ela rodava (nem numa tentativa que caiu)."""
     dele, antes = item.pop("edicao_do_dono", None), item.pop("revisados", None)
-    return dele is False and antes == passos.revisados(passos.pasta(item))
+    return dele is False and not passos.mudou_o_do_dono(passos.pasta(item), antes)
 
 
 class Motor:

@@ -109,6 +109,7 @@ def opcoes(dados: dict) -> dict:
         "pedido": d, "item": item["id"] if item else "", **_dos_videos(arqs), "series": pedido.series_conhecidas(),
         "da_serie": da_serie(d["serie"], (item or {}).get("pasta_playlist") or "") if d["serie"] else None,
         "pasta_playlist": (item or {}).get("pasta_playlist") or "", "categorias": categorias(), "papo": [p for p in cat.PAPO if p != "tirar" or tira_papo()],
+        "do_nome": str(arqs[0]) if arqs and d["serie"] else "",  # o video cujo nome disse a serie
         "da_ponte": bool(item and item.get("da_ponte")),
         "campos": {t: list(pedido.campos(t)) for t in pedido.TIPOS}, "nomes": pedido.NOMES, "explica": EXPLICA,
         "zoeira": _zoeira(), "observacao_max": pedido.OBSERVACAO_MAX, "ano": _ano_da_retrospectiva()}  # fmt: skip

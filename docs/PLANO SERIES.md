@@ -804,7 +804,7 @@ Nenhuma destas trava a programação. Mostre como lista curta no fim da fase.
 | 3 | pronta e revisada, **desligada** (`olhar_live`) | cobre a live sem buraco; espera e farm achados com borda de até 4 s; cadeira vazia achada; 9 h em 60 mosaicos e 56 MB; com a chave desligada, tudo igual a antes | não | acerto e gasto do Claude; webcam de verdade; Windows | uma live com a chave ligada |
 | 4 | pronta, começa **só marcando** (`serie_modo`); a revisão achou 2 jeitos de perder jogo no modo "cortar", consertados | numa live montada de 10 min: saída, espera e farm achados; em "marcar" nada disso sai; em "cortar" saem os três, 60 s jogados sem falar ficam inteiros e o cartão diz "3 minutos minerando ferro depois..." | não | se acerta em live de verdade (o kit está vazio) | responder Certo e Errado; marcar uma live para o kit |
 | 5 | pronta; a revisão achou 2 defeitos graves, consertados | os 3 níveis medidos no plano do render; vídeo inteiro no "doido" com memes; sem pedido, 60 projetos iguais aos de antes | não | memes de verdade; se o corte novo é melhor (teste cego) | pôr memes; ver o teste cego |
-| 6 | pronta | duas devoluções mudam só aquela série; Desfazer volta ao número de antes; postar duas vezes conta uma | não | meses de uso | nada: ele aprende sozinho |
+| 6 | pronta; a revisão achou 4 defeitos graves (dois passos de uma vez, Desfazer que não voltava), consertados | duas devoluções mudam só aquela série; Desfazer volta ao número de antes; postar duas vezes conta uma | não | meses de uso | nada: ele aprende sozinho |
 
 ### Medidas
 
@@ -863,8 +863,12 @@ isso `olhar_live` fica desligado e `serie_modo` fica em `marcar`.
 - **"Doido"** não fica na memória da série, e refazer a série pelo menu volta para o Normal.
 - **Meme e preto e branco** dá para tirar na revisão, mas não para pôr à mão.
 
+- **Aprender anda um passo por vez**, a partir do que a série estava usando (até o que veio da categoria), e o Desfazer volta passo a passo.
+- **Trocar para Enxuto**, cortar o que o Studio já tinha marcado e analisar de novo **não** ensinam nada.
+
 ### Sabido e não mexido
 
+- Trocar "Errado" para "Certo" depois que a lição já valeu não desfaz a lição: use o Desfazer em "O que o Studio aprendeu".
 - "Mario 2" e "Mario: 2" caem no mesmo projeto de melhores momentos. "Resident Evil 4.mp4" sugere episódio 4. "Ep 7 - Jogo Tal" não é reconhecido.
 - Duração escrita errada ("abc") vira "o Studio decide". Esc fecha a janela Novo vídeo sem perguntar.
 - Escolher outra versão pela automação do Claude só guarda os seus cortes à mão e as recusas de saída, espera e farm.

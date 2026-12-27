@@ -155,7 +155,9 @@ def test_o_farm_mostra_mais_depois_de_devolvido():
 
     def comeca(*nivel):
         aprendido = {"farm": {"nivel": nivel[0]}} if nivel else {}
-        return next((c["inicio"] for c in decidir_serie.decidir({**m, "aprendido": aprendido})["cortes"] if c["teria"]), None)
+        return next(
+            (c["inicio"] for c in decidir_serie.decidir({**m, "aprendido": aprendido})["cortes"] if c["teria"]), None
+        )
 
     assert (comeca(), comeca(1), comeca(-1), comeca(2)) == (330, 360, 315, None)
 
@@ -194,3 +196,102 @@ def test_so_o_dono_desfaz_pela_tela(series, monkeypatch):
     r = acoes.executar("aprender_desfazer", {"chave": chave})
     assert r["ok"] and r["series"] == [] and "aprender_desfazer" not in automacao.PERMITIDAS
     assert not acoes.executar("aprender_desfazer", {"chave": "serie:nada"})["ok"]
+
+
+# ------------------------------------------------------------------ o que a revisao de fora achou
+ESPERA = [{"inicio": 90, "fim": 900, "tipo": "espera"}]
+
+
+def cinco_a_mao(series, serie, prefixo, categoria="farm"):
+    a_mao = [corte(a, a + 25, "manual", origem="manual") for a in (100, 200)]
+    for n in range(3):
+        postar(series(f"{prefixo}{n}", serie, categoria=categoria, finais=a_mao, acont=ESPERA))
+
+
+def test_do_nunca_volta_so_para_os_compridos(series):
+    postar(series("L1", "S", [(100, 140), (300, 350)], finais=[]))
+    postar(series("L2", "S", [(100, 200), (300, 450)], finais=[]))
+    cinco_a_mao(series, "S", "M")
+    assert sl.da_serie("S", "farm")["espera_amigo"] == {"nivel": 1, "minimo": 60.0}
+    assert sl.para_a_tela()[0]["de_onde"].startswith("você cortou")
+    for esperado in ({"nivel": 2}, {"nivel": 1, "minimo": 60.0}):  # desfazer uma por uma
+        sl.desfazer("serie:s|espera_amigo")
+        assert sl.da_serie("S", "farm")["espera_amigo"] == esperado
+    sl.desfazer("serie:s|espera_amigo")
+    assert sl.da_serie("S", "farm") == {}
+
+
+def test_a_serie_que_usa_a_licao_da_categoria_parte_dela_e_volta_para_ela(series):
+    for n in range(3):
+        postar(series(f"L{n}", f"Serie {n}", [(100, 150), (300, 350)], finais=[]))
+    da_categoria = sl.da_serie("N", "farm")
+    postar(series("N1", "N", [(100, 300), (400, 600)], finais=[]))
+    assert sl.da_serie("N", "farm")["espera_amigo"]["nivel"] == 2
+    sl.desfazer("serie:n|espera_amigo")
+    assert sl.da_serie("N", "farm") == da_categoria
+    cinco_a_mao(series, "Outra", "M")
+    assert sl.da_serie("Outra", "farm") == {}  # um passo so, e nao direto para "corta mais"
+    assert any("no tamanho de sempre" in x["faz"] for x in sl.para_a_tela())
+    sl.desfazer("serie:outra|espera_amigo")
+    assert sl.da_serie("Outra", "farm") == da_categoria
+
+
+def test_cortar_o_que_o_studio_ja_marcou_nao_ensina_a_cortar_mais(series):
+    marcados = [(100, 140), (300, 340)]
+    for n in range(3):
+        p = series(f"L{n}", "S", acont=ESPERA, finais=[corte(a, b, "manual", origem="manual") for a, b in marcados])
+        sl.fotografar(p, [corte(a, b, acao="manter", teria=True) for a, b in marcados])
+        postar(p)
+    assert sl.da_serie("S", "farm") == {}
+
+
+def test_trocar_de_versao_nao_e_devolver(series):
+    p = series("L1", "S", [(100, 140), (300, 350)], finais=[])
+    gravar_json(p / "edicao.json", {"trechos": [], "versao_edicao": "enxuto"})
+    assert sl.mudancas(p) == []
+
+
+def test_analisar_de_novo_nao_inventa_nem_esquece_devolucao(series):
+    p = series("L1", "S")
+    dele = [corte(100, 110, "manual", origem="manual"), corte(300, 400, acao="manter", origem="auto", revisado=True)]
+    novas = [corte(90, 200), corte(299, 401)]
+    gravar_json(p / "edicao.json", {"trechos": dele})
+    sl.fotografar(p, dele, novas)
+    assert [x["inicio"] for x in sl.mudancas(p)] == [299.0]  # so a que ele recusou mesmo
+
+
+def test_o_mesmo_corte_que_andou_e_errado_certo_errado_contam_uma_vez(series):
+    postar(series("L1", "S", [(104.9, 140)], finais=[]))
+    postar(series("L1", "S", [(105.1, 140)], finais=[]))
+    assert sl.da_serie("S", "farm") == {}
+    p, dois = series("L2", "T"), [{"motivo": "saida", "inicio": a, "fim": a + 30.0} for a in (100.0, 500.0)]
+    for certo in (False, True, False):
+        for t in dois:
+            sl.respondeu(p.name, t, certo)
+    assert sl.da_serie("T", "farm")["saida"]["nivel"] == 1
+
+
+def test_tempo_por_extenso_no_cartao_nao_vira_molde():
+    farm = corte(300, 480, "farm", cartao="minerando ferro")
+    for texto in ("Três minutos minerando ferro", "Uma hora minerando ferro"):
+        assert sl._moldes({"costura": {"cartoes": [{"de": 300, "tempo": 480, "texto": texto}]}}, [farm]) == []
+
+
+def test_o_corte_da_tela_de_revisar_tambem_ensina(series):
+    from videos_longos import revisao_episodio as rev
+
+    p = series("L1", "S", acont=ESPERA, finais=[])
+    dados = {"trechos": [], "cortes": []}
+    rev.tirar(dados, 100, 130, [], 1000)
+    gravar_json(p / "edicao.json", dados)
+    assert [x["tipo"] for x in sl.mudancas(p)] == ["cortou"]
+    pausa = [{"inicio": 90, "fim": 900, "tipo": "espera", "o_que": "jogo pausado"}]
+    assert sl.mudancas(series("L2", "S", acont=pausa, finais=[corte(100, 130, "manual", origem="manual")])) == []
+
+
+def test_ajuste_estragado_a_mao_nao_para_a_analise(series):
+    sl.estudo.pasta_dados().mkdir(parents=True)
+    gravar_json(
+        sl._arq_ajustes(), {"s|saida": {"serie": "S", "motivo": "saida", "nivel": "muito"}, "x": {"nivel": 1}, "y": 3}
+    )
+    assert sl.da_serie("S", "farm") == {} and sl.para_a_tela() == []

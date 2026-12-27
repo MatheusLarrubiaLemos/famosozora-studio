@@ -514,14 +514,15 @@ def com_serie(pasta: Path, base: list, duracao: float) -> list:
             *da_tela(m["acontecimentos"]),
         ]
     )
+    boas = _juntar(da_tela([a for a in m["acontecimentos"] if a["tipo"] != "derrota"]))
     pausas = bordas.Pausas(sorted((float(w[0]), float(w[1])) for w in m["palavras"]))
     out = []
     for t in base:
         pedacos = [(t["inicio"], t["fim"])]
-        if t["acao"] == "cortar" and t["motivo"] != "tentativas":  # (a montagem das mortes ja escolheu o que mostrar)
+        if t["acao"] == "cortar":  # a montagem das mortes ja escolheu quais mostrar: nela so a conquista e a cena seguram
             pedacos = [
                 x if x == pedacos[0] else bordas.para_dentro(*x, pausas, x[0] > 0, x[1] < duracao)
-                for x in _tirar(*pedacos[0], fica)
+                for x in _tirar(*pedacos[0], boas if t["motivo"] == "tentativas" else fica)
             ]
         out += [{**t, "inicio": round(a, 3), "fim": round(b, 3)} for a, b in pedacos
                 if (a, b) == (t["inicio"], t["fim"]) or b - a >= PEDACO_MIN]  # fmt: skip

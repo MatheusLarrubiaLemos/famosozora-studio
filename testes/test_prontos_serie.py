@@ -238,14 +238,15 @@ def test_certo_e_errado_na_tela(navegador, respostas, projeto):  # noqa: F811
 
 def test_a_analise_de_sempre_tambem_respeita_a_conquista_e_nao_corta_palavra(monkeypatch, tmp_path):
     monkeypatch.setattr(comum, "carregar_config", lambda: {"olhar_live": True, "serie_modo": "marcar"})
-    m = live("farm", acont=[acontece(0, 200), acontece(200, 215, "conquista"), acontece(215, 500), acontece(500, 520, "espera"), acontece(520, 1200)],
+    m = live("farm", acont=[acontece(0, 200), acontece(200, 215, "conquista"), acontece(215, 500), acontece(500, 520, "espera"), acontece(520, 650), acontece(650, 655, "derrota"), acontece(655, 900), acontece(900, 910, "conquista"), acontece(910, 1200)],
              palavras=[(519.8, 520.9)])  # fmt: skip
     monkeypatch.setattr(ds, "ligado", lambda p, c=None: m["pedido"])
     monkeypatch.setattr(ds, "material", lambda *a: m)
     base = [{"inicio": a, "fim": b, "acao": "cortar", "motivo": motivo, "origem": "auto", "confianca": "alta", "revisado": False}
-            for a, b, motivo in ((195.0, 220.0, "sem_acao"), (480.0, 560.0, "sem_acao"), (600.0, 700.0, "tentativas"))]  # fmt: skip
+            for a, b, motivo in ((195.0, 220.0, "sem_acao"), (480.0, 560.0, "sem_acao"), (600.0, 700.0, "tentativas"), (850.0, 950.0, "tentativas"))]  # fmt: skip
     cortes = [(t["inicio"], t["fim"]) for t in ds.com_serie(tmp_path, base, 1200) if t["acao"] == "cortar"]
     assert not [c for c in cortes if c[0] < 223 and c[1] > 180] and (600.0, 700.0) in cortes
+    assert not [c for c in cortes if c[0] < 918 and c[1] > 880] and len([c for c in cortes if c[0] >= 849]) == 2
     assert not [c for c in cortes if 519.8 < c[0] < 520.9 or 519.8 < c[1] < 520.9]
 
 
