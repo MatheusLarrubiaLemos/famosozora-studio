@@ -366,7 +366,7 @@ def test_avisos_de_uma_live_de_9_horas():
 CORES = {"jogando": (200, 30, 30), "espera": (30, 30, 200), "farm": (30, 160, 30)}
 
 
-def _claude_que_ve_cores(vistos):
+def _claude_que_ve_cores(vistos, cores=CORES):
     """Le cada mosaico do pedido e responde pela cor de cada foto."""
 
     def pedir(texto, validar):
@@ -378,7 +378,7 @@ def _claude_que_ve_cores(vistos):
             for n in range(int(de), int(ate) + 1):
                 k = n - int(de)
                 cor = foto[k // 4 * 2 + 1, k % 4 * 2 + 1]
-                tipo = min(CORES, key=lambda t: np.abs(np.array(CORES[t]) - cor).sum())
+                tipo = min(cores, key=lambda t: np.abs(np.array(cores[t]) - cor).sum())
                 itens.append({"de": n, "ate": n, "tipo": tipo, "o_que": {"farm": "minerando ferro"}.get(tipo, "andando"),
                               "cartao": "minerando ferro" if tipo == "farm" else "", "confianca": "alta", "mudou": ""})  # fmt: skip
         assert validar({"acontecimentos": itens}) == []

@@ -449,3 +449,21 @@ def test_trocar_o_video_troca_a_serie_e_digitar_depressa_nao_mistura(navegador, 
     pag.keyboard.press("Tab")
     pag.wait_for_timeout(1600)
     assert pag.evaluate("document.activeElement.closest('[data-c]')?.dataset.c") == "episodio"
+
+
+def test_recusar_durante_a_analise_ou_numa_tentativa_que_caiu_continua_do_dono(monkeypatch):
+    passo = next(x for x in motor.DA_GRAVACAO if x.nome == "analisar")
+    p = _editado("Mexeu no meio", trechos=[{"inicio": 1, "fim": 9, "acao": "cortar", "motivo": "saida", "origem": "auto", "revisado": False}])
+    monkeypatch.setattr(passos, "rodar_modulo", lambda *a, **k: object())
+    try:
+        m = motor.Motor()
+        item = m._novo(p.name, p.name, pedido=pedido.normalizar({"tipo": "episodio"}), reanalisar=True)
+        passo.rodar(item)
+        gravar_json(p / "edicao.json", {"trechos": [{"inicio": 1, "fim": 9, "acao": "manter", "motivo": "saida", "origem": "auto", "revisado": True}]})
+        m._feito(item, passo)
+        assert passos.mexida_pelo_dono(p)
+        passo.rodar(item)  # o passo caiu, e a proxima vez ve que e do dono
+        m._feito(item, passo)
+        assert passos.mexida_pelo_dono(p)
+    finally:
+        shutil.rmtree(p, ignore_errors=True)

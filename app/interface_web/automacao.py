@@ -303,6 +303,7 @@ def salvar_edicao(nome: str, resposta) -> dict:
 def escolher_versao(nome: str, versao: str) -> dict:
     """O mesmo que clicar numa versao no editor (Padrao, Enxuto, Melhores momentos...) e salvar: ficam os cortes
     manuais da pessoa + as sugestoes da versao. Depois e so "gerar_episodio"."""
+    from autoedit import decidir_serie, trechos
     from autoedit.versoes import NOMES
     from editor.arquivos import ler_edicao_longo
     from interface_web import servidor
@@ -320,7 +321,10 @@ def escolher_versao(nome: str, versao: str) -> dict:
                     "Peça \"analisar\" de novo e espere terminar.")  # fmt: skip
     atual = ler_edicao_longo(pasta)
     manuais = [t for t in atual.get("trechos") or [] if isinstance(t, dict) and t.get("origem") == "manual"]
-    servidor.salvar(pasta, manuais + [dict(s) for s in v["sugestoes"]], atual.get("marcadores") or [], versao)
+    recusados = [t for t in trechos.normalizar(atual.get("trechos")) if t["revisado"] and t["origem"] != "manual"
+                 and t["motivo"] in decidir_serie.MOTIVOS]  # fmt: skip
+    novas = trechos.mesclar_reanalise(recusados, v["sugestoes"]) if recusados else v["sugestoes"]  # o que ele recusou nao volta
+    servidor.salvar(pasta, manuais + [dict(s) for s in novas], atual.get("marcadores") or [], versao)
     minutos = round((v["duracao_final"] or 0) / 60)
     return {"texto": f"Versão \"{NOMES[versao]}\" gravada (o episódio fica com uns {minutos} min). Próximo passo: "
                      "\"gerar_episodio\".", "duracao_final": v["duracao_final"]}  # fmt: skip

@@ -5,6 +5,7 @@ from pathlib import Path
 
 from interface_web.acoes import Aviso
 from nucleo.comum import PASTA_FILA, PASTA_SHORTS, carregar_config, gravar_json, ler_json, salvar_config, tempo_txt
+from nucleo.registro import registrar
 
 RESPOSTAS = PASTA_FILA / "respostas_dos_cortes.json"
 MINIMO, ACERTO = 10, 0.95
@@ -12,7 +13,11 @@ MINIMO, ACERTO = 10, 0.95
 
 def _respostas() -> list:
     dados = ler_json(RESPOSTAS, [])
-    return [r for r in dados if isinstance(r, dict)] if isinstance(dados, list) else []
+    return [r for r in dados if _inteira(r)] if isinstance(dados, list) else []
+
+
+def _inteira(r) -> bool:
+    return isinstance(r, dict) and all(isinstance(r.get(k), (int, float)) for k in ("inicio", "fim"))
 
 
 def _achar(respostas: list, projeto: str, t: dict) -> dict | None:
@@ -71,7 +76,14 @@ def responder(dados: dict) -> dict:
     respostas.append({"projeto": projeto, **{k: t[k] for k in ("inicio", "fim", "motivo")}, "certo": dados["certo"]})
     RESPOSTAS.parent.mkdir(parents=True, exist_ok=True)
     gravar_json(RESPOSTAS, respostas)
-    kit_cortes.marcar(projeto, t["inicio"], t["fim"], t["motivo"], dados["certo"])
+    try:
+        kit_cortes.marcar(projeto, t["inicio"], t["fim"], t["motivo"], dados["certo"])
+    except (
+        OSError,
+        RuntimeError,
+        TypeError,
+    ) as e:  # o kit desta live esta estragado: a resposta dele vale do mesmo jeito
+        registrar("não consegui guardar a resposta no kit dos cortes", e)
     sinais_longo.respondeu(projeto, t, dados["certo"])
     return {"trechos": marcados(projeto), "perguntar": pode_perguntar(carregar_config())}
 

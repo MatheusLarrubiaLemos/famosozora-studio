@@ -127,6 +127,12 @@ def agora() -> str:
     return datetime.now().isoformat(timespec="seconds")
 
 
+def _ninguem_mexeu(item: dict) -> bool:
+    """O automatico rodou a analise, nada era do dono antes e ele nao aceitou nem recusou nada enquanto ela rodava (nem numa tentativa que caiu)."""
+    dele, antes = item.pop("edicao_do_dono", None), item.pop("revisados", None)
+    return dele is False and antes == passos.revisados(passos.pasta(item))
+
+
 class Motor:
     def __init__(self, relogio=time.time, monotonico=time.monotonic):
         self.relogio, self.monotonico = relogio, monotonico
@@ -810,7 +816,7 @@ class Motor:
         )
 
     def _feito(self, item: dict, passo: Passo):
-        if passo.nome == "analisar" and item.pop("edicao_do_dono", None) is False:  # foi o automatico que analisou, e nada era do dono
+        if passo.nome == "analisar" and _ninguem_mexeu(item):  # foi o automatico que analisou
             passos.edicao_e_minha(passos.pasta(item))
         if passo.nome == "embalar":
             passos.escolher_embalagem(item)

@@ -117,8 +117,11 @@ def saida(**mais):
     return live("plataforma", **{**base, **mais})
 
 
+PAUSA = [acontece(0, 102), acontece(102, 200, "espera", o_que="jogo pausado"), acontece(200, 1200)]
+
+
 def test_dois_sinais_a_saida_sai_com_a_frase():
-    (corte,) = saem(saida())
+    (corte,) = saem(saida(acont=PAUSA))
     assert corte == (pytest.approx(100, abs=0.7), pytest.approx(200, abs=0.6))
     (corte,) = saem(saida(avisos=[], presenca=[vazio(110, 195)]))
     assert corte == (pytest.approx(110, abs=0.1), pytest.approx(195, abs=0.1))
@@ -153,13 +156,13 @@ def test_saida_curta_e_saida_sem_fim_ficam():
 
 
 def test_ultimas_palavras_antes_de_levantar_ficam():
-    m = saida(palavras=fala((60, 107), (200, 260)))
+    m = saida(palavras=fala((60, 107), (200, 260)), acont=PAUSA)
     ((a, b),) = saem(m)
     assert a >= 106.4 and b <= 200.1
 
 
 def test_conquista_no_meio_da_saida_fica():
-    m = saida(acont=[acontece(0, 150), acontece(150, 152, "conquista"), acontece(152, 1200)])
+    m = saida(acont=[acontece(0, 150), acontece(150, 152, "conquista"), acontece(152, 1200)], presenca=[vazio(104, 200)])
     assert all(b <= 130.1 or a >= 159.9 for a, b in saem(m)) and saem(m)
 
 
@@ -229,7 +232,7 @@ def test_papo_fraco_por_cima_do_farm_sai_junto_e_o_bom_fica():
 
 
 # ------------------------------------------------------------------ o pedido e as travas
-@pytest.mark.parametrize("campo, m", [("tirar_saidas", saida()), ("tirar_esperas", lobby()), ("resumir_farm", farm())])
+@pytest.mark.parametrize("campo, m", [("tirar_saidas", saida(presenca=[vazio(110, 195)])), ("tirar_esperas", lobby()), ("resumir_farm", farm())])
 def test_o_dono_disse_nao(campo, m):
     assert saem(m)
     assert ds.decidir({**m, "pedido": {**SIM, campo: False}})["cortes"] == []
@@ -308,3 +311,29 @@ def test_tela_parada_ignora_o_escuro():
     mov = [0.0] * 40
     assert ds.tela_parada({"passo": 0.5, "movimento": mov, "brilho": [0.5] * 40}) == [(0.0, 20.0)]
     assert ds.tela_parada({"passo": 0.5, "movimento": mov, "brilho": [0.02] * 40}) == [] == ds.tela_parada(None)
+
+
+# ------------------------------------------------------------------ o que a revisao de fora achou
+def test_perai_com_a_tela_parada_ainda_pode_ser_jogo():
+    """Mirando, lendo ou pensando num quebra-cabeca: "perai" e a tela parada nao bastam."""
+    m = live("plataforma", avisos=[aviso(100, "peraí")], parado=[(103.0, 400.0)], palavras=fala((400, 410)))
+    assert saem(m) == [] and [x[0] for x in sugere(m)] == ["saida"]
+    assert saem({**m, "presenca": []}) == []  # e a camera viu alguem ali
+    pausado = [acontece(0, 103), acontece(103, 400, "espera", o_que="jogo pausado"), acontece(400, 1200)]
+    assert len(saem({**m, "acontecimentos": pausado}, "saida")) == 1  # aqui o Claude viu a pausa
+
+
+def test_o_que_ele_jogou_entre_o_aviso_e_a_parada_fica():
+    acont = [acontece(0, 120), acontece(120, 200, "espera", o_que="jogo pausado"), acontece(200, 1200)]
+    m = live("plataforma", acont=acont, avisos=[aviso(100, "peraí")], palavras=fala((200, 210)))
+    assert saem(m, "saida")[0][0] >= 120
+
+
+@pytest.mark.parametrize(
+    "categoria,tipo,conf",
+    [("farm", "jogando", "baixa"), ("plataforma", "jogando", "baixa"), ("estrategia", "menu", "alta")],
+)
+def test_o_amigo_que_continua_jogando_fica(categoria, tipo, conf):
+    acont = [acontece(0, 95), acontece(95, 250, tipo, conf), acontece(250, 1200)]
+    m = live(categoria, acont=acont, avisos=[aviso(93)], presenca=[vazio(95, 250)], palavras=fala((250, 260)))
+    assert saem(m) == []

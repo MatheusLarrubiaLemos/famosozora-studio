@@ -149,8 +149,9 @@ def analisar(item: dict):
         item.pop("reanalisar")
         diario.anotar("Você mexeu na edição desta live antes de chegar a vez dela: não analisei de novo.", item["projeto"])
         if analisou(item):
+            item["edicao_do_dono"] = True
             return None
-    item["edicao_do_dono"] = dele
+    item["edicao_do_dono"], item["revisados"] = dele, revisados(p)
     return rodar_modulo("autoedit.analisar", pasta(item), projeto=item["projeto"])
 
 
@@ -283,6 +284,13 @@ def mexida_pelo_dono(p: Path) -> bool:
     return escolheu or any(t.get("revisado") for t in trechos) or bool(dados.get("costura"))
 
 
+def revisados(p: Path) -> str:
+    """Uma marca do que o dono ja aceitou ou recusou: se ela mudar enquanto a analise roda, ele mexeu."""
+    dados = ler_json(p / "edicao.json", {}) or {}
+    lista = sorted(str((t.get("inicio"), t.get("fim"), t.get("acao"))) for t in dados.get("trechos") or [] if isinstance(t, dict) and t.get("revisado"))
+    return hashlib.sha1("|".join(lista).encode()).hexdigest()  # noqa: S324
+
+
 def edicao_e_minha(p: Path):
     """Anota como o edicao.json ficou depois da analise ou de uma decisao do automatico."""
     from aprendizado import sinais_longo
@@ -403,7 +411,8 @@ def _conversas(p: Path, nome: str, cfg: dict):
     tirar, segura = bool(cfg.get("automatico_tirar_papo")), tem_reacao
     if d:  # com pedido, quem manda e ele. So sai o papo de quando ninguem jogava: sem ter olhado a live, continua so sugestao
         tirar = d["papo_chato"] == "tirar" and cfg.get("serie_modo") == "cortar" and bool(decidir_serie.ligado(p, cfg))
-        jogo = [x for x in olhar_live.acontecimentos(p) if x["tipo"] in decidir_serie.JOGO and x["tipo"] != "farm"] if tirar else []
+        menu = ("menu",) if categorias.da(d["categoria"])["menu_e_jogo"] else ()
+        jogo = [x for x in olhar_live.acontecimentos(p) if x["tipo"] in (*decidir_serie.JOGO, *menu) and x["tipo"] != "farm"] if tirar else []
 
         def segura(a, b):
             return tem_reacao(a, b) or any(x["inicio"] < b and x["fim"] > a for x in jogo)

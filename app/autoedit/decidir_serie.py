@@ -83,10 +83,18 @@ def tela_parada(imagem: dict | None) -> list:
 
 
 # ------------------------------------------------------------------ o que nunca sai
+def da_tela(acontecimentos: list) -> list:
+    """Conquista, derrota e cena, com a folga de cada uma."""
+    return [
+        (max(0.0, a["inicio"] - PROTEGE[a["tipo"]][0]), a["fim"] + PROTEGE[a["tipo"]][1])
+        for a in acontecimentos
+        if a["tipo"] in PROTEGE
+    ]
+
+
 def protegidos(m: dict) -> list:
     """9.1: introducao, conquista, derrota, cena, reacoes, desfechos, conversa boa e o que o dono mandou manter."""
-    out = [(a["inicio"] - PROTEGE[a["tipo"]][0], a["fim"] + PROTEGE[a["tipo"]][1])
-           for a in m["acontecimentos"] if a["tipo"] in PROTEGE]  # fmt: skip
+    out = da_tela(m["acontecimentos"])
     from autoedit.eventos import REACOES
 
     out += [(e["inicio"] - REACAO[0], e["fim"] + REACAO[1]) for e in m["eventos"] if e["tipo"] in REACOES]
@@ -146,10 +154,11 @@ class _Mapa:
         return sum(y - x for f in self.falas(a, b) for x, y in _tirar(*f, self.sem_graca))
 
     def jogam(self, a: float, b: float) -> bool:
-        """Alguem joga em [a, b)? So conta o que o Claude viu com alguma certeza. Sem acontecimentos, na duvida, joga."""
+        """Alguem joga em [a, b)? Na duvida, sim: sem acontecimentos, ou com o "jogando" de quando o Claude nao respondeu. Em estrategia, o
+        menu e o jogo."""
+        jogo = (*JOGO, "menu") if self.m["categoria"].get("menu_e_jogo") else JOGO
         vistos = self.em(a, b)
-        return not vistos or any(x["tipo"] in JOGO and ORDEM[x["confianca"]] < 2 and min(b, x["fim"]) - max(a, x["inicio"]) > 2
-                                 for x in vistos)  # fmt: skip
+        return not vistos or any(x["tipo"] in jogo and min(b, x["fim"]) - max(a, x["inicio"]) > 2 for x in vistos)
 
 
 def _corte(
@@ -219,6 +228,7 @@ def saidas(mapa: _Mapa) -> list:
     certo_vazio = Tirados((v["inicio"], v["fim"]) for v in m["presenca"] or [] if v["confianca"] == "alta")
     esperas = [(x["inicio"], x["fim"]) for x in mapa.acont if x["tipo"] == "espera" and ORDEM[x["confianca"]] < 2]
     parado = _juntar([*m["parado"], *esperas], 3.0)
+    viu = Tirados(_juntar(esperas))  # o Claude viu o jogo parado de verdade, e nao so a tela quieta
     ini_aviso = [a["fim"] for a in avisos]
 
     def aviso_de(t: float):
@@ -234,7 +244,8 @@ def saidas(mapa: _Mapa) -> list:
     out = []
     for comeco, b, sinais in sorted(pedacos):
         aviso = aviso_de(comeco)
-        a = aviso["fim"] if aviso else comeco
+        # entre o aviso e o sinal ele ainda jogou calado: o corte so comeca no sinal
+        a = aviso["fim"] if aviso and not (comeco - aviso["fim"] > 2 and mapa.jogam(aviso["fim"], comeco)) else comeco
         falas = mapa.falas(
             a, min(b, comeco + ULTIMA_FALA)
         )  # "ja volto, rapidinho, gente": o corte comeca quando ele se cala
@@ -260,9 +271,24 @@ def saidas(mapa: _Mapa) -> list:
                     _corte(a, fim, "saida", sinais, "baixa", f"Pode ser uma saída: só vi um sinal ({sinais[0]})", False)
                 )
             continue
+        # "perai" com a tela parada tambem e mirar, ler ou pensar. So e saida se ninguem estava na camera ou, sem camera, se o Claude viu
+        # que o jogo tinha parado de verdade (pausa, espera)
+        if "ninguém na câmera" not in sinais and (m["presenca"] is not None or viu.segundos(a, fim) < 0.8 * (fim - a)):
+            out.append(
+                _corte(
+                    a,
+                    fim,
+                    "saida",
+                    sinais,
+                    "baixa",
+                    "Você avisou e a tela parou, mas pode ser que estivesse jogando",
+                    False,
+                )
+            )
+            continue
         forte = len(sinais) == 3 or "ninguém na câmera" not in sinais or certo_vazio.segundos(a, fim) > 0.8 * (fim - a)
         inicio = (
-            aviso["inicio"] if aviso and not falas else a
+            aviso["inicio"] if aviso and not falas and a == aviso["fim"] else a
         )  # a frase sai junto com a pausa, se foi a ultima coisa dita
         out.append(_corte(inicio, fim, "saida", sinais, "alta" if forte else "media", "Você saiu e voltou"))
     return out
@@ -481,10 +507,22 @@ def com_serie(pasta: Path, base: list, duracao: float) -> list:
         return base
     m = material(pasta, duracao, d, cfg)
     r = decidir(m)
-    espera = _juntar((x["inicio"], x["fim"]) for x in m["acontecimentos"] if x["tipo"] == "espera")
+    # a espera quem decide e este arquivo; e conquista, derrota e cena nunca saem, nem pela tela parada de sempre
+    fica = _juntar(
+        [
+            *((x["inicio"], x["fim"]) for x in m["acontecimentos"] if x["tipo"] == "espera"),
+            *da_tela(m["acontecimentos"]),
+        ]
+    )
+    pausas = bordas.Pausas(sorted((float(w[0]), float(w[1])) for w in m["palavras"]))
     out = []
     for t in base:
-        pedacos = _tirar(t["inicio"], t["fim"], espera) if t["acao"] == "cortar" else [(t["inicio"], t["fim"])]
+        pedacos = [(t["inicio"], t["fim"])]
+        if t["acao"] == "cortar" and t["motivo"] != "tentativas":  # (a montagem das mortes ja escolheu o que mostrar)
+            pedacos = [
+                x if x == pedacos[0] else bordas.para_dentro(*x, pausas, x[0] > 0, x[1] < duracao)
+                for x in _tirar(*pedacos[0], fica)
+            ]
         out += [{**t, "inicio": round(a, 3), "fim": round(b, 3)} for a, b in pedacos
                 if (a, b) == (t["inicio"], t["fim"]) or b - a >= PEDACO_MIN]  # fmt: skip
     ja_sai = _juntar((t["inicio"], t["fim"]) for t in out if t["acao"] == "cortar")

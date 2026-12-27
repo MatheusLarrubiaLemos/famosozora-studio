@@ -172,7 +172,7 @@ class TelaProntos {
     const app = this.app, r = await api("serie_marcas", { projeto: v.projeto });
     if (!r) return;
     const el = app.janelas.abrir({ titulo: "Eu teria cortado", sub: "O vídeo está inteiro. Diga se eu acertei: isso me ensina.", tamanho: "m" });
-    let lista = r.trechos;
+    let lista = r.trechos, perguntou = false;
     const linha = (t, k) => `<div class="pr-marca" data-k="${k}"><div class="pr-linha"><div><strong>${esc(t.tipo[0].toUpperCase() + t.tipo.slice(1))}, ${esc(t.tempo)} (${duraTxt(t.segundos)})</strong><span>${esc(t.frase)}</span></div>
       <button class="botao" data-m="ver">Ver</button><button class="botao ${t.certo === true ? "principal" : ""}" data-m="certo" aria-pressed="${t.certo === true}">Certo</button><button class="botao ${t.certo === false ? "principal" : ""}" data-m="errado" aria-pressed="${t.certo === false}">Errado</button></div></div>`;
     const desenhar = () => { el.innerHTML = `<div class="pr-janela">${lista.map(linha).join("") || '<div class="nada">Nada marcado neste vídeo.</div>'}</div>`; };
@@ -190,7 +190,8 @@ class TelaProntos {
       if (!x) return;
       lista = x.trechos;
       caixa.outerHTML = linha(lista[Number(caixa.dataset.k)], Number(caixa.dataset.k));
-      if (x.perguntar) {
+      if (x.perguntar && !perguntou) {
+        perguntou = true;
         const sim = await app.dialogo.confirmar({ titulo: "Estou acertando", texto: "Você disse “Certo” em quase tudo. Posso cortar sozinho as saídas, as esperas e o farm dos próximos episódios? Dá para voltar atrás em Configurações > Cortes automáticos.", sim: "Pode cortar", nao: "Continue só marcando" });
         await api("config_serie_modo", { modo: sim ? "cortar" : "marcar" });
       }

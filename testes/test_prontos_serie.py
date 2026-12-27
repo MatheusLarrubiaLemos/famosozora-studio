@@ -234,3 +234,34 @@ def test_certo_e_errado_na_tela(navegador, respostas, projeto):  # noqa: F811
     pag.click("text=Pode cortar")
     pag.wait_for_timeout(400)
     assert respostas["serie_modo"] == "cortar" and len(ler_json(prontos_serie.RESPOSTAS, [])) == 10
+
+
+def test_a_analise_de_sempre_tambem_respeita_a_conquista_e_nao_corta_palavra(monkeypatch, tmp_path):
+    monkeypatch.setattr(comum, "carregar_config", lambda: {"olhar_live": True, "serie_modo": "marcar"})
+    m = live("farm", acont=[acontece(0, 200), acontece(200, 215, "conquista"), acontece(215, 500), acontece(500, 520, "espera"), acontece(520, 1200)],
+             palavras=[(519.8, 520.9)])  # fmt: skip
+    monkeypatch.setattr(ds, "ligado", lambda p, c=None: m["pedido"])
+    monkeypatch.setattr(ds, "material", lambda *a: m)
+    base = [{"inicio": a, "fim": b, "acao": "cortar", "motivo": motivo, "origem": "auto", "confianca": "alta", "revisado": False}
+            for a, b, motivo in ((195.0, 220.0, "sem_acao"), (480.0, 560.0, "sem_acao"), (600.0, 700.0, "tentativas"))]  # fmt: skip
+    cortes = [(t["inicio"], t["fim"]) for t in ds.com_serie(tmp_path, base, 1200) if t["acao"] == "cortar"]
+    assert not [c for c in cortes if c[0] < 223 and c[1] > 180] and (600.0, 700.0) in cortes
+    assert not [c for c in cortes if 519.8 < c[0] < 520.9 or 519.8 < c[1] < 520.9]
+
+
+def test_arquivos_estragados_nao_derrubam_nada(respostas, projeto, monkeypatch):
+    from autoedit import olhar_live
+
+    kit_cortes.marcar("boa", 100, 200, "saida", True)
+    (kit_cortes.PASTA / "metade.json").write_text('{"proj', encoding="utf-8")
+    (kit_cortes.PASTA / "lista.json").write_text("[1]", encoding="utf-8")
+    gravar_json(
+        kit_cortes.PASTA / "texto.json", {"casos": [{"inicio": "x", "fim": 3, "tipo": "jogo", "deve_sair": False}]}
+    )
+    assert kit_cortes.conferir(lambda p: [{"inicio": 100, "fim": 200, "motivo": "saida"}])["certos"] == 1
+    gravar_json(prontos_serie.RESPOSTAS, [{"projeto": projeto.name}, 3])
+    (kit_cortes.PASTA / f"{projeto.name}.json").write_text("{", encoding="utf-8")
+    assert acoes.executar("serie_resposta", {"projeto": projeto.name, "inicio": 100, "certo": True})["ok"]
+    ruins = [None, {"inicio": 1}, {**acontece(0, 9), "inicio": "a"}, acontece(0, 9)]
+    monkeypatch.setattr(olhar_live, "ler", lambda p: {"acontecimentos": ruins})
+    assert olhar_live.acontecimentos(projeto) == [acontece(0, 9)]

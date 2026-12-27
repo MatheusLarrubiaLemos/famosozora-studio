@@ -18,9 +18,22 @@ from videos_longos import categorias
 pytestmark = pytest.mark.lento
 APP = Path(__file__).resolve().parent.parent / "app"
 # (o que a tela mostra, ate quando, ela mexe?, ele fala?)
-PARTES = [("jogando", 40, True, True), ("jogando", 100, False, False), ("jogando", 160, True, False), ("espera", 230, True, False),
+PARTES = [("jogando", 40, True, True), ("pausado", 100, False, False), ("jogando", 160, True, False), ("espera", 230, True, False),
           ("jogando", 260, True, True), ("farm", 500, True, False), ("jogando", 600, True, True)]  # fmt: skip
 DUR = PARTES[-1][1]
+
+
+COR = {**CORES, "pausado": (210, 200, 40)}
+
+
+def _olha(texto, validar):
+    """O Claude de mentira das cores; a cor de "pausado" ele chama de espera, com o jogo pausado."""
+    r = _claude_que_ve_cores([], COR)(texto, lambda x: [])
+    for x in r["acontecimentos"]:
+        if x["tipo"] == "pausado":
+            x.update(tipo="espera", o_que="jogo pausado")
+    assert validar(r) == []
+    return r
 
 
 def _pedacos():
@@ -31,7 +44,7 @@ def _pedacos():
 
 
 def _video(arq: Path):
-    entradas = [x for tipo, a, b, *_ in _pedacos() for x in ("-f", "lavfi", "-i", "color=c=0x%02x%02x%02x:s=320x180:r=5:d=%d" % (*CORES[tipo], b - a))]  # fmt: skip
+    entradas = [x for tipo, a, b, *_ in _pedacos() for x in ("-f", "lavfi", "-i", "color=c=0x%02x%02x%02x:s=320x180:r=5:d=%d" % (*COR[tipo], b - a))]  # fmt: skip
     n = len(PARTES)
     mexe = "+".join(f"between(t,{a},{b})" for _, a, b, m, _ in _pedacos() if m)
     fala = "+".join(f"between(t,{a},{b})" for _, a, b, _, f in _pedacos() if f)
@@ -85,14 +98,20 @@ def feitos(tmp_path_factory):
     )
     assert pedido.confirmado(pedido.ler(base))
     com = pytest.MonkeyPatch()
-    cfg = {**carregar_config(), "olhar_live": True, "detector_sons": False, "presenca_ligada": False, "serie_modo": "marcar"}
+    cfg = {
+        **carregar_config(),
+        "olhar_live": True,
+        "detector_sons": False,
+        "presenca_ligada": False,
+        "serie_modo": "marcar",
+    }
     com.setattr(comum, "carregar_config", lambda: cfg)
     com.setattr(analisar, "carregar_config", lambda: cfg)
     blocos = [{"id": f"b{k}", "inicio": a, "fim": b, "papel": "progresso", "resumo": "x", "interesse": 5}
               for k, (_, a, b, _, f) in enumerate(_pedacos()) if f]  # fmt: skip
     try:
         analisar.analisar_longo(base, pedir_fala=lambda *_: {"blocos": blocos}, pedir_melhores=lambda *_: {"momentos": []},
-                                pedir_olhar=_claude_que_ve_cores([]), pedir_presenca=lambda *_: pytest.fail("não tem câmera"))  # fmt: skip
+                                pedir_olhar=_olha, pedir_presenca=lambda *_: pytest.fail("não tem câmera"))  # fmt: skip
         cortar = raiz / "cortar"
         shutil.copytree(base, cortar)
         (cortar / "edicao.json").unlink()
@@ -150,15 +169,15 @@ def test_marcar_nao_tira_nada_da_serie(feitos):
         ]
     )
     assert not [t for t in _trechos(p, "cortar") if t["motivo"] in decidir_serie.MOTIVOS]
-    assert {t["motivo"] for t in _trechos(p, "manter") if t["teria"]} >= {"espera_amigo", "farm"}
-    assert _ep(p)["duracao"] > DUR - 65  # so a tela parada, que a categoria ja tirava antes
+    assert {t["motivo"] for t in _trechos(p, "manter") if t["teria"]} == {"saida", "espera_amigo", "farm"}
+    assert _ep(p)["duracao"] > DUR - 1
 
 
 def test_cortar_tira_os_tres_e_deixa_o_jogo_calado(feitos):
     p = feitos["cortar"]
     corta = _trechos(p, "cortar")
     print([(t["motivo"], t["inicio"], t["fim"]) for t in corta])
-    assert {"espera_amigo", "farm"} <= {t["motivo"] for t in corta}
+    assert {"saida", "espera_amigo", "farm"} <= {t["motivo"] for t in corta}
     assert any(t["inicio"] <= 50 and t["fim"] >= 90 for t in corta)  # a saida
     assert not any(t["inicio"] < 159 and t["fim"] > 101 for t in corta)  # 60 s jogados sem falar
     farm = next(t for t in corta if t["motivo"] == "farm")

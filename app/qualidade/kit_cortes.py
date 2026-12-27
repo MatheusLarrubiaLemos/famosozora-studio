@@ -105,17 +105,12 @@ def _cortes_do_studio(projeto: str) -> list:
 def conferir(cortes_de=_cortes_do_studio) -> dict:
     lives = []
     for arq in sorted(PASTA.glob("*.json")):
-        kit = ler(str((ler_json(arq, {}) or {}).get("projeto") or arq.stem))
-        if kit["casos"]:
-            try:
+        try:
+            kit = ler(str((ler_json(arq, {}) or {}).get("projeto") or arq.stem))
+            if kit["casos"]:
                 lives.append(conferir_live(kit, cortes_de(kit["projeto"])))
-            except (
-                OSError,
-                KeyError,
-                ValueError,
-                RuntimeError,
-            ) as e:  # projeto apagado: o resto do kit continua valendo
-                print(f"[AVISO] não consegui conferir {kit['projeto']}: {e}")
+        except (OSError, LookupError, TypeError, AttributeError, ValueError, RuntimeError) as e:
+            print(f"[AVISO] não consegui conferir {arq.stem}: {e}")  # arquivo ruim ou projeto apagado: o resto vale
 
     def soma(f):
         return sum(f(x) for x in lives)

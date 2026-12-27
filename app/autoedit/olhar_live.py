@@ -573,4 +573,11 @@ def ler(pasta: Path) -> dict | None:
 
 def acontecimentos(pasta: Path) -> list:
     """O que acontece na live, do comeco ao fim (o formato esta no comeco do arquivo). [] = nao foi olhada."""
-    return (ler(pasta) or {}).get("acontecimentos") or []
+    lista = (ler(pasta) or {}).get("acontecimentos")
+    return [x for x in lista if _inteiro(x)] if isinstance(lista, list) else []
+
+
+def _inteiro(x) -> bool:
+    """Um item com tudo o que os outros arquivos usam (o arquivo pode ter sido mexido a mao)."""
+    return (isinstance(x, dict) and all(isinstance(x.get(k), (int, float)) for k in ("inicio", "fim")) and x["fim"] > x["inicio"]
+            and all(isinstance(x.get(k), str) for k in ("tipo", "o_que", "cartao")) and x.get("confianca") in ("alta", "media", "baixa"))  # fmt: skip

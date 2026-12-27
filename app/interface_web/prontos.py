@@ -83,6 +83,8 @@ def _do_item(item: dict) -> list:
             out.append({"item": item["id"], "video": nome, "tipo": tipo, "projeto": item["projeto"], "live": item["nome"],
                         "serie": item["tipo"] == "serie", "arquivo": it["video"], "titulo": titulos.get(nome) or titulo,
                         "thumb": thumb, **opcoes, "marcas": marcas if tipo == "longo" else None, "gravado_em": float(item.get("gravado_em") or 0)})  # fmt: skip
+            if tipo == "longo":
+                marcas = None  # a lista e da live inteira: aparece so no primeiro episodio dela
     return out
 
 
