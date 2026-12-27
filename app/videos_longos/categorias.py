@@ -10,6 +10,7 @@ from nucleo.comum import PASTA_PADRAO, ler_json
 
 ARQUIVO = PASTA_PADRAO / "categorias_jogo.json"
 SEGURA = "plataforma"  # a que menos corta: vale para jogo desconhecido
+PARADA = 0.002  # movimento abaixo disso = a mesma imagem. A predefinicao usa 0,012, e mexer numa lista de menu da menos que isso
 NUNCA = 1e9  # segundos: "nunca sai sozinho" (e nao infinito, que nao existe em JSON)
 PAPO = ("fica", "avisa", "tirar")
 # se o arquivo sumir ou estragar, o Studio continua com a categoria que menos corta
@@ -75,6 +76,7 @@ def regras(categoria) -> dict:
         "silencio_min": max(float(base["silencio_min"]), parada),
         "sem_acao_min": max(float(base["sem_acao_min"]), parada),
         "sem_jogo_min": max(float(base["sem_jogo_min"]), float(d["menu_s"])),
+        "movimento_baixo": min(float(base["movimento_baixo"]), PARADA),  # so tela igual conta como parada
         "silencio_so_sem_acao": True,  # jogar calado com a tela mexendo nunca e silencio
         "acelerar_em_vez_de_cortar": False,
         "categoria": str(categoria) if existe(categoria) else SEGURA,

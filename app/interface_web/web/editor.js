@@ -137,12 +137,18 @@ class Editor {
     caixa.innerHTML = "";
     for (const v of this.versoes) {
       const b = document.createElement("button");
-      b.className = "versao" + (v.chave === this.versao ? " ativa" : "");
+      b.className = "versao" + (v.chave === "padrao" ? "" : " extra") + (v.chave === this.versao ? " ativa" : "");
       b.title = v.sugestoes ? `Trocar para a versão ${v.nome}` : "O Claude ainda não escolheu os melhores momentos: clique para pedir";
       b.innerHTML = `${v.nome.replace(" (~15 min)", "")}<small>${v.duracao_final ? tempoTxt(v.duracao_final, true) : "—"}</small>`;
       b.onclick = () => (v.sugestoes ? this.trocarVersao(v) : this.pedirMelhores(v));
       caixa.appendChild(b);
     }
+    const mais = document.createElement("button"); // as versoes que cortam mais ficam guardadas aqui
+    mais.className = "versao";
+    mais.textContent = "Avançado";
+    mais.setAttribute("aria-expanded", caixa.classList.contains("abertas"));
+    mais.onclick = () => mais.setAttribute("aria-expanded", caixa.classList.toggle("abertas"));
+    if (this.versoes.length > 1) caixa.appendChild(mais);
   }
 
   async trocarVersao(v) {

@@ -4,6 +4,7 @@
 # Cada perfil e um arquivo na pasta de trabalho: perfis_series\<nome da serie>.json.
 # Serie nova = copia do perfil padrao do canal (perfis_series\_padrao.json, se voce criou um; senao o que vem com o
 # app em padrao\perfil_serie_padrao.json). Da para reaproveitar o perfil de outra serie (criar(..., base=outra)).
+import hashlib
 import json
 from pathlib import Path
 
@@ -28,7 +29,16 @@ def padrao() -> dict:
 
 
 def arquivo(nome: str) -> Path:
-    return PASTA / f"{nome_seguro(str(nome or '').strip()) or NOME_PADRAO_CANAL}.json"
+    """O arquivo da serie. Dois nomes diferentes que viram o mesmo nome de arquivo ("Mario: 2" e "Mario 2") nao se misturam."""
+    nome = " ".join(str(nome or "").split())
+    base = nome_seguro(nome) or NOME_PADRAO_CANAL
+    arq = PASTA / f"{base}.json"
+    if nome and nome != NOME_PADRAO_CANAL and arq.exists():
+        dono = ler_json(arq, None)
+        dono = " ".join(str(dono.get("nome") or "").split()) if isinstance(dono, dict) else ""
+        if dono and dono.casefold() != nome.casefold() and nome_seguro(dono).casefold() == base.casefold():
+            return PASTA / f"{base} ({hashlib.md5(nome.casefold().encode()).hexdigest()[:6]}).json"  # noqa: S324
+    return arq
 
 
 def normalizar(dados: dict) -> dict:
@@ -92,7 +102,7 @@ def criar(nome: str, base: str = "") -> dict:
     if existe(nome):
         return carregar(nome)
     modelo = carregar(base) if base and existe(base) else padrao()
-    salvar(nome, modelo)
+    salvar(nome, {**modelo, "pedido_em": "", "ultimo_episodio": None})  # a memoria dos episodios e so da outra
     return carregar(nome)
 
 

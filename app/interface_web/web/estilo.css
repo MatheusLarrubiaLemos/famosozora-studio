@@ -185,6 +185,7 @@ kbd { font: 11px var(--mono); background: var(--botao); border: 1px solid var(--
 .versao small { display: block; font-size: 11px; opacity: .8; font-variant-numeric: tabular-nums; }
 .versao:hover:not(:disabled) { color: var(--texto); background: var(--botao); }
 .versao.ativa { background: var(--selecao); color: var(--texto); }
+.versoes:not(.abertas) .versao.extra:not(.ativa) { display: none; }
 .versao:disabled { opacity: .35; cursor: default; }
 .ed-acoes { display: flex; gap: 6px; align-items: center; }
 

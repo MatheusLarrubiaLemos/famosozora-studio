@@ -46,8 +46,8 @@ def estimar(dados: dict) -> dict:
     return {"estimativa": retro.estimar(_ano(dados), _escolhidas(dados))}
 
 
-def nova(dados: dict) -> dict:
-    """Cria o projeto e comeca a analise (uma tarefa separada: demora)."""
+def criar(dados: dict) -> Path:
+    """Cria o projeto com as lives conferidas, sem comecar a analise."""
     from videos_longos import retrospectiva as retro
 
     minutos = str(dados.get("duracao_min") or "").strip().replace(",", ".")
@@ -64,6 +64,12 @@ def nova(dados: dict) -> dict:
                             top10=None if top10 is None else bool(top10))  # fmt: skip
     except ValueError as e:
         raise Aviso(str(e)) from None
+    return pasta
+
+
+def nova(dados: dict) -> dict:
+    """Cria o projeto e comeca a analise (uma tarefa separada: demora)."""
+    pasta = criar(dados)
     t = rodar_script("videos_longos.retrospectiva", pasta, projeto=pasta.name)
     return {"tarefa": t.id, "projeto": pasta.name}
 

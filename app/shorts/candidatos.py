@@ -8,6 +8,7 @@ import math
 from bisect import bisect_left, bisect_right, insort
 
 from aprendizado import aplicar
+from nucleo import pedido
 from nucleo.comum import ler_tempo, tempo_txt
 from shorts import cortes as ct
 from shorts import duracao as tamanho
@@ -118,6 +119,7 @@ def pedido_de_leitura(nome: str, mat: Material, diretrizes: str, transcricao: st
         dividida = (f"\nATENÇÃO: a live é longa e veio dividida. Esta é a PARTE {parte} de {total} (de {intervalo[0]} a "
                     f"{intervalo[1]}). Aponte só trechos desta parte. Os tempos são do vídeo inteiro.\n")  # fmt: skip
     aprendido = f"\n{texto}\n" if (texto := aplicar.texto_da_leitura(mat.cfg)) else ""
+    aprendido += pedido.para_o_claude(mat.pasta)
     lista = "\n".join(f"{p['id']} [{tempo_txt(p['t'])}] {', '.join(p['sinais'])}" for p in pontos)
     jogo = f' (jogo: "{mat.jogo}")' if mat.jogo else ""
     return (

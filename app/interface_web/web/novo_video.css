@@ -1,0 +1,36 @@
+/* A janela "Novo vídeo" (novo_video.js): os três cartões do tipo, as caixinhas e as linhas de "O que o Studio vai fazer". */
+.nv { display: flex; flex-direction: column; gap: 14px; overflow-y: auto; flex: 1; min-height: 0; padding: 16px 22px 12px; }
+.nv-grupo { display: flex; flex-wrap: wrap; gap: 6px; border: 0; padding: 0; margin: 0; min-width: 0; }
+.nv-op { position: relative; }
+.nv-op input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.nv-op span { display: block; background: var(--botao); border: 1px solid var(--borda); border-radius: 8px; padding: 7px 14px; }
+.nv-op:hover span { background: var(--botao-hover); }
+.nv-op input:checked + span { background: var(--destaque); border-color: var(--destaque); color: var(--texto-escuro); font-weight: 600; }
+.nv-op input:focus-visible + span, .nv :is(button, .campo, summary, input[type="checkbox"]):focus-visible, .nv-pe :is(button, input):focus-visible { outline: 2px solid var(--destaque); outline-offset: 2px; }
+.nv-op small { color: var(--texto-2); }
+.nv-op input:checked + span small { color: inherit; }
+.nv-tipos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.nv-tipos .nv-op span { height: 100%; padding: 12px 16px; border-radius: var(--raio); }
+.nv-tipos strong, .nv-tipos small { display: block; }
+.nv-caixas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 24px; }
+.nv-caixa { min-width: 0; }
+.nv-caixa.larga { grid-column: 1 / -1; }
+.nv-caixa > .rotulo-campo { display: block; margin-bottom: 5px; }
+.nv-caixa .campo { width: 100%; }
+.nv-caixa > .linha { flex-wrap: nowrap; }
+.nv-caixa > .linha .opcao { flex: none; }
+.nv-caixa .campo.curto { width: 110px; }
+.nv-caixa .sub, .nv-linha .sub { font-size: 13px; }
+.nv-partes { display: flex; flex-direction: column; gap: 4px; margin: 0 0 6px; }
+.nv-parte { display: flex; align-items: center; gap: 10px; background: var(--campo); border-radius: 8px; padding: 6px 10px; }
+.nv-parte div { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nv-lista { max-height: 190px; overflow-y: auto; background: var(--campo); border-radius: 8px; padding: 6px 10px; display: grid; gap: 4px; }
+.nv-live { display: grid; grid-template-columns: 1fr 150px 170px; gap: 10px; align-items: center; }
+.nv-live label, .nv-lista > label { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.nv-fazer h3 { margin-bottom: 6px; }
+.nv-linha { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 20px; align-items: center; padding: 9px 0; border-top: 1px solid var(--borda); }
+.nv-linha strong { display: block; font-weight: 600; }
+.nv-mudou strong::after { content: "mudou desde o último"; margin-left: 8px; font-size: 12px; font-weight: 400; color: var(--destaque); }
+.nv .nv-falta { outline: 2px solid var(--vermelho); outline-offset: 4px; border-radius: 8px; }
+.nv-frase { padding: 10px 22px; border-top: 1px solid var(--borda); color: var(--texto-2); font-size: 13px; }
+.nv-faltam { background: none; border: 0; color: var(--destaque); text-decoration: underline; cursor: pointer; padding: 6px; }

@@ -38,11 +38,8 @@ class TelaProjetos {
       ? `<button class="botao" data-b="lote">${icone("de_novo")} Gerar vários de uma vez</button>
          <button class="botao" data-b="publicar_todos">${icone("enviar")} Publicar todos os prontos</button>
          <button class="botao principal" data-b="adicionar">${icone("mais")} Adicionar live</button>`
-      : `<button class="botao" data-b="serie_nova">${icone("estrela")} Melhores da série</button>
-         <button class="botao" data-b="retro_nova">${icone("estrela")} Retrospectiva</button>
-         <button class="botao" data-b="varias">${icone("de_novo")} Analisar várias</button>
-         <button class="botao" data-b="juntar">${icone("juntar")} Juntar partes</button>
-         <button class="botao principal" data-b="adicionar">${icone("mais")} Adicionar live</button>`;
+      : `<button class="botao" data-b="mais">Mais</button>
+         <button class="botao principal" data-b="novo">${icone("mais")} Novo vídeo</button>`;
     this.el.innerHTML = `${topoDaTela(shorts ? "Shorts" : "Vídeos longos", "", botoes)}
       <div class="proj-corpo">
         <section class="bloco proj-lista-bloco">
@@ -58,13 +55,16 @@ class TelaProjetos {
       const b = e.target.closest("button[data-b]");
       if (!b) return;
       const qual = b.dataset.b;
-      if (qual === "adicionar") this.app.adicionarLive(this.tipo === "longos");
+      if (qual === "adicionar") this.app.adicionarLive(false);
       else if (qual === "lote") this.app.janelas.lote();
       else if (qual === "publicar_todos") this.app.janelas.publicarDe(api("publicar_todos"));
-      else if (qual === "varias") this.app.janelas.analisarVarias(this.visiveis());
-      else if (qual === "juntar") this.app.janelas.juntar([]);
-      else if (qual === "retro_nova") this.app.janelas.novaRetrospectiva();
-      else if (qual === "serie_nova") this.app.janelas.novaSerie();
+      else if (qual === "novo") this.app.janelas.novoVideo();
+      else if (qual === "mais") {
+        const r = b.getBoundingClientRect();
+        e.stopPropagation();
+        abrirMenu(r.left, r.bottom + 6, [{ texto: "Juntar partes", fazer: () => this.app.janelas.juntar([]) },
+          { texto: "Analisar várias", fazer: () => this.app.janelas.analisarVarias(this.visiveis()) }]);
+      }
     };
     this.el.querySelector("[data-fontes]").onclick = () => {
       this.verFontes = !this.verFontes;

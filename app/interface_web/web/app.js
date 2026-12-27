@@ -36,7 +36,7 @@ class App {
       if (!b || b.disabled) return;
       this.mostrarTela(b.dataset.tela);
     };
-    $("inicio-adicionar").onclick = () => this.adicionarLive(false);
+    $("inicio-novo").onclick = () => this.janelas.novoVideo();
     $("disco").onclick = () => this.janelas.espaco();
     $("disco").onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); this.janelas.espaco(); } };
     this.projetos = [];
@@ -128,11 +128,8 @@ class App {
   async soltou(caminhos) {
     const r = await api("videos_soltos", { caminhos });
     if (!r) return;
-    const longo = await this.dialogo.escolher({ titulo: "Adicionar live", texto: r.videos.map((v) => v.split(/[\\/]/).pop()).join("\n"),
-      opcoes: [{ valor: null, texto: "Cancelar" }, { valor: "longo", texto: "Para vídeo longo" }, { valor: "shorts", texto: "Para Shorts", tipo: "principal" }] });
-    if (!longo) return;
-    if (r.videos.length > 1) return this._adicionou({ partes: r.videos }, longo === "longo");
-    if (await api("transcrever_videos", { videos: r.videos, longo: longo === "longo" })) this.avisar("Transcrevendo o vídeo. Acompanhe em Rodando agora.");
+    if (this.ocupado()) return this.avisar("Feche a janela que está aberta e solte o vídeo de novo.", "aviso");
+    this.janelas.novoVideo({ videos: r.videos });
   }
 
   async _adicionou(r, longo) {
@@ -228,7 +225,7 @@ class App {
     if (!p) {
       $("passo-rotulo").textContent = "Tudo em dia";
       $("passo-titulo").textContent = "Nada esperando por você";
-      $("passo-detalhe").textContent = "Clique em “Adicionar live” para começar.";
+      $("passo-detalhe").textContent = "Clique em “Novo vídeo” para começar.";
       $("passo-etapas").innerHTML = "";
       $("passo-fazer").classList.add("escondida");
     } else {
@@ -347,7 +344,7 @@ class Busca {
     const telas = [["inicio", "Início"], ["shorts", "Shorts"], ["longos", "Vídeos longos"], ["publicacao", "Publicação"],
       ["redes", "Reels e TikTok"], ["tarefas", "Rodando agora"], ["config", "Configurações"]];
     const lista = telas.map(([t, nome]) => ({ texto: nome, onde: "tela", fazer: () => app.mostrarTela(t) }));
-    const acoes = [["Adicionar live", () => app.adicionarLive(false)], ["Juntar partes de uma live", () => app.janelas.juntar([])],
+    const acoes = [["Novo vídeo", () => app.janelas.novoVideo()], ["Adicionar live para Shorts", () => app.adicionarLive(false)], ["Juntar partes de uma live", () => app.janelas.juntar([])],
       ["Melhores momentos de série", () => app.janelas.novaSerie()], ["Nova retrospectiva", () => app.janelas.novaRetrospectiva()], ["Liberar espaço", () => app.janelas.espaco()],
       ["Publicar todos os Shorts prontos", () => app.janelas.publicarDe(api("publicar_todos"))],
       ["Contas do robô (Reels e TikTok)", () => { app.mostrarTela("redes"); setTimeout(() => app.janelas.contasDoRobo(app.telas.redes), 600); }],

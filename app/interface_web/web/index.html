@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="embalagem.css">
   <link rel="stylesheet" href="conferencia.css">
   <link rel="stylesheet" href="prontos.css">
+  <link rel="stylesheet" href="novo_video.css">
   <link rel="stylesheet" href="programa.css">
 </head>
 <body>
@@ -103,11 +104,12 @@
             <svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>
             <span>Editar sozinho</span>
           </button>
-          <button class="botao" id="inicio-adicionar">
+          <button class="botao principal" id="inicio-novo">
             <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
-            Adicionar live
+            Novo vídeo
           </button>
         </header>
+        <section class="bloco escondida" id="inicio-conferir" aria-label="Falta você conferir"></section>
 
         <section class="passo" id="passo" aria-label="Próximo passo">
           <div class="passo-texto">
@@ -299,6 +301,7 @@
   <script src="janelas.js"></script>
   <script src="serie.js"></script>
   <script src="retrospectiva.js"></script>
+  <script src="novo_video.js"></script>
   <script src="qualidade.js"></script>
   <script src="efeitos.js"></script>
   <script src="escolha.js"></script>

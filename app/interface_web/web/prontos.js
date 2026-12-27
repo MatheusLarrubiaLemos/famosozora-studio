@@ -28,11 +28,15 @@ class TelaProntos {
   }
 
   _menuEInicio() {
-    const s = this.estado, n = s.prontos.length + s.precisa.length;
+    const s = this.estado, falta = s.conferir || [], n = s.prontos.length + s.precisa.length + falta.length;
     this.menu.classList.toggle("escondida", !s.ligado && !n && !s.fila.length);
     const conta = this.menu.querySelector(".menu-conta");
     conta.textContent = n;
     conta.classList.toggle("escondida", !n);
+    const caixa = $("inicio-conferir"), html = this._conferir(s);
+    if (caixa.dataset.html !== html) { caixa.dataset.html = html; caixa.innerHTML = html; }
+    caixa.classList.toggle("escondida", !falta.length);
+    caixa.onclick = (e) => this._clicou(e);
     $("inicio-automatico").querySelector("span").textContent = s.ligado ? (n ? `Prontos para postar (${s.prontos.length})` : "Edição automática ligada") : "Editar sozinho";
   }
 
@@ -51,10 +55,12 @@ class TelaProntos {
     const s = this.estado;
     if (!s) return;
     if (!this.el.querySelector("[data-pr-lista]")) {
-      this.el.innerHTML = `<div data-pr-topo></div><div data-pr-precisa></div><div class="pr-lista" data-pr-lista></div><div data-pr-agora></div><div data-pr-aprender></div><div data-pr-voce></div>`;
+      this.el.innerHTML = `<div data-pr-topo></div><section class="bloco" data-pr-conferir></section><div data-pr-precisa></div><div class="pr-lista" data-pr-lista></div><div data-pr-agora></div><div data-pr-aprender></div><div data-pr-voce></div>`;
       this.partes = {};
     }
     this._parte("topo", this._topo(s));
+    this._parte("conferir", this._conferir(s));
+    this.el.querySelector("[data-pr-conferir]").classList.toggle("escondida", !(s.conferir || []).length);
     this._parte("precisa", this._precisa(s));
     this._parte("lista", this._lista(s));
     this._parte("agora", this._agora(s));
@@ -79,6 +85,13 @@ class TelaProntos {
       : `<button class="botao principal" data-pr="ligar">Editar sozinho</button>`);
   }
 
+  /** As gravações que chegaram sozinhas: transcritas e paradas até o dono dizer o que fazer. */
+  _conferir(s) {
+    const l = s.conferir || [];
+    return l.length ? `<div class="bloco-topo"><h2>Falta você conferir</h2><span class="sub">O Studio só edita depois que você confere.</span></div>${l.map((i) => `<div class="pr-linha"><div><strong>${esc(i.nome)}</strong><span>${i.serie ? esc(`${i.serie}${i.episodio ? `, episódio ${i.episodio}` : ""}`) : "Não descobri a série pelo nome do arquivo."}</span></div>
+      <button class="botao principal" data-pr="conferir" data-id="${i.id}">Conferir</button><button class="botao fantasma" data-pr="tirar" data-id="${i.id}">Tirar da fila</button></div>`).join("")}` : "";
+  }
+
   _precisa(s) {
     const itens = s.precisa.map((i) => `<div class="pr-linha"><div><strong>${esc(i.nome)}</strong>${i.problemas.map((p) => `<span>${esc(p.texto)}</span>`).join("")}</div>
       <button class="botao principal" data-pr="tentar" data-id="${i.id}">Tentar de novo</button><button class="botao fantasma" data-pr="tirar" data-id="${i.id}">Tirar da fila</button></div>`);
@@ -95,7 +108,7 @@ class TelaProntos {
   }
 
   _agora(s) {
-    if (!s.ligado && !s.agora.length) return "";
+    if (!s.ligado && !s.agora.length && !s.fila.length) return "";
     const linhas = s.agora.map((a) => `<div class="tarefa">${a.pct == null ? "" : `<div class="tarefa-numero"><strong>${Math.round(a.pct)}%</strong><span>${esc(a.falta || "")}</span></div>`}
       <div class="tarefa-nome">${esc(a.passo)}: ${esc(a.nome)}</div><div class="barra"><div class="barra-cheia" style="width:${a.pct == null ? 100 : Math.round(a.pct)}%"></div></div><div class="tarefa-frase">${esc(a.frase || "")}</div></div>`);
     const espera = s.fila.map((f) => `<div class="pr-linha"><div><strong>${esc(f.nome)}</strong><span>${esc(f.situacao === "parado" ? "Você parou esta gravação." : f.espera || "Na fila")}</span></div>
@@ -115,7 +128,7 @@ class TelaProntos {
   _voce(s) {
     const faltam = s.ligado ? s.so_voce.filter((x) => !x.feito) : [];
     if (!faltam.length) return "";
-    const botao = { sons: "Ouvir os sons", musicas: "Abrir a pasta", canal: "Abrir o Canal", papo: "Responder" };
+    const botao = { sons: "Ouvir os sons", musicas: "Abrir a pasta", canal: "Abrir o Canal" };
     return `<section class="bloco"><div class="bloco-topo"><h2>Só você pode fazer</h2><span class="sub">Uma vez só. A edição não espera por isto.</span></div>${faltam.map((x) => `<div class="pr-linha"><div><strong>${esc(x.texto)}</strong><span>${esc(x.sem)}</span></div><button class="botao" data-pr="voce" data-id="${x.id}">${botao[x.id]}</button></div>`).join("")}</section>`;
   }
 
@@ -134,6 +147,7 @@ class TelaProntos {
     if (b.dataset.video && !v) this.carregar();  // esse video saiu da lista: nunca age em outro no lugar dele
     else if (o === "ligar") this.ligar();
     else if (o === "pausar" || o === "continuar") this._fazer(`automatico_${o}`);
+    else if (o === "conferir") this.app.janelas.novoVideo({ item: id });
     else if (o === "tentar") this._fazer("automatico_tentar", { item: id });
     else if (o === "tirar") {
       if (await this.app.dialogo.confirmar({ titulo: "Tirar da fila?", texto: "O Studio para de editar esta gravação sozinho. O que já foi feito continua no projeto.", sim: "Tirar da fila" })) this._fazer("automatico_tirar", { item: id });
@@ -197,20 +211,14 @@ class TelaProntos {
   async soVoce(id) {
     if (id === "sons") return this.app.janelas.sons();
     if (id === "musicas") return api("automatico_musicas");
-    if (id === "canal") return this.app.mostrarTela("canal");
-    const r = await this.app.dialogo.escolher({ titulo: "Papo sem graça pode sair sozinho?",
-      texto: "O Studio só tira um papo quando as três coisas acontecem juntas: nota de interesse 3 ou menos, ninguém ri e ninguém reage. Tudo o que ele tirar fica anotado no diário e dá para desfazer.",
-      opcoes: [{ valor: null, texto: "Depois" }, { valor: "nao", texto: "Não, deixe o papo" }, { valor: "sim", texto: "Pode tirar", tipo: "principal" }] });
-    if (r) this._fazer("automatico_papo", { sim: r === "sim" });
+    if (id === "canal") this.app.mostrarTela("canal");
   }
 
   async opcoes() {
     const s = this.estado, o = await this.app.dialogo.escolher({ titulo: "Edição automática", texto: `Pasta das gravações:\n${s.pasta}`, opcoes: [
       { valor: null, texto: "Fechar" }, { valor: "pasta", texto: "Trocar a pasta" }, ...(s.ja_estavam ? [{ valor: "antigas", texto: "Editar uma gravação antiga" }] : []),
-      { valor: "serie", texto: "Melhores momentos de uma série" }, { valor: "papo", texto: "Papo sem graça" }, { valor: "corretor", texto: s.corretor ? "Parar de consertar sozinho" : "Conferir e consertar sozinho" }, { valor: "aprender", texto: s.aprender && s.aprender.ligado ? "Parar de estudar vídeos de referência" : "Aprender com vídeos de referência" }, { valor: "descartados", texto: "Shorts que o Studio descartou" }, { valor: "desligar", texto: "Desligar" }] });
+      { valor: "serie", texto: "Melhores momentos de uma série" }, { valor: "aprender", texto: s.aprender && s.aprender.ligado ? "Parar de estudar vídeos de referência" : "Aprender com vídeos de referência" }, { valor: "descartados", texto: "Shorts que o Studio descartou" }, { valor: "desligar", texto: "Desligar" }] });
     if (o === "pasta") this.ligar(true);
-    else if (o === "papo") this.soVoce("papo");
-    else if (o === "corretor") this._corretor(!s.corretor);
     else if (o === "aprender") this._ligarAprender(!(s.aprender && s.aprender.ligado));
     else if (o === "descartados") this._escolherDaLista("Shorts que o Studio descartou", "Ele achou sem graça ou impossível de entender. O vídeo continua no projeto.", (await api("automatico_descartados")).videos.map((v) => ({ nome: `${v.titulo} · ${v.live}`, dados: { item: v.item, video: v.video } })), "prontos_voltar", "Trazer de volta", "Voltou");
     else if (o === "antigas") this._escolherDaLista("Editar uma gravação antiga", "Estas já estavam na pasta quando você ligou, então ficaram de fora.", (await api("automatico_antigas")).gravacoes.map((g) => ({ nome: g.nome, dados: { chave: g.chave } })), "automatico_incluir", "Editar");
@@ -222,12 +230,6 @@ class TelaProntos {
     if (liga && !await this.app.dialogo.confirmar({ titulo: "Aprender com vídeos de referência?", sim: "Ligar e abrir a pasta",
       texto: "Ponha na pasta aprender vídeos editados do jeito que você gosta. Quando não tiver nada para editar, o Studio estuda como eles foram cortados. Ele guarda só números, nunca a imagem, o som ou a fala. Precisa de 5 vídeos de um tipo para tirar uma conclusão, e gasta um pedido ao Claude por vídeo." })) return;
     this._fazer("aprender_ligar", { sim: liga });
-  }
-
-  async _corretor(liga) {
-    if (liga && !await this.app.dialogo.confirmar({ titulo: "Conferir e consertar sozinho?", sim: "Ligar",
-      texto: "Antes de aparecer aqui, cada vídeo passa por uma conferência, com o Claude olhando como quem nunca viu a live. O que estiver errado é consertado uma vez, e fica a melhor das duas versões. Um Short sem graça é descartado. Gasta um pouco mais do seu plano do Claude e do tempo do PC." })) return;
-    this._fazer("automatico_corretor", { sim: liga });
   }
 
   _escolherDaLista(titulo, sub, lista, acao, botao, feito = "Na fila") {

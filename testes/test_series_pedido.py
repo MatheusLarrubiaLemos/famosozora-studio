@@ -107,6 +107,38 @@ def test_menu_da_estrategia_com_a_tela_mudando_e_jogo(projeto):
     assert _cortes(projeto) == []
 
 
+@pytest.mark.parametrize("categoria", ["estrategia", "farm"])
+@pytest.mark.parametrize("viu_menu", [True, False])
+def test_usar_uma_lista_do_menu_calado_nao_e_tela_parada(projeto, categoria, viu_menu):
+    """O cursor e a linha marcada mudam pouco a imagem (medido num video de verdade: 0,005). So imagem igual conta como parada."""
+    _sinais(projeto, movimento=0.0051, cenas=_menu(60, 240) if viu_menu and categoria == "estrategia" else ())
+    _pedir(projeto, categoria)
+    assert _cortes(projeto) == []
+
+
+@pytest.mark.parametrize("categoria", ["terror", "plataforma"])
+@pytest.mark.parametrize("movimento", [0.0106, 0.0005])
+def test_quarto_escuro_e_mudo_fica(projeto, categoria, movimento):
+    """Num quadro quase preto a camera andando quase nao muda o brilho: ali movimento baixo nao prova que o jogo parou."""
+    _sinais(projeto, movimento=movimento, brilho=0.029)
+    _pedir(projeto, categoria)
+    assert _cortes(projeto) == []
+
+
+def test_regra_que_nunca_corta_nao_pede_para_afrouxar():
+    recusados = [{"motivo": "sem_acao", "estado": "recusado", "acao": "cortar", "revisado": True, "inicio": k, "fim": k + 1} for k in range(9)]
+    assert "e+" not in decidir_cortes.sugestao_de_regra(recusados, categorias.regras("plataforma"))
+
+
+def test_series_de_nome_parecido_nao_misturam_a_memoria():
+    for nome, ep in (("Mario: 2", 7), ("Mario 2", 3), ("???", 5), ("!!!", 9)):
+        pedido.lembrar(nome, {**_cheio(), "serie": nome, "episodio": ep})
+    assert [pedido.da_serie(n)["episodio"] for n in ("Mario: 2", "Mario 2", "???", "!!!")] == [8, 4, 6, 10]
+    pedido.lembrar("Mario 2", {**_cheio(), "serie": "Mario 2", "episodio": 1})  # refez um antigo: a conta nao volta
+    assert pedido.da_serie("Mario 2")["episodio"] == 4
+    assert perfil_serie.criar("Nova", base="Mario 2")["ultimo_episodio"] is None and pedido.da_serie("Nova") is None
+
+
 def test_escuro_no_terror_e_jogo(projeto):
     _sinais(projeto, movimento=0.03, brilho=0.03)
     _pedir(projeto, "terror")
@@ -286,8 +318,8 @@ def test_cada_campo_sem_resposta_aparece(monkeypatch):
         d = _cheio()
         d.pop("observacao_nenhuma" if chave == "observacao" else chave)
         assert pedido.faltam(d) == [chave]
-    assert pedido.faltam({"tipo": "melhores"}) == list(pedido.OBRIGATORIOS["melhores"])
-    assert pedido.faltam({"tipo": "retrospectiva"}) == list(pedido.OBRIGATORIOS["retrospectiva"])
+    assert pedido.faltam({"tipo": "melhores"}) == list(pedido.campos("melhores"))
+    assert pedido.faltam({"tipo": "retrospectiva"}) == list(pedido.campos("retrospectiva"))
     monkeypatch.setattr(pedido, "tem_decisao_da_serie", lambda: False)
     assert not set(pedido.faltam({})) & set(pedido.DA_SERIE_NOVA)  # funcao que nao existe nao e cobrada
 

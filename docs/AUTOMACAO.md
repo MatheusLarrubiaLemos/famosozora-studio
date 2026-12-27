@@ -278,6 +278,9 @@ Para descobrir qual modelo e quantas threads transcrevem mais rápido aqui, sem 
 | `jogos_guardar` | `jogo`, `ideia`, `respostas`, `id` | cria ou muda uma ideia |
 | `canal_correcoes` | — | as descrições de vídeos antigos com erro ou sem o link do próximo episódio (só leitura: quem muda é a pessoa, na tela) |
 | `acabamento` | — | os vídeos no ar sem a tela final ou sem o teste de thumbs (só leitura) |
+| `novo_video_opcoes` | `videos` (caminhos, opcional) | o que a janela “Novo vídeo” mostra: campos de cada tipo, séries que já existem e o que ela lembra da série (só leitura) |
+| `novo_video_serie` | `serie` | o que o Studio lembra de uma série: categoria, próximo número e escolhas (só leitura) |
+| `novo_video_preparar` | `videos`, `pedido` (`serie`, `episodio`, `categoria`, `shorts`, `observacao`...) | deixa um **episódio de série** na fila, preenchido. Ele só é transcrito e espera a pessoa conferir na tela |
 | `automatico_estado` | — | a edição automática: ligada ou não, o que ela está fazendo, a fila, os vídeos prontos e o que precisa da pessoa (só leitura) |
 | `automatico_diario` | `quantas` (opcional) | o que o Studio decidiu sozinho, e por quê (só leitura) |
 | `automatico_pausar` / `automatico_continuar` | — | segura o próximo passo da edição automática / volta a trabalhar |
@@ -290,7 +293,7 @@ configuração ou posta nas redes: `adicionar_live`, `escolher_videos`, `escolhe
 `revisao_tirar`, `revisao_confirmar` (use `publicar_confirmar`), as de ligar o canal (`canal_ligar`, `canal_desligar`, `canal_credencial`,
 `canal_contas`, `canal_anotar`, `canal_abrir`, `canal_peso`, `canal_final`, `canal_chat`), decidir em “Que jogo gravar”
 (`jogos_prever`, `jogos_anotar`, `jogos_pesos`, `jogos_conferi`, `jogos_tirar`, `jogos_pesquisar`), as que mudam vídeo do canal (`canal_corrigir`,
-`acabamento_fazer`), ligar, desligar e escolher na edição automática (`automatico_ligar`, `automatico_desligar`,
+`acabamento_fazer`), confirmar um vídeo novo (`novo_video_confirmar`), ligar, desligar e escolher na edição automática (`automatico_ligar`, `automatico_desligar`,
 `automatico_papo`, `automatico_tentar`, `automatico_tirar`, `prontos_postar`, `prontos_descartar`...), as de configuração (`config_...`) e as do robô do Reels e do TikTok
 (`redes_postar`, `redes_conectar`, `redes_apagar_login`, `redes_ajustes`...). Vídeo que já foi para a rede não volta: quem aperta o
 botão de postar é a pessoa.

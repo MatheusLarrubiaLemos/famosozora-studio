@@ -107,9 +107,9 @@ def episodios_dos_projetos(serie: str) -> list:
             for k, f in enumerate(da_serie(serie), 1) if f["video_existe"]]  # fmt: skip
 
 
-def criar(pasta_playlist: Path | None, serie: str, perfil: str = "", top10: bool | None = None) -> Path:
+def criar(pasta_playlist: Path | None, serie: str, perfil: str = "", top10: bool | None = None, so=None) -> Path:
     """Cria (ou atualiza) o projeto da serie com os episodios da pasta (None = os projetos do Studio com essa
-    serie). Cria tambem o perfil da serie (copia do padrao do canal) se ele ainda nao existe. Devolve a pasta."""
+    serie). so = os numeros dos episodios que entram (None = todos). Cria tambem o perfil da serie (copia do padrao do canal) se ele ainda nao existe. Devolve a pasta."""
     from nucleo.video import duracao_video
     from videos_longos import perfil_serie
 
@@ -118,6 +118,10 @@ def criar(pasta_playlist: Path | None, serie: str, perfil: str = "", top10: bool
     if not eps:
         raise RuntimeError(f"Não achei vídeos na pasta {pasta_playlist}." if pasta_playlist else
                            f"Nenhum projeto da série {serie} tem o vídeo no PC.")  # fmt: skip
+    if so:
+        eps = [e for e in eps if e["ep"] in so]
+        if not eps:
+            raise RuntimeError(f"Nenhum dos episódios escolhidos da série {serie} está no PC.")
     if repetidos := numeros_repetidos(eps):
         raise RuntimeError(repetidos)
     nome_perfil = str(perfil or "").strip() or serie
@@ -380,7 +384,8 @@ def fila(arq: Path) -> list:
         print(f"\n######## Série {k} de {len(pedidos)}: {nome}", flush=True)
         try:
             pasta = Path(str(x["projeto"])) if x.get("projeto") else criar(
-                Path(str(x["pasta"])) if x.get("pasta") else None, nome, str(x.get("perfil") or ""), x.get("top10"))
+                Path(str(x["pasta"])) if x.get("pasta") else None, nome, str(x.get("perfil") or ""), x.get("top10"),
+                so=x.get("episodios"))
             r = analisar(pasta)
             print(f" {nome}: {len(r['episodios'])} episódio(s), "
                   f"{r['roteiro']['momentos']} momento(s) no roteiro", flush=True)  # fmt: skip

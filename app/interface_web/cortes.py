@@ -273,8 +273,9 @@ def antes_de_gerar(nome: str, est: dict) -> list:
     if est.get("serie") and not est.get("introducao"):
         avisos.append("É episódio de série e não tem introdução marcada.")
     if not est.get("trechos"):
-        avisos.append("Não tem nenhum corte marcado: a live sai inteira." if categorias.pedido_do_episodio(pasta)
-                      else "Não tem nenhum corte marcado: só saem as pausas sem fala.")  # fmt: skip
+        pausas = (ler_json(pasta / "edicao.json", {}) or {}).get("cortar_pausas") is True  # o dono ligou na revisao
+        inteira = categorias.pedido_do_episodio(pasta) and not pausas
+        avisos.append("Não tem nenhum corte marcado: " + ("a live sai inteira." if inteira else "só saem as pausas sem fala."))
     return avisos
 
 

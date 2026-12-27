@@ -34,7 +34,7 @@ Os vídeos originais **nunca são alterados**: o Studio só lê os vídeos e cri
 - **Início (desde a 1.13.0):** em cima, o que dá para **continuar** (versão nova do Studio, lote de Shorts parado, episódio pela metade), cada um com o seu botão; depois **Rodando agora** (o que está trabalhando, com a % e quanto falta); a faixa dos **próximos 7 dias** com a miniatura e a hora de cada Short (dia sem Short aparece vazio, com borda tracejada; clicar abre a Publicação) e, embaixo, os cartões do que está pendente (vídeos para transcrever, Shorts para fazer e revisar, vídeos longos em andamento). Clique num item para ir direto para ele.
 - **Tela da tarefa (desde a 1.13.0):** transcrever, gerar os Shorts, gerar o episódio, juntar vídeos... rodam escondidos e aparecem em **Abertas agora**. A tela mostra em letra grande o que está fazendo ("Transcrevendo — parte 2 de 3"), a %, a barra e quanto falta. O texto do programa fica recolhido em **Ver detalhes ▸** (abre sozinho quando dá erro). No fim: ✓ verde e os botões do que fazer depois (Revisar os Shorts, Assistir o episódio, Abrir a pasta...), ou ✗ vermelho com a frase do erro e **Reportar bug**. A tarefa que deu certo sai sozinha de "Abertas agora" depois de 10 minutos.
 - **🔔 Avisos (desde a 1.13.0):** embaixo de "Abertas agora", com quantos avisos novos (vermelho se algum for erro). Clique para ver os últimos 30 avisos, com a hora. A lista some quando o Studio fecha.
-- **Arrastar e soltar:** arraste um ou vários vídeos para a janela. O Studio pergunta se é para Shorts ou para vídeo longo e já começa a transcrever. Ou use **+ Adicionar live**.
+- **Arrastar e soltar:** arraste um ou vários vídeos para a janela. Abre a janela **Novo vídeo** já com eles (seção 22). Ou clique em **Novo vídeo** no Início.
 - **Menu da esquerda:** o botão **☰** (ou `Ctrl+B`) fecha e abre a barra lateral. Fechada, fica só a coluna dos símbolos e a tela ganha o espaço; o Studio lembra como você deixou.
 - **Telas Shorts e Vídeos longos:** à esquerda, a lista dos projetos (com a coluna **Situação**: o que falta fazer). À direita, o projeto selecionado: os números de verdade (Shorts: "2 gerados · 1 revisado · 1 agendado" e o próximo dia no ar; vídeo longo: a duração antes → depois, quantas sugestões de corte você já revisou, se o outro foi encontrado e quando o episódio foi gerado ou agendado), a **trilha de etapas** (✓ verde = feito, ● branco = a de agora, ○ cinza = falta; clicar numa feita faz ela de novo) e **um botão claro**: o próximo passo. Duplo clique no projeto faz o mesmo. O resto fica no botão direito.
 - **Avisos discretos** aparecem no canto de baixo ("Agendado: ... qua 18/11 às 12:00") e somem sozinhos.
@@ -61,7 +61,7 @@ Os vídeos originais **nunca são alterados**: o Studio só lê os vídeos e cri
 - Com a **sua voz numa faixa separada** e um **atalho para marcar os momentos na hora**, o Studio acha muito melhor as risadas, os gritos e as partes boas. O passo a passo do OBS está em *Configurações → Guia: gravar no OBS* (arquivo `GRAVAR NO OBS.md`). Leva uns 10 minutos, uma vez só, e não é obrigatório.
 
 ### Passo 1 — Transcrever vídeo novo
-- Arraste o vídeo para a janela, ou clique em **+ Adicionar live** (no alto das abas e do Início) e escolha o vídeo. Para escolher **vários**: segure `Ctrl` e clique em cada um, ou clique no primeiro, segure `Shift` e clique no último (ou `Ctrl` + `A` para todos da pasta). Eles são transcritos um depois do outro.
+- Só quer Shorts, sem episódio? Na tela **Shorts**, clique em **+ Adicionar live** e escolha o vídeo. Para escolher **vários**: segure `Ctrl` e clique em cada um, ou clique no primeiro, segure `Shift` e clique no último (ou `Ctrl` + `A` para todos da pasta). Eles são transcritos um depois do outro.
 - Uma janela preta mostra o progresso. Com placa de vídeo, 3h de vídeo levam uns 10 a 20 minutos.
 - Isso gera, na pasta do vídeo dentro de `shorts`:
   - `legenda_video_completo.srt`: legenda do vídeo longo. Dá pra importar no CapCut.
@@ -240,6 +240,7 @@ O jeito novo de editar a live, sem precisar do CapCut para cortar. O vídeo orig
 
 **Versões da edição (desde a 1.11.0).** No alto da coluna de sugestões fica a lista **Versão da edição**, com quanto cada versão dura:
 - **Padrão (TV)** — tira só o que é morto (silêncio sem ação, tela sem jogo, jogo parado). Fica quase tudo.
+- *(Estas quatro ficam atrás do botão **Avançado**, porque cortam mais.)*
 - **Enxuto** e **Bem enxuto** — regras mais rígidas (tempos menores e silêncio também durante o jogo).
 - **Melhores momentos** — só os melhores trechos que o Claude escolheu, com o contexto de cada um (~8% da live, entre 10 e 45 min; 9 h → ~43 min). Dentro de cada momento ainda saem os silêncios mortos.
 - **Resumão (~15 min)** — só os melhores dos melhores.
@@ -969,11 +970,10 @@ O botão fica na tela Canal, em cima da lista de vídeos (só com as contas do S
 - **Precisa de você** só aparece quando ele não consegue resolver, com o motivo e um botão.
 - **Gravações que já estavam na pasta** não são editadas. Para pedir uma, vá em **Opções > Editar uma gravação antiga**.
 - **Não gostou do que ele tirou?** Em **Mais opções**, use **Mexer na edição** ou **Desfazer as decisões** e gere de novo.
-- **Papo sem graça** fica no vídeo até você responder, na própria tela, se ele pode sair sozinho.
+- **Gravação nova da pasta** é transcrita e espera você em **Falta você conferir**, no Início e em Prontos. Um clique abre a janela **Novo vídeo**.
+- **Papo sem graça** e **Conferir e consertar sozinho** agora são escolhidos em cada vídeo, na janela **Novo vídeo**.
 - **Live em partes:** ele junta quando os nomes têm data e hora em sequência (ou números seguidos), o intervalo é menor que 15 minutos e o
   formato é igual. Depois da última parte, espera 20 minutos.
-- **Conferir e consertar sozinho** (em **Opções**, desde a 1.31.0): antes de aparecer em Prontos, cada vídeo é conferido e consertado uma vez. Fica
-  a melhor das duas versões. Gasta um pouco mais do plano do Claude e do tempo do PC.
 - **Aprender com vídeos de referência** (em **Opções**, desde a 1.31.0): o Studio abre a pasta `aprender`. Ponha nela vídeos editados do
   jeito que você gosta. Ele estuda um por vez, quando não tem nada para editar, e guarda só números. Com 5 vídeos de um tipo ele começa a
   tirar conclusões, que aparecem na tela Prontos.
@@ -982,3 +982,20 @@ O botão fica na tela Canal, em cima da lista de vídeos (só com as contas do S
   mexe num vídeo e o que você mudou nas configurações sempre mandam mais. Para ver a diferença com os seus olhos:
   `python -m qualidade.comparar --conhecimento --projeto "nome"`.
 - O Studio nunca apaga nem move a gravação original.
+
+## 22. Novo vídeo: preencha no começo e deixe com o Studio
+
+No **Início** ou em **Vídeos longos**, clique em **Novo vídeo** (ou arraste a gravação para a janela).
+
+1. Escolha o que é: **Episódio de série**, **Melhores momentos** ou **Retrospectiva**.
+2. Preencha as caixas. Se faltar alguma, o botão **Fazer tudo** fica apagado e o texto do lado diz quantas faltam. Clique nele para ir até a primeira.
+3. Confira **O que o Studio vai fazer** e clique em **Fazer tudo**. Dali em diante ele não pergunta mais nada: o vídeo aparece em **Prontos**.
+
+- **Primeiro vídeo de uma série:** nada vem marcado, só uma sugestão escrita "Recomendado". **Do segundo em diante** tudo vem preenchido com o que
+  você escolheu da última vez: confira, marque **Conferi tudo** e clique em **Fazer tudo**.
+- **Categoria do jogo** é o que decide quanto pode ser cortado. Em plataforma, terror e história, jogar calado nunca sai. Na dúvida, escolha
+  **Plataforma e ação**: é a que menos corta.
+- **Observação:** escreva algo que o Studio precisa saber ("joguei com um amigo", "o começo é teste de som") ou marque **Nenhuma**.
+- **Partes da mesma live:** coloque todas. O Studio junta antes.
+- Funciona mesmo com o **Editar sozinho** desligado: vale só para os vídeos que você mandou.
+- Se o projeto já tem episódio gerado ou cortes seus, ele não mexe por cima e avisa.

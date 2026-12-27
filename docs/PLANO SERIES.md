@@ -791,8 +791,8 @@ Nenhuma destas trava a programação. Mostre como lista curta no fim da fase.
 | Fase | Situação | Provado com vídeo montado | Provado com live de verdade | Não testado | Falta o dono |
 |---|---|---|---|---|---|
 | 0 | pronta | base: 2125 testes rápidos passando; 4 ajudantes e skills criados; o kit de prova entra na Fase 4 | | | nada |
-| 1 | pronta, falta a revisão de fora | 90 s de jogo mexendo e calado passam inteiros (análise, geração e corretor) em plataforma e farm; com a tela parada, fica em plataforma e sai em farm; sem pedido, os cortes são iguais aos de antes | não | live de verdade; Windows | passar um episódio de Mario 64 sem postar |
-| 2 | não começou | | | | |
+| 1 | pronta; a revisão de fora achou 2 casos que ainda cortavam jogo, consertados | 90 s de jogo mexendo e calado passam inteiros (análise, geração e corretor) em plataforma e farm; com a tela parada, fica em plataforma e sai em farm; sem pedido, os cortes são iguais aos de antes | não | live de verdade; Windows | passar um episódio de Mario 64 sem postar |
+| 2 | pronta, falta a revisão de fora | a janela clicada do começo ao fim em 1280x720, com mouse e teclado; os 3 tipos; fila de mentira | não | Windows; uma live inteira | começar um vídeo pela janela |
 | 3 | não começou | | | | |
 | 4 | não começou | | | | |
 | 5 | não começou | | | | |
@@ -814,6 +814,15 @@ Nenhuma destas trava a programação. Mostre como lista curta no fim da fase.
 - **Enxuto, Bem enxuto e Cortar mais** são um pedido do dono para cortar mais: partem da predefinição, e não da categoria.
 - **A4:** se o dono ou o Claude já mexeu na edição, gerar não analisa por cima: sai como está, sem cortar pausa.
 - `regras_da_edicao` (no plano do vídeo) só lê os fades das emendas, que a categoria não muda: ficou como estava.
+
+- **Menu calado em estratégia:** mexer numa lista muda pouco a imagem (0,005) e contava como tela parada. Com categoria, só imagem quase igual
+  (abaixo de 0,002) conta. Num quadro quase preto nem isso prova nada: em plataforma e terror, escuro nunca sai sem o Claude dizer que é menu.
+- **Corretor e "O que o Studio vai fazer"** só existem para episódio: o corretor não trabalha em série nem em retrospectiva. Retrospectiva também não
+  faz Shorts. Nesses tipos os campos não aparecem, em vez de aparecer sem efeito.
+- **Projeto com episódio gerado ou cortes do dono:** a janela recusa e explica. Os outros são analisados de novo com a categoria escolhida.
+- **"Fazer tudo" funciona com a edição automática desligada**, só para o que o dono mandou.
+- **Pela ponte** só dá para preparar episódio de série, e o vídeo espera o dono conferir.
+- **"Adicionar live"** continua só na tela Shorts, para quem quer Shorts sem episódio.
 
 ### Defeitos antigos achados pelo caminho
 

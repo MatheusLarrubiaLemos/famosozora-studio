@@ -18,7 +18,7 @@ from aprendizado.na_fila import Estudo
 from automatico import corretor, decisoes, diario, momento, partes, passos, vigia
 from automatico.passos import CLAUDE, PESADO, Precisa
 from interface_web import acoes
-from nucleo import claude_local
+from nucleo import claude_local, pedido
 from nucleo.comum import PASTA_SHORTS, carregar_config, gravar_json, ler_json, salvar_config, tempo_txt
 from nucleo.registro import registrar
 from nucleo.trava import presa, trava
@@ -97,7 +97,7 @@ AS_DUAS = (PESADO, CLAUDE)
 DA_GRAVACAO = [
     Passo("juntar", "Juntando as partes", "base", (PESADO,), passos.juntou, passos.juntar),
     Passo("transcrever", "Transcrevendo", "base", (PESADO,), passos.transcreveu, passos.transcrever),
-    Passo("analisar", "Analisando", "analise", AS_DUAS, passos.analisou, passos.analisar),
+    Passo("analisar", "Analisando", "analise", AS_DUAS, passos.analisou, passos.analisar, depois=passos.analisou_de_novo),
     Passo("escolher", "Escolhendo os Shorts", "shorts", (CLAUDE,), passos.escolheu, passos.escolher),
     Passo("gerar_shorts", "Gerando os Shorts", "shorts", (PESADO,), passos.gerou_shorts, passos.gerar_shorts,
           falta=lambda i: len(passos.shorts_que_faltam(i))),
@@ -115,7 +115,8 @@ DA_GRAVACAO = [
           corretor.escolher_titulo, falta=lambda i: len(corretor.sem_titulo_escolhido(i)), desistir=lambda i: None),
 ]  # fmt: skip
 DA_SERIE = [
-    Passo("analisar_serie", "Analisando a série", "serie", AS_DUAS, passos.analisou_serie, passos.analisar_serie),
+    Passo("analisar_serie", "Analisando a série", "serie", AS_DUAS, passos.analisou_serie, passos.analisar_serie,
+          depois=passos.analisou_de_novo),
     Passo("gerar_serie", "Gerando os vídeos da série", "serie", AS_DUAS, passos.gerou_serie, passos.gerar_serie),
     _conferir("conferir_serie", "Conferindo os vídeos da série", "serie", passos.rascunhos_longos),
     _embalar("serie"),
@@ -197,6 +198,11 @@ class Motor:
     def desligar(self):
         salvar_config({"automatico_ligado": False})
         self.parar_tudo()
+        with self.trava:  # o que o dono pediu na tela "Novo video" fica parado, com o botao Continuar
+            for item in self.dados["itens"]:
+                if item.get("do_dono") and item["situacao"] == "andando":
+                    item["situacao"] = "parado"
+            self.salvar()
         diario.anotar("Modo automático desligado.")
 
     def pausar(self):
@@ -254,6 +260,89 @@ class Motor:
             self.salvar()
         diario.anotar("Você tirou esta gravação da fila.", item["projeto"])
         return True
+
+    # ------------------------------------------------------------------ o que o dono pediu na tela "Novo video"
+    @staticmethod
+    def falta_conferir(item: dict) -> bool:
+        """Tem um pedido que o dono ainda nao conferiu. Item sem pedido (de antes dele existir) termina do jeito antigo."""
+        return item.get("pedido") is not None and not (item["pedido"] or {}).get("confirmado_em")
+
+    def anda(self, item: dict) -> bool:
+        """Este item pode andar agora? O que o dono mandou fazer anda mesmo com a edicao automatica desligada."""
+        return self.ligado or bool(item.get("do_dono"))
+
+    def com_corretor(self, item: dict) -> bool:
+        """Conferir e consertar este video? Quem responde e o pedido dele; sem pedido, a opcao de sempre."""
+        if item.get("pedido") is None:
+            return self.corretor
+        return not self.falta_conferir(item) and bool(item["pedido"].get("corretor"))
+
+    def confirmar(self, item: dict, d: dict) -> dict:
+        """O dono clicou em Fazer tudo. E o UNICO lugar que grava "confirmado_em"."""
+        with self.trava:
+            novo = {**pedido.normalizar(d), "confirmado_em": agora()}
+            if faltam := pedido.faltam(novo):
+                raise acoes.Aviso("Falta responder: " + ", ".join(pedido.NOMES[c] for c in faltam) + ".")
+            item.update(pedido=novo, do_dono=True, avisado=False)
+            if item["situacao"] != "andando":
+                item["situacao"] = "andando"
+            item["episodio"] = novo["tipo"] == "episodio"
+            if passos.pasta(item).exists():
+                passos.guardar_pedido(item)
+            if not carregar_config().get("automatico_ligado"):
+                self.dados["pausado"] = False  # com o modo desligado, a tela nem mostra o botao de continuar
+            self.salvar()
+        diario.anotar(f"Você conferiu e mandou fazer: {item['nome']}.", item["projeto"])
+        return item
+
+    def novo_do_dono(self, arquivos: list, d: dict) -> dict:
+        """Os videos que o dono escolheu (um, ou as partes em ordem) entram na fila com o pedido, ainda sem confirmar."""
+        arqs = [Path(a) for a in arquivos]
+        alvo = {str(a.resolve()).casefold() for a in arqs}
+        with self.trava:
+            trocar = []
+            for i in self.dados["itens"]:
+                if i["situacao"] == "tirado" or not alvo & {str(Path(a).resolve()).casefold() for a in i["arquivos"]}:
+                    continue
+                if self.falta_conferir(i) and [Path(a) for a in i["arquivos"]] == arqs:
+                    i["pedido"] = pedido.normalizar({**d, "confirmado_em": ""})
+                    self.salvar()
+                    return i
+                if i["situacao"] in ("andando", "parado") and not self.falta_conferir(i):
+                    raise acoes.Aviso(f"{i['nome']} já está na fila. Veja em Prontos.")
+                trocar.append(i)
+        grupo = []
+        for a in arqs:  # (o ffprobe roda fora da trava: a tela nao espera)
+            if not momento.livre_para_ler(a):
+                raise acoes.Aviso(f"{a.name} ainda está sendo gravado ou copiado. Espere terminar.")
+            ficha = vigia.ficha_do_video(a)
+            if not ficha:
+                raise acoes.Aviso(f"Não consegui ler {a.name}: o arquivo pode ter ficado pela metade.")
+            grupo.append({**ficha, "arquivo": str(a), "chave": vigia.chave(a), "acabou": a.stat().st_mtime})
+        with self.trava:
+            livres = {i["projeto"].casefold() for i in trocar}
+            projeto = passos.projeto_livre(arqs[0].stem, arqs[0], self._nomes() - livres) if len(arqs) == 1 else ""
+            refazer = passos.da_para_refazer(PASTA_SHORTS / projeto) if projeto else False
+            for i in trocar:
+                self._parar_item(i)
+                i["situacao"] = "tirado"
+            item = self._novo_da_pasta(grupo, {**d, "confirmado_em": ""}, projeto)
+            if refazer:
+                item["reanalisar"] = True
+            self.salvar()
+            return item
+
+    def nova_serie(self, projeto: str, nome: str, d: dict, **mais) -> dict:
+        """Melhores momentos ou retrospectiva pedidos na tela "Novo video"."""
+        with self.trava:
+            for i in self.dados["itens"]:
+                if i["projeto"] == projeto and i["situacao"] != "tirado":
+                    if i["situacao"] == "andando" and not self.falta_conferir(i):
+                        raise acoes.Aviso(f"{i['nome']} já está na fila. Veja em Prontos.")
+                    i["situacao"] = "tirado"
+            item = self._novo(projeto, nome, tipo="serie", serie=nome, pedido=pedido.normalizar({**d, "confirmado_em": ""}), **mais)
+            self.salvar()
+            return item
 
     def incluir(self, chave: str) -> bool:
         """Uma gravacao que ja estava na pasta quando o modo foi ligado: o dono pediu para editar tambem."""
@@ -358,7 +447,8 @@ class Motor:
             vista_ha = self.monotonico() - self.primeira_vez[ultima["chave"]]
             if partes.pode_vir_outra(ultima, gravando, espera, self.relogio(), vista_ha):
                 continue
-            self._novo_da_pasta(grupo)
+            d = pedido.da_gravacao(Path(grupo[0]["arquivo"]).stem) if cfg.get("pedido_ligado", True) else None
+            self._novo_da_pasta(grupo, d, chegou_sozinha=True)
             mudou = True
         if mudou:
             self.salvar()
@@ -366,7 +456,8 @@ class Motor:
     def _nomes(self) -> set:
         return {i["projeto"].casefold() for i in self.dados["itens"]}
 
-    def _novo_da_pasta(self, grupo: list):
+    def _novo_da_pasta(self, grupo: list, d: dict | None = None, projeto: str = "", chegou_sozinha: bool = False) -> dict:
+        """d = o pedido, que espera a conferencia do dono (None = os pedidos estao desligados: edita como sempre)."""
         from videos_longos.juntar import nome_das_partes, nome_livre
 
         arquivos = [Path(g["arquivo"]) for g in grupo]
@@ -379,27 +470,34 @@ class Motor:
             while str(video).casefold() in reservados:
                 k += 1
                 video = nome_livre(passos.pasta_das_juntadas(), f"{nome} {k}")
-        projeto = passos.projeto_livre(video.stem, video, self._nomes())
+        projeto = projeto or passos.projeto_livre(video.stem, video, self._nomes())
         faz = decisoes.o_que_fazer({**grupo[0], "duracao": duracao})
-        self._novo(projeto, video.stem, arquivos=[str(a) for a in arquivos], video=str(video), duracao=duracao,
-                   episodio=faz["episodio"], gravado_em=max(g["acabou"] for g in grupo))  # fmt: skip
+        item = self._novo(projeto, video.stem, arquivos=[str(a) for a in arquivos], video=str(video), duracao=duracao,
+                          episodio=faz["episodio"], gravado_em=max(g["acabou"] for g in grupo),
+                          **({} if d is None else {"pedido": pedido.normalizar(d)}))  # fmt: skip
         for g in grupo:
             self._marcar(g["chave"], "na fila")
         juntas = f" Juntei {len(grupo)} partes: " + ", ".join(a.name for a in arquivos) + "." if len(grupo) > 1 else ""
-        diario.anotar(
-            f"Gravação nova: {video.stem} ({tempo_txt(duracao)}). Vou fazer: {faz['por_que']}.{juntas}", projeto
-        )
+        vou = f"Vou fazer: {faz['por_que']}." if d is None else "Vou transcrever e esperar você conferir o que fazer."
+        if chegou_sozinha or d is None:
+            diario.anotar(f"Gravação nova: {video.stem} ({tempo_txt(duracao)}). {vou}{juntas}", projeto)
+            if d is not None:
+                self.avisos.append(f"{video.stem}: falta você conferir este vídeo.")
+        return item
 
     # ------------------------------------------------------------------ uma volta
     def tick(self, cfg: dict | None = None):
         cfg = cfg if cfg is not None else carregar_config()
         self._recolher(cfg)
         self.corretor, self.ligado = corretor.ligado(cfg), bool(cfg.get("automatico_ligado"))
-        if not (self.corretor and self.ligado) and self.monotonico() - self.ultima_largada >= vigia.A_CADA:
+        if self.monotonico() - self.ultima_largada >= vigia.A_CADA:
             self.ultima_largada = self.monotonico()
             with self.trava:
                 self._largar_consertos()
         if not self.ligado:
+            if any(i.get("do_dono") and i["situacao"] == "andando" for i in self.dados["itens"]):
+                if not self.dados["pausado"] and not self.segurar:
+                    self._comecar(cfg)
             with self.trava:
                 self.estudo.olhar(cfg, False, False)
                 self.estudo.parar()
@@ -431,7 +529,7 @@ class Motor:
                             registrar(f"modo automático: não consegui olhar {item['projeto']}", e)
                             continue
                         if falta:
-                            if self.corretor:  # foi o dono que gerou: confere os numeros, mas nao refaz
+                            if self.com_corretor(item):  # foi o dono que gerou: confere os numeros, mas nao refaz
                                 corretor.ja_aprovados(item)
                             del item["passos"][p.nome]
                             item["situacao"] = "andando"
@@ -442,11 +540,11 @@ class Motor:
     def _passos(self, item: dict) -> list:
         if item.get("tipo") == "serie":
             return DA_SERIE
-        return [
-            p
-            for p in DA_GRAVACAO
-            if (p.cadeia != "episodio" or item.get("episodio")) and (self.corretor or not p.desistir)
-        ]
+        fora = set() if item.get("episodio") else {"episodio"}
+        if (item.get("pedido") or {}).get("shorts") is False:
+            fora.add("shorts")
+        corrige = self.com_corretor(item)
+        return [p for p in DA_GRAVACAO if p.cadeia not in fora and (corrige or not p.desistir)]
 
     def corrigindo(self, item: dict, chave: str) -> bool:
         """O corretor ainda pode trocar este video ("short:3", "longo:ep")? Entao ele nao aparece em Prontos. Com a fila parada (pausa,
@@ -455,7 +553,7 @@ class Motor:
         fase = (corretor.estado(passos.pasta(item)).get(chave) or {}).get("fase")
         if fase in ("comparar", "voltando"):
             return True
-        if item["situacao"] != "andando" or not self.corretor or not self.ligado:
+        if item["situacao"] != "andando" or not self.com_corretor(item) or not self.anda(item):
             return False
         tipo = chave.split(":")[0]
         cadeia, nome = ("shorts", "olhar_shorts") if tipo == corretor.SHORT else ("episodio", "olhar_episodio")
@@ -470,7 +568,7 @@ class Motor:
         with self.trava:
             self.corretor = sim
             for item in self.dados["itens"]:
-                if sim and item["situacao"] in ("pronto", "precisa"):
+                if sim and item.get("pedido") is None and item["situacao"] in ("pronto", "precisa"):
                     corretor.ja_aprovados(item)
             if not sim:
                 self._largar_consertos()
@@ -479,6 +577,8 @@ class Motor:
     def _largar_consertos(self):
         """Sem o corretor (ou com o modo desligado), nenhum video fica com a edicao pela metade."""
         for item in self.dados["itens"]:
+            if self.com_corretor(item) and self.anda(item):
+                continue
             if item["situacao"] == "tirado" or not corretor.em_andamento(item):
                 continue
             if any(id_ == item["id"] and self._passo(n).desistir for id_, n in self.rodando):
@@ -513,11 +613,11 @@ class Motor:
         if (item["passos"].get("abrir") or {}).get("situacao") == FALHOU:  # nem abriu: nao ha o que transcrever
             return []
         if item.get("tipo") == "serie":
-            p = self._falta(item, "serie")
+            p = None if self.falta_conferir(item) else self._falta(item, "serie")
             return [p] if p else []
         if p := self._falta(item, "base"):
             return [p]
-        if self._quebrou(item, "base"):
+        if self._quebrou(item, "base") or self.falta_conferir(item):  # ate aqui nada depende da resposta do dono
             return []
         if p := self._falta(item, "analise"):
             return [p]
@@ -554,7 +654,7 @@ class Motor:
             self.espera = {}
             pesada, projetos_do_dono = self._o_que_o_dono_roda()
             for item in sorted(self.dados["itens"], key=lambda i: -float(i.get("gravado_em") or 0)):
-                if item["situacao"] != "andando":
+                if item["situacao"] != "andando" or not self.anda(item):
                     continue
                 if self._sumiu(item):
                     continue
@@ -582,6 +682,8 @@ class Motor:
     def _tentar(self, item: dict, passo: Passo, cfg: dict, pesada: bool):
         """Comeca o passo, ou anota por que ele espera. Passo ja feito no disco so e marcado."""
         try:
+            if item.get("pedido") and passo.cadeia != "base":
+                passos.guardar_pedido(item, so_se_faltar=True)
             if passo.nome != "decidir" and passo.feito(item) or passo.nome == "decidir" and passos.decidiu(item):
                 self._feito(item, passo)
                 return self._seguir(item, cfg, pesada)
@@ -750,6 +852,8 @@ class Motor:
 
     def _terminar(self, item: dict):
         """Todas as cadeias acabaram (ou pararam numa falha)? Entao o item terminou: um aviso so por gravacao."""
+        if self.falta_conferir(item) and not self._quebrou(item, "base"):
+            return
         if item["situacao"] != "andando" or self._proximos(item) or any(i == item["id"] for i, _ in self.rodando):
             return
         problemas = self.problemas(item)
@@ -823,8 +927,10 @@ class Motor:
             return any(not r["cedeu"] for r in self.rodando.values())
         if self.rodando:
             return True
-        return bool(carregar_config().get("automatico_ligado")) and not self.dados["pausado"] and any(
-            i["situacao"] == "andando" for i in self.dados["itens"])  # fmt: skip
+        ligado = bool(carregar_config().get("automatico_ligado"))
+        return not self.dados["pausado"] and any(
+            i["situacao"] == "andando" and (ligado or i.get("do_dono")) and not self.falta_conferir(i)
+            for i in self.dados["itens"])  # fmt: skip
 
     def estado(self) -> dict:
         cfg = carregar_config()
@@ -839,12 +945,15 @@ class Motor:
             itens = sorted(self.dados["itens"], key=lambda i: -float(i.get("gravado_em") or 0))
             fila = [{"id": i["id"], "nome": i["nome"], "projeto": i["projeto"], "espera": self.espera.get(i["id"], ""),
                      "situacao": i["situacao"]} for i in itens
-                    if i["situacao"] in ("andando", "parado") and i["id"] not in meio]  # fmt: skip
+                    if i["situacao"] in ("andando", "parado") and i["id"] not in meio and not self.falta_conferir(i)]  # fmt: skip
+            conferir = [{"id": i["id"], "nome": i["nome"], "projeto": i["projeto"], "serie": i["pedido"].get("serie") or "",
+                         "episodio": i["pedido"].get("episodio"), "arquivos": i["arquivos"]}
+                        for i in itens if self.falta_conferir(i) and i["situacao"] in ("andando", "parado")]  # fmt: skip
             precisa = [{"id": i["id"], "nome": i["nome"], "projeto": i["projeto"], "problemas": self.problemas(i)}
                        for i in itens if i["situacao"] == "precisa"]  # fmt: skip
             antigas = [k for k, v in self.dados["vistos"].items() if v == "ja_estava"]
             return {"ligado": bool(cfg.get("automatico_ligado")), "pausado": bool(self.dados["pausado"]),
-                    "pasta": str(vigia.pasta_das_gravacoes(cfg)), "agora": agora_, "fila": fila, "precisa": precisa,
+                    "pasta": str(vigia.pasta_das_gravacoes(cfg)), "agora": agora_, "conferir": conferir, "fila": fila, "precisa": precisa,
                     "claude": self.dados["claude"] if self._claude_parado() else {}, "ja_estavam": len(antigas),
                     "segurando": self.segurar, "livre": not self.rodando,
                     "aprender": self.estudo.estado(cfg)}  # fmt: skip

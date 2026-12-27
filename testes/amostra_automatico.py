@@ -95,7 +95,8 @@ def montar(base: Path, config: dict | None = None) -> dict:
     (dados / "ajustes.json").write_text(json.dumps({"pasta_trabalho": str(trabalho)}), encoding="utf-8")
     cfg = {"automatico_ligado": True, "automatico_pasta": str(gravacoes), "automatico_esperar_parte_min": 0,
            "codificar_na_gpu": False, "dispositivo": "cpu", "retranscrever_cortes": "false", "musica": "nenhuma",
-           "episodio_preset": "ultrafast", "episodio_crf": 30, "espaco_livre_minimo_gb": 0, **(config or {})}  # fmt: skip
+           "episodio_preset": "ultrafast", "episodio_crf": 30, "espaco_livre_minimo_gb": 0, "pedido_ligado": False,
+           **(config or {})}  # fmt: skip
     (dados / "configuracoes" / "config.json").write_text(json.dumps(cfg), encoding="utf-8")
     bin_ = base / "bin"
     bin_.mkdir()

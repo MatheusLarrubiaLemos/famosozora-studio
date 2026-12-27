@@ -192,7 +192,7 @@ class Mundo:
         self.base, self.pasta, self.relogio = base, pasta, Relogio()
         self.fez, self.erros, self.abertas = [], {}, []
         self.cfg = {"automatico_ligado": True, "automatico_pasta": str(pasta), "automatico_esperar_parte_min": 0,
-                    "espaco_livre_minimo_gb": 0}  # fmt: skip
+                    "espaco_livre_minimo_gb": 0, "pedido_ligado": False}  # fmt: skip (com o pedido: test_novo_video.py)
         self.motor = self.novo_motor()
 
     def novo_motor(self):

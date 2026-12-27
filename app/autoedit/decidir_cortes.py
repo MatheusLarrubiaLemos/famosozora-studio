@@ -104,7 +104,7 @@ ENTRE_FOTOS = 10.0  # o Claude ve uma foto a cada 10 s: a ultima foto de um menu
 
 def _rotulos_da_categoria(linha: Linha, regras: dict, sem_acao, silencio, sem_fala, mov_baixo, vol_baixo, preto):
     """Os rotulos de um episodio com categoria de jogo: o que nunca sai nem ganha rotulo (senao iria de carona num menu do lado),
-    tela escura so conta parada e muda (no terror, escuro e jogo) e o menu so vai ate a ultima foto em que ele foi visto."""
+    tela escura so conta parada e muda, e nunca onde tela parada fica (no terror, escuro e jogo: la so o Claude diz que e menu), e o menu so vai ate a ultima foto em que ele foi visto."""
     import numpy as np
 
     r = np.zeros(linha.n, dtype=np.int8)
@@ -119,7 +119,8 @@ def _rotulos_da_categoria(linha: Linha, regras: dict, sem_acao, silencio, sem_fa
         for ka, kb in _corridas(menu):
             rabo = slice(max(ka, kb - int(ENTRE_FOTOS / PASSO)), kb)
             menu[rabo] = mov_baixo[rabo]
-    r[sem_fala & ((preto & mov_baixo & vol_baixo) | menu)] = 1
+    escura = preto & mov_baixo & vol_baixo & (float(regras["sem_acao_min"]) < NUNCA)
+    r[sem_fala & (escura | menu)] = 1
     return r
 
 
@@ -326,6 +327,8 @@ def sugestao_de_regra(trechos: list, regras: dict, limite: int = 8) -> str:
         if rec.get(motivo, 0) >= limite:
             chave = {"sem_acao": "sem_acao_min", "silencio": "silencio_min", "sem_jogo": "sem_jogo_min"}[motivo]
             atual = float(regras[chave])
+            if atual >= NUNCA:  # esta regra ja nao corta sozinha
+                continue
             novo = round(atual * 1.35 + 0.5, 1)
             nome = {"sem_acao": "sem ação", "silencio": "silêncio", "sem_jogo": "sem jogo"}[motivo]
             return (f"Você recusou {rec[motivo]} sugestões de \"{nome}\". Quer afrouxar a regra de {atual:g} s para "

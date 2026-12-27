@@ -16,6 +16,7 @@ from nucleo.comum import PASTA_SHORTS, PASTA_VIDEOS, carregar_config, gravar_jso
 
 ANOTACAO = "automatico.json"  # na pasta do projeto: o que o automatico ja decidiu nele
 COPIA = "edicao.antes_do_automatico.json"  # a edicao como a analise deixou, para desfazer
+POUCA_FALA = 200  # palavras na live inteira
 PESADO, CLAUDE = "pesado", "claude"
 
 
@@ -96,8 +97,48 @@ def transcrever(item: dict):
                         projeto=item["projeto"])  # fmt: skip
 
 
+def guardar_pedido(item: dict, so_se_faltar: bool = False):
+    """O pedido que o dono conferiu vai para a pasta do projeto, e a serie e o jogo para o projeto.json (o titulo sai com o numero
+    certo). Quem confere e o motor: pedido sem confirmacao nunca e gravado aqui."""
+    from nucleo import pedido
+
+    p, d = pasta(item), item.get("pedido") or {}
+    if not d.get("confirmado_em") or (so_se_faltar and (p / pedido.ARQUIVO).exists()):
+        return
+    pedido.gravar(p, d)
+    projeto = ler_json(p / "projeto.json", None)
+    if d["tipo"] == "episodio" and isinstance(projeto, dict):
+        novo = {**projeto, "serie": {"nome": d["serie"], "episodio": d["episodio"]}, "jogo": d["jogo"] or d["serie"]}
+        if novo != projeto:
+            gravar_json(p / "projeto.json", novo)
+
+
+def da_para_refazer(p: Path) -> bool:
+    """O video ja tem projeto. False = ainda nao foi analisado (so aproveita a transcricao); True = analisar de novo com as regras do
+    pedido. Aviso = o dono ja mexeu ou ja tem episodio pronto: nada e feito por cima."""
+    from nucleo import limpeza
+
+    if not (p / "edicao.json").exists():
+        return False
+    if mexida_pelo_dono(p) or limpeza.gerados(p / "episodio"):
+        raise acoes.Aviso(f"Esse vídeo já tem um projeto editado ({p.name}), e o Studio não mexe por cima do que é seu. Continue por "
+                          "ele em Vídeos longos, ou exclua o projeto (o vídeo original fica) para começar de novo.")  # fmt: skip
+    return True
+
+
+def analisou_de_novo(item: dict):
+    """Acabou a analise pedida com as regras novas: as decisoes de antes nao valem mais."""
+    if not item.pop("reanalisar", None) or item.get("tipo") == "serie":
+        return
+    p = pasta(item)
+    (p / COPIA).unlink(missing_ok=True)
+    anotar(p, decidido_em="", minha_marca="", refez=False)
+
+
 def analisou(item: dict) -> bool:
     p = pasta(item)
+    if item.get("reanalisar"):
+        return False
     return (p / "analise" / "analise.json").exists() and (p / "edicao.json").exists()
 
 
@@ -281,7 +322,10 @@ def _da_categoria(p: Path) -> tuple:
     d = categorias.pedido_do_episodio(p)
     if not d:
         return "", False
-    falhou = not papeis.ler(p)["blocos"] or not (p / "analise" / "imagem.json").exists()
+    from videos_longos.pedido_edicao import carregar_palavras
+
+    # sem nenhuma conversa marcada e com bastante fala, a leitura do Claude falhou. Live jogada calada nao tem conversa mesmo
+    falhou = (not papeis.ler(p)["blocos"] and len(carregar_palavras(p)) > POUCA_FALA) or not (p / "analise" / "imagem.json").exists()
     return categorias.regras(d["categoria"])["categoria"], falhou
 
 
@@ -468,13 +512,16 @@ def _passo_da_serie(item: dict) -> str:
 
 
 def analisou_serie(item: dict) -> bool:
-    return _passo_da_serie(item) != "serie_analisar"
+    return not item.get("reanalisar") and _passo_da_serie(item) != "serie_analisar"
 
 
 def analisar_serie(item: dict):
     arq = diario.pasta() / f"serie_{uuid.uuid4().hex[:8]}.json"
     arq.parent.mkdir(parents=True, exist_ok=True)
-    gravar_json(arq, [{"pasta": "", "serie": item["serie"], "perfil": "", "top10": None}])
+    d = item.get("pedido") or {}
+    um = {"pasta": item.get("pasta_playlist") or "", "serie": item["serie"], "perfil": "", "top10": d.get("top10"),
+          "episodios": d.get("episodios")}  # fmt: skip
+    gravar_json(arq, [{"projeto": str(pasta(item)), "serie": item["serie"]} if d.get("tipo") == "retrospectiva" else um])
     return rodar_modulo("videos_longos.serie_melhores", "--fila", arq, projeto=item["projeto"])
 
 

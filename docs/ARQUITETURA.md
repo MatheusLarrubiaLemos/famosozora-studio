@@ -556,7 +556,14 @@ Plano, regras e andamento em `docs/PLANO AUTOMATICO.md`. Chave `automatico_ligad
 - **Em `decidir_cortes.rotulos`**, com categoria: o que nunca sai nem ganha rótulo, menu e tela parada são contados separados, tela escura só
   conta parada e muda, e o menu vale até a última foto em que foi visto.
 - **`tem_pedido`** entra na edição só na memória (`pedido_edicao.marcar_pedido`) e desliga o corte de pausas da fala.
-- Testes: `testes/test_series_pedido.py` e, com ffmpeg, `testes/test_ponta_a_ponta_series.py`.
+- **Imagem parada** com categoria é movimento abaixo de `categorias.PARADA` (0,002). Usar uma lista de menu dá cerca de 0,005, e isso é jogo.
+- **Tela "Novo vídeo"** (`web/novo_video.js` + `interface_web/novo_video.py`): a tela só desenha; `pedido.campos/faltam` dizem o que falta, no botão e
+  no servidor. `Motor.confirmar` é o único lugar que grava `confirmado_em`. Item com `do_dono` anda mesmo com a edição automática desligada; item sem
+  confirmação só faz a cadeia "base" (juntar e transcrever) e aparece em `estado()["conferir"]`. Corretor e Shorts são por item. A ponte só tem
+  `novo_video_preparar`, que não confirma.
+- **Projeto que já existe:** `passos.da_para_refazer` recusa se há edição do dono ou episódio gerado; se não há, `reanalisar` refaz a análise.
+- **Observação do dono:** `pedido.para_o_claude(pasta)` entra nos pedidos ao Claude como dado, dentro de `<observacao_do_dono>`.
+- Testes: `testes/test_novo_video.py`, `testes/test_series_pedido.py` e, com ffmpeg, `testes/test_ponta_a_ponta_series.py`.
 
 ## Melhores momentos de série (1.20.0)
 - **Lista limpa** (1.31.5): `projetos.so_fonte(info)` = `fonte_baixada` sem edição nem episódio. A tela Vídeos longos esconde esses

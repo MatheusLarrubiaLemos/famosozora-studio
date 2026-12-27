@@ -411,9 +411,10 @@ def test_arrastar_colar_analisar_varias_e_atalhos(navegador, monkeypatch, tmp_pa
         video = tmp_path / "nova.mkv"
         video.write_bytes(b"x")
         pag.evaluate("(c) => { window.app.soltou([c]); }", str(video))
-        pag.click("text=Para vídeo longo")
-        pag.locator("text=Transcrevendo o vídeo").wait_for()
-        assert pedidos[-1][:2] == ("nucleo.transcrever", "--analisar") and pedidos[-1][-1] == str(video)
+        pag.wait_for_selector(".nv-parte")
+        assert "nova" in pag.inner_text(".nv-parte") and pag.is_disabled('[data-b="fazer"]')
+        assert not pedidos  # nada comeca antes de o dono preencher
+        pag.click('.nv-pe [data-b="cancelar"]')
         # largar um arquivo na pagina nao troca o Studio pelo arquivo
         assert pag.evaluate("""() => { const d = new DataTransfer(); d.items.add(new File(["x"], "a.mp4"));
             const e = new DragEvent("drop", { dataTransfer: d, cancelable: true, bubbles: true });
@@ -421,7 +422,8 @@ def test_arrastar_colar_analisar_varias_e_atalhos(navegador, monkeypatch, tmp_pa
         # Ctrl + numero: as telas na ordem do menu
         ordem = pag.evaluate("[...document.querySelectorAll('.menu-item[data-tela]')].map((b) => b.dataset.tela)")
         pag.keyboard.press(f"Control+{ordem.index('longos') + 1}")
-        pag.locator('[data-b="varias"] >> visible=true').click()
+        pag.locator('[data-b="mais"] >> visible=true').click()
+        pag.click(".menu-direito >> text=Analisar várias")
         pag.locator("#janela .lote-linha", has_text="Live para colar").locator("input").check()
         pag.check("[data-sem-claude]")
         _foto(pag, "analisar_varias")

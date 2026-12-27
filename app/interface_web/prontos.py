@@ -262,9 +262,6 @@ def so_voce(cfg: dict) -> list:
         {"id": "canal", "feito": canal and cfg.get("canal_contas") is not None,
          "texto": "Ligar o canal e dizer se o Studio pode fazer contas com os números",
          "sem": "Sem isso, ele não aprende com o seu público."},
-        {"id": "papo", "feito": bool(cfg.get("automatico_papo_respondido")),
-         "texto": "Dizer se papo sem interesse, sem risada e sem reação pode sair sozinho",
-         "sem": "Sem a sua resposta, o papo fica no vídeo."},
     ]  # fmt: skip
 
 

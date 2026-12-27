@@ -17,6 +17,7 @@ from bisect import bisect_right
 from pathlib import Path
 
 from nucleo import claude_local
+from nucleo import pedido as observacoes
 from nucleo.comum import carregar_config, ler_json, ler_tempo, tempo_txt
 from videos_longos import episodios as eps
 
@@ -310,6 +311,7 @@ def sugerir_com_claude(pasta: Path, nome: str, cfg: dict, cancelar, progresso=No
     partes = claude_local.dividir_transcricao(texto, limite)
     total = len(partes) + (1 if len(partes) > 1 else 0)
     pedidos = []
+    observacao = observacoes.para_o_claude(pasta)
     for k, parte in enumerate(partes, 1):
         intervalo = claude_local.intervalo_da_parte(parte)
         try:
@@ -317,7 +319,7 @@ def sugerir_com_claude(pasta: Path, nome: str, cfg: dict, cancelar, progresso=No
         except ValueError:
             a, b = 0.0, float("inf")
         pedidos.append(pedido(nome, duracao, plano["dur_final"], minimo, parte, _texto_momentos(momentos, a, b + 1),
-                              k, len(partes), intervalo))  # fmt: skip
+                              k, len(partes), intervalo) + observacao)  # fmt: skip
     juntas = claude_local.simultaneos(cfg)
     if progresso:
         progresso(0, total, "Pedindo a divisão em episódios ao Claude"

@@ -56,7 +56,8 @@ PERMITIDAS = {
     "escolha_ver", "escolha_trocar", "escolha_sugestoes", "efeitos", "efeito_ver", "sons", "estoque", "canal",
     "canal_video", "canal_aprendido", "aprender_tecnicas", "canal_atualizar", "canal_correcoes", "jogos", "jogos_guardar", "embalagem_pedir", "conferir_medir", "conferir_ver",
     "embalagem_ver", "embalagem_usar", "live_pedir", "live_ver", "acabamento", "tarefa", "parar",
-    "responder", "dispensar", "automatico_estado", "automatico_pausar", "automatico_continuar", "automatico_diario",
+    "responder", "dispensar", "automatico_estado", "automatico_pausar", "automatico_continuar", "automatico_diario", "novo_video_opcoes",
+    "novo_video_serie", "novo_video_preparar",
 }  # fmt: skip
 
 _vigia = {"linha": None, "parar": None}

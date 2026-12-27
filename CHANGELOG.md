@@ -12,11 +12,17 @@ Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o i
 
 **Séries no automático** (plano em `docs/PLANO SERIES.md`; nada muda nos projetos que você já tem).
 
+- **Novo vídeo:** uma janela só para começar episódio, melhores momentos ou retrospectiva. Você preenche, confere e clica em **Fazer tudo**; o Studio
+  faz o resto e não pergunta mais nada até a tela Prontos. Do segundo episódio de uma série em diante, tudo já vem preenchido.
+- **Gravação que chega sozinha na pasta** é transcrita e espera em "Falta você conferir". As outras continuam andando.
+- **Menus mais limpos:** Vídeos longos tem só "Novo vídeo" e "Mais". No editor, as versões que cortam mais ficam em "Avançado". "Papo sem graça" e
+  "Conferir e consertar" saíram das Opções de Prontos: agora são escolhidos em cada vídeo.
+
 - **Jogar calado não é mais motivo para cortar.** Cada episódio de série passa a ter uma **categoria de jogo** (plataforma, estratégia,
   minerar e plantar, terror, história), e é ela que diz o que pode sair. Em plataforma e terror, silêncio jogando e tela parada nunca saem
   sozinhos. Jogo que o Studio não conhece usa a que menos corta.
 - **Episódio quase do tamanho da live não é mais tratado como erro**: ele não analisa de novo nem fica preso em "Precisa de você".
-- **O corretor olha a tela** antes de dizer que um trecho está parado. Tela mexendo = não está parado.
+- **O corretor olha a tela** antes de dizer que um trecho está parado. Tela mexendo = não está parado, mesmo quando só o cursor anda num menu.
 - **Gerar sem ter analisado** não pica mais o episódio pelas pausas da fala: o Studio analisa primeiro. Se não der, sai inteiro e avisa.
 - **Morrer e tentar de novo** em plataforma, terror e história vira só sugestão. Antes, as tentativas do meio saíam sozinhas.
 

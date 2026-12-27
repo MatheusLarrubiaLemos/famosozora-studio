@@ -120,10 +120,13 @@ def sugerir_shorts(pasta: Path, roteiro: dict, fontes: dict, cfg: dict) -> tuple
     """Guarda os momentos de "shorts" como sugestoes no projeto de cada episodio (analise\\shorts_sugeridos.json), com o
     que a serie ja sabe de cada um. Nao mexe no cortes.json: quem decide se vira Short e a nota. Momento que ja e corte
     (ou ja foi sugerido) nao repete. (quantas entraram, [projetos])."""
+    from nucleo import pedido
     from shorts import cortes as ct
     from shorts import duracao as tamanho
     from videos_longos.pedido_edicao import carregar_palavras
 
+    if (pedido.valendo(pasta) or {}).get("shorts") is False:
+        return 0, []  # o dono respondeu que nao quer Shorts deste video
     por_id, novas, projetos = _por_id(roteiro), 0, []
     maximo = float(tamanho.limites_do_corte(cfg)[0])
     for ep in sorted({por_id[s["id"]]["ep"] for s in roteiro.get("shorts") or [] if s.get("id") in por_id}):
