@@ -8,7 +8,7 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
-## [1.33.1] - em andamento
+## [1.33.1] - 2026-12-27
 
 - **A aba Prontos agora se chama Automático.** Ela cuida da edição automática inteira: escolher o vídeo, conferir, acompanhar a fila e postar.
   "Prontos para postar" virou o título da lista de vídeos terminados, dentro dela. A aba também aparece na busca do Studio.
