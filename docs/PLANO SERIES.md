@@ -786,21 +786,40 @@ Nenhuma destas trava a programação. Mostre como lista curta no fim da fase.
 
 ## 17. Andamento
 
-**Resumo para o dono:** *(em andamento)*
+**Resumo para o dono:**
+- As seis fases estão escritas e testadas com vídeo montado, na branch `claude/series-no-automatico`. **Nada foi para a `main`, nada foi postado.**
+- **Já funciona:** a janela Novo vídeo, a categoria do jogo (jogar calado não é mais cortado em plataforma, terror e história), a zoeira, os seus
+  memes e o aprender com o que você devolve.
+- **Desligado:** olhar a live inteira (`olhar_live`). Quando ligar, ele começa **só marcando** o que cortaria.
+- **Falta provar:** nada disso passou por uma live de verdade, pelo Claude de verdade nem pelo Windows.
+- **Teste primeiro:** 1) um episódio de Mario 64 pela janela Novo vídeo, sem postar; veja se sumiu gameplay. 2) Melhores momentos no Normal, com
+  uns memes na pasta. 3) Só depois, uma live com `olhar_live` ligado, marcando Certo e Errado.
+- **Para virar versão:** escreva "pode lançar".
 
 | Fase | Situação | Provado com vídeo montado | Provado com live de verdade | Não testado | Falta o dono |
 |---|---|---|---|---|---|
 | 0 | pronta | base: 2125 testes rápidos passando; 4 ajudantes e skills criados; o kit de prova entra na Fase 4 | | | nada |
 | 1 | pronta; a revisão de fora achou 2 casos que ainda cortavam jogo, consertados | 90 s de jogo mexendo e calado passam inteiros (análise, geração e corretor) em plataforma e farm; com a tela parada, fica em plataforma e sai em farm; sem pedido, os cortes são iguais aos de antes | não | live de verdade; Windows | passar um episódio de Mario 64 sem postar |
 | 2 | pronta; a revisão de fora achou 4 defeitos graves, consertados | a janela clicada do começo ao fim em 1280x720, com mouse e teclado; os 3 tipos; fila de mentira | não | Windows; uma live inteira | começar um vídeo pela janela |
-| 3 | pronta, **desligada** (`olhar_live`) | cobre a live sem buraco; espera e farm achados com borda de até 4 s; cadeira vazia achada; 9 h em 60 mosaicos e 56 MB; com a chave desligada, tudo igual a antes | não | acerto e gasto do Claude; webcam de verdade; Windows | uma live com a chave ligada |
-| 4 | pronta, começa **só marcando** (`serie_modo`) | numa live montada de 10 min: saída, espera e farm achados; em "marcar" nada disso sai; em "cortar" saem os três, 60 s jogados sem falar ficam inteiros e o cartão diz "3 minutos minerando ferro depois..." | não | se acerta em live de verdade (o kit está vazio) | responder Certo e Errado; marcar uma live para o kit |
-| 5 | pronta | os 3 níveis medidos no plano do render; vídeo inteiro no "doido" com memes; sem pedido, 60 projetos iguais aos de antes | não | memes de verdade; se o corte novo é melhor (teste cego) | pôr memes; ver o teste cego |
+| 3 | pronta e revisada, **desligada** (`olhar_live`) | cobre a live sem buraco; espera e farm achados com borda de até 4 s; cadeira vazia achada; 9 h em 60 mosaicos e 56 MB; com a chave desligada, tudo igual a antes | não | acerto e gasto do Claude; webcam de verdade; Windows | uma live com a chave ligada |
+| 4 | pronta, começa **só marcando** (`serie_modo`); a revisão achou 2 jeitos de perder jogo no modo "cortar", consertados | numa live montada de 10 min: saída, espera e farm achados; em "marcar" nada disso sai; em "cortar" saem os três, 60 s jogados sem falar ficam inteiros e o cartão diz "3 minutos minerando ferro depois..." | não | se acerta em live de verdade (o kit está vazio) | responder Certo e Errado; marcar uma live para o kit |
+| 5 | pronta; a revisão achou 2 defeitos graves, consertados | os 3 níveis medidos no plano do render; vídeo inteiro no "doido" com memes; sem pedido, 60 projetos iguais aos de antes | não | memes de verdade; se o corte novo é melhor (teste cego) | pôr memes; ver o teste cego |
 | 6 | pronta | duas devoluções mudam só aquela série; Desfazer volta ao número de antes; postar duas vezes conta uma | não | meses de uso | nada: ele aprende sozinho |
 
 ### Medidas
 
-*(tempo e tokens do olhar por hora de live, modelo escolhido, resultado do kit)*
+Com vídeo montado, Claude de mentira e um PC de 4 núcleos sem placa de vídeo:
+
+| O quê | Quanto |
+|---|---|
+| Olhar uma live de 9 h | 60 mosaicos, 11 pedidos ao Claude, 64 s de fotos, 56 MB de memória |
+| Procurar quando não tinha ninguém na câmera, na mesma live | 47 s |
+| Live montada de 10 min em `cortar` | sai a saída (37,6 a 100 s), a espera (159,5 a 228,5) e o farm (289,5 a 465,5) |
+| A mesma em `marcar` | nenhum dos três sai |
+| Efeitos em 47 min, Leve / Normal / Doido | zoom 23 / 38 / 112; meme 0 / 12 / 28; preto e branco 5 / 7 / 14 |
+
+**Não medido:** quanto o olhar gasta do plano do Claude, e as metas do kit (seção 13.3), que precisam de 3 lives de verdade marcadas pelo dono. Por
+isso `olhar_live` fica desligado e `serie_modo` fica em `marcar`.
 
 ### Diferenças encontradas entre o plano e o código
 
@@ -836,6 +855,21 @@ Nenhuma destas trava a programação. Mostre como lista curta no fim da fase.
 - **A vida do jogo na tela:** o Studio não sabe onde ela fica. O meme evita o alto, o pé, os cantos, o centro e a câmera.
 - **Kit de prova:** o dono marca por Certo e Errado, ou pelo comando `python -m qualidade.kit_cortes --marcar`. As metas só passam com 3 lives.
 - **Número de episódio digitado errado** (40 no lugar de 4) faz a próxima sugestão ser 41: corrija na caixa.
+
+- **"Peraí" com a tela parada não basta para cortar** (a seção 9.3 deixava): também é mirar, ler ou pensar. Só é saída se a câmera estava vazia ou,
+  sem câmera, se o Claude viu o jogo pausado. Se ele jogou entre o aviso e a parada, esse pedaço fica.
+- **Pedaço que o Claude não respondeu** conta como jogo. Em estratégia, menu também é jogo.
+- **Conquista, derrota e cena** agora seguram também os cortes de tela parada que já existiam.
+- **"Doido"** não fica na memória da série, e refazer a série pelo menu volta para o Normal.
+- **Meme e preto e branco** dá para tirar na revisão, mas não para pôr à mão.
+
+### Sabido e não mexido
+
+- "Mario 2" e "Mario: 2" caem no mesmo projeto de melhores momentos. "Resident Evil 4.mp4" sugere episódio 4. "Ep 7 - Jogo Tal" não é reconhecido.
+- Duração escrita errada ("abc") vira "o Studio decide". Esc fecha a janela Novo vídeo sem perguntar.
+- Escolher outra versão pela automação do Claude só guarda os seus cortes à mão e as recusas de saída, espera e farm.
+- O limite de zoom do Doido multiplica o `mm_teto_zoom_min`: quem mudou esse número pode passar de 3 por minuto.
+- Projeto sem pedido também usa os memes, se a pasta tiver arquivos.
 
 ### Defeitos antigos achados pelo caminho
 
