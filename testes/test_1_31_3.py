@@ -51,7 +51,7 @@ def test_calendario_e_tirar_na_tela(navegador, dois, monkeypatch):  # noqa: F811
     pag.evaluate("(r) => { app.janelas.publicar(r); }", rev)
     pag.locator(".pub-item").nth(1).click()
     pag.locator(".pub-item.escolhido", has_text="Top 10").wait_for()
-    pag.click("[data-abrir-calendario]")
+    pag.click("[name=horario]")
     assert pag.inner_text(".calendario [data-nome]") == "Janeiro de 2099" and pag.inner_text(".calendario .escolhido") == "3"
     pag.click('.calendario [data-dia="15"]')
     pag.locator(".pub-item.escolhido", has_text="15/01").wait_for()

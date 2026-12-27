@@ -8,13 +8,14 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
-## [Em andamento]
+## [1.32.0] - 2026-12-27
 
 - **Tela Prontos: agora dá para escolher o vídeo.** O botão novo **Escolher vídeo** abre a caixa do Windows: escolha uma ou mais gravações, de
   qualquer pasta, e elas entram na frente da fila. Antes, só entrava o que chegasse na pasta depois de ligar a edição automática, e a
   tela não dizia isso.
 - **Tela Prontos mais clara:** vazia, ela explica como funciona em três passos e mostra qual pasta o Studio olha. O quadro "Só você pode fazer"
   virou "Para os vídeos ficarem melhores", porque nada ali é obrigatório.
+- **Botão “Calendário” saiu** da janela Revisar antes de publicar (issue #48): o calendário já abre quando você clica no campo da data.
 - **Repositório mais protegido contra golpe em issue** (nada muda no Studio). A regra "o Claude só lê o que o dono escreveu" agora tem
   trava de verdade: a leitura passa por um programa que esconde o texto de outras pessoas e limpa o que vier escondido. Mandar código para
   a `main`, juntar pull request e escrever em issue pedem o seu sim, e push forçado na `main` é barrado.
