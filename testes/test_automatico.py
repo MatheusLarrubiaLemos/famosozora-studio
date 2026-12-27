@@ -836,3 +836,63 @@ def test_o_mesmo_codigo_sem_parar_vira_precisa_de_voce(mundo):
     mundo.erros["gerar_episodio"] = "O programa parou com erro (código 3221225794)."
     mundo.andar(80)
     assert mundo.situacoes() == {"live": "precisa"}
+
+
+# ------------------------------------------------------------------ o dono escolhe o video na tela
+def test_escolher_video_de_qualquer_pasta_passa_na_frente(mundo, tmp_path):
+    (tmp_path / "outra").mkdir()
+    antiga = _gravar(tmp_path / "outra" / "Antiga.mp4", 77)
+    _gravar(mundo.pasta / "Nova.mp4")
+    mundo.andar(4)
+    assert mundo.motor.editar_escolhidos([str(antiga)]) == {"entraram": ["Antiga"], "fora": []}
+    assert mundo.motor.estado()["fila"][0]["nome"] == "Antiga"
+    assert "já está na fila" in mundo.motor.editar_escolhidos([str(antiga)])["fora"][0]
+    mundo.andar(80)
+    assert mundo.situacoes() == {"Antiga": "pronto", "Nova": "pronto"} and antiga.exists()
+    assert "já editou" in mundo.motor.editar_escolhidos([str(antiga)])["fora"][0]
+
+
+def test_escolher_o_que_ja_estava_na_pasta_nao_edita_duas_vezes(mundo, monkeypatch):
+    monkeypatch.setattr(motor, "salvar_config", lambda m: None)
+    arq = _gravar(mundo.pasta / "Antiga.mp4")
+    mundo.motor.ligar(mundo.pasta)
+    assert mundo.motor.editar_escolhidos([str(arq)])["entraram"] == ["Antiga"]
+    mundo.andar()
+    assert mundo.situacoes() == {"Antiga": "pronto"} and mundo.motor.estado()["ja_estavam"] == 0
+
+
+def test_escolher_diz_por_que_nao_entrou(mundo, monkeypatch):
+    curta, ruim = _gravar(mundo.pasta / "curta.mp4"), _gravar(mundo.pasta / "corrompida.mp4")
+    meu, pronto = _gravar(mundo.pasta / "minha.mp4", 55), _gravar(mundo.base / "01 - Um.mp4")
+    (mundo.base / "minha").mkdir()
+    gravar_json(mundo.base / "minha" / "projeto.json", {"video": str(meu.resolve())})
+    ler = vigia.ficha_do_video
+    monkeypatch.setattr(vigia, "ficha_do_video", lambda a: {**FICHA, "duracao": 30.0} if a.name == "curta.mp4" else ler(a))
+    r = mundo.motor.editar_escolhidos([str(x) for x in (curta, ruim, meu, pronto)])
+    juntos = "\n".join(r["fora"])
+    assert r["entraram"] == [] and len(r["fora"]) == 4 and mundo.motor.dados["itens"] == []
+    for pedaco in ("teste de gravação", "não consegui ler", "já começou um projeto", "já foi feito pelo Studio"):
+        assert pedaco in juntos
+
+
+def test_escolher_de_novo_o_que_saiu_da_fila_ou_foi_excluido(mundo):
+    import shutil
+
+    arq = _gravar(mundo.pasta / "live.mp4")
+    mundo.andar(7)
+    mundo.motor.tirar_da_fila(mundo.motor.dados["itens"][0]["id"])
+    assert mundo.motor.editar_escolhidos([str(arq)])["entraram"] == ["live"]
+    mundo.andar()
+    assert mundo.situacoes() == {"live": "pronto"}
+    shutil.rmtree(mundo.base / "live")
+    assert mundo.motor.editar_escolhidos([str(arq)])["entraram"] == ["live"]
+    mundo.andar()
+    assert mundo.situacoes() == {"live": "pronto"} and mundo.fez.count(("live", "transcrever")) == 2
+
+
+def test_partes_escolhidas_viram_uma_gravacao_so(mundo):
+    base = time.mktime((2027, 1, 15, 20, 0, 0, 0, 0, -1))
+    a = _gravar(mundo.pasta / "2027-01-15 20-00-00.mkv", 100, base + 3600)
+    b = _gravar(mundo.pasta / "2027-01-15 21-01-00.mkv", 101, base + 7260)
+    assert len(mundo.motor.editar_escolhidos([str(b), str(a)])["entraram"]) == 1
+    assert len(mundo.motor.dados["itens"][0]["arquivos"]) == 2

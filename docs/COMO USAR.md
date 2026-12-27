@@ -958,7 +958,8 @@ O botão fica na tela Canal, em cima da lista de vídeos (só com as contas do S
 ## 21. Editar sozinho (desde a 1.31.0)
 
 1. Em **Início**, clique em **Editar sozinho** e escolha a pasta onde o OBS salva as gravações. É só na primeira vez.
-2. Grave. Quando o arquivo termina de ser gravado, o Studio começa: transcreve, analisa, faz os Shorts e o episódio, confere e escolhe
+2. Na tela **Prontos**, clique em **Escolher vídeo** e escolha uma ou mais gravações, de qualquer pasta. Gravação nova na pasta do OBS
+   entra sozinha, sem escolher. O Studio transcreve, analisa, faz os Shorts e o episódio, confere e escolhe
    título e thumb. O PC precisa ficar ligado, com o Studio aberto (pode minimizar).
 3. Quando uma gravação fica pronta, o Windows avisa. Abra **Prontos**, assista e clique em **Postar**. Abre a mesma revisão de sempre: só
    vai para o YouTube depois que você confirma.
@@ -967,7 +968,8 @@ O botão fica na tela Canal, em cima da lista de vídeos (só com as contas do S
   já curto, nada. Está tudo no **diário**.
 - **Pausar** segura o próximo passo. O que já começou termina.
 - **Precisa de você** só aparece quando ele não consegue resolver, com o motivo e um botão.
-- **Gravações que já estavam na pasta** não são editadas. Para pedir uma, vá em **Opções > Editar uma gravação antiga**.
+- **Gravações que já estavam na pasta** não são editadas sozinhas. Para pedir uma, use **Escolher vídeo**.
+- **Escolher vídeo** recusa, dizendo por quê, o vídeo que já tem projeto no Studio: esse você continua em **Shorts** ou **Vídeos longos**.
 - **Não gostou do que ele tirou?** Em **Mais opções**, use **Mexer na edição** ou **Desfazer as decisões** e gere de novo.
 - **Papo sem graça** fica no vídeo até você responder, na própria tela, se ele pode sair sozinho.
 - **Live em partes:** ele junta quando os nomes têm data e hora em sequência (ou números seguidos), o intervalo é menor que 15 minutos e o

@@ -260,10 +260,10 @@ def so_voce(cfg: dict) -> list:
         {"id": "musicas", "feito": musicas >= 5, "texto": "Colocar músicas da Biblioteca de áudio do YouTube na pasta musicas",
          "sem": "Sem isso, a trilha fica pobre."},
         {"id": "canal", "feito": canal and cfg.get("canal_contas") is not None,
-         "texto": "Ligar o canal e dizer se o Studio pode fazer contas com os números",
+         "texto": "Ligar o canal e deixar o Studio usar os números dele",
          "sem": "Sem isso, ele não aprende com o seu público."},
         {"id": "papo", "feito": bool(cfg.get("automatico_papo_respondido")),
-         "texto": "Dizer se papo sem interesse, sem risada e sem reação pode sair sozinho",
+         "texto": "Dizer se o Studio pode cortar papo sem graça",
          "sem": "Sem a sua resposta, o papo fica no vídeo."},
     ]  # fmt: skip
 
@@ -307,6 +307,24 @@ def ligar(dados: dict) -> dict:
         raise Aviso(porque)
     _motor().ligar(pasta)
     return {"estado": estado()}
+
+
+def escolher_videos() -> dict:
+    """O botao "Escolher video": a caixa do Windows, e os escolhidos entram na frente da fila."""
+    m = _motor()
+    if not carregar_config().get("automatico_ligado"):
+        raise Aviso("Ligue a edição automática primeiro, no botão Editar sozinho.")
+    escolhidos = acoes.escolher_arquivos("Escolha o vídeo para o Studio editar (ou vários)")
+    if not escolhidos:
+        return {"cancelou": True}
+    r = m.editar_escolhidos(escolhidos)
+    if not r["entraram"]:
+        raise Aviso("\n".join(r["fora"]))
+    n = len(r["entraram"])
+    texto = f"{r['entraram'][0]} entrou na fila." if n == 1 else f"{n} vídeos entraram na fila."
+    if m.dados["pausado"]:
+        texto += " A edição está pausada: clique em Continuar."
+    return {"texto": "\n".join([texto, *(f"Ficou de fora: {x}" for x in r["fora"])])}
 
 
 def estado() -> dict:
@@ -410,6 +428,7 @@ def executar(acao: str, dados: dict) -> dict | None:
         "automatico_tentar": lambda: fazer(_motor().tentar_de_novo(id_)),
         "automatico_tirar": lambda: fazer(_motor().tirar_da_fila(id_)),
         "automatico_antigas": antigas,
+        "automatico_escolher": escolher_videos,
         "automatico_incluir": lambda: fazer(_motor().incluir(str(dados.get("chave") or ""))),
         "automatico_papo": papo,
         "automatico_corretor": lambda: _motor().ligar_corretor(bool(dados.get("sim"))) or {},

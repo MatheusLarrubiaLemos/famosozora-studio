@@ -111,3 +111,18 @@ def test_serie_parada_ha_14_dias(monkeypatch):
              *lives("Curta", "2026-01-01", "2026-01-02")]  # fmt: skip
     monkeypatch.setattr(compilacao, "todas_as_lives", lambda: todas)
     assert prontos.series_paradas(datetime(2026, 12, 24)) == ["Parada"]
+
+
+def test_botao_escolher_video(motor, fila, monkeypatch):  # noqa: F811
+    from interface_web import acoes, prontos
+
+    respostas = [{"entraram": ["Live"], "fora": ["b.mp4: já está na fila."]}, {"entraram": [], "fora": ["b.mp4: já está na fila."]}]
+    monkeypatch.setattr(type(fila), "editar_escolhidos", lambda self, arqs: respostas.pop(0))
+    monkeypatch.setattr(acoes, "escolher_arquivos", lambda *a: [])
+    assert not _acao(motor, "automatico_escolher")["ok"]  # desligado: manda ligar antes
+    monkeypatch.setattr(prontos, "carregar_config", lambda: {"automatico_ligado": True})
+    assert _acao(motor, "automatico_escolher")["cancelou"]
+    monkeypatch.setattr(acoes, "escolher_arquivos", lambda *a: ["C:/a.mp4", "C:/b.mp4"])
+    r = _acao(motor, "automatico_escolher")
+    assert r["ok"] and "Live entrou na fila" in r["texto"] and "Ficou de fora: b.mp4" in r["texto"]
+    assert not _acao(motor, "automatico_escolher")["ok"]

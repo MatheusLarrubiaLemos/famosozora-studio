@@ -268,6 +268,60 @@ class Motor:
             self.salvar()
             return True
 
+    def editar_escolhidos(self, arquivos: list) -> dict:
+        """Os videos que o dono escolheu na tela, de qualquer pasta. {"entraram": [nomes], "fora": [por que nao entrou]}.
+        Partes da mesma live viram uma gravacao so, como as da pasta. Os escolhidos passam na frente da fila."""
+        fora, fichas = [], []
+        for arq in dict.fromkeys(Path(a).resolve() for a in arquivos):  # (o ffprobe roda fora da trava: a tela nao espera)
+            if PASTA_SHORTS.resolve() in arq.parents:
+                fora.append(f"{arq.name}: este vídeo já foi feito pelo Studio. Escolha a gravação original.")
+            elif not momento.livre_para_ler(arq):
+                fora.append(f"{arq.name}: ainda está sendo gravado ou copiado. Espere terminar e escolha de novo.")
+            elif (ficha := vigia.ficha_do_video(arq)) is None:
+                fora.append(f"{arq.name}: não consegui ler. Salve em outro formato e tente de novo.")
+            else:
+                fichas.append((arq, ficha))
+        entraram, soltas = [], []
+        with self.trava:
+            for arq, ficha in fichas:
+                item, porque = self._item_do_video(arq), ""
+                if item and item["situacao"] == "tirado":
+                    item["gravado_em"] = self.relogio()
+                    self.tentar_de_novo(item["id"])
+                    entraram.append(item["nome"])
+                    continue
+                if item:
+                    porque = {"pronto": "o Studio já editou este vídeo", "precisa": "já está em “Precisa de você”"}.get(
+                        item["situacao"], "já está na fila"
+                    )
+                faz = decisoes.o_que_fazer(ficha)
+                if not faz["shorts"] and not faz["episodio"]:
+                    porque = porque or faz["por_que"]
+                if not porque and (porque := self._do_dono_ja(arq)):
+                    porque += ". Abra em Shorts ou em Vídeos longos"
+                if porque:
+                    fora.append(f"{arq.name}: {porque}.")
+                    continue
+                chave = vigia.chave(arq)
+                soltas.append({**ficha, "arquivo": str(arq), "chave": chave, "acabou": float(chave.rsplit("|", 1)[-1])})
+            for grupo in partes.agrupar(soltas):
+                item = self._novo_da_pasta(grupo)
+                item["gravado_em"] = self.relogio()
+                entraram.append(item["nome"])
+            self.salvar()
+        return {"entraram": entraram, "fora": fora}
+
+    def _item_do_video(self, arq: Path) -> dict | None:
+        """O item da fila que ja cuida deste arquivo. O que nao abriu antes e o de projeto excluido saem, para comecar do zero."""
+        for i in list(self.dados["itens"]):
+            if any(Path(a).resolve() == arq for a in i["arquivos"]):
+                nao_abriu = (i["passos"].get("abrir") or {}).get("situacao") == FALHOU
+                excluido = (i["passos"].get("transcrever") or {}).get("situacao") == FEITO and not passos.pasta(i).exists()
+                if not nao_abriu and not excluido:
+                    return i
+                self.dados["itens"].remove(i)
+        return None
+
     def fazer_serie(self, serie: str) -> dict:
         from videos_longos.serie_melhores import pasta_da_serie
 
@@ -330,6 +384,8 @@ class Motor:
     def _entrar(self, prontas: list, gravando: list, cfg: dict):
         soltas, mudou = [], False
         for arq, chave, ficha in prontas:
+            if chave in self.dados["vistos"]:  # o dono escolheu este na tela enquanto a pasta era lida
+                continue
             if ficha is None:
                 mudou = True
                 self._marcar(chave, "não abriu")
@@ -366,7 +422,7 @@ class Motor:
     def _nomes(self) -> set:
         return {i["projeto"].casefold() for i in self.dados["itens"]}
 
-    def _novo_da_pasta(self, grupo: list):
+    def _novo_da_pasta(self, grupo: list) -> dict:
         from videos_longos.juntar import nome_das_partes, nome_livre
 
         arquivos = [Path(g["arquivo"]) for g in grupo]
@@ -381,14 +437,15 @@ class Motor:
                 video = nome_livre(passos.pasta_das_juntadas(), f"{nome} {k}")
         projeto = passos.projeto_livre(video.stem, video, self._nomes())
         faz = decisoes.o_que_fazer({**grupo[0], "duracao": duracao})
-        self._novo(projeto, video.stem, arquivos=[str(a) for a in arquivos], video=str(video), duracao=duracao,
-                   episodio=faz["episodio"], gravado_em=max(g["acabou"] for g in grupo))  # fmt: skip
+        item = self._novo(projeto, video.stem, arquivos=[str(a) for a in arquivos], video=str(video), duracao=duracao,
+                          episodio=faz["episodio"], gravado_em=max(g["acabou"] for g in grupo))  # fmt: skip
         for g in grupo:
             self._marcar(g["chave"], "na fila")
         juntas = f" Juntei {len(grupo)} partes: " + ", ".join(a.name for a in arquivos) + "." if len(grupo) > 1 else ""
         diario.anotar(
             f"Gravação nova: {video.stem} ({tempo_txt(duracao)}). Vou fazer: {faz['por_que']}.{juntas}", projeto
         )
+        return item
 
     # ------------------------------------------------------------------ uma volta
     def tick(self, cfg: dict | None = None):
