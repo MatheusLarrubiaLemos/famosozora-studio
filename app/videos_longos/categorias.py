@@ -99,7 +99,12 @@ def regras_do_projeto(pasta) -> dict:
     from autoedit import predefinicoes
 
     d = pedido_do_episodio(pasta)
-    return {**regras(d["categoria"]), "papo_chato": papo(d)} if d else predefinicoes.da("longo")
+    if not d:
+        return predefinicoes.da("longo")
+    from aprendizado import sinais_longo
+
+    r = sinais_longo.nas_regras(regras(d["categoria"]), sinais_longo.da_serie(d["serie"], d["categoria"]))
+    return {**r, "papo_chato": papo(d)}
 
 
 def papo(d: dict) -> str:

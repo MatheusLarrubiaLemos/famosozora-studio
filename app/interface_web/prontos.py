@@ -347,10 +347,12 @@ def usar_tecnicas(chave: str, sim: bool) -> dict:
 
 
 def mudar_tecnica(chave: str, desfazer: bool) -> dict:
-    from aprendizado import sinais, testes_no_canal
+    from aprendizado import sinais, sinais_longo, testes_no_canal
 
     try:
-        if not desfazer:
+        if chave.startswith("serie:"):
+            sinais_longo.desfazer(chave)
+        elif not desfazer:
             testes_no_canal.usar_de_novo(chave)
         elif chave in sinais.do_dono():
             sinais.desfazer(chave)

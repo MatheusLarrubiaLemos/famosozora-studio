@@ -57,6 +57,7 @@ def pode_perguntar(cfg: dict) -> bool:
 
 
 def responder(dados: dict) -> dict:
+    from aprendizado import sinais_longo
     from qualidade import kit_cortes
 
     projeto = str(dados.get("projeto") or "")
@@ -71,6 +72,7 @@ def responder(dados: dict) -> dict:
     RESPOSTAS.parent.mkdir(parents=True, exist_ok=True)
     gravar_json(RESPOSTAS, respostas)
     kit_cortes.marcar(projeto, t["inicio"], t["fim"], t["motivo"], dados["certo"])
+    sinais_longo.respondeu(projeto, t, dados["certo"])
     return {"trechos": marcados(projeto), "perguntar": pode_perguntar(carregar_config())}
 
 

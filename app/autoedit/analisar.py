@@ -147,6 +147,9 @@ def gravar_no_edicao(pasta: Path, sugestoes: list, regras: dict, introducao, vid
 
         aplicar.no_episodio(pasta, dados)
     gravar_edicao(arq, dados)
+    from aprendizado import sinais_longo
+
+    sinais_longo.fotografar(pasta, sugestoes)  # o que o Studio decidiu, para comparar com o que o dono postar
     return dados
 
 

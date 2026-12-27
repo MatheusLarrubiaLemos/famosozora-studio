@@ -138,13 +138,22 @@ def material(pasta: Path, video: Path, dados: dict, cfg: dict | None = None, rec
     except Exception as e:  # noqa: BLE001 - marca com problema nao pode parar o episodio
         print(f"[AVISO] não consegui ler as suas marcas ({e}).")
     achados = eventos.guardados(pasta) or {}
-    return {"dados": dados, "cfg": cfg, "leitura": {**papeis.ler(pasta), "farms": cartoes_do_farm(dados)}, "palavras": palavras_com_texto(pasta),
+    return {"dados": dados, "cfg": cfg, "leitura": {**papeis.ler(pasta), "farms": cartoes_do_farm(dados), "molde": _molde(pasta)}, "palavras": palavras_com_texto(pasta),
             "eventos": achados.get("eventos") or [], "marcadores": sorted(marcas), "recap": recap, "outro": outro,
             "camera": areas_do_projeto(pasta, cfg)[0],
             "numero": numero_na_serie(projeto, dados.get("titulo"), pasta.name)}  # fmt: skip
 
 
 # --------------------------------------------------------------------------- juncoes
+
+
+def _molde(pasta: Path) -> str:
+    """Como o dono escreve o cartao do farm nesta serie ("" = o de sempre)."""
+    from aprendizado import sinais_longo
+    from videos_longos.categorias import pedido_do_episodio
+
+    d = pedido_do_episodio(pasta)
+    return (sinais_longo.da_serie(d["serie"], d["categoria"]).get("cartao") or {}).get("molde") or "" if d else ""
 
 
 def juncoes(plano: dict) -> list:
@@ -237,7 +246,8 @@ def texto_do_cartao(j: dict, leitura: dict, salto: float) -> str:
         for f in leitura.get("farms") or []:  # o trabalho repetido que virou um pulo (autoedit/decidir_serie.py)
             quanto = min(j["b"], f["fim"]) - max(j["a"], f["inicio"])
             if quanto >= 0.5 * j["tirado"]:
-                return f"{tempo_falado(j['tirado'])} {f['cartao']} depois..."
+                molde = leitura.get("molde") or "{tempo} {o_que} depois..."  # o jeito que o dono escreve nesta serie
+                return molde.replace("{tempo}", tempo_falado(j["tirado"])).replace("{o_que}", f["cartao"])
         k = max(0, bisect_right(inicios, j["a"]) - 1)
         while k < len(blocos) and blocos[k]["inicio"] < j["b"]:
             b = blocos[k]

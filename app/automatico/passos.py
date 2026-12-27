@@ -285,7 +285,10 @@ def mexida_pelo_dono(p: Path) -> bool:
 
 def edicao_e_minha(p: Path):
     """Anota como o edicao.json ficou depois da analise ou de uma decisao do automatico."""
+    from aprendizado import sinais_longo
+
     anotar(p, minha_marca=marca(p / "edicao.json"))
+    sinais_longo.fotografar(p, (ler_json(p / "edicao.json", {}) or {}).get("trechos") or [])
 
 
 def decidir(item: dict):

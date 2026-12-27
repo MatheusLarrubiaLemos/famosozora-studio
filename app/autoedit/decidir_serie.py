@@ -283,12 +283,12 @@ def _dentro(lista: list, a: float, b: float) -> list:
     return out
 
 
-def esperas(mapa: _Mapa) -> list:
+def esperas(mapa: _Mapa, minimo: float = ESPERA_MIN) -> list:
     """9.4: sala de espera por 30 s ou mais, sem fala que importe."""
     vistas = [x for x in mapa.acont if x["tipo"] == "espera" and not _pausado(x)]
     out = []
     for a, b in _juntar(((x["inicio"], x["fim"]) for x in vistas), 1.0):
-        if b - a < ESPERA_MIN:
+        if b - a < minimo:
             continue
         aqui = [x for x in mapa.em(a, b) if x["tipo"] == "espera" and not _pausado(x)]
         conf = max((x["confianca"] for x in aqui), key=ORDEM.get)
@@ -361,16 +361,20 @@ def decidir(m: dict) -> dict:
     """m = {"duracao", "categoria" (categorias.da), "pedido", "acontecimentos", "leitura" (papeis.ler), "introducao" (a, b) ou None,
     "eventos", "presenca" (lista, ou None sem camera), "avisos", "palavras" [(i, f)], "parado" [(a, b)], "manter", "mostra"}.
     """
+    from aprendizado import sinais_longo
+
     mapa, fixos, d = _Mapa(m), protegidos(m), m["pedido"]
+    aprendido = m.get("aprendido") or {}  # o que o dono ensinou nesta serie
     achados = []
     if d.get("tirar_esperas"):
         achados += espera_inicio(mapa)
     if d.get("tirar_saidas"):
         achados += saidas(mapa)
     if d.get("tirar_esperas"):
-        achados += esperas(mapa)
+        achados += esperas(mapa, 20.0 if (aprendido.get("espera_amigo") or {}).get("nivel") == -1 else ESPERA_MIN)
     if d.get("resumir_farm"):
-        achados += farms(mapa, float(m.get("mostra") or 30), fixos)
+        achados += farms(mapa, sinais_longo.farm_mostra(float(m.get("mostra") or 30), aprendido), fixos)
+    achados = sinais_longo.nos_cortes(achados, aprendido)
     cortes, ocupado = [], []
     for c in sorted(
         achados, key=lambda c: (not c["teria"], MOTIVOS.index(c["motivo"]), c["inicio"])
@@ -448,8 +452,11 @@ def material(pasta: Path, duracao: float, d: dict, cfg: dict) -> dict:
         intro = (float(ler_tempo(intro["inicio"])), float(ler_tempo(intro["fim"]))) if intro else None
     except (KeyError, TypeError, ValueError):
         intro = None
+    from aprendizado import sinais_longo
+
     return {
         "duracao": float(duracao),
+        "aprendido": sinais_longo.da_serie(d["serie"], d["categoria"], cfg),
         "categoria": categorias.da(d["categoria"]),
         "pedido": d,
         "acontecimentos": olhar_live.acontecimentos(pasta),

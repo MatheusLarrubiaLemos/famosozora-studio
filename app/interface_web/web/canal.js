@@ -362,12 +362,13 @@ Object.assign(Janelas.prototype, {
     };
     const tabela = (f, nome) => { const l = t.linhas.filter((x) => x.formato === f); return l.length ? `<h4>${nome}</h4><table class="canal-tabela"><tr><th>O que faz</th><th>De onde veio</th><th>Desde</th><th>Situação</th><th></th></tr>${l.map(linha).join("")}</table>` : ""; };
     const dele = t.do_dono.length ? `<h4>O que você sempre muda</h4><table class="canal-tabela"><tr><th>O que faz</th><th>De onde veio</th><th>Desde</th><th></th></tr>${t.do_dono.map((x) => `<tr><td>${esc(x.faz)}</td><td>${numero(x.videos)} Shorts que você mudou</td><td>${dia(x.desde)}</td><td><button class="botao" data-tecnica="${esc(x.chave)}" data-fazer="aprender_desfazer">Desfazer</button></td></tr>`).join("")}</table>` : "";
+    const series = t.series && t.series.length ? `<h4>Nas suas séries</h4><table class="canal-tabela"><tr><th>O que mudou</th><th>Por quê</th><th>Desde</th><th></th></tr>${t.series.map((x) => `<tr><td>${esc(x.faz)}</td><td>${esc(x.de_onde)}</td><td>${dia(x.desde)}</td><td><button class="botao" data-tecnica="${esc(x.chave)}" data-fazer="aprender_desfazer">Desfazer</button></td></tr>`).join("")}</table>` : "";
     const chave = (acao, sim, texto) => `<button class="botao ${sim ? "ligado" : ""}" data-usar="${acao}" aria-pressed="${sim}">${texto}: ${sim ? "ligado" : "desligado"}</button>`;
-    const vazio = t.linhas.length || t.do_dono.length ? "" : '<p class="sub">Ainda não aprendi nada. Ponha 5 vídeos do mesmo tipo na pasta aprender.</p>';
+    const vazio = t.linhas.length || t.do_dono.length || series ? "" : '<p class="sub">Ainda não aprendi nada. Ponha 5 vídeos do mesmo tipo na pasta aprender.</p>';
     return `<section class="canal-aprendido"><h3>Jeito de editar</h3>
       <div class="linha">${chave("aprender_usar", t.ligado, "Usar na edição")}${chave("aprender_testar", t.testando, "Testar nos Shorts")}</div>
-      <p class="sub">${t.testando ? "Cada Short sorteia até 3 técnicas, e os números do canal decidem." : "Vale só para os próximos vídeos. O que você mexe e o que escolheu nas configurações mandam mais."} O aprendizado pelo canal anda em meses: com 1 Short por dia, aprovar uma técnica leva uns 50 dias. Até lá, quem ensina são os vídeos da pasta aprender.</p>
-      ${vazio}${tabela("short", "Shorts")}${tabela("longo", "Vídeos longos")}${dele}</section>`;
+      <p class="sub">${t.testando ? "Cada Short sorteia até 3 técnicas, e os números do canal decidem." : "Vale só para os próximos vídeos. O que você mexe e o que escolheu nas configurações mandam mais."} O aprendizado pelo canal anda em meses: com 1 Short por dia, aprovar uma técnica leva uns 50 dias. Até lá, quem ensina são os vídeos da pasta aprender. Eles ensinam ritmo, zoom, texto e música, e não o que é farm ou espera: num vídeo pronto isso já saiu. Quem ensina isso é você, quando devolve um corte ou responde “Errado”.</p>
+      ${vazio}${tabela("short", "Shorts")}${tabela("longo", "Vídeos longos")}${dele}${series}</section>`;
   },
 
   _notaAprendida(d) {

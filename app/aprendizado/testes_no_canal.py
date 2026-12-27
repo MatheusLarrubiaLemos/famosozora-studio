@@ -11,7 +11,7 @@ import hashlib
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from aprendizado import estudo, tecnicas
+from aprendizado import estudo, sinais_longo, tecnicas
 from nucleo.comum import carregar_config, gravar_json, ler_json
 from nucleo.registro import registrar
 
@@ -408,4 +408,4 @@ def para_a_tela(cfg: dict | None = None) -> dict:
     dele = [{"chave": k, "faz": sinais.frase(k, v.get("valor")), "videos": v.get("videos"), "desde": v.get("em")}
             for k, v in sinais.do_dono().items() if not v.get("desfeito")]  # fmt: skip
     return {"ligado": aplicar.ligado(cfg), "testar": bool(cfg.get("aprender_testar")), "testando": ligado(cfg), "linhas": linhas,
-            "do_dono": dele}  # fmt: skip
+            "do_dono": dele, "series": sinais_longo.para_a_tela()}  # fmt: skip
