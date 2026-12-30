@@ -17,6 +17,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from nucleo.comum import CANAL_URL, LINK_DO_LONGO, PASTA_FILA, gravar_json, ler_json
+from nucleo.registro import registrar
 from publicacao.horario import agora, em_brasilia, iso
 
 VERSAO = 1
@@ -219,8 +220,21 @@ def proximos() -> list:
 
 
 def horarios_de_shorts() -> list:
-    """Horarios ja ocupados por Shorts (menos os que deram erro): para o calculo do proximo dia livre."""
-    return [em_brasilia(i["horario"]) for i in itens() if i["tipo"] == "short" and i["status"] != "erro"]
+    """Horarios ja ocupados por Shorts (menos os que deram erro): para o calculo do proximo dia livre. Conta tambem os que estao
+    no canal e nao passaram por esta fila."""
+    return [em_brasilia(i["horario"]) for i in com_os_do_canal() if i["tipo"] == "short" and i["status"] != "erro"]
+
+
+def com_os_do_canal() -> list:
+    """Os itens da fila mais o que o canal ligado diz que saiu ou vai sair por fora dela. So para olhar datas, nunca para gravar."""
+    meus = itens()
+    try:
+        from canal.videos import fora_da_fila
+
+        return meus + fora_da_fila(meus)
+    except Exception as e:  # noqa: BLE001 - sem os numeros do canal, vale a fila
+        registrar("fila: não consegui ler os vídeos do canal", e)
+        return meus
 
 
 def na_fila(video: Path) -> dict | None:

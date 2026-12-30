@@ -8,6 +8,13 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
+## [1.34.1] - em andamento
+
+- **"Sem Short: hoje" com Short no ar:** a tela Canal e a semana do Início só olhavam a fila deste Studio. Short postado na mão, por outro
+  computador ou tirado da fila não contava. Agora os vídeos do canal também contam, os que já saíram e os agendados no YouTube. Vale para o canal
+  ligado e usa os números da última atualização.
+- **Data dos próximos Shorts:** o Studio não sugere mais um dia em que o canal já tem Short.
+
 ## [1.34.0] - 2026-12-30
 
 Consertos do que você reportou pelo Studio.

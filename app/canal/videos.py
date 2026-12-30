@@ -162,6 +162,44 @@ def guardados() -> dict:
             "videos": [v for v in d.get("videos") or [] if isinstance(v, dict) and v.get("codigo")]}  # fmt: skip
 
 
+def _videos_do_arquivo(_arq) -> list:
+    return guardados()["videos"]
+
+
+def fora_da_fila(itens: list) -> list:
+    """Os Shorts e videos longos do canal (no ar ou agendados no YouTube) que a fila deste Studio nao tem: postados na mao, por
+    outro computador, ou tirados da fila depois. No formato dos itens da fila, para a semana e os dias livres contarem com eles."""
+    from nucleo.etapas import lido
+    from publicacao.horario import em_brasilia
+    from publicacao.relacionado import codigo_do_video
+
+    def dia(texto):
+        try:
+            return em_brasilia(texto).date()
+        except (TypeError, ValueError):
+            return None
+
+    codigos, iguais = set(), set()
+    for i in itens:
+        if i.get("status") == "erro":
+            continue
+        if i.get("link"):
+            codigos.add(codigo_do_video(i["link"]))
+        iguais.add((i.get("tipo"), str(i.get("titulo") or "").casefold(), dia(i.get("horario"))))  # ainda sem link: enviando
+    out = []
+    for v in lido(api.pasta_dados() / ARQUIVO, _videos_do_arquivo, []) or []:
+        agendado, tipo = v.get("situacao") == "private", v.get("formato")
+        quando_sai = v.get("vai_ao_ar") if agendado else v.get("no_ar") if v.get("situacao") == "public" else ""
+        d = dia(quando_sai) if quando_sai else None  # privado sem data e nao listado nao contam como postado
+        if not d or tipo not in ("short", "longo") or v["codigo"] in codigos:
+            continue
+        titulo = str(v.get("titulo") or "")
+        if (tipo, titulo.casefold(), d) not in iguais:
+            out.append({"tipo": tipo, "titulo": titulo, "horario": em_brasilia(quando_sai).isoformat(timespec="seconds"),
+                        "status": "agendado" if agendado else "publicado", "do_canal": True})  # fmt: skip
+    return out
+
+
 def limpar_vencidos(agora: datetime | None = None) -> bool:
     """Regra do YouTube: titulo e descricao que vieram da API ficam no maximo 30 dias sem renovar. Os numeros ficam."""
     arq = api.pasta_dados() / ARQUIVO

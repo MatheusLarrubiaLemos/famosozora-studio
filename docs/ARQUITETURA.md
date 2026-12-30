@@ -901,5 +901,7 @@ O plano, as decisões e as medições ficam em `docs/PLANO QUALIDADE.md`. Aqui f
   com **D** na parte que fica existe só na tela, até apagar o pedaço.
 - **Vídeo longo na fila de publicação:** `info["longos_na_fila"]` (só com `fila_itens`, ou seja, nas listas) deixa a etapa "Agendado" feita e o passo
   vira `na_fila`. Item com erro não conta: volta a pedir para publicar.
+- **Dia com Short (1.34.1):** semana, tela Canal e dias livres usam `fila.com_os_do_canal()` = a fila mais `canal/videos.fora_da_fila` (o que está no
+  `videos.json` e a fila não tem). Esses itens são só para olhar datas: nunca gravar.
 - **Fila do Automático:** `Motor.tirar_da_fila` guarda a situação de antes e `voltar_para_a_fila` desfaz. "Postar todos" (`prontos.postar_todos`)
   só abre uma revisão com todos; quem confirma é o dono.

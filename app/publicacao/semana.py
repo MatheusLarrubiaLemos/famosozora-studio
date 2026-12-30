@@ -4,7 +4,8 @@
 
 def dias_da_semana(referencia=None) -> list:
     """Os proximos 7 dias (hoje + 6): [{data, rotulo, hoje, shorts: [itens da fila], longos: [itens]}].
-    Conta tudo o que tem horario nesse dia e nao deu erro (na fila, enviando, agendado ou ja no ar)."""
+    Conta tudo o que tem horario nesse dia e nao deu erro (na fila, enviando, agendado ou ja no ar), e o que o canal
+    ligado mostra que saiu ou vai sair por fora da fila."""
     from datetime import timedelta
 
     try:
@@ -14,7 +15,7 @@ def dias_da_semana(referencia=None) -> list:
         return []
     hoje = (referencia or agora()).date()
     try:
-        itens = [i for i in fila.itens() if i.get("status") != "erro" and i.get("horario")]
+        itens = [i for i in fila.com_os_do_canal() if i.get("status") != "erro" and i.get("horario")]
     except Exception:
         itens = []
     por_dia = {}
