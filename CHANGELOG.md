@@ -8,7 +8,7 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
-## [1.34.0] - em andamento
+## [1.34.0] - 2026-12-30
 
 Consertos do que você reportou pelo Studio.
 
