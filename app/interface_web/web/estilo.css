@@ -247,6 +247,7 @@ video { width: 100%; height: 100%; object-fit: contain; display: block; }
 .legenda span { display: inline-flex; align-items: center; gap: 6px; }
 .legenda i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
 #tl-zoom { width: 160px; accent-color: var(--destaque); }
+#pl-volume { width: 84px; accent-color: var(--texto-2); }
 .linha-caixa { position: relative; height: 232px; border-radius: var(--raio); overflow: hidden; background: var(--campo); box-shadow: inset 0 0 0 1px var(--borda); }
 /* barra de rolagem da trilha: comeca depois dos nomes das faixas (a CALHA do timeline.js) */
 .linha-rolagem { position: relative; height: 14px; margin-top: 6px; border-radius: 7px; background: var(--campo); box-shadow: inset 0 0 0 1px var(--borda); touch-action: none; }

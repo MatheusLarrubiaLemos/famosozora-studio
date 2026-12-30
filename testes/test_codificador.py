@@ -170,7 +170,7 @@ def test_versao_leve_na_placa_intel(tmp_path, monkeypatch, funciona_no_meio):
     def rodar(cmd, *a):
         usados.append(cmd[cmd.index("-c:v") + 1])
         if usados[-1] == "libx264" or funciona_no_meio:
-            Path(cmd[-1]).write_bytes(b"proxy")
+            Path(cmd[-1]).write_bytes(b"\0\0\0\x08moov")  # um MP4 minusculo, mas inteiro
             return 0
         return 1
 

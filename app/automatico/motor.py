@@ -267,9 +267,37 @@ class Motor:
             if not item:
                 return False
             self._parar_item(item)
+            item["antes_de_tirar"] = item["situacao"]
             item["situacao"] = "tirado"
             self.salvar()
         diario.anotar("Você tirou esta gravação da fila.", item["projeto"])
+        return True
+
+    def tirados(self) -> list:
+        """As gravacoes que sairam da fila e ainda da para trazer de volta, da mais nova para a mais velha (issue #59)."""
+        with self.trava:
+            vivos = {i["projeto"].casefold() for i in self.dados["itens"] if i["situacao"] != "tirado"}
+            out = {}
+            for i in reversed(self.dados["itens"]):
+                nome = i["projeto"].casefold()
+                if i["situacao"] != "tirado" or nome in vivos or nome in out:
+                    continue
+                ja_tinha = (i["passos"].get("transcrever") or {}).get("situacao") == FEITO
+                if passos.pasta(i).exists() if ja_tinha or i["tipo"] == "serie" else all(Path(a).is_file() for a in i["arquivos"]):
+                    out[nome] = i
+            return list(out.values())
+
+    def voltar_para_a_fila(self, id_: str) -> bool:
+        """Desfaz o "Tirar da fila": a gravacao continua de onde parou."""
+        with self.trava:
+            item = next((i for i in self.tirados() if i["id"] == id_), None)
+            if not item:
+                return False
+            antes = item.pop("antes_de_tirar", "andando")
+            item["situacao"] = antes if antes in ("andando", "parado", "precisa", "pronto") else "andando"
+            item["avisado"] = False
+            self.salvar()
+        diario.anotar("Você trouxe esta gravação de volta.", item["projeto"])
         return True
 
     # ------------------------------------------------------------------ o que o dono pediu na tela "Novo video"
@@ -1040,7 +1068,7 @@ class Motor:
             return {"ligado": bool(cfg.get("automatico_ligado")), "pausado": bool(self.dados["pausado"]),
                     "pasta": str(vigia.pasta_das_gravacoes(cfg)), "agora": agora_, "conferir": conferir, "fila": fila, "precisa": precisa,
                     "claude": self.dados["claude"] if self._claude_parado() else {}, "ja_estavam": len(antigas),
-                    "segurando": self.segurar, "livre": not self.rodando,
+                    "tirados": len(self.tirados()), "segurando": self.segurar, "livre": not self.rodando,
                     "aprender": self.estudo.estado(cfg)}  # fmt: skip
 
 

@@ -1,7 +1,8 @@
 // LINHA DO TEMPO do editor no prototipo (um <canvas> desenhado pela placa de video do navegador).
 // Faixas, de cima para baixo: regua | miniaturas | onda do som | sugestoes (cortes) | resultado | marcadores | episodios.
 // O "Ajustar o corte" do Short (ajustar.js) usa a mesma linha com outras faixas (FAIXAS_SHORT) e o comeco e o fim do corte.
-// Ctrl + roda = zoom; roda = andar para os lados; clicar = pular para o ponto; clicar num trecho = selecionar;
+// Roda = zoom onde o mouse esta; Shift + roda (ou a roda de lado) = andar; clicar = pular para o ponto; clicar num trecho = selecionar;
+// divisoes = onde voce apertou D: clicar entre duas escolhe o pedaco (aoPedaco), e o Delete tira ele.
 // arrastar a borda de um trecho = ajustar. Embaixo tem a barra de rolagem (arrastar = andar pela live). Botao direito = o que da para fazer ali.
 "use strict";
 
@@ -54,6 +55,8 @@ class LinhaDoTempo {
     this.limites = null; // Short: [comeco, fim] do corte
     this.falas = [];
     this.marcas = {}; // I e O: { a, b }
+    this.divisoes = []; // onde voce dividiu o que fica (D), em ordem
+    this.pedaco = null; // o pedaco escolhido: { inicio, fim }
     this.selecionado = -1;
     this.andares = [];
     this.mouse = null;
@@ -76,6 +79,8 @@ class LinhaDoTempo {
     this.folhas = new Map();
     this.capitulos = d.capitulos || [];
     this.marcas = {};
+    this.divisoes = [];
+    this.pedaco = null;
     this.lugares = [];
     this.falas = d.falas || [];
     this.definirResto(d);
@@ -243,6 +248,7 @@ class LinhaDoTempo {
       const p = pos(e);
       if (p.x < CALHA || e.button !== 0) return;
       const faixa = this._faixaEm(p.y);
+      if (["mini", "onda", "resultado"].includes(faixa)) this.ev.aoPedaco?.(this.t(p.x), faixa === "resultado");
       if (faixa === "sugestoes") {
         const borda = this._bordaEm(p.x);
         if (borda) {
@@ -292,11 +298,11 @@ class LinhaDoTempo {
     c.addEventListener("wheel", (e) => {
       e.preventDefault();
       const p = pos(e);
-      if (e.ctrlKey || e.metaKey) {
-        this.definirZoom(this.zoomAtual() - e.deltaY * 0.0005, Math.max(CALHA, p.x));
-      } else {
-        const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-        this.rolarPara(this.ini + d / this.pps);
+      const deLado = Math.abs(e.deltaX) > Math.abs(e.deltaY);
+      if (deLado || e.shiftKey) this.rolarPara(this.ini + (deLado ? e.deltaX : e.deltaY) / this.pps);
+      else {
+        this.definirZoom(this.zoomAtual() - e.deltaY * 0.0006, Math.max(CALHA, p.x));
+        this.solto = true; // aproximou longe do video: a trilha fica onde voce esta olhando
       }
     }, { passive: false });
   }
@@ -409,6 +415,7 @@ class LinhaDoTempo {
     if (this.faixa.episodios) this._episodios(g);
     if (this.faixa.falas) this._falas(g);
     this._limites(g);
+    this._divisoes(g);
     this._marcas(g);
     this._cabeca(g);
     g.restore();
@@ -646,6 +653,26 @@ class LinhaDoTempo {
       g.fillRect(x - 1.5, topo, 3, this.alt - topo);
       this._retangulo(g, lado > 0 ? x - 8 : x, topo, 8, 30, 3);
       g.fill();
+    }
+  }
+
+  _divisoes(g) { // os cortes de tesoura (D) e o pedaco escolhido entre eles
+    const topo = this.faixa.regua.h + 2, base = this.faixa.resultado.y + this.faixa.resultado.h;
+    if (this.pedaco) {
+      const x0 = Math.max(CALHA + 1, this.x(this.pedaco.inicio)), x1 = Math.min(this.larg - 1, this.x(this.pedaco.fim));
+      if (x1 > x0) {
+        g.fillStyle = "rgba(255, 255, 255, 0.10)";
+        g.fillRect(x0, topo, x1 - x0, base - topo);
+        g.strokeStyle = COR.selecao;
+        g.lineWidth = 2;
+        g.strokeRect(x0, topo, x1 - x0, base - topo);
+      }
+    }
+    g.fillStyle = COR.cabeca;
+    for (const t of this.divisoes) {
+      const x = this.x(t);
+      if (x < CALHA || x > this.larg) continue;
+      g.fillRect(x - 1, topo, 2, base - topo);
     }
   }
 

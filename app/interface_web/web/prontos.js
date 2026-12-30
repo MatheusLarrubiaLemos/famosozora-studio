@@ -104,7 +104,7 @@ class TelaProntos {
   _lista(s) {
     if (!s.prontos.length && s.ligado && !s.agora.length && !s.fila.length && !s.precisa.length) return this._comoFunciona(s);
     if (!s.prontos.length) return `<div class="nada">${s.ligado ? "Nenhum vídeo pronto ainda. Quando a edição terminar, ele aparece aqui." : "Quando você liga, o Studio olha a pasta das gravações, edita o que chegar e põe os vídeos prontos aqui."}</div>`;
-    return `<h2 class="pr-titulo">Prontos para postar</h2>` + s.prontos.map((v) => { const quem = `data-item="${v.item}" data-video="${esc(v.video)}"`; return `<article class="pr-cartao ${v.tipo}">
+    return `<div class="pr-titulo"><h2>Prontos para postar</h2>${s.prontos.length > 1 ? `<button class="botao" data-pr="postar_todos" title="Abre uma revisão só, com todos. Quem confirma é você">${icone("enviar")} Postar todos (${s.prontos.length})</button>` : ""}</div>` + s.prontos.map((v) => { const quem = `data-item="${v.item}" data-video="${esc(v.video)}"`; return `<article class="pr-cartao ${v.tipo}">
       <button class="pr-capa" data-pr="tocar" ${quem} aria-label="Assistir ${esc(v.titulo)}" style="background-image:url('${esc((v.thumb ? arq(v.thumb) : v.tipo === "short" ? mini(v.arquivo, 270, 480) : mini(v.arquivo, 640, 360)).replaceAll("'", "%27"))}')"><span>${icone("tocar")}</span></button>
       <div class="pr-texto"><small>${v.serie ? "Melhores momentos" : v.tipo === "short" ? "Short" : "Vídeo longo"} · ${esc(v.live)}</small><h3>${esc(v.titulo)}</h3>
         ${v.marcas ? `<div class="pr-marcas"><span>Eu teria cortado ${v.marcas.trechos} ${v.marcas.trechos > 1 ? "trechos" : "trecho"} (${duraTxt(v.marcas.segundos)}).</span><button class="botao pequeno" data-pr="marcas" ${quem}>Ver</button></div>` : ""}
@@ -164,7 +164,8 @@ class TelaProntos {
     else if (o === "conferir") this.app.janelas.novoVideo({ item: id });
     else if (o === "tentar") this._fazer("automatico_tentar", { item: id });
     else if (o === "tirar") {
-      if (await this.app.dialogo.confirmar({ titulo: "Tirar da fila?", texto: "O Studio para de editar esta gravação sozinho. O que já foi feito continua no projeto.", sim: "Tirar da fila" })) this._fazer("automatico_tirar", { item: id });
+      if (await this.app.dialogo.confirmar({ titulo: "Tirar da fila?", texto: "O Studio para de editar esta gravação sozinho. O que já foi feito continua no projeto, e dá para trazer de volta em Opções.", sim: "Tirar da fila" }) && await this._fazer("automatico_tirar", { item: id }))
+        this.app.avisos.mostrar("Tirei da fila. Os vídeos desta gravação também saíram desta tela.", "ok", [{ texto: "Desfazer", fazer: () => this._fazer("automatico_voltar", { item: id }) }], 15);
     } else if (o === "login") entrarNoClaude(this.app);
     else if (o === "espaco") this.app.janelas.espaco();
     else if (o === "diario") this.diario();
@@ -174,8 +175,16 @@ class TelaProntos {
     else if (o === "voce") this.soVoce(id);
     else if (o === "tocar") this._tocar(b, v);
     else if (o === "postar") this.app.janelas.publicarDe(api("prontos_postar", { item: v.item, video: v.video }));
+    else if (o === "postar_todos") this._postarTodos();
     else if (o === "marcas") this.marcas(v);
     else if (o === "mais") this.mais(v);
+  }
+
+  async _postarTodos() {
+    const r = await api("prontos_postar_todos");
+    if (!r) return;
+    this.app.janelas.publicarDe(r);
+    if (r.fora.length) this.app.avisar(`Ficou de fora:\n${r.fora.join("\n")}`, "aviso");
   }
 
   /** O que o Studio teria tirado. A resposta não muda este vídeo: ensina se ele já pode cortar sozinho. */
@@ -263,13 +272,14 @@ class TelaProntos {
 
   async opcoes() {
     const s = this.estado, o = await this.app.dialogo.escolher({ titulo: "Edição automática", texto: `Pasta das gravações:\n${s.pasta}`, opcoes: [
-      { valor: null, texto: "Fechar" }, { valor: "pasta", texto: "Trocar a pasta" }, ...(s.ja_estavam ? [{ valor: "antigas", texto: "Editar uma gravação antiga" }] : []),
+      { valor: null, texto: "Fechar" }, { valor: "pasta", texto: "Trocar a pasta" }, ...(s.tirados ? [{ valor: "tirados", texto: `Trazer de volta o que saiu da fila (${s.tirados})` }] : []), ...(s.ja_estavam ? [{ valor: "antigas", texto: "Editar uma gravação antiga" }] : []),
       { valor: "serie", texto: "Melhores momentos de uma série" }, { valor: "aprender", texto: s.aprender && s.aprender.ligado ? "Parar de estudar vídeos de referência" : "Aprender com vídeos de referência" }, ...(s.corretor ? [{ valor: "corretor", texto: "Parar de conferir e consertar (vídeos sem pedido)" }] : []), ...(s.tirar_papo ? [{ valor: "papo", texto: "Parar de tirar papo sem graça (vídeos sem pedido)" }] : []), { valor: "descartados", texto: "Shorts que o Studio descartou" }, { valor: "desligar", texto: "Desligar" }] });
     if (o === "pasta") this.ligar(true);
     else if (o === "aprender") this._ligarAprender(!(s.aprender && s.aprender.ligado));
     else if (o === "corretor") this._fazer("automatico_corretor", { sim: false });
     else if (o === "papo") this._fazer("automatico_papo", { sim: false });
     else if (o === "descartados") this._escolherDaLista("Shorts que o Studio descartou", "Ele achou sem graça ou impossível de entender. O vídeo continua no projeto.", (await api("automatico_descartados")).videos.map((v) => ({ nome: `${v.titulo} · ${v.live}`, dados: { item: v.item, video: v.video } })), "prontos_voltar", "Trazer de volta", "Voltou");
+    else if (o === "tirados") this._escolherDaLista("Saíram da fila", "A gravação volta para a tela e continua de onde parou.", (await api("automatico_tirados")).gravacoes.map((g) => ({ nome: g.nome, dados: { item: g.item } })), "automatico_voltar", "Trazer de volta", "Voltou");
     else if (o === "antigas") this._escolherDaLista("Editar uma gravação antiga", "Estas já estavam na pasta quando você ligou, então ficaram de fora.", (await api("automatico_antigas")).gravacoes.map((g) => ({ nome: g.nome, dados: { chave: g.chave } })), "automatico_incluir", "Editar");
     else if (o === "serie") this._escolherDaLista("Melhores momentos de uma série", "Séries sem episódio novo há 14 dias ou mais. O resto é automático.", (await api("automatico_series")).series.map((x) => ({ nome: x, dados: { serie: x } })), "automatico_serie", "Fazer");
     else if (o === "desligar" && await this.app.dialogo.confirmar({ titulo: "Desligar a edição automática?", texto: "O que está rodando para. Os vídeos prontos continuam nos projetos.", sim: "Desligar" })) this._fazer("automatico_desligar");

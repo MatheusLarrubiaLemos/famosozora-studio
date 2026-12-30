@@ -11,11 +11,12 @@ STATUS_SHORTS = {"transcrever": "Falta transcrever", "cortes": "Falta escolher o
                  "gerar": "Falta gerar os Shorts", "revisar": "Revisar os Shorts", "agendar": "Publicar os Shorts",
                  "sem_corte": "Nenhum trecho passou na nota", "pronto": "Tudo publicado"}  # fmt: skip
 STATUS_LONGO = {"transcrever": "Falta transcrever", "editar": "Falta editar", "revisar": "Revisar e gerar",
-                "publicar": "Episódio pronto: publicar", "pronto": "Publicado",
+                "publicar": "Episódio pronto: publicar", "na_fila": "Na fila de publicação", "pronto": "Publicado",
                 "retro_montar": "Retrospectiva: montando", "retro_revisar": "Retrospectiva: revisar e gerar",
                 "serie_analisar": "Série: falta analisar", "serie_revisar": "Série: revisar e gerar",
                 "serie_escolher": "Série: escolher a duração",
                 "fonte": "Fonte de retrospectiva"}  # fmt: skip
+NA_FILA = {"na fila": "Na fila de publicação", "enviando": "Enviando para o YouTube"}
 # o botao laranja de cada passo: (texto, acao). A acao e o nome que a tela manda para o motor (/api/acao).
 BOTAO_SHORTS = {"transcrever": ("Transcrever", "transcrever"), "cortes": ("Escolher os cortes", "cortes"),
                 "sem_corte": ("Ver os trechos e as notas", "escolha"),
@@ -23,6 +24,7 @@ BOTAO_SHORTS = {"transcrever": ("Transcrever", "transcrever"), "cortes": ("Escol
                 "agendar": ("Publicar os Shorts", "publicar"), "pronto": ("Publicar os Shorts", "publicar")}  # fmt: skip
 BOTAO_LONGO = {"transcrever": ("Transcrever", "transcrever_longo"), "editar": ("Editar (vídeo e cortes)", "editor"),
                "revisar": ("Editar (vídeo e cortes)", "editor"), "publicar": ("Publicar o episódio", "publicar_episodio"),
+               "na_fila": ("Ver na Publicação", "ver_publicacao"),
                "pronto": ("Publicar o episódio", "publicar_episodio"),
                "retro_montar": ("Montar a retrospectiva", "retro_montar"),
                "retro_revisar": ("Revisar a retrospectiva", "retro_revisar"),
@@ -160,6 +162,20 @@ def item_shorts(i: dict) -> dict:
             "pronto": codigo == "pronto"}  # fmt: skip
 
 
+def _da_fila(i: dict) -> list:
+    """"Enviando para o YouTube. Vai ao ar qua 30/12 às 18:00": uma linha por video deste projeto que ainda nao chegou la."""
+    from publicacao.horario import texto_horario
+
+    return [f"{NA_FILA[f['status']]}. Vai ao ar {texto_horario(f['horario'])}" for f in i.get("longos_na_fila") or []
+            if f["status"] in NA_FILA]  # fmt: skip
+
+
+def _situacao_da_fila(i: dict) -> str:
+    """O que a lista diz do projeto que ja foi para a fila: o que ainda falta andar vem antes do que ja esta agendado."""
+    status = {f["status"] for f in i.get("longos_na_fila") or []}
+    return next((NA_FILA[s] for s in ("enviando", "na fila") if s in status), "Agendado no YouTube")
+
+
 def item_longo(i: dict) -> dict:
     from nucleo.projetos import so_fonte
 
@@ -175,8 +191,10 @@ def item_longo(i: dict) -> dict:
         edicao, situacao = "baixada", STATUS_LONGO.get(codigo, "Preparando")
     else:
         edicao, situacao = _quem_editou(i), _analisando(i["pasta"]) or STATUS_LONGO.get(codigo, "")
+    if codigo == "na_fila":
+        situacao = _situacao_da_fila(i)
     return {"nome": i["nome"], "situacao": situacao, "codigo": codigo, "edicao": edicao,
-            "etapas": _trilha(i.get("etapas_longo")), "linhas": _linhas_longo(i),
+            "etapas": _trilha(i.get("etapas_longo")), "linhas": [*_linhas_longo(i), *_da_fila(i)],
             "botao": {"texto": texto, "acao": acao}, "tipo": i.get("tipo") or "", "do_ano": etapas.e_do_ano(i),
             "transcrito": i.get("transcrito"), "so_fonte": so_fonte(i),
             "tem_episodio": (i["pasta"] / "episodio").exists()}  # fmt: skip

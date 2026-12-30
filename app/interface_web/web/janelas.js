@@ -233,18 +233,20 @@ class Janelas {
     const lista = await api("shorts_do_projeto", { p: nome });
     if (!lista) return;
     if (!lista.shorts.length) return app.avisar("Este projeto ainda não tem Shorts gerados.", "aviso");
-    const est = { shorts: lista.shorts, n: null, palavras: [], censurar: false, linhas: [], k: 0, desfazer: [], mudou: false, aba: "legenda", ligacoes: {}, pessoas: [], edicao: null, som: null, vozes: null };
+    const est = { shorts: lista.shorts, n: null, palavras: [], censurar: false, linhas: [], k: 0, desfazer: [], mudou: false, aba: "legenda", ligacoes: {}, pessoas: [], edicao: null, som: null, vozes: null, fazendo: {} };
     const el = this.abrir({ titulo: `Revisar os Shorts · ${nome}`, tamanho: "g",
       antesDeFechar: async () => !est.mudou || app.dialogo.confirmar({ titulo: "Fechar sem salvar?", texto: "Você mudou este Short e não salvou. Fechar e perder as mudanças?", sim: "Fechar sem salvar", perigo: true }),
       aoFechar: () => abas.parar(),
       tecla: (e) => {
         if (e.ctrlKey && e.key.toLowerCase() === "s") { e.preventDefault(); salvar(); }
         else if (e.ctrlKey && e.key.toLowerCase() === "z" && e.target.tagName !== "TEXTAREA") { e.preventDefault(); desfazer(); }
+        else if (e.key === "Delete" && est.aba === "legenda" && !["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) { e.preventDefault(); excluirLinha(); }
         else if (e.key === " " && !["INPUT", "TEXTAREA"].includes(e.target.tagName)) { e.preventDefault(); const v = el.querySelector("video"); if (v) v.paused ? v.play() : v.pause(); }
       } });
     el.innerHTML = `<div class="rev">
       <aside class="rev-shorts" data-shorts></aside>
-      <section class="rev-video"><div class="rev-tela"><video data-video controls preload="auto"></video></div>
+      <section class="rev-video"><div class="rev-tela"><video data-video controls preload="auto"></video><div class="rev-fazendo escondida" data-fazendo><span class="girando"></span><span>Renderizando este Short.<br>O vídeo novo aparece aqui sozinho.</span></div></div>
+        <div class="rev-novo escondida" data-novo><div><small>Este vídeo ainda é o de antes. No novo, a legenda nesta hora:</small><strong data-fala></strong></div><button class="botao principal" data-b="renderizar">Salvar e renderizar</button></div>
         <div class="rev-video-info sub" data-info></div></section>
       <section class="rev-legenda">
         <div class="bloco-topo"><div class="abas" role="tablist"><button class="aba ativa" role="tab" data-aba="legenda">Legenda</button><button class="aba" role="tab" data-aba="quem">Quem fala</button><button class="aba" role="tab" data-aba="som">Som</button><button class="aba" role="tab" data-aba="montagem">Montagem</button></div><span class="sub" data-estado></span></div>
@@ -257,7 +259,7 @@ class Janelas {
           <div class="rev-palavras" data-palavras></div>
           <div class="linha"><span class="sub">Quem fala</span><select class="campo medio" data-quem-linha aria-label="Quem fala nesta linha"></select><button class="botao" data-ouvir-fala title="Ouvir só esta fala, da live">${icone("tocar")} Ouvir a fala</button></div>
           <div class="linha rev-tempos"><span class="sub">Início</span><input class="campo curto" data-ini><span class="sub">Fim</span><input class="campo curto" data-fim>
-            <span class="espaco"></span><button class="botao" data-op="inserir">${icone("mais")} Linha depois</button><button class="botao perigo-leve" data-op="excluir">${icone("lixo")} Excluir linha</button></div>
+            <span class="espaco"></span><button class="botao" data-op="inserir">${icone("mais")} Linha depois</button><button class="botao perigo-leve" data-op="excluir" title="Tira esta fala da legenda (Delete). Ctrl+Z desfaz">${icone("lixo")} Excluir linha</button></div>
           <label class="opcao"><input type="checkbox" data-censura><span>Censurar as palavras da lista (censura.txt)</span></label>
         </div>
       </section></div>
@@ -295,7 +297,45 @@ class Janelas {
       quem.disabled = !l;
       quem.innerHTML = l ? `${l.tem_voz ? `<option value="">${l.pela_voz ? `${esc(l.quem)} (pela voz)` : "Quem a voz diz"}</option>` : ""}${est.pessoas.map((p) => `<option value="${esc(p)}" ${!l.pela_voz && p === l.quem ? "selected" : ""}>${esc(p)}</option>`).join("")}` : "";
       if (rolar) { const sel = el.querySelector(".rev-linha.escolhida"); if (sel) sel.scrollIntoView({ block: "nearest" }); }
+      desenharNovo();
     };
+    // a legenda fica gravada dentro do video: ate renderizar de novo, esta faixa diz o que o video novo vai mostrar nesta hora
+    const desenharNovo = () => {
+      const s = short(), rodando = !!est.fazendo[est.n], t = video.currentTime || 0;
+      el.querySelector("[data-fazendo]").classList.toggle("escondida", !rodando);
+      el.querySelector("[data-novo]").classList.toggle("escondida", rodando || !s || !s.existe || !(est.mudou || s.mudou));
+      const l = est.linhas.find((x) => t >= x.t && t < x.t + (x.f - x.i) + 0.05);
+      el.querySelector("[data-fala]").textContent = l ? l.mostra : "(sem legenda)";
+    };
+    const mostrarVideo = () => {
+      const s = short();
+      if (s && s.existe && !est.fazendo[s.n]) video.src = arq(s.video);
+      else { video.removeAttribute("src"); video.load(); } // renderizando: solta o arquivo (o Windows nao troca um video aberto)
+      desenharNovo();
+    };
+    const renderizar = async (qual = "renderizar") => {
+      const n = est.n;
+      if (est.fazendo[n]) return app.avisar("Este Short já está sendo renderizado.");
+      if (est.mudou && !(await salvar(false))) return;
+      est.fazendo[n] = true;
+      mostrarVideo();
+      const r = await api(qual, { p: nome, n });
+      if (!r) { delete est.fazendo[n]; return mostrarVideo(); }
+      app.avisar("Renderizando este Short (só ele).", "info");
+      app.tarefas.seguir(r.tarefa, (tar) => {
+        delete est.fazendo[n];
+        if (!el.isConnected) return false; // a janela ja fechou: fica o aviso de sempre
+        api("shorts_do_projeto", { p: nome }, { calado: true }).then((l) => {
+          if (l && l.shorts.length) est.shorts = l.shorts;
+          desenharShorts();
+          if (est.n === n) { mostrarVideo(); if (est.aba === "montagem") abrirMontagem(); }
+        });
+        if (tar.situacao !== "ok") return false;
+        app.avisar(`Short ${n} renderizado de novo: é este que está na tela.`, "ok");
+        return true;
+      });
+    };
+    const excluirLinha = () => { if (est.linhas[est.k]) mudar("excluir", null); };
     const receber = (r, k) => {
       est.palavras = r.palavras; est.censurar = r.censurar; est.linhas = r.linhas; est.ligacoes = r.ligacoes || {};
       est.k = Math.max(0, Math.min(k != null ? k : r.k != null ? r.k : est.k, est.linhas.length - 1));
@@ -312,7 +352,7 @@ class Janelas {
       if (est.aba === "montagem") abrirMontagem();
       else if (est.aba !== "legenda") { abas.desenhar(); abas.abrir(); }
       const s = short();
-      video.src = s && s.existe ? arq(s.video) : "";
+      mostrarVideo();
       el.querySelector("[data-info]").textContent = s ? [s.nota != null ? `nota ${s.nota} de ${s.nota_de}` : "", s.clima ? `clima: ${s.clima}` : "", s.motivo ? `por que prende: ${s.motivo}` : ""].filter(Boolean).join(" · ") : "";
     };
     // a aba Montagem: cada mudanca e gravada na hora; o Short sai com ela ao renderizar de novo
@@ -342,6 +382,7 @@ class Janelas {
       const n = est.n, r = await api("montagem_mudar", { p: nome, n, mudancas });
       if (est.n !== n) return;
       if (r) { est.montagem = r; const s = short(); if (s) { s.mudou = s.existe; s.editado = s.editado || r.plano.mudou; } desenharShorts(); }
+      desenharNovo();
       desenharMontagem(); // recusado: volta ao que estava
     };
     const mostrarAba = (aba) => {
@@ -377,7 +418,7 @@ class Janelas {
       if (l && novo !== l.texto) return mudar("texto", novo);
       return true;
     };
-    const salvar = async () => {
+    const salvar = async (oferecer = true) => {
       if (est.n == null) return false;
       await aplicarCaixa();
       const r = await api("legenda_salvar", { p: nome, n: est.n, palavras: est.palavras, censurar: est.censurar, ligacoes: est.ligacoes, edicao: est.edicao });
@@ -385,7 +426,7 @@ class Janelas {
       est.mudou = false; est.desfazer = [];
       const s = short(); if (s) { s.editado = true; s.mudou = s.existe; }
       desenharShorts(); desenharLinhas(false);
-      app.avisar("Salvo. Renderize de novo para o Short sair com ela.", "ok");
+      if (oferecer) app.avisos.mostrar("Salvo. O vídeo só muda depois de renderizar de novo.", "ok", [{ texto: "Renderizar agora", fazer: () => renderizar() }], 12);
       if (r.correcoes && r.correcoes.length) {
         const ok = await app.dialogo.confirmar({ titulo: "Correções automáticas", sim: "Gravar no correcoes.txt", nao: "Agora não",
           texto: "Você corrigiu estas palavras à mão. Quer gravar no correcoes.txt, para o erro não se repetir nos próximos vídeos?",
@@ -427,8 +468,7 @@ class Janelas {
       const montar = e.target.closest("[data-montar]");
       if (montar) return mudarMontagem({ [montar.dataset.montar]: montar.dataset.valor });
       if (e.target.closest("[data-refazer]")) {
-        if (await api("renderizar_do_zero", { p: nome, n: est.n })) app.avisar("Refazendo este Short com a montagem de hoje. Acompanhe em Rodando agora.");
-        return;
+        return renderizar("renderizar_do_zero");
       }
       const ir = e.target.closest("[data-ir]");
       if (ir) { if (video.src) video.currentTime = Math.max(0, Number(ir.dataset.ir) - 0.5); return; }
@@ -444,10 +484,7 @@ class Janelas {
       const pal = e.target.closest(".palavra");
       if (pal) return mudar("censurar", Number(pal.dataset.j));
       const op = e.target.closest("[data-op]");
-      if (op) {
-        if (op.dataset.op === "excluir" && !(await app.dialogo.confirmar({ titulo: "Excluir a linha?", texto: est.linhas[est.k] ? est.linhas[est.k].texto : "", sim: "Excluir", perigo: true }))) return;
-        return mudar(op.dataset.op, null);
-      }
+      if (op) return op.dataset.op === "excluir" ? excluirLinha() : mudar(op.dataset.op, null);
       const b = e.target.closest("[data-b]");
       if (!b) return;
       if (b.dataset.b === "salvar") salvar();
@@ -457,10 +494,8 @@ class Janelas {
       else if (b.dataset.b === "mais") {
         const q = b.getBoundingClientRect();
         abrirMenu(q.left, q.top - 8, [{ texto: "Voltar a legenda ao original", fazer: voltarAoOriginal }, null, { texto: "Excluir este Short…", fazer: excluirShort }]);
-      } else if (b.dataset.b === "renderizar") {
-        if (est.mudou && !(await salvar())) return;
-        if (await api("renderizar", { p: nome, n: est.n })) app.avisar("Renderizando este Short de novo (só ele). Acompanhe em Rodando agora.");
-      } else if (b.dataset.b === "trocar") {
+      } else if (b.dataset.b === "renderizar") renderizar();
+      else if (b.dataset.b === "trocar") {
         const s = short();
         if (s && s.agendado) return app.avisar("Este Short já está agendado ou no ar: não dá para trocar.", "aviso");
         if (est.mudou && !(await app.dialogo.confirmar({ titulo: "Trocar por outro trecho", texto: "Você mudou a legenda e não salvou. Sair e perder as mudanças?", sim: "Sair sem salvar", perigo: true }))) return;
@@ -499,6 +534,7 @@ class Janelas {
     };
     // tocando, a fala da vez fica destacada (os tempos da legenda sao da live: o Short comeca no inicio do corte)
     video.ontimeupdate = () => {
+      desenharNovo();
       if (!est.linhas.length) return;
       const t = video.currentTime;
       const k = est.linhas.findIndex((l, i) => t >= l.t && (i + 1 >= est.linhas.length || t < est.linhas[i + 1].t));

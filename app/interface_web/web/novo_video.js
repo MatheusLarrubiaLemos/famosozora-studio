@@ -50,7 +50,7 @@ Object.assign(Janelas.prototype, {
       return caixa("video", "Vídeo ou partes", `<div class="nv-partes">${linhas}</div>${aviso}<button class="botao" data-b="videos">${icone("mais")} ${partes.length ? "Adicionar parte" : "Escolher o vídeo"}</button>`, true);
     };
     const observacao = () => caixa("observacao", "Observação sobre o vídeo", `<div class="linha"><input class="campo" data-observacao maxlength="${r.observacao_max}" value="${esc(d.observacao)}" placeholder="Algo que o Studio precisa saber" aria-label="Observação" ${d.observacao_nenhuma ? "disabled" : ""}>
-      <label class="opcao"><input type="checkbox" data-nenhuma ${d.observacao_nenhuma ? "checked" : ""}><span>Nenhuma</span></label></div>`, true);
+      <label class="opcao"><input type="checkbox" data-nenhuma ${d.observacao_nenhuma ? "checked" : ""}><span>Nenhuma</span></label></div>${serie && serie.observacao && serie.observacao !== d.observacao ? `<div class="nv-copiar"><span class="sub">No último vídeo desta série você escreveu: “${esc(serie.observacao)}”</span><button class="botao" data-b="copiar_observacao">${icone("copiar")} Usar esta</button></div>` : ""}`, true);
     const campoSerie = () => caixa("serie", "Série", `<input class="campo" data-serie list="nv-series" value="${esc(d.serie)}" placeholder="${d.tipo === "episodio" ? "Nome da série (opcional)" : "Nome da série"}" aria-label="Série"><datalist id="nv-series">${r.series.map((s) => `<option value="${esc(s)}">`).join("")}</datalist>
       ${d.tipo === "melhores" ? `<button class="botao fantasma" data-b="playlist">${icone("pasta")} Usar a pasta de uma playlist</button>` : ""}`);
     const duracao = () => caixa("duracao", "Duração em minutos", `<input class="campo curto" data-duracao inputmode="numeric" value="${d.duracao_alvo_min || ""}" aria-label="Duração em minutos"> <span class="sub">Vazio: o Studio decide.</span>`);
@@ -175,6 +175,7 @@ Object.assign(Janelas.prototype, {
       if (o === "cancelar") return this.fechar();
       if (o === "videos") { const x = await api("escolher_videos"); if (x && x.videos && x.videos.length) trocarVideos([...partes.map((p) => p.caminho), ...x.videos]); return; }
       if (o === "tirar") { const c = partes.filter((_, k) => k !== Number(b.dataset.k)).map((p) => p.caminho); if (c.length) return trocarVideos(c); partes = []; item = ""; caixas(); return conferir(); }
+      if (o === "copiar_observacao") { d.observacao = serie.observacao; d.observacao_nenhuma = false; caixas(); return mudou(); }
       if (o === "playlist") { const x = await api("novo_video_pasta"); if (x && x.pasta) usarSerie(x.serie, x.pasta); return; }
       if (o === "faltam") {
         const alvo = faltam.length ? q(`.nv [data-c="${faltam[0]}"]`) : q("[data-conferi]");

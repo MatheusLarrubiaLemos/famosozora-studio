@@ -297,7 +297,7 @@ Botão **Publicar** (na revisão, no botão claro ou no botão direito do projet
 
 Se o projeto tem Shorts prontos, o Studio pergunta se quer **publicar junto**: os Shorts entram na mesma revisão, um por dia **depois** do episódio, e cada um sai com o link do vídeo longo na descrição.
 
-**Episódio de série** (caixa "Episódio de série" no editor, ou um projeto que já tem série): a revisão tem a linha **SÉRIE** com o **nome**, o **episódio nº** e o **dia fixo** da semana. **Aplicar no título e na data** põe o número no fim do título ("A base gigante | Hytale #4", ou só "#4" se o título já fala o nome da série), agenda no próximo dia fixo (no horário que estiver na caixa) e usa a playlist da série. Ao confirmar, o Studio lembra a série: o próximo episódio já vem com o número seguinte, o dia fixo, o horário e a playlist. Para uma série nova, é só escrever o nome.
+**Episódio de série** (caixa "Episódio de série" no editor, ou um projeto que já tem série): a revisão tem a linha **SÉRIE** com o **nome**, o **episódio nº** e o **dia fixo** da semana. **Aplicar no título e na data** põe o número no fim do título ("A base gigante - Hytale - Ep. 4", ou só "- Ep. 4" se o título já fala o nome da série no meio da frase), agenda no próximo dia fixo (no horário que estiver na caixa) e usa a playlist da série. Ao confirmar, o Studio lembra a série: o próximo episódio já vem com o número seguinte, o dia fixo, o horário e a playlist. Para uma série nova, é só escrever o nome.
 
 **Como o episódio é montado:**
 
@@ -652,6 +652,7 @@ Abra em *Configurações → Configurações avançadas (config.json)* (Bloco de
 | `shorts_pontos_hora` | Pontos de som e chat por hora que o Claude confere | `30` |
 | `shorts_juntar_sinais_s` | Sinais a menos disso são do mesmo lance (segundos) | `12` |
 | `shorts_pesos_sinais` | Quanto vale cada sinal: `marcador` 10, `momentos` 5, `serie` 5, `risada`, `grito` e `susto` 4, `chat` 2 | (os do lado) |
+| `descricao_discord` | Convite do Discord que vai no fim da descrição do vídeo longo (vazio = não põe; se o seu texto padrão já tem um convite, fica o seu) | o do canal |
 | `publicar_longo_hora` / `publicar_longo_daqui_a_dias` | Sugestão de horário para o vídeo longo | `18:00` / `1` |
 | `traducao_ingles` | `true` = o Claude escreve também título e descrição em inglês e põe como tradução em **Idiomas** no YouTube (quem usa o YouTube em inglês vê o vídeo em inglês). Também em Configurações > Claude | `false` |
 | `publicar_limpar_pacotes_dias` | Quantos dias depois de o vídeo entrar no ar o pacote de publicação (pasta `publicar`) vai sozinho para a Lixeira (`0` = nunca) | `7` |
@@ -821,8 +822,8 @@ Aperte **?** dentro do editor para ver esta lista.
 | **J** | mais devagar |
 | **I** / **O** | marcar o início / o fim |
 | **X** | cortar o trecho marcado (de I até O) |
-| **C** | dividir o trecho no ponto atual |
-| **Delete** | cortar o trecho selecionado |
+| **D** | dividir no ponto atual (depois clique no pedaço que quer tirar) |
+| **Delete** | tirar o pedaço ou o trecho selecionado (`Ctrl + Z` desfaz) |
 | **R** | restaurar (o trecho volta a ficar) |
 | **N** / **B** | próxima / anterior sugestão |
 | **Enter** | aceitar a sugestão |
@@ -832,7 +833,9 @@ Aperte **?** dentro do editor para ver esta lista.
 | **Ctrl + ←** / **→** | troca de cena anterior / próxima |
 | **M** | marcador (Short, capítulo, nota) |
 | **Ctrl + Z** / **Ctrl + Shift + Z** | desfazer / refazer (sem limite) |
-| **Ctrl + roda do mouse** | zoom na timeline |
+| **Roda do mouse** | zoom na timeline, no ponto do mouse |
+| **Shift + roda do mouse** | andar na timeline |
+| **S**, **↑** / **↓** | tirar o som, aumentar / diminuir o volume |
 | **Alt + arrastar a borda** | ajustar sem grudar em palavra ou troca de cena |
 | **Ctrl + S** | salvar |
 
@@ -1004,7 +1007,7 @@ No **Início** ou em **Vídeos longos**, clique em **Novo vídeo** (ou arraste a
   próximo. Com série e sem número, a revisão de publicação sugere o próximo número.
 - **Categoria do jogo** é o que decide quanto pode ser cortado. Em plataforma, terror e história, jogar calado nunca sai. Na dúvida, escolha
   **Plataforma e ação**: é a que menos corta.
-- **Observação:** escreva algo que o Studio precisa saber ("joguei com um amigo", "o começo é teste de som") ou marque **Nenhuma**.
+- **Observação:** escreva algo que o Studio precisa saber ("joguei com um amigo", "o começo é teste de som") ou marque **Nenhuma**. Em série que você já fez, a observação do último vídeo aparece embaixo com o botão **Usar esta**.
 - **Partes da mesma live:** coloque todas. O Studio junta antes.
 - Funciona mesmo com o **Editar sozinho** desligado: vale só para os vídeos que você mandou.
 - Se o projeto já tem episódio gerado ou cortes seus, ele não mexe por cima e avisa.

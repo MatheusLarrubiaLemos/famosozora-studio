@@ -225,6 +225,7 @@ def info_projeto(p: Path, maximo=None, ativas: list | None = None, fila_itens: l
         "tipo": str(projeto.get("tipo") or ""),  # "compilacao" = retrospectiva (varias lives num video)
         "fonte_baixada": bool(projeto.get("fonte_baixada")),  # live antiga baixada: so fonte de retrospectiva
     }
+    info["longos_na_fila"] = _longos_na_fila(p.name, fila_itens)
     cortes_com_erro = (p / "cortes.json").exists() and cortes is None
     info["passo"] = _passo_shorts(info, cortes_com_erro)
     info["passo_longo"] = _passo_longo(info)
@@ -254,7 +255,27 @@ def info_projeto(p: Path, maximo=None, ativas: list | None = None, fila_itens: l
             info["proximo_longo"], info["etapas_longo"], info["proximo"] = "serie_analisar", [], "pronto"
     elif info["fonte_baixada"]:
         _passo_da_fonte_baixada(info)
+    _passo_na_fila(info)
     return info
+
+
+def _longos_na_fila(nome: str, fila_itens: list | None) -> list:
+    """Os videos longos deste projeto que o dono ja mandou publicar e ainda nao terminaram ("na fila", "enviando", "agendado")."""
+    from publicacao.fila import ATIVOS
+
+    return [i for i in fila_itens or [] if i.get("tipo") == "longo" and i.get("projeto") == nome and i.get("status") in ATIVOS]
+
+
+def _passo_na_fila(info: dict):
+    """O video longo ja esta na fila de publicacao: nao falta o dono fazer nada, entao a tela nao pede para publicar de novo."""
+    meus = info["longos_na_fila"]
+    if not meus:
+        return
+    # com varios videos no projeto, so quando todos ja estao na fila ou no YouTube (a etapa "Agendado" ficou completa)
+    if info["proximo_longo"] not in ("publicar", "pronto") or not all(feito for _, _, feito in info["etapas_longo"][-1:]):
+        return
+    info["proximo_longo"] = "na_fila"
+    info["passo_longo"] = "Já está na fila de publicação. Acompanhe na tela Publicação."
 
 
 def listar_projetos():
@@ -265,7 +286,7 @@ def listar_projetos():
         for p in PASTA_SHORTS.iterdir()
         if p.is_dir() and p.name not in IGNORAR and ((p / "projeto.json").exists() or (p / "transcricao.json").exists())
     ]
-    pastas.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+    pastas.sort(key=_mexido_em, reverse=True)
     from shorts.cortes import maximo_de_shorts
 
     cfg = carregar_config()  # uma vez so (antes lia o config.json de novo para cada projeto, a cada 4 s)
@@ -276,7 +297,23 @@ def listar_projetos():
         fila_itens = fila.itens()
     except Exception:
         fila_itens = []
-    return [info_projeto(p, maximo, ativas, fila_itens) for p in pastas]
+    out = []
+    for p in pastas:
+        try:
+            out.append(info_projeto(p, maximo, ativas, fila_itens))
+        except FileNotFoundError:
+            if p.exists():
+                raise
+            # a pasta foi excluida enquanto a lista era montada: so ela fica de fora
+    return out
+
+
+def _mexido_em(arq: Path) -> float:
+    """A data do arquivo; 0 se ele sumiu bem agora (foi para a Lixeira no meio da lista)."""
+    try:
+        return arq.stat().st_mtime
+    except OSError:
+        return 0.0
 
 
 def videos_sem_projeto() -> list:
@@ -284,7 +321,7 @@ def videos_sem_projeto() -> list:
     if not PASTA_VIDEOS.exists():
         return []
     soltos = []
-    for v in sorted(PASTA_VIDEOS.iterdir(), key=lambda f: f.stat().st_mtime, reverse=True):
+    for v in sorted(PASTA_VIDEOS.iterdir(), key=_mexido_em, reverse=True):
         if v.is_file() and v.suffix.lower() in EXTENSOES_VIDEO and not v.name.startswith(("_", ".")):
             if not (PASTA_SHORTS / nome_seguro(v.stem) / "transcricao.json").exists():
                 soltos.append(v)

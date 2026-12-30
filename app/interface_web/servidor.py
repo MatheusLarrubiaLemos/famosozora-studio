@@ -101,13 +101,15 @@ def _duracao(pasta: Path) -> float:
 
 def _video_do_editor(pasta: Path) -> Path:
     """A copia leve; se ela ainda nao existe (ou foi para a Lixeira), o video original."""
-    leve = pasta / "analise" / "proxy.mp4"
+    from autoedit.proxy import arq_proxy, mp4_inteiro
+
+    leve = arq_proxy(pasta / "analise")
     original = str((ler_json(pasta / "projeto.json", {}) or {}).get("video") or "")
-    return leve if leve.exists() or not original else Path(original)
+    return leve if mp4_inteiro(leve) or not original else Path(original)
 
 
 def dados_editor(pasta: Path) -> dict:
-    from autoedit.proxy import falta_copia_leve
+    from autoedit.proxy import copia_estragada, falta_copia_leve
     from editor.arquivos import ler_edicao_longo, saem_pelo_claude
     from interface_web import cortes
 
@@ -138,6 +140,7 @@ def dados_editor(pasta: Path) -> dict:
         "serie": bool(dados.get("serie")),
         "analisado": bool(som),
         "falta_copia": falta_copia_leve(pasta, video),
+        "copia_estragada": copia_estragada(analise),
         "versao_edicao": versao,
         "cortes_do_claude": {"n": len(do_claude), "segundos": sum(b - a for a, b in do_claude)},
         **cortes.conta_longo(pasta, estado, dados),
@@ -301,7 +304,8 @@ class Pedido(BaseHTTPRequestHandler):
                 from interface_web.acoes import _arquivo_permitido
 
                 arq = _arquivo_permitido(q.get("c", ""))
-                return self._arquivo(arq) if arq else self._json({"erro": "não achei"}, 404)
+                # sem guardar: renderizar de novo grava no mesmo nome, e o player mostrava o video antigo por 1 hora (issue #51)
+                return self._arquivo(arq, cache=False) if arq else self._json({"erro": "não achei"}, 404)
             if caminho == "/midia/mini":  # um quadro do video (miniatura), feito na primeira vez
                 from interface_web.acoes import _arquivo_permitido
                 from nucleo.miniatura import gerar_miniatura_do_video, miniatura_do_video
@@ -322,7 +326,7 @@ class Pedido(BaseHTTPRequestHandler):
             if caminho == "/api/versoes":
                 return self._json({"versoes": versoes(pasta)})
             if caminho == "/midia/video":
-                return self._arquivo(_video_do_editor(pasta))
+                return self._arquivo(_video_do_editor(pasta), cache=False)
             if caminho == "/midia/folha":
                 nome = q.get("f", "")
                 if not NOME_OK.match(nome):

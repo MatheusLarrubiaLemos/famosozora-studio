@@ -8,6 +8,35 @@ Os números de versão seguem o padrão **MAIOR.MENOR.CORREÇÃO**:
 
 Toda versão nova aparece aqui com todas as mudanças. O GitHub também gera o instalador sozinho, em *Releases*.
 
+## [1.34.0] - em andamento
+
+Consertos do que você reportou pelo Studio.
+
+**Editor de vídeo**
+- **Dividir e apagar ficou simples** (issue #55): `D` divide, você clica no pedaço e aperta `Delete` (ou o botão **Excluir**). `Ctrl + Z` desfaz.
+- **Cortar agora corta sempre** (issues #55 e #56): se você já tinha mantido uma sugestão ali, o corte por cima não tirava nada.
+- **A roda do mouse dá zoom** no ponto em que o mouse está (issue #57). `Shift` + roda anda na linha do tempo.
+- **Volume** ao lado do tempo do vídeo, com botão de tirar o som. O Studio lembra o que você deixou.
+- **Cópia leve estragada** (issue #59): quando ela ficava pela metade, o player não abria e "Refazer a cópia leve" parava nas miniaturas. Agora o Studio
+  percebe, refaz sozinho e diz o motivo certo. Seu vídeo original não é mexido. Se só as miniaturas falharem, a análise continua sem elas.
+
+**Revisar os Shorts** (issues #49, #50, #51 e #52)
+- `Delete` tira a linha da legenda sem perguntar, e `Ctrl + Z` traz de volta.
+- Embaixo do vídeo aparece a legenda que o vídeo novo vai ter naquela hora, com o botão **Salvar e renderizar**.
+- Quando a renderização termina, o vídeo da janela troca sozinho. Antes podia continuar o antigo.
+
+**Publicação**
+- **Título no formato do canal** (issue #58): "Levei o filhote pra mãe - MARIO 64 - Ep. 2".
+- **Discord na descrição** dos vídeos longos (issue #53), também para quem já mudou o texto padrão. Não repete se o texto já tem um convite.
+- **Episódio na fila não aparece mais como "Episódio pronto: publicar"**: a etapa Agendado fica verde, a tela diz se está na fila, enviando ou
+  agendado, e o botão leva para a Publicação. Se o envio der erro, volta a pedir para publicar.
+- Projeto excluído depois de publicar não atrapalha mais os avisos nem a lista (issue #59).
+
+**Automático**
+- **Postar todos** (issue #59): abre uma revisão só, com todos os vídeos prontos, em dias diferentes. Nada vai sem você confirmar.
+- **Tirar da fila tem volta** (issue #59): botão **Desfazer** no aviso, ou em *Opções → Trazer de volta o que saiu da fila*.
+- **Observação da série** (issue #54): no Novo vídeo, o botão **Usar esta** copia a observação do último vídeo daquela série.
+
 ## [1.33.1] - 2026-12-27
 
 - **A aba Prontos agora se chama Automático.** Ela cuida da edição automática inteira: escolher o vídeo, conferir, acompanhar a fila e postar.

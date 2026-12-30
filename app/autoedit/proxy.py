@@ -7,6 +7,7 @@
 # editor refaz as duas sozinho quando abre a live (python -m autoedit.proxy <pasta do projeto>).
 # 1.19.3: no "Transcrever + analisar", a versao leve comeca JUNTO com a transcricao (VersaoLeveAdiantada): ela nao
 # precisa do texto, e na placa NVIDIA quem grava o video (NVENC) e uma parte do chip separada da que roda o Whisper.
+import os
 import subprocess
 import sys
 import threading
@@ -15,6 +16,7 @@ from pathlib import Path
 from autoedit.base import SEM_JANELA, Cancelado, assinatura, calado, progresso
 from nucleo import codificador
 from nucleo.comum import carregar_config, gravar_json, ler_json, rodar
+from nucleo.registro import registrar
 from nucleo.video import achar_programa, nvenc_funciona
 
 VERSAO = 1
@@ -30,11 +32,39 @@ def arq_proxy(pasta_analise: Path) -> Path:
     return Path(pasta_analise) / "proxy.mp4"
 
 
+def mp4_inteiro(arq: Path) -> bool:
+    """O MP4 foi gravado ate o fim? O indice dele (a caixa "moov") so e escrito quando a gravacao acaba: arquivo sem ela, ou com
+    uma caixa que passa do fim do arquivo, ficou pela metade e nao abre em lugar nenhum. So le os cabecalhos (rapido)."""
+    try:
+        tamanho, pos, tem_indice = Path(arq).stat().st_size, 0, False
+        with open(arq, "rb") as f:
+            while pos + 8 <= tamanho:
+                f.seek(pos)
+                cab = f.read(16)
+                caixa, nome = int.from_bytes(cab[:4], "big"), cab[4:8]
+                if caixa == 1:  # caixa grande: o tamanho vem nos 8 bytes seguintes
+                    caixa = int.from_bytes(cab[8:16], "big")
+                elif caixa == 0:  # vai ate o fim do arquivo
+                    caixa = tamanho - pos
+                if caixa < 8 or pos + caixa > tamanho:
+                    return False
+                tem_indice = tem_indice or nome == b"moov"
+                pos += caixa
+        return tem_indice
+    except OSError:
+        return False
+
+
 def proxy_pronto(pasta_analise: Path, video: Path) -> bool:
     info = ler_json(Path(pasta_analise) / "proxy.json", {}) or {}
-    return arq_proxy(pasta_analise).exists() and info.get("versao") == VERSAO and info.get("assinatura") == assinatura(
-        video
-    )
+    return (info.get("versao") == VERSAO and info.get("assinatura") == assinatura(video)
+            and mp4_inteiro(arq_proxy(pasta_analise)))  # fmt: skip
+
+
+def copia_estragada(pasta_analise: Path) -> bool:
+    """A versao leve esta no lugar, mas nao abre (ficou pela metade)."""
+    arq = arq_proxy(pasta_analise)
+    return arq.exists() and not mp4_inteiro(arq)
 
 
 def _args_video(cod: str, cfg: dict | None = None) -> list:
@@ -81,7 +111,9 @@ def gerar_proxy(video: Path, pasta_analise: Path, duracao: float, cancelar=None,
                                nvenc=lambda: nvenc_funciona(ffmpeg, cfg, _args_video("nvenc"), "960x540"))  # fmt: skip
     if cod == "x264":
         print("Sem placa NVIDIA: a versão leve é feita no processador (mais devagar).", flush=True)
-    temp = destino.with_name("proxy.gerando.mp4")
+    # cada processo grava no seu arquivo: a analise e o editor podem refazer a copia ao mesmo tempo, e dois ffmpeg no mesmo
+    # arquivo deixavam uma copia que nao abre (issue #59)
+    temp = destino.with_name(f"proxy.gerando.{os.getpid()}.mp4")
     nome = "Versão leve para o editor"
 
     def comando(c):
@@ -105,7 +137,9 @@ def gerar_proxy(video: Path, pasta_analise: Path, duracao: float, cancelar=None,
                 print("A placa de vídeo não aceitou esse jeito; tentando de outro (mais devagar)...", flush=True)
             temp.unlink(missing_ok=True)
             r = _rodar(comando(c), duracao, etapa, nome, cancelar)
-            if r == 0 and temp.exists():
+            if r == 0 and not mp4_inteiro(temp):
+                r = 1  # o ffmpeg disse que deu certo, mas o arquivo nao abre
+            if r == 0:
                 cod = c
                 break
     except Cancelado:
@@ -147,6 +181,8 @@ def gerar_miniaturas(fonte: Path, video: Path, pasta_analise: Path, duracao: flo
         cmd.remove("-skip_frame")
         cmd.remove("nokey")
         if _rodar(cmd, duracao, etapa, "Miniaturas da timeline", cancelar) != 0:
+            for meia in pasta.glob("folha_*.png"):
+                meia.unlink(missing_ok=True)
             raise RuntimeError("não consegui criar as miniaturas da timeline.")
     info = {"versao": VERSAO_MINI, "assinatura": assinatura(video), "a_cada": MINI_A_CADA, "largura": MINI_LARG,
             "altura": MINI_ALT, "colunas": MINI_COLUNAS, "linhas": MINI_LINHAS,
@@ -154,6 +190,20 @@ def gerar_miniaturas(fonte: Path, video: Path, pasta_analise: Path, duracao: flo
     gravar_json(info_arq, info)
     progresso(*etapa, "Miniaturas da timeline", 1.0)
     return info
+
+
+def miniaturas_ou_nada(fonte: Path, video: Path, pasta_analise: Path, duracao: float, cancelar=None,
+                       etapa=(1, 1)) -> dict:  # fmt: skip
+    """As miniaturas sao so um enfeite da linha do tempo: se a copia leve nao deixa, tira do video original; se nem assim, segue
+    sem elas. Nunca derruba a analise inteira nem a copia leve que ja ficou pronta (issue #59)."""
+    for de_onde in dict.fromkeys((Path(fonte), Path(video))):
+        try:
+            return gerar_miniaturas(de_onde, video, pasta_analise, duracao, cancelar, etapa)
+        except RuntimeError as e:
+            registrar(f"cópia leve: miniaturas de {de_onde.name}", e)
+    print("Fiquei sem as miniaturas da linha do tempo; o resto segue normal.", flush=True)
+    progresso(*etapa, "Miniaturas da timeline", 1.0)
+    return {}
 
 
 def onde_esta_miniatura(info: dict, t: float):
@@ -175,7 +225,9 @@ def falta_copia_leve(pasta_projeto: Path, video: Path) -> bool:
     if not (pa / "som.json").exists() or not Path(video).exists():
         return False  # sem analise: o "Analisar" faz tudo
     info = ler_json(pasta_miniaturas(pa) / "miniaturas.json", {}) or {}
-    return not proxy_pronto(pa, video) or info.get("versao") != VERSAO_MINI or not info.get("folhas")
+    return not proxy_pronto(pa, video) or info.get("versao") != VERSAO_MINI or not (
+        info.get("folhas") or info.get("sem_miniaturas")
+    )
 
 
 def refazer_copia_leve(pasta_projeto: Path, cancelar=None):
@@ -189,7 +241,10 @@ def refazer_copia_leve(pasta_projeto: Path, cancelar=None):
     pa = pasta_projeto / "analise"
     pa.mkdir(parents=True, exist_ok=True)
     px = gerar_proxy(video, pa, dur, cancelar, (1, 2))
-    gerar_miniaturas(px, video, pa, dur, cancelar, (2, 2))
+    if not miniaturas_ou_nada(px, video, pa, dur, cancelar, (2, 2)):
+        # anota que tentou: sem isto o editor refaria a copia toda vez que abre
+        gravar_json(pasta_miniaturas(pa) / "miniaturas.json", {"versao": VERSAO_MINI, "assinatura": assinatura(video),
+                                                              "folhas": [], "sem_miniaturas": True})  # fmt: skip
 
 
 def adiantar_durante_transcricao(cfg: dict, ffmpeg=None) -> bool:

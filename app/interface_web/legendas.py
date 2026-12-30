@@ -183,7 +183,7 @@ def mudar(nome: str, n: int, palavras: list, censurar: bool, op: str, k: int, va
             palavras = revisao.excluir_linha(palavras, grupos[k])
         except ValueError as e:
             raise Aviso(str(e)) from None
-        nova_k = max(0, k - 1)
+        nova_k = max(0, min(k, len(grupos) - 2))  # fica na linha que veio para o lugar: Delete de novo tira a seguinte
     elif op == "inserir":
         palavras, _pos = revisao.inserir_linha_depois(palavras, grupos[k])
         nova_k = k + 1

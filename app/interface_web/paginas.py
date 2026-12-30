@@ -53,7 +53,10 @@ def conferir_fila() -> list:
         return avisos
     for item, _antes in mudados:
         if item["status"] in ("agendado", "publicado"):
-            marcar_no_projeto(item)
+            try:
+                marcar_no_projeto(item)
+            except Exception as e:  # noqa: BLE001 - um projeto com problema nao pode calar o aviso dos outros
+                registrar(f"publicação: não consegui anotar em {item.get('projeto')}", e)
         if item["status"] == "agendado":
             falta = "; ".join(item.get("avisos") or [])
             avisos.append({"texto": f"Agendado: {item['titulo'][:50]} · {texto_horario(item['horario'])}"
@@ -287,8 +290,8 @@ def _para_tela(it: dict, todos: list, contexto, direto: bool = False, titulos=()
             avisos.append("O vídeo longo deste projeto ainda não tem link, então o Short vai com o link do canal. "
                           "Para ir com o link do longo, publique o episódio junto (Publicar o episódio).")  # fmt: skip
     serie = it.get("serie") or {}
-    if it["tipo"] == "longo" and serie and f"#{serie.get('episodio')}" not in it["titulo"]:
-        avisos.append(f"Clique em “Aplicar no título e na data” para pôr o #{serie.get('episodio')} no título.")
+    if it["tipo"] == "longo" and serie and not series.tem_o_numero(it["titulo"], serie.get("episodio")):
+        avisos.append(f"Clique em “Aplicar no título e na data” para pôr o Ep. {serie.get('episodio')} no título.")
     video = it.get("video") or ""
     return {"id": it["id"], "tipo": it["tipo"], "projeto": it.get("projeto", ""), "titulo": it["titulo"],
             "titulo_lista": fila.titulo_na_lista(it), "horario": para_caixa(it["horario"]),

@@ -94,6 +94,7 @@ def da_serie(serie: str, pasta: str = "") -> dict:
     jogo = (perfil_serie.carregar(serie).get("jogo") if serie and perfil_serie.existe(serie) else "") or serie
     eps = (sm.episodios_da_pasta(Path(pasta)) if pasta else sm.episodios_dos_projetos(serie)) if serie else []
     return {"serie": serie, "lembra": lembra, "jogo": jogo, "proximo": pedido.proximo_episodio(serie) if serie else None,
+            "observacao": pedido.ultima_observacao(serie, [i.get("pedido") for i in reversed(_motor().dados["itens"])]),
             "categoria": (lembra or {}).get("categoria") or cat.sugerida(jogo) or _categoria_guardada(jogo),
             "episodios": [{"ep": e["ep"], "titulo": e["titulo"]} for e in eps]}  # fmt: skip
 

@@ -29,8 +29,10 @@ def _tempo(seg: float) -> str:
 
 def _video(pasta: Path) -> str:
     """O video que o player toca: a copia leve do editor, ou o original."""
-    leve = pasta / "analise" / "proxy.mp4"
-    if leve.exists():
+    from autoedit.proxy import arq_proxy, mp4_inteiro
+
+    leve = arq_proxy(pasta / "analise")
+    if mp4_inteiro(leve):
         return str(leve)
     original = str((ler_json(pasta / "projeto.json", {}) or {}).get("video") or "")
     return original if original and Path(original).exists() else ""

@@ -54,12 +54,13 @@ def gerados(base: Path) -> list:
 # timeline e os mosaicos que o Claude olhou. Da para mandar para a Lixeira: o editor refaz a versao leve e as
 # miniaturas sozinho quando abre (autoedit/proxy.py, "python -m autoedit.proxy"); os mosaicos so servem durante a
 # analise. Os .json da analise (som, imagem, cenas, fala...) NUNCA vao: sem eles seria preciso analisar tudo de novo.
-COPIA_LEVE = ("proxy.mp4", "proxy.gerando.mp4", "miniaturas", "mosaicos")
+COPIA_LEVE = ("proxy.mp4", "miniaturas", "mosaicos")
 
 
 def copia_leve(pasta: Path) -> list:
     """O que existe da copia leve do editor neste projeto."""
-    return [f for f in (pasta / "analise" / nome for nome in COPIA_LEVE) if f.exists()]
+    pela_metade = sorted((pasta / "analise").glob("proxy.gerando*.mp4"))  # o que sobrou de uma copia que parou no meio
+    return [f for f in (pasta / "analise" / nome for nome in COPIA_LEVE) if f.exists()] + pela_metade
 
 
 def video_original(pasta: Path):

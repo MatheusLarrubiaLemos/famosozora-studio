@@ -149,7 +149,7 @@ Atualize este arquivo quando mudar algo importante na estrutura.
   `efeitos\origem_dos_sons.json`). Ações que mudam começam com `config_`: a ponte não faz.
 - **Série** (`publicacao/series.py`): `ajustes.json` guarda `series` (`{nome: {episodio, dia, hora, playlist}}`, dia
   0 = segunda) e `ultima_serie`. `rascunho_longo` aplica a série quando o `edicao.json` tem `"serie": true` ou o
-  `projeto.json` já tem `serie`: "#N" no título (`titulo_com_numero`), próximo dia fixo (`proximo_dia_fixo`) e a
+  `projeto.json` já tem `serie`: "título - jogo - Ep. N" (`titulo_com_numero`), próximo dia fixo (`proximo_dia_fixo`) e a
   playlist da série. Na revisão, a linha SÉRIE (só no vídeo longo) e "Aplicar no título e na data"; no Confirmar,
   `series.lembrar` anota nos ajustes e no `projeto.json`.
 - **Link do longo no Short**: sem `link_video_completo` e com o episódio gerado (e não publicado), o `{link}` do Short
@@ -893,3 +893,13 @@ O plano, as decisões e as medições ficam em `docs/PLANO QUALIDADE.md`. Aqui f
   dos ruins (1,00 = sempre; 0,50 = cara ou coroa). Na linha de comando: `python -m qualidade.kit_ouro --conferir`.
 - A pasta `qualidade` só é importada quando um botão dela é apertado: um problema ali não pode parar os outros botões.
 - Testes: `testes/test_qualidade.py` (os lentos comparam a 1.20.0 com esta cópia usando vídeos de mentira).
+
+## Consertos da 1.34.0 que mudam regra
+- **Cópia leve inteira ou nada:** só vale `proxy.mp4` que passa em `proxy.mp4_inteiro` (tem o índice `moov` e nenhuma caixa cortada). Cada processo
+  grava em `proxy.gerando.<pid>.mp4` e troca no fim. Miniatura que falha não derruba a análise (`miniaturas_ou_nada`).
+- **Cortar vence o "manter":** `EstadoEditor.cortar` abre espaço (`_abrir_espaco`) nos trechos manuais ou revisados que estão por baixo. A divisão
+  com **D** na parte que fica existe só na tela, até apagar o pedaço.
+- **Vídeo longo na fila de publicação:** `info["longos_na_fila"]` (só com `fila_itens`, ou seja, nas listas) deixa a etapa "Agendado" feita e o passo
+  vira `na_fila`. Item com erro não conta: volta a pedir para publicar.
+- **Fila do Automático:** `Motor.tirar_da_fila` guarda a situação de antes e `voltar_para_a_fila` desfaz. "Postar todos" (`prontos.postar_todos`)
+  só abre uma revisão com todos; quem confirma é o dono.

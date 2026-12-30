@@ -205,7 +205,23 @@ def lembrar(serie: str, dados: dict):
         novo["jogo"] = d["jogo"]
     if d["tipo"] == "episodio" and d["episodio"]:
         novo["ultimo_episodio"] = max(d["episodio"], perfil.get("ultimo_episodio") or 0)
+    if d["observacao"]:  # nunca entra sozinha no proximo video: a tela oferece um botao (issue #54)
+        novo["ultima_observacao"] = d["observacao"]
     perfil_serie.salvar(serie, {**perfil, **novo, "pedido_em": datetime.now().isoformat(timespec="seconds")})
+
+
+def ultima_observacao(serie: str, pedidos=()) -> str:
+    """O que o dono escreveu na observacao do ultimo video desta serie. pedidos = os da fila, do mais novo para o mais velho: valem
+    para a serie de antes de o perfil guardar a observacao."""
+    from videos_longos import perfil_serie
+
+    nome = " ".join(str(serie or "").split())
+    if not nome:
+        return ""
+    guardada = perfil_serie.carregar(nome).get("ultima_observacao") if perfil_serie.existe(nome) else ""
+    da_fila = (d["observacao"] for d in pedidos if isinstance(d, dict) and d.get("observacao") and d.get("confirmado_em")
+               and str(d.get("serie") or "").casefold() == nome.casefold())  # fmt: skip
+    return str(guardada or next(da_fila, ""))
 
 
 def series_conhecidas() -> list:

@@ -160,6 +160,11 @@ def _episodio_gerado_em(pasta: Path):
     return max(datas) if datas else None
 
 
+def _ids_na_fila(info: dict) -> set:
+    """Os episodios (ou videos da serie) deste projeto que ja estao na fila de publicacao."""
+    return {(i.get("episodio") or {}).get("id") for i in info.get("longos_na_fila") or []} - {None}
+
+
 def numeros_longo(info: dict) -> dict:
     """{duracao, final, sugestoes, revisadas, outro, gerado_em, agendado_para, analisado} do video longo."""
     from videos_longos.outro import achar_outro
@@ -177,7 +182,7 @@ def numeros_longo(info: dict) -> dict:
             gerados = [eps.FALTA] * len(episodios)
         from publicacao.rascunhos import publicados
 
-        no_ar = set(publicados(info.get("projeto", {}), episodios))
+        no_ar = set(publicados(info.get("projeto", {}), episodios)) | _ids_na_fila(info)
         for e, g in zip(episodios, gerados):
             e["gerado"], e["agendado"] = g, e["id"] in no_ar
     return {
@@ -208,7 +213,7 @@ def etapas_longo(info: dict, numeros: dict) -> list:
                  "agendados": agendados >= n}  # fmt: skip
         return [(c, nome, feito[c]) for c, nome in ETAPAS_LONGO_VARIOS]
     gerado = info.get("episodio") == "ok"
-    agendado = bool(info.get("projeto", {}).get("episodio_publicado"))
+    agendado = bool(info.get("projeto", {}).get("episodio_publicado") or info.get("longos_na_fila"))
     revisados = gerado or agendado or (numeros.get("sugestoes", 0) > 0
                                        and numeros.get("revisadas", 0) >= numeros["sugestoes"])  # fmt: skip
     feito = {
@@ -255,7 +260,7 @@ def numeros_compilacao(info: dict) -> dict:
 
 
 def etapas_compilacao(info: dict, numeros: dict) -> list:
-    agendado = bool((info.get("projeto") or {}).get("episodio_publicado"))
+    agendado = bool((info.get("projeto") or {}).get("episodio_publicado") or info.get("longos_na_fila"))
     feito = {"montada": numeros.get("clipes", 0) > 0 or agendado,
              "gerada": bool(numeros.get("gerado_atual")) or agendado, "agendado": agendado}  # fmt: skip
     return [(c, nome, feito[c]) for c, nome in ETAPAS_RETROSPECTIVA]
@@ -278,6 +283,7 @@ def numeros_serie(info: dict) -> dict:
     videos = [v for v in final.get("videos") or [] if Path(str(v.get("arquivo") or "_")).exists()]
     escolher = duas_duracoes.falta_escolher(videos)  # as duas duracoes prontas: o dono assiste e escolhe
     pub = projeto.get("episodios_publicados") if isinstance(projeto.get("episodios_publicados"), dict) else {}
+    na_fila = _ids_na_fila(info)
     horarios = sorted(str(p.get("horario")) for p in pub.values() if isinstance(p, dict) and p.get("horario"))
     jogos = {str(f.get("jogo") or "").strip().lower() for f in projeto.get("fontes") or [] if isinstance(f, dict)}
     return {"serie": True, "fontes": len(projeto.get("fontes") or []), "momentos": len(roteiro.get("ordem") or []),
@@ -286,7 +292,7 @@ def numeros_serie(info: dict) -> dict:
             "resumo": (roteiro.get("duracao") or {}).get("texto") or "", "titulo": str(roteiro.get("titulo") or ""),
             "videos": [str(v.get("rotulo") or "") for v in videos], "gerado": bool(videos),
             "gerado_atual": bool(videos) and final.get("assinatura") == roteiro.get("assinatura_agora"),
-            "escolher": escolher, "agendados": sum(1 for v in videos if v.get("id") in pub),
+            "escolher": escolher, "agendados": sum(1 for v in videos if v.get("id") in pub or v.get("id") in na_fila),
             "agendado_para": horarios[0] if horarios else None}  # fmt: skip
 
 

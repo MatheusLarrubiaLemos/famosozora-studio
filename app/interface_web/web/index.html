@@ -205,6 +205,8 @@
                 <svg viewBox="0 0 24 24"><path d="m13 17 5-5-5-5M6 17l5-5-5-5"/></svg>
               </button>
               <div class="tempo"><span id="pl-agora">0:00:00</span><span class="sub"> / <span id="pl-total">0:00:00</span></span></div>
+              <button class="botao fantasma icone" id="pl-mudo"><svg viewBox="0 0 24 24" id="ic-volume"></svg></button>
+              <input type="range" id="pl-volume" min="0" max="100" value="100" aria-label="Volume">
               <div class="espaco"></div>
               <div class="abas ver" id="pl-ver" role="group" aria-label="O que tocar">
                 <button class="aba ativa" data-ver="editado" title="Pula o que sai e acelera o que acelera">Como vai ficar</button>
@@ -245,7 +247,8 @@
             <button class="botao pequeno-texto" id="tl-entrada" title="Marca aqui o começo do pedaço (I)"><kbd>I</kbd> Começo</button>
             <button class="botao pequeno-texto" id="tl-saida" title="Marca aqui o fim do pedaço (O)"><kbd>O</kbd> Fim</button>
             <button class="botao pequeno-texto" id="tl-cortar" title="Corta do começo ao fim marcados (X)"><kbd>X</kbd> Cortar o pedaço</button>
-            <button class="botao pequeno-texto" id="tl-dividir" title="Divide em dois o trecho que está debaixo do vídeo (D)"><kbd>D</kbd> Dividir trecho</button>
+            <button class="botao pequeno-texto" id="tl-dividir" title="Divide em dois no ponto em que o vídeo está (D)"><kbd>D</kbd> Dividir</button>
+            <button class="botao pequeno-texto" id="tl-excluir" title="Tira do vídeo o pedaço escolhido: clique nele na linha do tempo (Delete)" disabled><kbd>Del</kbd> Excluir</button>
             <button class="botao pequeno-texto" id="tl-marcador" title="Põe um marcador aqui: Short, capítulo ou nota (T)"><kbd>T</kbd> Marcador</button>
             <div class="espaco"></div>
             <div class="legenda" id="legenda"></div>
@@ -264,8 +267,8 @@
           <div class="atalhos sub">
             <span><kbd>Espaço</kbd> tocar</span>
             <span><kbd>←</kbd><kbd>→</kbd> 5 s</span>
-            <span><kbd>Ctrl</kbd> + roda = zoom</span>
-            <span>roda = andar</span>
+            <span>roda do mouse = zoom · <kbd>Shift</kbd> + roda = andar</span>
+            <span><kbd>D</kbd> dividir, clique no pedaço e <kbd>Del</kbd> tira</span>
             <span>botão direito = mais opções</span>
             <span>arraste a borda de um trecho para ajustar</span>
             <span><kbd>C</kbd> cortar · <kbd>A</kbd> acelerar · <kbd>M</kbd> manter (o trecho selecionado)</span>

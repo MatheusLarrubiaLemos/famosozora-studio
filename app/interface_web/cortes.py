@@ -368,6 +368,7 @@ def abrir_corte(nome: str, n: int) -> dict:
     import base64
 
     from autoedit import analisar
+    from autoedit.proxy import arq_proxy, mp4_inteiro
     from autoedit.sinais_audio import onda
     from interface_web.acoes import video_do_projeto
     from nucleo.registro import registrar
@@ -397,8 +398,8 @@ def abrir_corte(nome: str, n: int) -> dict:
     for posicoes in dividir_em_linhas(palavras):
         ws = [palavras[p] for p in posicoes]
         falas.append({"inicio": ws[0]["i"], "fim": ws[-1]["f"], "texto": " ".join(str(w["p"]).strip() for w in ws)})
-    proxy = pasta / "analise" / "proxy.mp4"
-    return {"n": n, "inicio": e.inicio, "fim": e.fim, "video": str(proxy if proxy.exists() else video), "falas": falas,
+    leve = arq_proxy(pasta / "analise")
+    return {"n": n, "inicio": e.inicio, "fim": e.fim, "video": str(leve if mp4_inteiro(leve) else video), "falas": falas,
             "onda": base64.b64encode(bytes(picos)).decode(), "onda_ms": ms, "novo": novo, "tem_som": bool(som),
             "aviso": aviso, **_conta_short(e)}  # fmt: skip
 

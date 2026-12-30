@@ -411,7 +411,7 @@ def test_descricao_padrao_do_canal_vai_no_fim_do_video_longo(tmp_path, monkeypat
     (tmp_path / "config").mkdir()
     (tmp_path / "config" / "descricao_padrao.txt").write_text(
         "// comentario\nSe inscreva: {canal}\n#gameplay #famosozora\n", encoding="utf-8")
-    assert comum.ler_descricao_padrao() == f"Se inscreva: {comum.CANAL_URL}\n#gameplay #famosozora"
+    assert comum.ler_descricao_padrao() == f"Se inscreva: {comum.CANAL_URL}\nDiscord do canal: {comum.DISCORD_URL}\n#gameplay #famosozora"
     assert "PADRÃO DO CANAL" in pedido_edicao.criterios() and "#gameplay" in pedido_edicao.criterios()
     pasta = tmp_path / "proj"
     (pasta / "episodio").mkdir(parents=True)

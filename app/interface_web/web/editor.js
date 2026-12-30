@@ -9,6 +9,8 @@ const ICONE = {
   pausar: '<rect x="6" y="4.5" width="4" height="15" rx="1"/><rect x="14" y="4.5" width="4" height="15" rx="1"/>',
   manter: '<path d="M20 6 9 17l-5-5"/>',
   cortar: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/>',
+  som: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>',
+  mudo: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="m16 9.5 5 5M21 9.5l-5 5"/>',
   acelerar: '<path d="m13 19 9-7-9-7zM2 19l9-7-9-7z"/>',
 };
 const VELOCIDADES = [0.5, 1, 1.5, 2, 3, 4];
@@ -30,6 +32,7 @@ class Editor {
     this.linha = new LinhaDoTempo($("linha"), {
       aoPular: (t) => this.pular(t),
       aoSelecionar: (k) => this.selecionar(k, false),
+      aoPedaco: (t, certo) => this.escolherPedaco(t, certo),
       aoAjustar: (k, lado, livre) => this.op("borda", { k, lado, livre }, { ...this._estado(), trechos: this.copiaAntesDoArrasto }),
       aoEpisodio: (k) => this.escolherEpisodio(k),
       aoDivisa: (k, t, livre) => this.op("ep_mover", { k, t, livre }),
@@ -73,6 +76,8 @@ class Editor {
     this.historico = [];
     this.futuro = [];
     this.selecionado = -1;
+    this.linha.divisoes = [];
+    this.linha.pedaco = null;
     this.episodio = 0;
     this.rodada = 1;
     this.pararEm = null;
@@ -80,13 +85,14 @@ class Editor {
     this.serie = d.serie;
   }
 
-  /** A copia leve foi para a Lixeira (Liberar espaco): refaz sozinha; enquanto isso o player usa o original. */
+  /** A copia leve sumiu (Liberar espaco) ou ficou pela metade: refaz sozinha; enquanto isso o player usa o original. */
   async _refazerCopia() {
     const nome = this.projeto.nome;
     if (this.app.tarefas.rodando().some((t) => t.modulo === "autoedit.proxy" && t.projeto === nome)) return;
     const r = await api("copia_leve", { p: nome });
     if (!r) return;
-    this.app.avisar("A cópia leve desta live tinha ido para a Lixeira: estou refazendo. Enquanto isso, o editor usa o vídeo original.", "info");
+    const porque = this.dados && this.dados.copia_estragada ? "A cópia leve desta live ficou pela metade e não abre" : "Esta live está sem a cópia leve";
+    this.app.avisar(`${porque}: estou fazendo outra. O seu vídeo original está inteiro, e o editor usa ele enquanto isso.`, "info");
     this.app.tarefas.seguir(r.tarefa, (t) => {
       if (t.situacao !== "ok" || !this.dados || this.projeto.nome !== nome) return false;
       this._novaMidia();
@@ -99,11 +105,13 @@ class Editor {
     const d = await (await fetch(`/api/editor?${this.q}`)).json().catch(() => null);
     if (!d || d.erro || !this.dados) return;
     const agora = this.video.currentTime;
-    Object.assign(this.dados, { onda: d.onda, onda_ms: d.onda_ms, miniaturas: d.miniaturas, falta_copia: d.falta_copia });
+    Object.assign(this.dados, { onda: d.onda, onda_ms: d.onda_ms, miniaturas: d.miniaturas, falta_copia: d.falta_copia, copia_estragada: d.copia_estragada });
     this.video.src = `/midia/video?${this.q}&v=${Date.now()}`;
     this.video.currentTime = agora;
+    const { divisoes, marcas } = this.linha;
     this.linha.carregar({ ...d, trechos: this.trechos, resultado: this.resultado, marcadores: this.marcadores, lista_episodios: this.listaEps },
       (nome) => `/midia/folha?${this.q}&f=${encodeURIComponent(nome)}`);
+    Object.assign(this.linha, { divisoes, marcas });
   }
 
   /** Os cortes da edicao do Claude nao sao trechos daqui (eles contam na faixa Resultado): quem mexe neles e a revisao. */
@@ -186,7 +194,7 @@ class Editor {
     const vez = async () => {
       const d = typeof dados === "function" ? dados() : dados;
       if (!this.dados || !d) return false;
-      const foto = JSON.parse(JSON.stringify(antes || this._estado()));
+      const foto = this._comDivisoes(antes || this._estado());
       const pedir = (mais = {}) => api("editor_mudar", { p: this.projeto.nome, estado: { ...this._estado(), ...porCima }, op, ...d, ...mais });
       let r = await pedir();
       if (r && r.pergunta) r = (await this.app.dialogo.confirmar({ titulo: "Pedaço protegido", texto: r.pergunta, sim: "Cortar mesmo assim", perigo: true })) ? await pedir({ forcar: true }) : null;
@@ -211,6 +219,9 @@ class Editor {
     return this.fila;
   }
 
+  /** A foto do Desfazer: a edicao e onde voce dividiu (as divisoes sao so da tela: sozinhas nao mudam o video). */
+  _comDivisoes(estado) { return JSON.parse(JSON.stringify({ ...estado, divisoes: this.linha.divisoes })); }
+
   _paraLinha() {
     return { marcadores: this.marcadores, protegidos: this.protegidos, lista_episodios: this.listaEps };
   }
@@ -229,6 +240,7 @@ class Editor {
     if (alvo) this.selecionado = this.trechos.findIndex((t) => Math.abs(t.inicio - alvo.inicio) < 0.5 || Math.abs(t.fim - alvo.fim) < 0.5);
     this.linha.definirTrechos(this.trechos, this.resultado);
     this.linha.selecionar(this.selecionado);
+    this.linha.pedaco = null;
     this.linha.episodio = this.episodio;
     this.linha.definirResto(this._paraLinha());
     [...$("ed-versoes").children].forEach((b, k) => b.classList.toggle("ativa", !!(this.versoes || [])[k] && this.versoes[k].chave === this.versao));
@@ -244,6 +256,7 @@ class Editor {
     $("ed-refazer").disabled = !this.futuro.length;
     this._lista();
     this._listaEpisodios();
+    this._botoesDeCorte();
   }
 
   // ------------------------------------------------ salvar
@@ -295,9 +308,11 @@ class Editor {
     const vez = async () => {
       if (!de.length || !this.dados) return;
       const foto = de.pop();
-      const r = await api("editor_mudar", { p: this.projeto.nome, estado: foto, op: "trechos" });
+      const { divisoes, ...estado } = foto;
+      const r = await api("editor_mudar", { p: this.projeto.nome, estado, op: "trechos" });
       if (!r) { de.push(foto); return; }
-      para.push(JSON.parse(JSON.stringify(this._estado())));
+      para.push(this._comDivisoes(this._estado()));
+      this.linha.divisoes = divisoes || [];
       this.versao = foto.versao;
       this.serie = foto.serie;
       this._receber(r, this.trechos[this.selecionado]);
@@ -320,12 +335,70 @@ class Editor {
   marcar(lado) {
     this.linha.marcas[lado] = Math.round(this.video.currentTime * 1000) / 1000;
     this.linha.sujo = true;
+    this._botoesDeCorte();
+  }
+
+  /** Marcou o comeco e o fim: o "Cortar o pedaco" fica laranja, porque e o que falta apertar. Idem o Excluir com algo escolhido. */
+  _botoesDeCorte() {
+    const { a, b } = this.linha.marcas, tr = this.trechos && this.trechos[this.selecionado];
+    $("tl-cortar").classList.toggle("principal", a != null && b != null);
+    $("tl-excluir").disabled = !this.linha.pedaco && !tr;
+  }
+
+  /** O pedaco que fica no ponto t: vai de uma divisao (ou de um corte) ate a proxima. */
+  _pedacoEm(t) {
+    const r = this._noResultado(t);
+    if (r && r.acao === "cortar") return null;
+    let inicio = 0, fim = this.dados.duracao;
+    const borda = (x) => { if (x <= t) inicio = Math.max(inicio, x); else fim = Math.min(fim, x); };
+    for (const x of this.resultado) if (x.acao === "cortar") { borda(x.fim > t ? x.inicio : x.fim); }
+    this.linha.divisoes.forEach(borda);
+    return { inicio, fim };
+  }
+
+  /** Clicou na trilha: escolhe o pedaco. Nas imagens e no som so vale se voce ja dividiu ali (senao e so para andar pelo video). */
+  escolherPedaco(t, certo) {
+    if (!this.dados || t < 0 || t > this.dados.duracao) return;
+    const p = this._pedacoEm(t), dividido = p && this.linha.divisoes.some((d) => d === p.inicio || d === p.fim);
+    this.linha.pedaco = p && (certo || dividido) ? p : null;
+    if (this.linha.pedaco) this.selecionar(-1, false);
+    this.linha.sujo = true;
+    this._botoesDeCorte();
+  }
+
+  /** D: em cima de uma sugestao ou de um corte, divide ele; no que fica no video, passa a tesoura ali (dois pedacos). */
+  dividir() {
+    if (!this.dados) return;
+    const t = Math.round(this.video.currentTime * 1000) / 1000;
+    if (this.trechos.some((x) => x.acao !== "manter" && t > x.inicio && t < x.fim)) return this.op("dividir", { t });
+    const p = this._pedacoEm(t);
+    if (!p || t - p.inicio < 0.05 || p.fim - t < 0.05) return this.app.avisar("Aqui já está dividido. Leve o vídeo até outro ponto.");
+    this.historico.push(this._comDivisoes(this._estado()));
+    this.futuro = [];
+    this.linha.divisoes = [...this.linha.divisoes, t].sort((x, y) => x - y);
+    this.linha.pedaco = null;
+    this.linha.sujo = true;
+    $("ed-desfazer").disabled = false;
+    $("ed-refazer").disabled = true;
+    this._botoesDeCorte();
+    if (!this.jaExplicou) this.app.avisar("Dividido. Clique no pedaço que você quer tirar e aperte Delete.", "ok");
+    this.jaExplicou = true;
+  }
+
+  /** Delete: tira do video o pedaco escolhido. Num corte seu, desfaz o corte (como sempre foi); numa sugestao, corta. */
+  async excluir() {
+    const p = this.linha.pedaco, t = this.trechos[this.selecionado];
+    if (p) {
+      const r = await this.op("cortar", { a: p.inicio, b: p.fim });
+      if (r) this.app.avisar(`Tirei ${tempoTxt(p.fim - p.inicio, true)} do vídeo (Ctrl+Z desfaz).`, "ok");
+    } else if (t) this.op(t.origem === "manual" && t.acao !== "manter" ? "apagar" : "acao", { k: this.selecionado, como: "cortar" });
+    else this.app.avisar("Clique na faixa Resultado no pedaço que você quer tirar. Para separar um pedaço, use Dividir (D).");
   }
 
   async cortarMarcado() {
     const { a, b } = this.linha.marcas;
     if (a == null || b == null) return this.app.avisar("Marque o começo (I) e o fim (O) do pedaço antes de cortar.");
-    if (await this.op("cortar", { a, b })) { this.linha.marcas = {}; this.linha.sujo = true; }
+    if (await this.op("cortar", { a, b })) { this.linha.marcas = {}; this.linha.sujo = true; this._botoesDeCorte(); }
   }
 
   /** Enter e Backspace: decide a sugestao escolhida e ja vai para a proxima. */
@@ -377,6 +450,11 @@ class Editor {
       if (tr.origem === "manual") itens.push({ texto: "Apagar este corte meu", fazer: () => this.op("apagar", { k }) });
       itens.push(null);
     }
+    if (!tr) {
+      const p = this._pedacoEm(t);
+      if (p) itens.push({ texto: `Excluir este pedaço (${tempoTxt(p.fim - p.inicio, true)})`, fazer: () => { this.linha.pedaco = p; this.excluir(); } });
+      itens.push({ texto: "Dividir aqui (D)", fazer: () => { this.pular(t); this.video.currentTime = t; this.dividir(); } }, null);
+    }
     itens.push({ texto: "Criar um Short daqui", fazer: () => this.op("short", { t }) }, { texto: "Marcar um Short aqui", fazer: () => this.marcador("short", t) },
       { texto: "Capítulo aqui…", fazer: () => this.marcador("capitulo", t) }, { texto: "Nota aqui…", fazer: () => this.marcador("nota", t) });
     if (a != null && b != null) itens.push({ texto: "Cortar o pedaço marcado (X)", fazer: () => this.cortarMarcado() }, { texto: "O pedaço marcado é a introdução", fazer: async () => { if (await this.op("introducao", { a, b })) { this.linha.marcas = {}; this.linha.sujo = true; } } });
@@ -426,8 +504,8 @@ class Editor {
 
   atalhos() {
     const lista = ["Espaço ou K: tocar e pausar", "J e L: mais devagar e mais rápido", "← e →: 5 segundos (vírgula e ponto: quadro a quadro)", "Ctrl + ← e →: corte anterior e próximo",
-      "I e O: começo e fim do pedaço", "X: cortar o pedaço marcado", "D: dividir o trecho", "T: marcador", "N e B: próxima sugestão e a anterior", "Enter e Backspace: aceitar e recusar a sugestão",
-      "C, A e M: cortar, acelerar e manter o trecho escolhido", "Delete: apagar um corte seu", "+ e −: aproximar e afastar", "Ctrl+Z e Ctrl+Y: desfazer e refazer", "Ctrl+S: salvar", "Alt ao arrastar: não gruda na palavra"];
+      "I e O: começo e fim do pedaço", "X: cortar o pedaço marcado", "D: dividir no ponto do vídeo", "Delete: tirar o pedaço escolhido (ou apagar um corte seu)", "T: marcador", "N e B: próxima sugestão e a anterior", "Enter e Backspace: aceitar e recusar a sugestão",
+      "C, A e M: cortar, acelerar e manter o trecho escolhido", "Roda do mouse: aproximar e afastar (+ e −)", "Shift + roda: andar para os lados", "↑ e ↓: volume", "S: tirar e pôr o som", "Ctrl+Z e Ctrl+Y: desfazer e refazer", "Ctrl+S: salvar", "Alt ao arrastar: não gruda na palavra"];
     this.app.dialogo.mostrar({ titulo: "Atalhos do editor", lista });
   }
 
@@ -547,11 +625,13 @@ class Editor {
 
   selecionar(k, pular = true) {
     this.selecionado = k;
+    if (k >= 0) this.linha.pedaco = null;
     this.linha.selecionar(k);
     const t = this.trechos[k];
     if (t && pular) { this.pular(t.inicio); this.linha.mostrar(t.inicio, t.fim); }
     document.querySelectorAll("#lista-cortes .item").forEach((el) => el.classList.toggle("selecionado", Number(el.dataset.k) === k));
     document.querySelector(`#lista-cortes .item[data-k="${k}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    this._botoesDeCorte();
   }
 
   // ------------------------------------------------ player
@@ -631,7 +711,11 @@ class Editor {
     $("ed-refazer").onclick = () => this.refazer();
     this.video.addEventListener("play", () => { $("ic-tocar").innerHTML = ICONE.pausar; });
     this.video.addEventListener("pause", () => { $("ic-tocar").innerHTML = ICONE.tocar; });
-    this.video.addEventListener("error", () => this.app.avisar("O player não conseguiu abrir este vídeo."));
+    this.video.addEventListener("error", () => {
+      if (!this.dados || !this.dados.tem_video || this.dados.falta_copia) return; // sem video, ou ja estou fazendo a copia que abre
+      this.app.avisar("O player não conseguiu abrir este vídeo.");
+    });
+    this._volume();
 
     const vel = $("pl-velocidades");
     vel.innerHTML = VELOCIDADES.map((v) => `<button data-v="${v}" class="${v === 1 ? "ativa" : ""}">${v}x</button>`).join("");
@@ -647,7 +731,8 @@ class Editor {
     $("tl-entrada").onclick = () => this.marcar("a");
     $("tl-saida").onclick = () => this.marcar("b");
     $("tl-cortar").onclick = () => this.cortarMarcado();
-    $("tl-dividir").onclick = () => this.op("dividir", { t: this.video.currentTime });
+    $("tl-dividir").onclick = () => this.dividir();
+    $("tl-excluir").onclick = () => this.excluir();
     $("tl-marcador").onclick = () => this.marcador();
     $("sug-antes").onclick = () => this.irSugestao(true);
     $("sug-depois").onclick = () => this.irSugestao(false);
@@ -696,10 +781,10 @@ class Editor {
         if (alvo != null) this.pular(alvo);
         return;
       }
-      const letras = { i: () => this.marcar("a"), o: () => this.marcar("b"), x: () => this.cortarMarcado(), d: () => this.op("dividir", { t: this.video.currentTime }), t: () => this.marcador(),
+      const letras = { i: () => this.marcar("a"), o: () => this.marcar("b"), x: () => this.cortarMarcado(), d: () => this.dividir(), t: () => this.marcador(),
         n: () => this.irSugestao(false), b: () => this.irSugestao(true), enter: () => this.decidir("aceitar"), backspace: () => this.decidir("recusar"),
         j: () => this._velocidade(-1), l: () => this._velocidade(1), ",": () => this.pular(this.video.currentTime - 1 / 30), ".": () => this.pular(this.video.currentTime + 1 / 30), "?": () => this.atalhos(),
-        delete: () => { const t = this.trechos[this.selecionado]; if (t) this.op(t.origem === "manual" ? "apagar" : "acao", { k: this.selecionado, como: "cortar" }); } };
+        delete: () => this.excluir(), s: () => $("pl-mudo").click(), arrowup: () => this._mudarVolume(0.05), arrowdown: () => this._mudarVolume(-0.05) };
       if (letras[k]) { e.preventDefault(); letras[k](); return; }
       if (k === " " || k === "k") { e.preventDefault(); this.tocarPausar(); }
       else if (k === "arrowleft") this.pular(this.video.currentTime - 5);
@@ -708,6 +793,34 @@ class Editor {
       else if (k === "-") this.linha.definirZoom(this.linha.zoomAtual() - 0.1);
       else if (this.selecionado >= 0 && { c: 1, a: 1, m: 1 }[k]) this.definirAcao(this.selecionado, { c: "cortar", a: "acelerar", m: "manter" }[k]);
     });
+  }
+
+  /** O volume do player: so para voce ouvir (nao muda o som do video pronto). Fica lembrado neste PC. */
+  _volume() {
+    const barra = $("pl-volume"), v = this.video;
+    let guardado = {};
+    try { guardado = JSON.parse(localStorage.getItem("volume_do_editor")) || {}; } catch (e) { /* sem memoria: 100% */ }
+    v.volume = guardado.volume >= 0 && guardado.volume <= 1 ? guardado.volume : 1;
+    v.muted = !!guardado.mudo;
+    const mostrar = () => {
+      const sem = v.muted || !v.volume;
+      barra.value = v.muted ? 0 : Math.round(v.volume * 100);
+      barra.title = `Volume: ${barra.value}%`;
+      $("ic-volume").innerHTML = sem ? ICONE.mudo : ICONE.som;
+      $("pl-mudo").title = sem ? "Voltar o som (S)" : "Tirar o som (S)";
+      $("pl-mudo").setAttribute("aria-label", $("pl-mudo").title);
+      try { localStorage.setItem("volume_do_editor", JSON.stringify({ volume: v.volume, mudo: v.muted })); } catch (e) { /* tudo bem */ }
+    };
+    barra.oninput = () => { v.muted = false; v.volume = barra.value / 100; };
+    barra.onchange = () => barra.blur(); // o teclado volta a ser o do editor
+    $("pl-mudo").onclick = () => { if (!v.volume) { v.volume = 0.5; v.muted = false; } else v.muted = !v.muted; };
+    v.addEventListener("volumechange", mostrar);
+    mostrar();
+  }
+
+  _mudarVolume(passo) {
+    this.video.volume = Math.max(0, Math.min(1, Math.round((this.video.volume + passo) * 100) / 100));
+    this.video.muted = false;
   }
 
   _velocidade(passo) {

@@ -25,7 +25,7 @@ def _motor():
 
 
 SO_LER = ("automatico_estado", "automatico_diario", "automatico_antigas", "automatico_series", "automatico_musicas", "prontos_postar",
-          "automatico_segurar", "automatico_descartados")  # fmt: skip
+          "automatico_segurar", "automatico_descartados", "automatico_tirados", "prontos_postar_todos")  # fmt: skip
 
 
 def _na_segunda_janela(acao: str):
@@ -122,9 +122,68 @@ def _achar(dados: dict) -> tuple:
 # ------------------------------------------------------------------ os botoes de cada video
 def postar(dados: dict) -> dict:
     """Abre a revisao antes de publicar deste video, com o titulo e a thumb escolhidos. Nada vai para o YouTube aqui."""
+    from interface_web import paginas
+
+    return {"revisao": paginas._retrato_revisao(_abrir_revisao(*_achar(dados)))}
+
+
+def postar_todos() -> dict:
+    """Todos os prontos numa revisao so (issue #59): os videos longos em dias seguidos, o episodio mais velho primeiro, e os Shorts
+    depois, um por dia. Junto com o longo, o Short ja leva o link dele. Quem confirma e o dono, e la da para tirar um."""
+    from interface_web import paginas
+    from publicacao import fila
+    from publicacao.horario import dias_para_o_estoque, em_brasilia, iso, proximo_dia_livre
+    from publicacao.ordem_shorts import hora_dos_shorts
+
+    itens, fora = [], []
+    for v in sorted(lista(de_novo=True), key=lambda v: (v["tipo"] == "short", v["gravado_em"])):
+        item = _motor().item(v["item"])
+        try:
+            itens += paginas._revisoes.pop(_abrir_revisao(item, v))
+        except Aviso as e:  # um que nao da para postar agora nao segura os outros
+            fora.append(f"{v['titulo'][:60]}: {e}")
+    if not itens:
+        raise Aviso("\n".join(["Nenhum vídeo para postar agora.", *fora]))
+    longos, shorts = ([i for i in itens if i["tipo"] == t] for t in ("longo", "short"))
+    _em_dias_seguidos(longos)
+    do_longo = {i["projeto"]: i["horario"] for i in reversed(longos)}  # o Short sai depois do video longo dele
+    hora, ocupados = hora_dos_shorts(), fila.horarios_de_shorts()
+    for i in sorted(shorts, key=lambda i: str(do_longo.get(i["projeto"]) or "")):
+        ref = do_longo.get(i["projeto"])
+        quando = proximo_dia_livre(ocupados, hora, em_brasilia(ref)) if ref else dias_para_o_estoque(ocupados, 1, hora)[0]
+        ocupados.append(quando)
+        i["horario"] = iso(quando)
+    return {"revisao": paginas.abrir_revisao(itens), "fora": fora}
+
+
+def _em_dias_seguidos(longos: list):
+    """Dois videos longos nunca no mesmo dia, nem dois episodios com o mesmo numero na mesma serie."""
+    from publicacao import ligacoes, series
+    from publicacao.horario import em_brasilia, iso
+
+    dias, numeros = set(), set()
+    for it in longos:
+        serie = it.get("serie") or {}
+        if serie.get("nome"):
+            numero, nome = int(serie.get("episodio") or 1), serie["nome"].casefold()
+            while (nome, numero) in numeros:
+                numero += 1
+            numeros.add((nome, numero))
+            if numero != serie.get("episodio"):
+                serie["episodio"] = numero
+                it["titulo"] = series.titulo_com_numero(it["titulo"], serie["nome"], numero)
+                ligacoes.aplicar(it)
+        quando = em_brasilia(it["horario"])
+        while quando.date() in dias:
+            quando += timedelta(days=7 if isinstance(serie.get("dia"), int) else 1)
+        dias.add(quando.date())
+        it["horario"] = iso(quando)
+
+
+def _abrir_revisao(item: dict, v: dict) -> str:
+    """O codigo da revisao com o rascunho deste video, ja com o titulo e a thumb que o dono escolheu no cartao."""
     from interface_web import embalagem, paginas
 
-    item, v = _achar(dados)
     if v["tipo"] == "short":
         rev = paginas.revisar_shorts(v["projeto"], [int(v["video"].split(":")[1])])
     else:
@@ -145,7 +204,12 @@ def postar(dados: dict) -> dict:
                 registrar(f"prontos: não usei a sugestão de {o_que} em {v['projeto']}", e)
     if escrito := (item.get("titulos") or {}).get(v["video"]):
         it["titulo"] = escrito
-    return {"revisao": paginas._retrato_revisao(rev["id"])}
+    return rev["id"]
+
+
+def tirados() -> dict:
+    """As gravacoes que o dono tirou da fila e ainda da para trazer de volta."""
+    return {"gravacoes": [{"item": i["id"], "nome": i["nome"]} for i in _motor().tirados()]}
 
 
 def trocar(dados: dict) -> dict:
@@ -434,6 +498,8 @@ def executar(acao: str, dados: dict) -> dict | None:
         "automatico_diario": lambda: {"diario": diario.ler(int(dados.get("quantas") or 200))},
         "automatico_tentar": lambda: fazer(_motor().tentar_de_novo(id_)),
         "automatico_tirar": lambda: fazer(_motor().tirar_da_fila(id_)),
+        "automatico_tirados": tirados,
+        "automatico_voltar": lambda: fazer(_motor().voltar_para_a_fila(id_)),
         "automatico_antigas": antigas,
         "automatico_escolher": escolher_videos,
         "automatico_incluir": lambda: fazer(_motor().incluir(str(dados.get("chave") or ""))),
@@ -453,6 +519,7 @@ def executar(acao: str, dados: dict) -> dict | None:
         "automatico_serie": lambda: {"item": _motor().fazer_serie(str(dados.get("serie") or ""))["id"]},
         "automatico_desfazer": lambda: desfazer_decisoes(dados),
         "prontos_postar": lambda: postar(dados),
+        "prontos_postar_todos": postar_todos,
         "prontos_trocar": lambda: trocar(dados),
         "prontos_descartar": lambda: descartar(dados),
         "prontos_voltar": lambda: trazer_de_volta(dados),

@@ -5,7 +5,7 @@
 // acoes.py e paginas.py).
 "use strict";
 
-const COR_SITUACAO = { pronto: "ok", agendar: "vez", revisar: "vez", publicar: "vez", gerar: "vez", cortes: "vez",
+const COR_SITUACAO = { pronto: "ok", na_fila: "ok", agendar: "vez", revisar: "vez", publicar: "vez", gerar: "vez", cortes: "vez",
   transcrever: "vez", editar: "vez", retro_revisar: "vez", retro_montar: "",
   serie_revisar: "vez", serie_analisar: "vez", serie_escolher: "vez" };
 
@@ -99,7 +99,7 @@ class TelaProjetos {
     sub.dataset.sub = "";
     if (!sub.parentElement) this.el.querySelector(".tela-topo div").appendChild(sub);
     const meus = this.itens.filter((i) => !i.so_fonte);
-    const faltam = meus.filter((i) => i.codigo !== "pronto" && i.codigo !== "sem_corte").length;
+    const faltam = meus.filter((i) => !["pronto", "sem_corte", "na_fila"].includes(i.codigo)).length;
     sub.textContent = `${meus.length} projeto${meus.length === 1 ? "" : "s"}` + (faltam ? ` · ${faltam} esperando você` : "");
     this.arrumarEscolhido();
     this.desenharLista();
@@ -208,7 +208,7 @@ class TelaProjetos {
       return;
     }
     const rodando = this.app.tarefas.rodando().filter((t) => t.projeto === i.nome);
-    const pronto = i.codigo === "pronto";
+    const pronto = i.codigo === "pronto" || i.codigo === "na_fila";
     caixa.innerHTML = `
       <section class="passo passo-projeto">
         <div class="passo-texto">
@@ -263,6 +263,8 @@ class TelaProjetos {
       if (await api("escolha_sugestoes", { p })) app.avisar("O Claude está dando a nota das sugestões da série. Acompanhe em Rodando agora.");
     } else if (acao === "revisar") {
       app.janelas.revisarShorts(p);
+    } else if (acao === "ver_publicacao") {
+      app.mostrarTela("publicacao");
     } else if (acao === "publicar") {
       app.janelas.publicarDe(api("publicar", { p }));
     } else if (acao === "link") {

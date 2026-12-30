@@ -115,7 +115,7 @@ def test_versao_leve_tenta_a_placa_inteira_e_depois_os_outros_jeitos(tmp_path, m
         jeito = "gpu" if "scale_cuda" in " ".join(cmd) else ("x264" if "libx264" in cmd else "nvenc")
         usados.append(jeito)
         if jeito in respostas_ok:
-            Path(cmd[-1]).write_bytes(b"proxy")
+            Path(cmd[-1]).write_bytes(b"\0\0\0\x08moov")  # um MP4 minusculo, mas inteiro
             return 0
         return 1
 

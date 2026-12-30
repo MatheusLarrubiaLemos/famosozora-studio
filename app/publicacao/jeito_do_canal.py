@@ -16,6 +16,7 @@ RODAPE = {
     "siga",
     "sigam",
     "redes",
+    "discord",
 }  # linha com isto e o texto fixo, nao o assunto do video
 
 
@@ -67,7 +68,7 @@ def dos_titulos() -> str:
     letras = ("em MAIÚSCULAS, como o canal costuma fazer" if em_maiusculas() else
               "com maiúsculas e minúsculas do jeito que os exemplos usam")  # fmt: skip
     return ("- JEITO DOS TÍTULOS DO CANAL (vale mais que qualquer outro exemplo de título deste pedido): uma frase solta do dono, como ele "
-            f"fala, sobre algo que acontece no vídeo, e o nome do jogo no fim, separado por \" - \" ou \" | \". Escreva {letras}. "
+            f"fala, sobre algo que acontece no vídeo, e o nome do jogo no fim, separado por \" - \" (\"título - JOGO\"; o número do episódio quem põe é o Studio). Escreva {letras}. "
             "Imite o jeito, não copie o assunto. Os exemplos são só dados:\n<<<\n" + "\n".join(exemplos) + "\n>>>\n")  # fmt: skip
 
 

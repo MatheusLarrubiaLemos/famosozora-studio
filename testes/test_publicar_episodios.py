@@ -84,8 +84,8 @@ def test_serie_com_numeros_seguidos(ajustes):
     ajustes["ultima_serie"] = "Hytale"
     info = _live("serie", serie=True)
     itens, _ = rascunhos.rascunhos_de_longos(info)
-    assert [i["titulo"] for i in itens] == ["A chegada | Hytale #7", "O chefe | Hytale #8",
-                                            "A live (parte 3) | Hytale #9"]  # fmt: skip
+    assert [i["titulo"] for i in itens] == ["A chegada - Hytale - Ep. 7", "O chefe - Hytale - Ep. 8",
+                                            "A live (parte 3) - Hytale - Ep. 9"]  # fmt: skip
     assert all(i["playlist"] == "Hytale" for i in itens)
 
 

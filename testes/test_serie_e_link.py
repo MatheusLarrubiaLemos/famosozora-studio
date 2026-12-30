@@ -32,11 +32,18 @@ def test_proximo_dia_fixo():
 
 
 def test_titulo_com_numero():
-    assert series.titulo_com_numero("Construí uma base", "Hytale", 4) == "Construí uma base | Hytale #4"
-    assert series.titulo_com_numero("Hytale: a base gigante", "Hytale", 4) == "Hytale: a base gigante #4"
-    assert series.titulo_com_numero("Hytale: a base #3", "Hytale", 4) == "Hytale: a base #4"  # troca o numero
+    assert series.titulo_com_numero("Construí uma base", "Hytale", 4) == "Construí uma base - Hytale - Ep. 4"
+    assert series.titulo_com_numero("Hytale: a base gigante", "Hytale", 4) == "Hytale: a base gigante - Ep. 4"
+    assert series.titulo_com_numero("Hytale: a base #3", "Hytale", 4) == "Hytale: a base - Ep. 4"  # troca o numero
+    # o jogo que o titulo ja traz no fim fica como o canal escreve, e aplicar duas vezes da no mesmo
+    assert series.titulo_com_numero("NÃO ERA O FILHO DELA | MARIO 64", "Super Mario 64", 2) == "NÃO ERA O FILHO DELA - MARIO 64 - Ep. 2"
+    assert series.titulo_com_numero("Pulei - e caí", "Hytale", 2) == "Pulei - e caí - Hytale - Ep. 2"
+    for velho in ("Caí | Hytale #3", "Caí - Hytale - Ep. 3", "Caí | HYTALE Ep. 3"):
+        novo = series.titulo_com_numero(velho, "Hytale", 4)
+        assert novo.casefold() == "caí - hytale - ep. 4" and series.titulo_com_numero(novo, "Hytale", 4) == novo
+    assert series.tem_o_numero("Caí - Hytale - Ep. 4", 4) and series.tem_o_numero("Caí #4", 4) and not series.tem_o_numero("Caí - Ep. 41", 4)
     longo = series.titulo_com_numero("x" * 120, "Hytale", 12)
-    assert len(longo) == 100 and longo.endswith("… | Hytale #12")
+    assert len(longo) == 100 and longo.endswith("… - Hytale - Ep. 12")
 
 
 def test_sugestao_aplicar_e_lembrar(ajustes, monkeypatch, tmp_path):
@@ -46,7 +53,7 @@ def test_sugestao_aplicar_e_lembrar(ajustes, monkeypatch, tmp_path):
     item = {"tipo": "longo", "projeto": "ep4", "titulo": "A base", "horario": "2026-12-17T18:00:00-03:00",
             "playlist": ""}  # fmt: skip
     series.aplicar(item, {"nome": "Hytale", "episodio": 1, "dia": 4, "playlist": "Hytale"}, QUARTA_10H)
-    assert item["titulo"] == "A base | Hytale #1"
+    assert item["titulo"] == "A base - Hytale - Ep. 1"
     assert item["horario"].startswith("2026-12-18T18:00")  # a sexta seguinte, no mesmo horario
     assert item["playlist"] == "Hytale" and item["serie"] == {"nome": "Hytale", "episodio": 1, "dia": 4}
     monkeypatch.setattr(comum, "PASTA_SHORTS", tmp_path)

@@ -277,7 +277,7 @@ def _etapas_longo(pasta, video, dur, pa, cfg, camera, jogo, evento, parar, aviso
             px, pa, dur, cancelar=parar, etapa=(n + 1 if ouvir else 2, n))),
         "imagem": lambda: etapa("imagem", lambda: sinais_video.medir(
             px, pa, dur, camera, jogo, cancelar=parar, etapa=(3, n), so_quadros_chave=True)),
-        "miniaturas": lambda: etapa("miniaturas", lambda: proxy.gerar_miniaturas(px, video, pa, dur, parar, (4, n))),
+        "miniaturas": lambda: etapa("miniaturas", lambda: proxy.miniaturas_ou_nada(px, video, pa, dur, parar, (4, n))),
     }  # fmt: skip
     if ouvir:
         tarefas["sons"] = lambda: etapa("sons", lambda: _escutar_sons(video, pasta, parar, avisos, (2, n)))

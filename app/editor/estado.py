@@ -179,10 +179,24 @@ class EstadoEditor:
         if b - a < 0.05:
             return None
         novo = self._novo(a, b, forcar=forcar)
+        self._abrir_espaco(novo["inicio"], novo["fim"])
         self.trechos.append(novo)
         self._mudou()
         self.selecionado = self.trechos.index(novo)
         return self.selecionado
+
+    def _abrir_espaco(self, a: float, b: float):
+        """O corte de agora vale mais que um "manter" ou "acelerar" de antes: tira de a ate b o que voce ja tinha decidido ali.
+        Sem isto, cortar um pedaco com uma sugestao recusada dentro nao tirava nada (issues #55 e #56)."""
+        ficam = []
+        for x in self.trechos:
+            if x["acao"] == "cortar" or tr.prioridade(x) < 2 or x["fim"] <= a or x["inicio"] >= b:
+                ficam.append(x)
+                continue
+            for ini, fim in ((x["inicio"], a), (b, x["fim"])):
+                if fim - ini >= 0.05:
+                    ficam.append(dict(x, inicio=round(ini, 3), fim=round(fim, 3)))
+        self.trechos = ficam
 
     def marcar(self, a: float, b: float, acao: str, vel: float | None = None, forcar=False) -> int | None:
         a, b = self.limitar(a), self.limitar(b)

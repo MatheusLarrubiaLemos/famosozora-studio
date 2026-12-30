@@ -1,6 +1,6 @@
 # Series do canal (ex.: "Hytale"): o Studio lembra, para cada serie, o numero do ultimo episodio publicado, o dia
 # fixo da semana em que ela sai, o horario e a playlist. Ao publicar o proximo episodio, ele ja vem com o numero
-# certo no titulo ("... #4"), agendado no dia fixo e na playlist da serie.
+# certo no titulo ("... - Hytale - Ep. 4"), agendado no dia fixo e na playlist da serie.
 # Fica nos ajustes deste PC (ajustes.json), na chave "series": {"Hytale": {"episodio": 3, "dia": 2, "hora": "18:00",
 # "playlist": "Hytale"}}, e "ultima_serie" (a serie sugerida para o proximo episodio). "dia": 0 = segunda ... 6 =
 # domingo, ou None (sem dia fixo).
@@ -15,7 +15,9 @@ from publicacao.horario import FOLGA_MINUTOS, _hora, agora, em_brasilia
 LIMITE_TITULO = 100
 NOMES_DOS_DIAS = ("segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo")
 SEM_DIA = "sem dia fixo"
-RE_NUMERO = re.compile(r"\s*#\s*\d+\s*$")  # o "#4" no fim do titulo
+# o numero no fim do titulo, do jeito de hoje ("- Ep. 4") e dos de antes ("#4", "Episódio 4")
+RE_NUMERO = re.compile(r"\s*(?:[-–|·]\s*)?(?:#\s*|\bep(?:is[oó]dio)?\.?\s*#?\s*)(\d+)\s*$", re.IGNORECASE)
+RE_JOGO_NO_FIM = re.compile(r"^(.*\S)\s*(?:\||\s[-–])\s+([^|]+?)$")  # "titulo | JOGO" ou "titulo - JOGO"
 
 
 def todas() -> dict:
@@ -56,14 +58,32 @@ def titulo_sem_numero(titulo: str) -> str:
 
 
 def titulo_com_numero(titulo: str, nome: str, numero: int) -> str:
-    """'Construí uma base' + Hytale + 4 -> 'Construí uma base | Hytale #4'. Se o titulo ja fala o nome da serie,
-    so o numero: 'Hytale: a base gigante #4'. Encurta o comeco para caber nas 100 letras do YouTube."""
-    base = titulo_sem_numero(titulo)
-    nome = str(nome or "").strip()
-    fim = f" #{int(numero)}" if not nome or nome.lower() in base.lower() else f" | {nome} #{int(numero)}"
+    """O jeito do canal (issue #58): 'Construí uma base' + Hytale + 4 -> 'Construí uma base - Hytale - Ep. 4'. O jogo que o titulo
+    ja traz no fim ('... | HYTALE') fica como esta escrito; se ele fala o jogo no meio da frase, vai so o numero. Encurta o
+    comeco para caber nas 100 letras do YouTube."""
+    base, nome = titulo_sem_numero(titulo), str(nome or "").strip()
+    jogo = ""
+    if (m := RE_JOGO_NO_FIM.match(base)) and _mesmo_jogo(m.group(2), nome):
+        base, jogo = m.group(1).rstrip(" |-–"), m.group(2).strip()
+    elif nome and nome.lower() not in base.lower():
+        jogo = nome
+    fim = (f" - {jogo}" if jogo else "") + f" - Ep. {int(numero)}"
     if len(base) + len(fim) > LIMITE_TITULO:
         base = base[: LIMITE_TITULO - len(fim) - 1].rstrip() + "…"
     return base + fim
+
+
+def _mesmo_jogo(a: str, b: str) -> bool:
+    """"MARIO 64" e "Super Mario 64" sao o mesmo jogo: as palavras de um estao todas no outro."""
+    from autoedit.alucinacao import simples
+
+    a, b = set(simples(a).split()), set(simples(b).split())
+    return bool(a and b) and (a <= b or b <= a)
+
+
+def tem_o_numero(titulo: str, numero) -> bool:
+    """O titulo ja diz este episodio? ("Ep. 4", "#4")"""
+    return bool(re.search(rf"(?:#\s*|\bep(?:is[oó]dio)?\.?\s*){int(numero or 0)}\b", str(titulo or ""), re.IGNORECASE))
 
 
 def sugestao(projeto: dict | None = None) -> dict:

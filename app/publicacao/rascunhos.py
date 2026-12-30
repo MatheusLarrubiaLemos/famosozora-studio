@@ -361,6 +361,8 @@ def marcar_no_projeto(item: dict):
     from nucleo.comum import PASTA_SHORTS
 
     pasta = PASTA_SHORTS / item["projeto"]
+    if not pasta.is_dir():  # o dono excluiu o projeto depois de publicar: nao tem mais onde anotar (issue #59)
+        return
     if item["tipo"] == "short":
         arq = pasta / "prontos" / "publicacao.json"
         pub = ler_json(arq, None)

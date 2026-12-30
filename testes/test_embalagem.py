@@ -154,7 +154,7 @@ def test_com_serie_o_titulo_escolhido_ganha_o_numero(projeto, monkeypatch):
     r = acoes.executar("embalagem_usar", {"id": rev["id"], "item": item["id"], "qual": "titulo", "n": 1})["revisao"][
         "itens"
     ][0]
-    assert r["titulo"] == "O dragão roubou meu cavalo na mina | Mina Azul #4"
+    assert r["titulo"] == "O dragão roubou meu cavalo na mina - Mina Azul - Ep. 4"
 
 
 def test_sem_o_claude_ainda_faz_as_thumbs(projeto, monkeypatch):

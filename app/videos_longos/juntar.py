@@ -78,8 +78,9 @@ def episodio_do_nome(nome: str) -> tuple:
 
 
 def titulos_limpos(titulos: list) -> list:
-    """Os titulos sem o que se repete em TODOS (" - Crash Bandicoot" no fim) e sem o "#12" do numero."""
-    limpos = [re.sub(r"\s*#\s*\d+\b", "", t).strip(" -–|") for t in titulos]
+    """Os titulos sem o que se repete em TODOS (" - Crash Bandicoot" no fim) e sem o numero ("#12", "- Ep. 12")."""
+    numero = re.compile(r"\s*#\s*\d+\b|\s*[-–|]\s*ep(?:is[oó]dio)?\.?\s*\d+\b", re.IGNORECASE)
+    limpos = [numero.sub("", t).strip(" -–|") for t in titulos]
     if len(limpos) > 1:
         fim = limpos[0]
         while fim and not all(t.endswith(fim) for t in limpos):

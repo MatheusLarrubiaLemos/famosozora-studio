@@ -172,6 +172,7 @@ def mover_para_antigos(pasta: Path, arquivos) -> Path:
 EXTENSOES_VIDEO = {".mp4", ".mov", ".mkv", ".m4v", ".avi", ".ts", ".flv"}
 EXTENSOES_AUDIO = {".mp3", ".m4a", ".wav", ".ogg", ".aac", ".flac"}
 CANAL_URL = "https://www.youtube.com/@famosozora"
+DISCORD_URL = "https://discord.gg/q2e38hchss"  # o convite do Discord do canal (publico)
 # Marca na descricao do Short quando o video longo dele ainda nao tem link: se o longo vai na mesma publicacao, o Claude
 # troca pelo link dele; senao o Studio troca pelo link do canal (publicacao/rascunhos.ligar_links_dos_shorts).
 LINK_DO_LONGO = "[link do vídeo longo]"
@@ -390,6 +391,7 @@ def carregar_config() -> dict:
         "redes": ["youtube"],  # onde voce publica hoje
         "publicar_shorts_hora": "12:00",  # Shorts: horario de Brasilia, um por dia
         "shorts_seguidos_do_jogo": 2,  # ao publicar varios, no maximo isto seguido do mesmo jogo (0 = nao intercala)
+        "descricao_discord": DISCORD_URL,  # o Discord do canal no fim da descricao do video longo; "" = nao por
         "publicar_longo_hora": "18:00",  # sugestao para o video longo (voce pode mudar na hora de publicar)
         "publicar_longo_daqui_a_dias": 1,
         "canal_atualizar_sozinho": True,  # canal ligado: busca os numeros do YouTube ao abrir, uma vez por dia
@@ -639,8 +641,20 @@ def ler_descricao_padrao() -> str:
             linhas = [linha for linha in tudo.splitlines() if not linha.lstrip().startswith("//")]
             texto = "\n".join(linhas).strip()
             if texto or not tudo:
-                return texto.replace("{canal}", CANAL_URL)
+                return _com_discord(texto.replace("{canal}", CANAL_URL))
     return ""
+
+
+def _com_discord(texto: str) -> str:
+    """O texto padrao com o Discord do canal (issue #53). Quem ja tem um texto proprio neste PC tambem ganha a linha, antes das
+    hashtags do fim; se o texto ja fala de um convite do Discord, fica como esta."""
+    link = str(carregar_config().get("descricao_discord") or "").strip()
+    if not texto or not link or "discord.gg/" in texto or "discord.com/invite" in texto:
+        return texto
+    linhas, fim = texto.splitlines(), []
+    while linhas and (not linhas[-1].strip() or all(p.startswith("#") for p in linhas[-1].split())):
+        fim.insert(0, linhas.pop())
+    return "\n".join([*linhas, f"Discord do canal: {link}", *fim]).strip()
 
 
 def ler_vocabulario() -> list[str]:

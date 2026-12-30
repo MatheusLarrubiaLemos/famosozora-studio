@@ -104,7 +104,7 @@ def criar(nome: str, base: str = "") -> dict:
     if existe(nome):
         return carregar(nome)
     modelo = carregar(base) if base and existe(base) else padrao()
-    salvar(nome, {**modelo, "pedido_em": "", "ultimo_episodio": None})  # a memoria dos episodios e so da outra
+    salvar(nome, {**modelo, "pedido_em": "", "ultimo_episodio": None, "ultima_observacao": ""})  # a memoria dos episodios e so da outra
     return carregar(nome)
 
 

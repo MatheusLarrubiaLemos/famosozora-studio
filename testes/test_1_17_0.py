@@ -36,7 +36,9 @@ def projeto():
         "trechos": [{"inicio": 100, "fim": 200, "acao": "cortar", "motivo": "silencio", "origem": "auto"}],
         "marcadores": [{"tempo": 50.0, "tipo": "nota", "texto": "oi"}]})  # fmt: skip
     gravar_json(analise / "som.json", {"onda_ms": 10, "onda": base64.b64encode(bytes(range(256)) * 4).decode()})
-    (analise / "proxy.mp4").write_bytes(bytes(range(256)) * 40)
+    # um MP4 inteiro (com o indice no fim) em que o byte da posicao N vale N, para conferir os pedacos
+    enche = (10232).to_bytes(4, "big") + b"free" + (bytes(range(256)) * 40)[8:10232]
+    (analise / "proxy.mp4").write_bytes(enche + b"\0\0\0\x08moov")
     gravar_json(analise / "miniaturas" / "miniaturas.json", {"a_cada": 5.0, "largura": 160, "altura": 90,
                                                              "colunas": 10, "linhas": 10, "folhas": ["folha_001.png"]})  # fmt: skip
     (analise / "miniaturas" / "folha_001.png").write_bytes(b"png")
